@@ -1,0 +1,66 @@
+import AVFoundation
+import Observation
+
+nonisolated enum AudioCaptureError: Error {
+    /// No usable input device (or its format could not be converted).
+    case inputUnavailable
+}
+
+/// Captures microphone audio via `AVAudioEngine` and hands back the whole
+/// recording as 16 kHz mono Float32 samples on `stop()`.
+///
+/// A fresh engine is built per session so default-input-device changes
+/// between dictations are picked up. `level` is a smoothed 0…1 meter value
+/// published on the main actor for the recording HUD.
+@MainActor @Observable final class AudioCaptureService {
+    private(set) var isCapturing = false
+    private(set) var level: Float = 0
+
+    private var engine: AVAudioEngine?
+    private var processor: AudioTapProcessor?
+
+    func start() throws {
+        guard !isCapturing else { return }
+
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let inputFormat = input.inputFormat(forBus: 0)
+        guard let processor = AudioTapProcessor(inputFormat: inputFormat) else {
+            Log.audio.error("No usable audio input (format: \(inputFormat, privacy: .public))")
+            throw AudioCaptureError.inputUnavailable
+        }
+
+        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+            // Audio tap thread: convert + accumulate, then hop to the main
+            // actor with the level (~12 Hz at the requested buffer size).
+            let rms = processor.process(buffer)
+            Task { @MainActor [weak self] in
+                guard let self, isCapturing else { return }
+                level = AudioLevel.smoothed(previous: level, next: AudioLevel.displayLevel(rms: rms))
+            }
+        }
+
+        engine.prepare()
+        try engine.start()
+        self.engine = engine
+        self.processor = processor
+        isCapturing = true
+        Log.audio.info("Audio capture started (input: \(inputFormat.sampleRate, privacy: .public) Hz)")
+    }
+
+    /// Stops the engine and returns the full 16 kHz mono recording.
+    func stop() -> [Float] {
+        guard isCapturing, let engine, let processor else { return [] }
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        self.engine = nil
+        self.processor = nil
+        isCapturing = false
+        level = 0
+
+        let samples = processor.drain()
+        let seconds = Double(samples.count) / AudioTapProcessor.targetSampleRate
+        Log.audio.info("Capture stopped: \(seconds, format: .fixed(precision: 2), privacy: .public) s of 16 kHz audio")
+        return samples
+    }
+}

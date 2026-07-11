@@ -1,0 +1,78 @@
+import AVFoundation
+import Synchronization
+
+/// Converts raw input-tap buffers to 16 kHz mono Float32 and accumulates
+/// the samples until the recording is drained.
+///
+/// Runs on the audio tap thread, deliberately off the main actor.
+/// `@unchecked Sendable` is sound because the converter is only touched from
+/// the engine's serial tap callback, and everything that crosses threads
+/// (samples, level) sits behind a `Mutex`.
+final nonisolated class AudioTapProcessor: @unchecked Sendable {
+    /// What both ASR backends and Silero VAD expect (ADR 0002).
+    static let targetSampleRate: Double = 16000
+
+    private let converter: AVAudioConverter
+    private let targetFormat: AVAudioFormat
+    private let samples = Mutex<[Float]>([])
+
+    init?(inputFormat: AVAudioFormat) {
+        guard
+            inputFormat.sampleRate > 0,
+            inputFormat.channelCount > 0,
+            let targetFormat = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32,
+                sampleRate: Self.targetSampleRate,
+                channels: 1,
+                interleaved: false
+            ),
+            let converter = AVAudioConverter(from: inputFormat, to: targetFormat)
+        else { return nil }
+        self.targetFormat = targetFormat
+        self.converter = converter
+    }
+
+    /// Converts one tap buffer and appends it; returns the buffer's RMS level
+    /// so the caller can publish it for metering. Tap thread only.
+    func process(_ buffer: AVAudioPCMBuffer) -> Float {
+        let headroom: AVAudioFrameCount = 16
+        let ratio = Self.targetSampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
+        guard let converted = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
+            return 0
+        }
+
+        // Single-buffer streaming conversion: hand the tap buffer over once,
+        // then report "no data yet" so the converter stays primed for the
+        // next tap callback instead of flushing its resampler state.
+        var bufferConsumed = false
+        var conversionError: NSError?
+        converter.convert(to: converted, error: &conversionError) { _, status in
+            if bufferConsumed {
+                status.pointee = .noDataNow
+                return nil
+            }
+            bufferConsumed = true
+            status.pointee = .haveData
+            return buffer
+        }
+        if let conversionError {
+            Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
+            return 0
+        }
+
+        guard let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return 0 }
+        let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
+        samples.withLock { $0.append(contentsOf: chunk) }
+        return AudioLevel.rms(of: chunk)
+    }
+
+    /// Returns everything captured so far and resets the accumulator.
+    func drain() -> [Float] {
+        samples.withLock { accumulated in
+            let all = accumulated
+            accumulated = []
+            return all
+        }
+    }
+}
