@@ -1,0 +1,76 @@
+# EchoNode
+
+**Fully local AI dictation for macOS — hold a key, speak, and clean, formatted text appears in whatever app you're in.**
+
+EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai), with one hard rule: **nothing ever leaves your Mac**. Audio capture, speech recognition, and AI text enhancement all run on-device.
+
+## Features
+
+Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
+
+- **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
+- **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
+- **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting.
+- **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback.
+- **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
+- **Command Mode** — select text, speak an instruction ("make this more concise"), the selection is rewritten in place.
+- **History & scratchpad** — searchable dictation history and a floating note window.
+
+## Status
+
+| Milestone | Description | Status |
+| --- | --- | --- |
+| M0 | Repo bootstrap: project generation, CI, docs, ADRs | 🔨 In progress |
+| M1 | App shell: menu bar, settings, onboarding + permissions, launch-at-login | ⬜ Planned |
+| M2 | Hotkeys, audio capture, VAD, recording pill | ⬜ Planned |
+| M3 | Transcription engines (Parakeet v3, Whisper large-v3-turbo), model manager | ⬜ Planned |
+| M4 | Text insertion (AX + paste) and history | ⬜ Planned |
+| M5 | Rule-based cleanup pipeline, dictionary, snippets | ⬜ Planned |
+| M6 | Foundation Models polish: cleanup levels, tone, context | ⬜ Planned |
+| M7 | Command Mode | ⬜ Planned |
+| M8 | Scratchpad and extras | ⬜ Planned |
+| M9 | Release pipeline, app icon, v0.9 | ⬜ Planned |
+
+## Requirements
+
+- Apple Silicon Mac (M1 or newer)
+- macOS 26 (Tahoe) or newer
+- For AI polish: Apple Intelligence enabled in System Settings (optional — the rule pipeline works without it)
+
+## Building
+
+```bash
+git clone https://github.com/jmpijll/echonode.git
+cd echonode
+./scripts/bootstrap.sh   # installs xcodegen/swiftlint/swiftformat via Homebrew, generates the Xcode project
+make build               # or: open EchoNode.xcodeproj
+```
+
+`EchoNode.xcodeproj` is generated from `project.yml` and is not checked in — run `make generate` (or `xcodegen generate`) after adding or removing source files. Other targets: `make test`, `make lint`, `make format`.
+
+Builds are ad-hoc signed (no Apple Developer account needed). One consequence: macOS treats every rebuild as a new app, so Microphone and Accessibility permissions must be re-granted after rebuilding — the onboarding flow detects this and walks you through it. See [docs/SIGNING.md](docs/SIGNING.md).
+
+## Privacy
+
+EchoNode is designed so that **no audio, transcript, or any derived data ever leaves your Mac**:
+
+- Speech recognition runs on-device (CoreML / Neural Engine).
+- AI enhancement uses Apple's on-device Foundation Models — no cloud LLM, no API keys.
+- The app has no networking except downloading ASR models (in-app, from public model repositories) into `~/Library/Application Support/EchoNode/Models`.
+- History is stored locally and can be cleared at any time.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0–M9 with current status |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
+| [docs/SIGNING.md](docs/SIGNING.md) | Ad-hoc signing today, Developer ID + notarization later |
+| [docs/RESEARCH.md](docs/RESEARCH.md) | Research log: Wispr Flow feature analysis, ASR landscape, on-device AI |
+| [docs/decisions/](docs/decisions/) | Architecture Decision Records |
+| [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog format |
+
+## License
+
+[MIT](LICENSE) © 2026 Jamie van der Pijll
