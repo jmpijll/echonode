@@ -3,7 +3,7 @@ import Foundation
 
 /// A language the user can pick for transcription in Dictation settings,
 /// independent of any specific ASR backend.
-nonisolated struct DictationLanguage: Hashable, Identifiable, Sendable {
+nonisolated struct DictationLanguage: Hashable, Identifiable {
     /// ISO 639-1 code; `nil` means auto-detect (each engine's own default).
     let isoCode: String?
 

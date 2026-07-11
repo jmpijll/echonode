@@ -1,5 +1,5 @@
 /// A finished transcript from an ASR backend.
-nonisolated struct Transcript: Sendable {
+nonisolated struct Transcript {
     let text: String
 }
 

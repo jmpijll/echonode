@@ -1,5 +1,5 @@
 /// The selectable ASR backends (ADR 0002).
-nonisolated enum TranscriptionEngineKind: String, CaseIterable, Sendable {
+nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeet
     case whisper
 
