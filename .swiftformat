@@ -1,0 +1,16 @@
+# SwiftFormat configuration — keep in sync with .swiftlint.yml where rules overlap.
+--swiftversion 6.0
+
+--exclude build,DerivedData,.build,.swiftpm,Support
+
+--maxwidth 140
+--indent 4
+--commas inline
+--importgrouping alphabetized
+--semicolons never
+--stripunusedargs closure-only
+--wraparguments before-first
+--wrapcollections before-first
+
+# SwiftLint's sorted_imports handles import order; avoid fighting over redundancy rules.
+--disable wrapMultilineStatementBraces
