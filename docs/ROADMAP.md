@@ -43,13 +43,13 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Per-app quirk handling
 - [x] Searchable dictation history (SwiftData)
 
-## M5 — Cleanup pipeline v1
+## M5 — Cleanup pipeline v1 (`v0.5.0`)
 
-- [ ] Deterministic rules: fillers, self-corrections, punctuation, list formatting
-- [ ] Personal dictionary (manual + learned)
-- [ ] Voice snippets
-- [ ] "Press enter" spoken command
-- [ ] Heavy unit tests (pure logic core)
+- [x] Deterministic rules: fillers, self-corrections, punctuation, list formatting
+- [x] Personal dictionary (manual entries; auto-learning deferred to M7 — needs Command Mode's selection/edit observation to detect corrections)
+- [x] Voice snippets
+- [x] "Press enter" spoken command
+- [x] Heavy unit tests (pure logic core) — 40 tests across the enhancement pipeline alone
 
 ## M6 — AI polish
 

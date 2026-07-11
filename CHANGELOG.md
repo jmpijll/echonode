@@ -5,6 +5,19 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-07-12
+
+### Added
+
+- Deterministic cleanup pipeline applied to every transcript before insertion: filler-word removal ("um", "uh"), self-correction resolution ("no wait, I mean…" keeps only the correction), whitespace/punctuation/capitalization normalization, and spoken-list reformatting into a numbered list.
+- Personal dictionary (Settings → Dictionary): manual "say this, get that" corrections for words the ASR engine consistently mishears. Auto-learning from in-app corrections is deferred to M7 (Command Mode), which will have the selection/edit observation needed to detect them.
+- Voice snippets (Settings → Dictionary): a spoken cue expands into stored full text.
+- "Press enter" spoken command: stripped from the transcript, sends a Return keystroke after insertion instead.
+
+### Notes
+
+- History now records the *cleaned* text (what actually got inserted), not the raw ASR output — there is currently no way to see the pre-cleanup transcript for a given dictation.
+
 ## [0.4.0] - 2026-07-12
 
 ### Added

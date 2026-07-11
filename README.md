@@ -25,7 +25,7 @@ Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
 | M2 | Hotkeys, audio capture, VAD, recording pill | ✅ Done |
 | M3 | Transcription engines (Parakeet v3, Whisper large-v3-turbo), model manager | ✅ Done |
 | M4 | Text insertion (AX + paste) and history | ✅ Done |
-| M5 | Rule-based cleanup pipeline, dictionary, snippets | ⬜ Planned |
+| M5 | Rule-based cleanup pipeline, dictionary, snippets | ✅ Done |
 | M6 | Foundation Models polish: cleanup levels, tone, context | ⬜ Planned |
 | M7 | Command Mode | ⬜ Planned |
 | M8 | Scratchpad and extras | ⬜ Planned |
