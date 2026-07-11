@@ -8,4 +8,23 @@ import Observation
     let settings = SettingsStore()
     let permissions = PermissionsService()
     let launchAtLogin = LaunchAtLoginService()
+    let audioCapture = AudioCaptureService()
+    let hotkeys: HotkeyService
+    let dictation: DictationCoordinator
+
+    init() {
+        hotkeys = HotkeyService(settings: settings)
+        dictation = DictationCoordinator(
+            appState: appState,
+            settings: settings,
+            permissions: permissions,
+            hotkeys: hotkeys,
+            audio: audioCapture,
+            hud: HUDPanelController(appState: appState, audio: audioCapture),
+            vad: SileroVoiceActivityDetector()
+        )
+        // The app has exactly one composition root, created at launch — this
+        // is where the dictation loop (hotkey listeners included) comes alive.
+        dictation.activate()
+    }
 }

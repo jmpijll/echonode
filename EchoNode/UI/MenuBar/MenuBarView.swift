@@ -8,14 +8,27 @@ struct MenuBarView: View {
 
     var body: some View {
         Text("Status: \(dependencies.appState.phase.displayName)")
+            .onAppear {
+                // Menu opening is a natural moment to re-check TCC state so the
+                // Start Dictation enablement is never stale.
+                dependencies.permissions.refresh()
+            }
+
+        if let outcome = dependencies.dictation.lastOutcome {
+            Text(outcome.statusDescription)
+        }
 
         Divider()
 
-        Button("Start Dictation") {
-            // Wired up in M2 (hotkeys + audio capture).
+        Button(dependencies.appState.phase == .recording ? "Stop Dictation" : "Start Dictation") {
+            dependencies.dictation.toggleDictation()
         }
-        .disabled(true)
-        .help("Coming soon — audio capture arrives in milestone M2.")
+        .disabled(!canToggleDictation)
+        .help(
+            dependencies.permissions.microphone.isGranted
+                ? "Or hold the Fn (Globe) key and speak."
+                : "Grant microphone access first via Setup & Permissions."
+        )
 
         Button("Open History") {
             // Wired up in M4 (dictation history).
@@ -46,6 +59,16 @@ struct MenuBarView: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    /// Toggling is possible while idle (with microphone access) or recording;
+    /// the brief processing phases ignore clicks rather than queueing them.
+    private var canToggleDictation: Bool {
+        switch dependencies.appState.phase {
+        case .idle: dependencies.permissions.microphone.isGranted
+        case .recording: true
+        case .transcribing, .inserting: false
+        }
     }
 
     /// Standard about panel; the app is LSUIElement so it must activate itself first.

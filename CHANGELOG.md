@@ -5,6 +5,15 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- System-wide dictation capture: hold the Fn (Globe) key — or a custom shortcut recorded in Settings → Dictation — to record, in hold-to-talk or toggle mode.
+- Microphone capture at 16 kHz mono via AVAudioEngine, with Silero VAD (FluidAudio) trimming leading/trailing silence; silent recordings (accidental taps) are discarded.
+- Floating recording pill showing a live level waveform and pipeline state; it never steals focus from the app being dictated into.
+- Menu bar Start/Stop Dictation action with last-capture status. Transcription of captured audio arrives in M3.
+
 ## [0.1.0] - 2026-07-11
 
 ### Added

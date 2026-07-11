@@ -1,3 +1,4 @@
+import KeyboardShortcuts
 import SwiftUI
 
 /// Tabbed settings window (SwiftUI `Settings` scene).
@@ -8,11 +9,7 @@ struct SettingsView: View {
                 GeneralSettingsTab()
             }
             Tab("Dictation", systemImage: "mic") {
-                PlaceholderSettingsTab(
-                    symbol: "mic",
-                    title: "Dictation",
-                    message: "Hotkey choice, hold-to-talk vs. toggle, and sound feedback arrive with audio capture (M2)."
-                )
+                DictationSettingsTab()
             }
             Tab("Models", systemImage: "cpu") {
                 PlaceholderSettingsTab(
@@ -63,6 +60,60 @@ private struct GeneralSettingsTab: View {
         }
         .formStyle(.grouped)
         .onAppear { dependencies.launchAtLogin.refresh() }
+    }
+}
+
+/// Hotkey configuration for the dictation loop.
+private struct DictationSettingsTab: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    var body: some View {
+        @Bindable var settings = dependencies.settings
+
+        Form {
+            Section {
+                Picker("Hotkey behavior", selection: $settings.hotkeyMode) {
+                    ForEach(HotkeyMode.allCases, id: \.self) { mode in
+                        Text(mode.displayName).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Text(
+                    settings.hotkeyMode == .pushToTalk
+                        ? "Recording runs while the key is held down and stops when you release it."
+                        : "Press once to start recording, press again to stop."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Use the Fn (Globe) key", isOn: $settings.fnKeyEnabled)
+                if settings.fnKeyEnabled, !dependencies.hotkeys.isFnMonitorActive {
+                    Label {
+                        Text("The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.yellow)
+                    }
+                    .font(.callout)
+                }
+                Text(
+                    "Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” "
+                        + "so macOS dictation does not open alongside EchoNode."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
+                KeyboardShortcuts.Recorder("Custom shortcut", name: .dictation)
+                Text("An additional shortcut that works even without the Fn key or Accessibility access.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
