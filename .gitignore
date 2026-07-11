@@ -36,3 +36,6 @@ Models/
 
 # Tooling caches
 .swiftlint.cache
+
+# Cursor local state — the original plan is preserved at docs/ORIGINAL_PLAN.md
+.cursor/
