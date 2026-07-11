@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The steps of first-launch onboarding, in order.
-nonisolated enum OnboardingStep: Int, CaseIterable, Sendable {
+nonisolated enum OnboardingStep: Int, CaseIterable {
     case welcome
     case microphone
     case accessibility

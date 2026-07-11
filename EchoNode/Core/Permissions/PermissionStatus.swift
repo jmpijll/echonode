@@ -2,7 +2,7 @@ import AVFoundation
 
 /// App-level view of a TCC permission, decoupled from framework-specific enums
 /// so UI and tests don't depend on AVFoundation/ApplicationServices types.
-nonisolated enum PermissionStatus: Sendable, Equatable {
+nonisolated enum PermissionStatus: Equatable {
     /// The user has not been asked yet.
     case notDetermined
     case granted

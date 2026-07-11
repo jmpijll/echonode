@@ -2,7 +2,7 @@
 ///
 /// This is a pure state machine: later milestones drive transitions from hotkey,
 /// audio, and ASR events, but the validity rules live here and are unit-tested.
-nonisolated enum AppPhase: String, CaseIterable, Sendable {
+nonisolated enum AppPhase: String, CaseIterable {
     case idle
     case recording
     case transcribing
