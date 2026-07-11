@@ -13,13 +13,13 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 
 ## M1 — App shell (`v0.1.0`)
 
-- [ ] Menu-bar app (`MenuBarExtra`, LSUIElement) with status and placeholder actions
-- [ ] `AppState` dictation phase state machine (idle/recording/transcribing/inserting)
-- [ ] Settings window: General, Dictation, Models, Dictionary, History, About tabs
-- [ ] Onboarding: welcome → microphone permission → accessibility permission → done
-- [ ] `PermissionsService` with re-check support (ad-hoc builds lose TCC grants on rebuild)
-- [ ] Launch at login via `SMAppService`
-- [ ] Unit tests: state machine, settings store, permission state mapping
+- [x] Menu-bar app (`MenuBarExtra`, LSUIElement) with status and placeholder actions
+- [x] `AppState` dictation phase state machine (idle/recording/transcribing/inserting)
+- [x] Settings window: General, Dictation, Models, Dictionary, History, About tabs
+- [x] Onboarding: welcome → microphone permission → accessibility permission → done
+- [x] `PermissionsService` with re-check support (ad-hoc builds lose TCC grants on rebuild)
+- [x] Launch at login via `SMAppService`
+- [x] Unit tests: state machine, settings store, permission state mapping
 
 ## M2 — Capture
 
