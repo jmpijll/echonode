@@ -1,0 +1,58 @@
+@testable import EchoNode
+import SwiftData
+import Testing
+
+@MainActor
+struct HistoryStoreTests {
+    /// An in-memory container so tests never touch disk or need TCC grants.
+    private func makeContainer() throws -> ModelContainer {
+        try ModelContainer(for: DictationHistoryEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    }
+
+    @Test func recordInsertsAnEntryWithTheGivenFields() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+
+        let entry = store.record(text: "hello world", targetAppBundleID: "com.apple.TextEdit", duration: 1.5, engine: .parakeet)
+
+        #expect(entry.text == "hello world")
+        #expect(entry.targetAppBundleID == "com.apple.TextEdit")
+        #expect(entry.duration == 1.5)
+        #expect(entry.engine == TranscriptionEngineKind.parakeet.rawValue)
+    }
+
+    @Test func recordedEntriesAreFetchable() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+        store.record(text: "first", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        store.record(text: "second", targetAppBundleID: nil, duration: 1, engine: .whisper)
+
+        let fetched = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(fetched.count == 2)
+        #expect(Set(fetched.map(\.text)) == ["first", "second"])
+    }
+
+    @Test func deleteRemovesOnlyThatEntry() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+        let keep = store.record(text: "keep", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        let remove = store.record(text: "remove", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+
+        store.delete(remove)
+
+        let remaining = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(remaining.map(\.text) == [keep.text])
+    }
+
+    @Test func deleteAllClearsEverything() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+        store.record(text: "one", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        store.record(text: "two", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+
+        store.deleteAll()
+
+        let remaining = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(remaining.isEmpty)
+    }
+}
