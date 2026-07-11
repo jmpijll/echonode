@@ -20,8 +20,8 @@ Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
 
 | Milestone | Description | Status |
 | --- | --- | --- |
-| M0 | Repo bootstrap: project generation, CI, docs, ADRs | 🔨 In progress |
-| M1 | App shell: menu bar, settings, onboarding + permissions, launch-at-login | ⬜ Planned |
+| M0 | Repo bootstrap: project generation, CI, docs, ADRs | ✅ Done |
+| M1 | App shell: menu bar, settings, onboarding + permissions, launch-at-login | 🔨 In progress |
 | M2 | Hotkeys, audio capture, VAD, recording pill | ⬜ Planned |
 | M3 | Transcription engines (Parakeet v3, Whisper large-v3-turbo), model manager | ⬜ Planned |
 | M4 | Text insertion (AX + paste) and history | ⬜ Planned |
