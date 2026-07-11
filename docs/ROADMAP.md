@@ -1,0 +1,80 @@
+# Roadmap
+
+Milestones are completed in order; each ends with a tag. Status is kept current here and in the README table.
+
+## M0 — Bootstrap
+
+- [x] Private repo `jmpijll/echonode` on `main`
+- [x] XcodeGen project definition (`project.yml`), bootstrap script, Makefile
+- [x] SwiftLint + SwiftFormat configuration
+- [x] Lean CI on `macos-26` (build, test, lint)
+- [x] Docs skeleton: README, CHANGELOG, ARCHITECTURE, ROADMAP, DEVELOPMENT, SIGNING, RESEARCH
+- [x] ADRs 0001–0005 and AGENTS.md
+
+## M1 — App shell (`v0.1.0`)
+
+- [ ] Menu-bar app (`MenuBarExtra`, LSUIElement) with status and placeholder actions
+- [ ] `AppState` dictation phase state machine (idle/recording/transcribing/inserting)
+- [ ] Settings window: General, Dictation, Models, Dictionary, History, About tabs
+- [ ] Onboarding: welcome → microphone permission → accessibility permission → done
+- [ ] `PermissionsService` with re-check support (ad-hoc builds lose TCC grants on rebuild)
+- [ ] Launch at login via `SMAppService`
+- [ ] Unit tests: state machine, settings store, permission state mapping
+
+## M2 — Capture
+
+- [ ] Fn hold detection (CGEventTap) + configurable hotkeys (KeyboardShortcuts)
+- [ ] AVAudioEngine 16 kHz capture
+- [ ] Silero VAD via FluidAudio
+- [ ] Floating recording pill with live waveform/state
+
+## M3 — Transcription
+
+- [ ] `TranscriptionEngine` protocol
+- [ ] Parakeet TDT 0.6B v3 via FluidAudio (default engine)
+- [ ] Whisper large-v3-turbo via WhisperKit (multilingual option)
+- [ ] Model download manager with progress UI (models to `~/Library/Application Support/EchoNode/Models`)
+- [ ] Language selection
+
+## M4 — Insertion + history
+
+- [ ] AX direct insertion into focused element
+- [ ] Clipboard-paste fallback with clipboard restore
+- [ ] Per-app quirk handling
+- [ ] Searchable dictation history (SwiftData)
+
+## M5 — Cleanup pipeline v1
+
+- [ ] Deterministic rules: fillers, self-corrections, punctuation, list formatting
+- [ ] Personal dictionary (manual + learned)
+- [ ] Voice snippets
+- [ ] "Press enter" spoken command
+- [ ] Heavy unit tests (pure logic core)
+
+## M6 — AI polish
+
+- [ ] Foundation Models integration (availability-gated)
+- [ ] Auto Cleanup intensity levels
+- [ ] Tone per app category (Personal/Work/Email/Other)
+- [ ] Context-aware output (surrounding text)
+- [ ] Graceful fallback to rule pipeline
+
+## M7 — Command Mode
+
+- [ ] Selection capture via AX
+- [ ] Spoken instruction → rewrite/replace selection
+- [ ] Inline generation when nothing is selected
+
+## M8 — Scratchpad + extras
+
+- [ ] Floating scratchpad window
+- [ ] Per-app overrides
+- [ ] Sound feedback
+- [ ] Mute system audio while dictating
+
+## M9 — Release pipeline + polish
+
+- [ ] Release workflow: DMG on tag, env-gated Developer ID signing/notarization
+- [ ] App icon
+- [ ] Docs final pass
+- [ ] `v0.9` release
