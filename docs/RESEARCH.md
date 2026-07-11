@@ -1,0 +1,69 @@
+# Research Log
+
+Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
+
+## 2026-07-11 — Initial research: Wispr Flow parity, ASR landscape, on-device AI, CI
+
+### Wispr Flow feature set (the parity target)
+
+Wispr Flow is the benchmark for what "great dictation UX" means. Feature inventory as of mid-2026:
+
+- **System-wide dictation** — hold Fn and speak into any text field of any app.
+- **Real-time auto-edits** — removes filler words, resolves self-corrections ("no wait, I mean…"), adds punctuation, formats lists.
+- **Auto Cleanup with 4 intensity levels** — replaced the older "Smart Formatting" toggle; users pick how aggressively output is rewritten.
+- **Personal dictionary** — manual entries plus auto-learning of corrected spellings.
+- **Voice snippets** — a spoken cue expands into full formatted text.
+- **Tone/personalization per app category** — Personal / Work / Email / Other, with styles Formal / Casual / Very Casual / Excited.
+- **Command Mode** — highlight text and speak an instruction ("make this more concise"); with no selection, generates inline.
+- **"Press enter" spoken command** — stripped from output, sends an Enter keystroke instead.
+- **Scratchpad** — floating note window (Option+S).
+- **Context-aware dictation** — reads surrounding text in the field to continue sentences naturally.
+- **100+ languages**, plus a searchable history of dictations.
+
+Sources: [wisprflow.ai/features](https://wisprflow.ai/features), [What is Flow](https://docs.wisprflow.ai/articles/2772472373-what-is-flow), [How to use Command Mode](https://docs.wisprflow.ai/articles/4816967992-how-to-use-command-mode), [What's new](https://wisprflow.ai/whats-new).
+
+### ASR landscape (mid-2026)
+
+**NVIDIA Parakeet TDT 0.6B v3** — chosen as EchoNode's default engine:
+
+- 25 European languages including Dutch.
+- Average WER 6.32% on the Open ASR leaderboard vs 7.44% for Whisper large-v3 — better accuracy from a 0.6B model.
+- RTFx ~3333x vs ~146x for Whisper large-v3 — over 20x faster.
+- ~634 MB CoreML model; ~66 MB RAM when running on the Apple Neural Engine.
+- Transducer (TDT) architecture: no autoregressive decoder loops, hence no hallucination spirals on silence/noise — a classic Whisper failure mode for dictation.
+- Swift integration exists: [FluidAudio](https://github.com/FluidInference/FluidAudio) SPM package (also provides Silero VAD).
+
+**Whisper large-v3-turbo via WhisperKit (Argmax)** — the multilingual option: 99+ languages, ~2.2% English WER with real-time streaming (ICML 2025 results).
+
+Also evaluated / worth tracking:
+
+- **Qwen3-ASR** via speech-swift — 0.6B/1.7B MLX models that beat Whisper large-v3 on LibriSpeech; future candidate.
+- **Apple SpeechAnalyzer** — built into macOS 26, zero download; possible zero-setup fallback engine.
+- **whisper.cpp** (Metal) — proven in VoiceInk, but WhisperKit is the more Swift-native route.
+
+Sources: [whispernotes.app — Parakeet v3 default Mac model](https://whispernotes.app/blog/parakeet-v3-default-mac-model), [macparakeet.com — Whisper to Parakeet on the Neural Engine](https://macparakeet.com/blog/whisper-to-parakeet-neural-engine/), [whispererapp.com — Whisper vs Parakeet vs Apple Speech](https://whispererapp.com/blog/whisper-vs-parakeet-vs-apple-speech), [ivan.digital — beating Whisper large-v3 with a 600M model](https://blog.ivan.digital/we-beat-whisper-large-v3-with-a-600m-model-running-entirely-on-your-mac-20e6ce191174), [spokenly.app — Parakeet vs Whisper](https://spokenly.app/blog/parakeet-vs-whisper).
+
+### AI enhancement: Apple Foundation Models
+
+The [Foundation Models framework](https://developer.apple.com/videos/play/wwdc2025/286/) (macOS 26+) gives a native Swift API to the on-device ~3B Apple Intelligence model:
+
+- Requires Apple Silicon and Apple Intelligence enabled in System Settings; availability must be checked via `SystemLanguageModel.default.availability`.
+- Supports guided generation (`@Generable` structured output) and tool calling.
+- Zero download, system-managed memory — ideal for a 16 GB machine already running an ASR model.
+- Because availability is not guaranteed (Apple Intelligence off, unsupported region/language), EchoNode always keeps a deterministic rule-based cleanup pipeline as the fallback path.
+
+Sources: [WWDC25 session 286](https://developer.apple.com/videos/play/wwdc2025/286/), Apple FoundationModels documentation.
+
+### Comparable open-source apps (stack validation)
+
+- [VoiceInk](https://github.com/beingpax/VoiceInk) — Swift, GPL-3.0, whisper.cpp + FluidAudio Parakeet; closest existing analog and proof the FluidAudio route works in production.
+- Handy — Rust, MIT, cross-platform.
+- Hex, FluidVoice, OpenWhispr — further macOS dictation apps, various stacks.
+
+The pattern across all of them: menu-bar app + hold-to-talk + local Whisper/Parakeet + paste-style insertion. Nobody has shipped deep Foundation-Models-based enhancement yet — that is EchoNode's differentiation.
+
+### CI economics
+
+- GitHub-hosted `macos-26` arm64 runners are GA (since Feb 2026); default Xcode is 26.5, with 26.6 RC available at `/Applications/Xcode_26.6.app`.
+- **Private-repo macOS minutes bill at 10x** — the free plan's 2000 min/month is effectively ~200 macOS minutes.
+- Consequences baked into the workflow: single build shared between app and tests, SPM caching, concurrency cancellation, batched pushes (push once per work phase), and never downloading models in CI.
