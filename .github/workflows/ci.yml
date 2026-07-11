@@ -1,0 +1,65 @@
+# Lean CI: private-repo macOS minutes bill at 10x, so this stays fast —
+# one build shared between app and tests, SPM caching, no model downloads, ever.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Package.resolved lives inside the generated (gitignored) .xcodeproj,
+      # so the cache is keyed on project.yml, where dependencies are declared.
+      - name: Cache SPM packages
+        uses: actions/cache@v4
+        with:
+          path: DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: Install tools
+        run: brew install xcodegen swiftlint # swiftformat is preinstalled on the runner image
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (app + tests)
+        run: >
+          xcodebuild build-for-testing
+          -project EchoNode.xcodeproj
+          -scheme EchoNode
+          -destination 'platform=macOS,arch=arm64'
+          -derivedDataPath DerivedData
+          CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO
+          -quiet
+
+      - name: Run unit tests
+        run: >
+          xcodebuild test-without-building
+          -project EchoNode.xcodeproj
+          -scheme EchoNode
+          -destination 'platform=macOS,arch=arm64'
+          -derivedDataPath DerivedData
+          CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO
+
+      - name: SwiftLint
+        run: swiftlint --strict
+
+      - name: SwiftFormat (lint)
+        run: swiftformat --lint .
