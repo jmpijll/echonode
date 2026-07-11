@@ -1,6 +1,6 @@
 # Repository conventions for AI agents
 
-Rules for any agent (or human) working in this repo. The plan-of-record docs are `docs/ROADMAP.md` and `docs/decisions/`.
+Rules for any agent (or human) working in this repo. **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md)** — current state, next steps, and known gotchas. The plan-of-record docs are `docs/ROADMAP.md` and `docs/decisions/`.
 
 ## Commits
 

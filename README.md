@@ -63,6 +63,7 @@ EchoNode is designed so that **no audio, transcript, or any derived data ever le
 
 | Document | Contents |
 | --- | --- |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, next steps, gotchas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0–M9 with current status |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
