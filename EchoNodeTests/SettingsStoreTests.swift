@@ -35,4 +35,38 @@ struct SettingsStoreTests {
 
         #expect(defaults.bool(forKey: SettingsStore.Keys.hasCompletedOnboarding))
     }
+
+    @Test func hotkeyDefaultsAreHoldToTalkWithFnEnabled() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.hotkeyMode == .pushToTalk)
+        #expect(store.fnKeyEnabled)
+    }
+
+    @Test func hotkeyModePersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.hotkeyMode = .toggle
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.hotkeyMode == .toggle)
+    }
+
+    @Test func fnKeyDisablingPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.fnKeyEnabled = false
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(!reloaded.fnKeyEnabled)
+    }
+
+    @Test func unknownHotkeyModeFallsBackToHoldToTalk() {
+        let defaults = makeDefaults()
+        defaults.set("hyperdrive", forKey: SettingsStore.Keys.hotkeyMode)
+
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.hotkeyMode == .pushToTalk)
+    }
 }
