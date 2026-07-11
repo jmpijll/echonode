@@ -27,7 +27,7 @@ flowchart LR
 ## UI surfaces
 
 - **MenuBar** — `MenuBarExtra` scene; status, start dictation, and entry points to every other surface. The app is `LSUIElement` (no Dock icon).
-- **HUD** — floating recording pill with live waveform/state (M2).
+- **HUD** — floating recording pill (non-activating `NSPanel`) with live level waveform and pipeline state; it never takes focus from the target app.
 - **Settings** — tabbed settings window: General, Dictation, Models, Dictionary, History, About.
 - **Onboarding** — first-launch flow that requests Microphone and Accessibility permissions and explains the ad-hoc-signing re-grant caveat.
 
@@ -45,7 +45,7 @@ flowchart LR
 idle → recording → transcribing → inserting → idle
 ```
 
-Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. Later milestones plug capture/ASR/insertion services into these transitions; the state machine itself stays pure and unit-tested.
+Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the loop today: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, and VAD trimming runs under `transcribing` until real transcription (M3) takes that phase over. The state machine itself stays pure and unit-tested.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph.
 
@@ -53,16 +53,16 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
-├── App/                   @main entry, AppState (phase state machine), AppDependencies (DI container)
+├── App/                   @main entry, AppState (phase state machine), AppDependencies (DI), DictationCoordinator
 ├── UI/
 │   ├── MenuBar/           MenuBarExtra content
 │   ├── Settings/          Settings window and tabs, SettingsStore
 │   ├── Onboarding/        First-launch permission flow
-│   └── HUD/               Floating recording pill (M2)
+│   └── HUD/               Floating recording pill (non-activating NSPanel + SwiftUI view)
 ├── Core/
 │   ├── Logging/           os.Logger wrapper with fixed categories
 │   ├── Permissions/       PermissionsService (microphone + accessibility)
-│   ├── Capture/           Hotkeys, audio engine, VAD (M2)
+│   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD
 │   ├── Transcription/     TranscriptionEngine protocol + backends (M3)
 │   ├── Insertion/         AX/paste insertion (M4)
 │   └── Enhancement/       Rule pipeline + Foundation Models polish (M5/M6)
@@ -72,4 +72,4 @@ scripts/                   bootstrap.sh and future automation
 docs/                      This documentation and ADRs in docs/decisions/
 ```
 
-Directories marked with a milestone (M2–M6) do not exist yet; the paths are reserved so later phases slot in without moving code.
+Directories marked with a milestone (M3–M6) do not exist yet; the paths are reserved so later phases slot in without moving code.

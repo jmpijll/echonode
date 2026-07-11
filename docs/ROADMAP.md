@@ -21,12 +21,12 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Launch at login via `SMAppService`
 - [x] Unit tests: state machine, settings store, permission state mapping
 
-## M2 — Capture
+## M2 — Capture (`v0.2.0`)
 
-- [ ] Fn hold detection (CGEventTap) + configurable hotkeys (KeyboardShortcuts)
-- [ ] AVAudioEngine 16 kHz capture
-- [ ] Silero VAD via FluidAudio
-- [ ] Floating recording pill with live waveform/state
+- [x] Fn hold detection (CGEventTap) + configurable hotkeys (KeyboardShortcuts)
+- [x] AVAudioEngine 16 kHz capture
+- [x] Silero VAD via FluidAudio
+- [x] Floating recording pill with live waveform/state
 
 ## M3 — Transcription
 
