@@ -7,6 +7,7 @@ import Observation
 nonisolated struct CapturedDictation {
     let transcript: String
     let duration: TimeInterval
+    let shouldPressEnter: Bool
 }
 
 /// How the last dictation attempt ended, for user-visible status.
@@ -44,6 +45,8 @@ nonisolated enum CaptureOutcome {
     private let modelManager: ModelManager
     private let insertion: InsertionService
     private let history: HistoryStore
+    private let dictionary: DictionaryStore
+    private let snippets: SnippetStore
 
     /// Below this, trimmed speech is too short for either ASR engine to
     /// process meaningfully (Parakeet requires 300ms) — treat it as silence
@@ -68,7 +71,9 @@ nonisolated enum CaptureOutcome {
         vad: any VoiceActivityDetecting,
         modelManager: ModelManager,
         insertion: InsertionService,
-        history: HistoryStore
+        history: HistoryStore,
+        dictionary: DictionaryStore,
+        snippets: SnippetStore
     ) {
         self.appState = appState
         self.settings = settings
@@ -80,6 +85,8 @@ nonisolated enum CaptureOutcome {
         self.modelManager = modelManager
         self.insertion = insertion
         self.history = history
+        self.dictionary = dictionary
+        self.snippets = snippets
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -137,7 +144,7 @@ nonisolated enum CaptureOutcome {
         let outcome = await transcribeOutcome(from: samples)
         lastOutcome = outcome
 
-        if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty {
+        if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             appState.transition(to: .inserting)
             await insertAndRecord(capture)
         }
@@ -151,10 +158,16 @@ nonisolated enum CaptureOutcome {
     /// in history so it isn't lost, and the user can copy it from there.
     private func insertAndRecord(_ capture: CapturedDictation) async {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let method = await insertion.insert(capture.transcript, targeting: bundleID)
-        if method == nil {
-            Log.insertion.warning("Could not insert dictated text into the focused app")
+        if !capture.transcript.isEmpty {
+            let method = await insertion.insert(capture.transcript, targeting: bundleID)
+            if method == nil {
+                Log.insertion.warning("Could not insert dictated text into the focused app")
+            }
         }
+        if capture.shouldPressEnter {
+            insertion.pressReturnKey()
+        }
+        guard !capture.transcript.isEmpty else { return }
         history.record(
             text: capture.transcript,
             targetAppBundleID: bundleID,
@@ -172,7 +185,12 @@ nonisolated enum CaptureOutcome {
             let transcript = try await modelManager.transcribe(
                 trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
             )
-            return .transcribed(CapturedDictation(transcript: transcript.text, duration: duration))
+            let enhanced = EnhancementPipeline.process(
+                transcript.text, dictionary: dictionary.allReplacements(), snippets: snippets.allReplacements()
+            )
+            return .transcribed(
+                CapturedDictation(transcript: enhanced.text, duration: duration, shouldPressEnter: enhanced.shouldPressEnter)
+            )
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)

@@ -6,10 +6,17 @@ import ApplicationServices
 /// the universal fallback. Both require Accessibility trust, which the app
 /// already needs for the Fn hotkey.
 @MainActor final class InsertionService {
-    /// Physical position of the "V" key on an ANSI keyboard — stable across
-    /// layouts for a positional shortcut like ⌘V, so no Carbon import needed
-    /// just for `kVK_ANSI_V`.
+    /// Physical key positions on an ANSI keyboard — stable across layouts
+    /// for positional shortcuts, so no Carbon import needed just for
+    /// `kVK_ANSI_V` / `kVK_Return`.
     private static let vKeyCode: CGKeyCode = 9
+    private static let returnKeyCode: CGKeyCode = 36
+
+    /// Synthesizes a Return keystroke — used for the "press enter" spoken
+    /// command after the transcript itself has been inserted.
+    func pressReturnKey() {
+        postKeyPress(Self.returnKeyCode)
+    }
 
     @discardableResult
     func insert(_ text: String, targeting bundleID: String?) async -> InsertionMethod? {
@@ -66,7 +73,7 @@ import ApplicationServices
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
 
-        guard sendCommandV() else { return false }
+        guard postKeyPress(Self.vKeyCode, flags: .maskCommand) else { return false }
 
         try? await Task.sleep(for: .milliseconds(400))
         pasteboard.clearContents()
@@ -76,15 +83,16 @@ import ApplicationServices
         return true
     }
 
-    private func sendCommandV() -> Bool {
+    @discardableResult
+    private func postKeyPress(_ keyCode: CGKeyCode, flags: CGEventFlags = []) -> Bool {
         guard let source = CGEventSource(stateID: .combinedSessionState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: Self.vKeyCode, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: Self.vKeyCode, keyDown: false)
+              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
+              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
         else {
             return false
         }
-        keyDown.flags = .maskCommand
-        keyUp.flags = .maskCommand
+        keyDown.flags = flags
+        keyUp.flags = flags
         keyDown.post(tap: .cghidEventTap)
         keyUp.post(tap: .cghidEventTap)
         return true

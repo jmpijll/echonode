@@ -14,6 +14,8 @@ import SwiftData
     let modelManager: ModelManager
     let modelContainer: ModelContainer
     let history: HistoryStore
+    let dictionary: DictionaryStore
+    let snippets: SnippetStore
     let dictation: DictationCoordinator
 
     /// Which Settings tab is showing; not persisted — just shared UI state
@@ -29,6 +31,8 @@ import SwiftData
         )
         modelContainer = Self.makeModelContainer()
         history = HistoryStore(context: modelContainer.mainContext)
+        dictionary = DictionaryStore(context: modelContainer.mainContext)
+        snippets = SnippetStore(context: modelContainer.mainContext)
         dictation = DictationCoordinator(
             appState: appState,
             settings: settings,
@@ -39,7 +43,9 @@ import SwiftData
             vad: SileroVoiceActivityDetector(),
             modelManager: modelManager,
             insertion: InsertionService(),
-            history: history
+            history: history,
+            dictionary: dictionary,
+            snippets: snippets
         )
         // The app has exactly one composition root, created at launch — this
         // is where the dictation loop (hotkey listeners included) comes alive.
@@ -48,16 +54,17 @@ import SwiftData
 
     private static func makeModelContainer() -> ModelContainer {
         do {
-            return try ModelContainer(for: DictationHistoryEntry.self)
+            return try ModelContainer(for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self)
         } catch {
             // A corrupt or inaccessible on-disk store must never keep
-            // dictation itself from working; fall back to in-memory (history
-            // just won't persist across launches) rather than crashing at launch.
-            Log.app.error("Falling back to an in-memory history store: \(error.localizedDescription, privacy: .public)")
-            // An in-memory container for one simple model cannot realistically fail.
+            // dictation itself from working; fall back to in-memory (history,
+            // dictionary, and snippets just won't persist across launches)
+            // rather than crashing at launch.
+            Log.app.error("Falling back to an in-memory data store: \(error.localizedDescription, privacy: .public)")
+            // An in-memory container for these simple models cannot realistically fail.
             let inMemory = ModelConfiguration(isStoredInMemoryOnly: true)
             // swiftlint:disable:next force_try
-            return try! ModelContainer(for: DictationHistoryEntry.self, configurations: inMemory)
+            return try! ModelContainer(for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, configurations: inMemory)
         }
     }
 }
