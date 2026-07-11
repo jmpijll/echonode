@@ -7,4 +7,5 @@ import Observation
     let appState = AppState()
     let settings = SettingsStore()
     let permissions = PermissionsService()
+    let launchAtLogin = LaunchAtLoginService()
 }
