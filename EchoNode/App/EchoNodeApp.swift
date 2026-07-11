@@ -9,5 +9,10 @@ struct EchoNodeApp: App {
             MenuBarView()
                 .environment(dependencies)
         }
+
+        Settings {
+            SettingsView()
+                .environment(dependencies)
+        }
     }
 }

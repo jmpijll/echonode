@@ -5,4 +5,5 @@ import Observation
 /// reaching for globals.
 @MainActor @Observable final class AppDependencies {
     let appState = AppState()
+    let settings = SettingsStore()
 }

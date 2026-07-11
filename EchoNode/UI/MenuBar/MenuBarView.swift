@@ -3,6 +3,7 @@ import SwiftUI
 /// Content of the menu bar menu — the app's primary surface.
 struct MenuBarView: View {
     @Environment(AppDependencies.self) private var dependencies
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Text("Status: \(dependencies.appState.phase.displayName)")
@@ -20,6 +21,14 @@ struct MenuBarView: View {
         }
         .disabled(true)
         .help("Coming soon — dictation history arrives in milestone M4.")
+
+        Divider()
+
+        Button("Settings…") {
+            NSApp.activate()
+            openSettings()
+        }
+        .keyboardShortcut(",")
 
         Divider()
 
