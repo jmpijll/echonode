@@ -36,12 +36,12 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Model download manager with progress UI (models to `~/Library/Application Support/EchoNode/Models`)
 - [x] Language selection
 
-## M4 — Insertion + history
+## M4 — Insertion + history (`v0.4.0`)
 
-- [ ] AX direct insertion into focused element
-- [ ] Clipboard-paste fallback with clipboard restore
-- [ ] Per-app quirk handling
-- [ ] Searchable dictation history (SwiftData)
+- [x] AX direct insertion into focused element
+- [x] Clipboard-paste fallback with clipboard restore
+- [x] Per-app quirk handling
+- [x] Searchable dictation history (SwiftData)
 
 ## M5 — Cleanup pipeline v1
 

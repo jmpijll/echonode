@@ -5,6 +5,16 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-07-12
+
+### Added
+
+- Text insertion (ADR 0004): the transcript from a dictation is delivered into the frontmost app's focused text field via Accessibility direct insertion, falling back to a save/paste/restore clipboard cycle for apps with incomplete AX support. A per-app strategy table allows special-casing quirky apps.
+- Dictation history: every dictation with recognized text is recorded (text, timestamp, target app, duration, engine used) to a local SwiftData store. Settings → History is now a real, searchable list with copy and delete/clear-all actions.
+- Menu bar "Open History" now opens Settings on the History tab.
+
+This completes the core dictation loop: hold Fn (or a shortcut) → speak → release → transcribed text appears at the cursor, with a history entry.
+
 ## [0.3.0] - 2026-07-11
 
 ### Added
