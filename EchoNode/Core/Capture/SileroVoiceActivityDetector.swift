@@ -9,11 +9,6 @@ import Foundation
 /// launch never blocks, and never in unit tests or CI (which construct fakes
 /// behind `VoiceActivityDetecting` instead).
 actor SileroVoiceActivityDetector: VoiceActivityDetecting {
-    /// FluidAudio appends "Models" itself, so this is the app-support root.
-    static var modelsBaseDirectory: URL {
-        URL.applicationSupportDirectory.appending(path: "EchoNode", directoryHint: .isDirectory)
-    }
-
     private var manager: VadManager?
 
     func speechRanges(in samples: [Float]) async throws -> [Range<Int>] {
@@ -30,7 +25,8 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
             return manager
         }
         Log.audio.info("Loading Silero VAD model")
-        let manager = try await VadManager(modelDirectory: Self.modelsBaseDirectory)
+        // VadManager appends "Models" itself, so the app-support root is passed as-is.
+        let manager = try await VadManager(modelDirectory: ModelStorage.appSupportDirectory)
         self.manager = manager
         return manager
     }
