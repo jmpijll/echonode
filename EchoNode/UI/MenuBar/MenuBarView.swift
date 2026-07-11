@@ -55,7 +55,7 @@ struct MenuBarView: View {
             .credits: NSAttributedString(
                 string: AppInfo.privacyStatement,
                 attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)]
-            ),
+            )
         ])
     }
 }
