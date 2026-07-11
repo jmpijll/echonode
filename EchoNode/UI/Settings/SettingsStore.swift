@@ -10,6 +10,10 @@ import Observation
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let hotkeyMode = "hotkeyMode"
         static let fnKeyEnabled = "fnKeyEnabled"
+        static let transcriptionEngine = "transcriptionEngine"
+        static let dictationLanguageCode = "dictationLanguageCode"
+        static let parakeetModelReady = "parakeetModelReady"
+        static let whisperModelReady = "whisperModelReady"
     }
 
     private let defaults: UserDefaults
@@ -30,10 +34,42 @@ import Observation
         didSet { defaults.set(fnKeyEnabled, forKey: Keys.fnKeyEnabled) }
     }
 
+    /// Which ASR backend transcribes dictation (ADR 0002: Parakeet v3 default).
+    var transcriptionEngine: TranscriptionEngineKind {
+        didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
+    }
+
+    /// Manual language override; `.auto` lets the engine detect it.
+    var dictationLanguage: DictationLanguage {
+        didSet { defaults.set(dictationLanguage.isoCode, forKey: Keys.dictationLanguageCode) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         hotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init) ?? .pushToTalk
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
+        transcriptionEngine = defaults.string(forKey: Keys.transcriptionEngine)
+            .flatMap(TranscriptionEngineKind.init) ?? .parakeet
+        dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
+    }
+
+    /// Whether an engine's model has finished downloading in a previous
+    /// session — an optimistic cache so the Models tab doesn't show "Not
+    /// Downloaded" every launch; `prepare()` re-downloads if the files were
+    /// actually removed, so a stale `true` self-heals on next use.
+    func isModelReady(for engine: TranscriptionEngineKind) -> Bool {
+        defaults.bool(forKey: readyKey(for: engine))
+    }
+
+    func setModelReady(_ ready: Bool, for engine: TranscriptionEngineKind) {
+        defaults.set(ready, forKey: readyKey(for: engine))
+    }
+
+    private func readyKey(for engine: TranscriptionEngineKind) -> String {
+        switch engine {
+        case .parakeet: Keys.parakeetModelReady
+        case .whisper: Keys.whisperModelReady
+        }
     }
 }

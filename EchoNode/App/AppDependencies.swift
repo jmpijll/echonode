@@ -10,10 +10,16 @@ import Observation
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture = AudioCaptureService()
     let hotkeys: HotkeyService
+    let modelManager: ModelManager
     let dictation: DictationCoordinator
 
     init() {
         hotkeys = HotkeyService(settings: settings)
+        modelManager = ModelManager(
+            settings: settings,
+            parakeet: ParakeetTranscriptionEngine(),
+            whisper: WhisperKitTranscriptionEngine()
+        )
         dictation = DictationCoordinator(
             appState: appState,
             settings: settings,
@@ -21,7 +27,8 @@ import Observation
             hotkeys: hotkeys,
             audio: audioCapture,
             hud: HUDPanelController(appState: appState, audio: audioCapture),
-            vad: SileroVoiceActivityDetector()
+            vad: SileroVoiceActivityDetector(),
+            modelManager: modelManager
         )
         // The app has exactly one composition root, created at launch — this
         // is where the dictation loop (hotkey listeners included) comes alive.

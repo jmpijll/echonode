@@ -1,26 +1,32 @@
 import Foundation
 import Observation
 
-/// One finished capture session: 16 kHz mono samples with silence trimmed.
-/// M3 feeds this into transcription; until then it backs the menu-bar status
-/// line so capture is verifiable by hand.
+/// One finished, transcribed dictation. M4 feeds `transcript` into text
+/// insertion + history; until then it backs the menu-bar status line so the
+/// pipeline is verifiable by hand.
 nonisolated struct CapturedDictation {
-    let samples: [Float]
+    let transcript: String
     let duration: TimeInterval
 }
 
 /// How the last dictation attempt ended, for user-visible status.
 nonisolated enum CaptureOutcome {
-    case speech(CapturedDictation)
-    /// VAD found nothing but silence (e.g. an accidental hotkey tap).
+    case transcribed(CapturedDictation)
+    /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
+    /// trimmed speech was too short for the ASR engine to process.
     case silence
+    case failed(String)
 
     var statusDescription: String {
         switch self {
-        case let .speech(capture):
-            "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s of speech"
+        case let .transcribed(capture) where capture.transcript.isEmpty:
+            "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s, no words recognized"
+        case let .transcribed(capture):
+            "Last dictation: \u{201C}\(capture.transcript)\u{201D}"
         case .silence:
             "Last capture: no speech detected"
+        case let .failed(message):
+            "Last capture failed: \(message)"
         }
     }
 }
@@ -35,6 +41,12 @@ nonisolated enum CaptureOutcome {
     private let audio: AudioCaptureService
     private let hud: HUDPanelController
     private let vad: any VoiceActivityDetecting
+    private let modelManager: ModelManager
+
+    /// Below this, trimmed speech is too short for either ASR engine to
+    /// process meaningfully (Parakeet requires 300ms) — treat it as silence
+    /// rather than surfacing a raw model error for an accidental tap.
+    private static let minimumTranscribableSamples = Int(0.3 * AudioTapProcessor.targetSampleRate)
 
     private(set) var lastOutcome: CaptureOutcome?
 
@@ -51,7 +63,8 @@ nonisolated enum CaptureOutcome {
         hotkeys: HotkeyService,
         audio: AudioCaptureService,
         hud: HUDPanelController,
-        vad: any VoiceActivityDetecting
+        vad: any VoiceActivityDetecting,
+        modelManager: ModelManager
     ) {
         self.appState = appState
         self.settings = settings
@@ -60,6 +73,7 @@ nonisolated enum CaptureOutcome {
         self.audio = audio
         self.hud = hud
         self.vad = vad
+        self.modelManager = modelManager
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -113,29 +127,41 @@ nonisolated enum CaptureOutcome {
         guard appState.phase == .recording else { return }
         let samples = audio.stop()
 
-        // The HUD shows this as processing; M3 replaces the tail of this
-        // method with real transcription work in the same phase.
         appState.transition(to: .transcribing)
-        lastOutcome = await trimOutcome(from: samples)
+        lastOutcome = await transcribeOutcome(from: samples)
         appState.transition(to: .idle)
         hud.hide()
     }
 
-    private func trimOutcome(from samples: [Float]) async -> CaptureOutcome {
-        let secondsPerSample = 1.0 / AudioTapProcessor.targetSampleRate
+    private func transcribeOutcome(from samples: [Float]) async -> CaptureOutcome {
+        guard let trimmed = await trimmedSpeech(in: samples), trimmed.count >= Self.minimumTranscribableSamples else {
+            return .silence
+        }
+        let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
+        do {
+            let transcript = try await modelManager.transcribe(
+                trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
+            )
+            return .transcribed(CapturedDictation(transcript: transcript.text, duration: duration))
+        } catch {
+            Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// The speech-only samples per VAD, or `nil` for a pure-silence recording.
+    private func trimmedSpeech(in samples: [Float]) async -> [Float]? {
         do {
             let ranges = try await vad.speechRanges(in: samples)
             guard let span = SpeechClipper.speechSpan(from: ranges, totalSamples: samples.count) else {
-                return .silence
+                return nil
             }
-            let trimmed = Array(samples[span])
-            return .speech(CapturedDictation(samples: trimmed, duration: Double(trimmed.count) * secondsPerSample))
+            return Array(samples[span])
         } catch {
             // Fail open: dictated audio must never be lost to a missing or
             // broken VAD model (e.g. first-run download while offline).
             Log.audio.warning("VAD unavailable, keeping untrimmed audio: \(error.localizedDescription, privacy: .public)")
-            guard !samples.isEmpty else { return .silence }
-            return .speech(CapturedDictation(samples: samples, duration: Double(samples.count) * secondsPerSample))
+            return samples.isEmpty ? nil : samples
         }
     }
 
