@@ -1,4 +1,5 @@
 import Observation
+import SwiftData
 
 /// Composition root: every service is constructed once here and handed to views
 /// via the SwiftUI environment. Tests build their own instances instead of
@@ -11,7 +12,13 @@ import Observation
     let audioCapture = AudioCaptureService()
     let hotkeys: HotkeyService
     let modelManager: ModelManager
+    let modelContainer: ModelContainer
+    let history: HistoryStore
     let dictation: DictationCoordinator
+
+    /// Which Settings tab is showing; not persisted — just shared UI state
+    /// so menu bar actions like "Open History" can select a tab.
+    var selectedSettingsTab: SettingsTab = .general
 
     init() {
         hotkeys = HotkeyService(settings: settings)
@@ -20,6 +27,8 @@ import Observation
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine()
         )
+        modelContainer = Self.makeModelContainer()
+        history = HistoryStore(context: modelContainer.mainContext)
         dictation = DictationCoordinator(
             appState: appState,
             settings: settings,
@@ -28,10 +37,27 @@ import Observation
             audio: audioCapture,
             hud: HUDPanelController(appState: appState, audio: audioCapture),
             vad: SileroVoiceActivityDetector(),
-            modelManager: modelManager
+            modelManager: modelManager,
+            insertion: InsertionService(),
+            history: history
         )
         // The app has exactly one composition root, created at launch — this
         // is where the dictation loop (hotkey listeners included) comes alive.
         dictation.activate()
+    }
+
+    private static func makeModelContainer() -> ModelContainer {
+        do {
+            return try ModelContainer(for: DictationHistoryEntry.self)
+        } catch {
+            // A corrupt or inaccessible on-disk store must never keep
+            // dictation itself from working; fall back to in-memory (history
+            // just won't persist across launches) rather than crashing at launch.
+            Log.app.error("Falling back to an in-memory history store: \(error.localizedDescription, privacy: .public)")
+            // An in-memory container for one simple model cannot realistically fail.
+            let inMemory = ModelConfiguration(isStoredInMemoryOnly: true)
+            // swiftlint:disable:next force_try
+            return try! ModelContainer(for: DictationHistoryEntry.self, configurations: inMemory)
+        }
     }
 }

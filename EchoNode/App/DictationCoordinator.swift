@@ -1,9 +1,9 @@
+import AppKit
 import Foundation
 import Observation
 
-/// One finished, transcribed dictation. M4 feeds `transcript` into text
-/// insertion + history; until then it backs the menu-bar status line so the
-/// pipeline is verifiable by hand.
+/// One finished, transcribed dictation, inserted into the frontmost app and
+/// recorded to history.
 nonisolated struct CapturedDictation {
     let transcript: String
     let duration: TimeInterval
@@ -42,6 +42,8 @@ nonisolated enum CaptureOutcome {
     private let hud: HUDPanelController
     private let vad: any VoiceActivityDetecting
     private let modelManager: ModelManager
+    private let insertion: InsertionService
+    private let history: HistoryStore
 
     /// Below this, trimmed speech is too short for either ASR engine to
     /// process meaningfully (Parakeet requires 300ms) — treat it as silence
@@ -64,7 +66,9 @@ nonisolated enum CaptureOutcome {
         audio: AudioCaptureService,
         hud: HUDPanelController,
         vad: any VoiceActivityDetecting,
-        modelManager: ModelManager
+        modelManager: ModelManager,
+        insertion: InsertionService,
+        history: HistoryStore
     ) {
         self.appState = appState
         self.settings = settings
@@ -74,6 +78,8 @@ nonisolated enum CaptureOutcome {
         self.hud = hud
         self.vad = vad
         self.modelManager = modelManager
+        self.insertion = insertion
+        self.history = history
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -128,9 +134,33 @@ nonisolated enum CaptureOutcome {
         let samples = audio.stop()
 
         appState.transition(to: .transcribing)
-        lastOutcome = await transcribeOutcome(from: samples)
+        let outcome = await transcribeOutcome(from: samples)
+        lastOutcome = outcome
+
+        if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty {
+            appState.transition(to: .inserting)
+            await insertAndRecord(capture)
+        }
+
         appState.transition(to: .idle)
         hud.hide()
+    }
+
+    /// Inserts the transcript into the frontmost app and records a history
+    /// entry. Insertion failure is logged, not fatal — the text still lands
+    /// in history so it isn't lost, and the user can copy it from there.
+    private func insertAndRecord(_ capture: CapturedDictation) async {
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let method = await insertion.insert(capture.transcript, targeting: bundleID)
+        if method == nil {
+            Log.insertion.warning("Could not insert dictated text into the focused app")
+        }
+        history.record(
+            text: capture.transcript,
+            targetAppBundleID: bundleID,
+            duration: capture.duration,
+            engine: settings.transcriptionEngine
+        )
     }
 
     private func transcribeOutcome(from samples: [Float]) async -> CaptureOutcome {

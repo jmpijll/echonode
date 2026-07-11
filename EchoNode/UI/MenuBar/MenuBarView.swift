@@ -31,10 +31,10 @@ struct MenuBarView: View {
         )
 
         Button("Open History") {
-            // Wired up in M4 (dictation history).
+            NSApp.activate()
+            dependencies.selectedSettingsTab = .history
+            openSettings()
         }
-        .disabled(true)
-        .help("Coming soon — dictation history arrives in milestone M4.")
 
         Divider()
 

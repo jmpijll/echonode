@@ -1,34 +1,41 @@
 import KeyboardShortcuts
+import SwiftData
 import SwiftUI
+
+/// Identifies each settings tab so it can be selected programmatically
+/// (e.g. the menu bar's "Open History" jumps straight to `.history`).
+nonisolated enum SettingsTab: Hashable {
+    case general, dictation, models, dictionary, history, about
+}
 
 /// Tabbed settings window (SwiftUI `Settings` scene).
 struct SettingsView: View {
+    @Environment(AppDependencies.self) private var dependencies
+
     var body: some View {
-        TabView {
-            Tab("General", systemImage: "gearshape") {
+        @Bindable var dependencies = dependencies
+
+        TabView(selection: $dependencies.selectedSettingsTab) {
+            Tab("General", systemImage: "gearshape", value: SettingsTab.general) {
                 GeneralSettingsTab()
             }
-            Tab("Dictation", systemImage: "mic") {
+            Tab("Dictation", systemImage: "mic", value: SettingsTab.dictation) {
                 DictationSettingsTab()
             }
-            Tab("Models", systemImage: "cpu") {
+            Tab("Models", systemImage: "cpu", value: SettingsTab.models) {
                 ModelsSettingsTab()
             }
-            Tab("Dictionary", systemImage: "character.book.closed") {
+            Tab("Dictionary", systemImage: "character.book.closed", value: SettingsTab.dictionary) {
                 PlaceholderSettingsTab(
                     symbol: "character.book.closed",
                     title: "Dictionary",
                     message: "Personal dictionary and voice snippets arrive with the cleanup pipeline (M5)."
                 )
             }
-            Tab("History", systemImage: "clock.arrow.circlepath") {
-                PlaceholderSettingsTab(
-                    symbol: "clock.arrow.circlepath",
-                    title: "History",
-                    message: "Searchable dictation history arrives with text insertion (M4)."
-                )
+            Tab("History", systemImage: "clock.arrow.circlepath", value: SettingsTab.history) {
+                HistorySettingsTab()
             }
-            Tab("About", systemImage: "info.circle") {
+            Tab("About", systemImage: "info.circle", value: SettingsTab.about) {
                 AboutSettingsTab()
             }
         }
@@ -202,6 +209,89 @@ private struct EngineStatusRow: View {
             EmptyView()
         case .ready:
             EmptyView()
+        }
+    }
+}
+
+/// Searchable dictation history: read via SwiftData `@Query` against the
+/// shared `ModelContainer` attached to the Settings scene.
+private struct HistorySettingsTab: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var entries: [DictationHistoryEntry]
+    @State private var searchText = ""
+
+    private var filteredEntries: [DictationHistoryEntry] {
+        guard !searchText.isEmpty else { return entries }
+        return entries.filter { $0.text.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            if entries.isEmpty {
+                ContentUnavailableView(
+                    "No Dictations Yet",
+                    systemImage: "clock.arrow.circlepath",
+                    description: Text("Text you dictate will show up here.")
+                )
+                .frame(minHeight: 220)
+            } else {
+                TextField("Search dictations", text: $searchText)
+                    .textFieldStyle(.roundedBorder)
+
+                List {
+                    ForEach(filteredEntries) { entry in
+                        HistoryRow(entry: entry)
+                    }
+                    .onDelete(perform: delete)
+                }
+                .listStyle(.inset)
+                .frame(minHeight: 220)
+
+                HStack {
+                    Spacer()
+                    Button("Clear All", role: .destructive) { clearAll() }
+                }
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    private func delete(at offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(filteredEntries[index])
+        }
+        try? modelContext.save()
+    }
+
+    private func clearAll() {
+        for entry in entries {
+            modelContext.delete(entry)
+        }
+        try? modelContext.save()
+    }
+}
+
+private struct HistoryRow: View {
+    let entry: DictationHistoryEntry
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.text)
+                    .lineLimit(3)
+                Text(entry.timestamp, format: .dateTime)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(entry.text, forType: .string)
+            } label: {
+                Image(systemName: "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .help("Copy")
         }
     }
 }

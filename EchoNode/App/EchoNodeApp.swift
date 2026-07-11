@@ -22,6 +22,7 @@ struct EchoNodeApp: App {
         Settings {
             SettingsView()
                 .environment(dependencies)
+                .modelContainer(dependencies.modelContainer)
         }
     }
 }
