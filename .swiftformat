@@ -5,6 +5,9 @@
 
 --maxwidth 140
 --indent 4
+# os.Logger messages are @autoclosure-built; explicit self is compiler-required there,
+# so redundantSelf must not strip it inside logging calls.
+--selfrequired log,trace,debug,info,notice,warning,error,critical,fault
 --commas inline
 --importgrouping alphabetized
 --semicolons never
