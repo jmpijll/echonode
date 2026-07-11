@@ -1,0 +1,203 @@
+import SwiftUI
+
+struct WelcomeStepView: View {
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "waveform")
+                .font(.system(size: 48, weight: .medium))
+                .foregroundStyle(.tint)
+            Text("Welcome to EchoNode")
+                .font(.title.bold())
+            Text(
+                """
+                Hold a key, speak, and clean text appears in whatever app you're using. \
+                Everything — audio, transcription, and AI cleanup — happens on this Mac. \
+                Nothing is ever sent anywhere.
+                """
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 400)
+            Text("Two permissions are needed to make that work. The next steps walk you through them.")
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 400)
+        }
+    }
+}
+
+struct MicrophoneStepView: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    private var status: PermissionStatus {
+        dependencies.permissions.microphone
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "mic.fill")
+                .font(.system(size: 40, weight: .medium))
+                .foregroundStyle(.tint)
+            Text("Microphone Access")
+                .font(.title2.bold())
+            Text("EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 400)
+
+            PermissionStatusBadge(status: status)
+
+            switch status {
+            case .notDetermined:
+                Button("Allow Microphone Access") {
+                    Task { await dependencies.permissions.requestMicrophoneAccess() }
+                }
+                .buttonStyle(.borderedProminent)
+            case .denied:
+                Button("Open System Settings") {
+                    dependencies.permissions.openMicrophoneSettings()
+                }
+                .buttonStyle(.borderedProminent)
+                Text(
+                    """
+                    Enable EchoNode under Privacy & Security → Microphone, then come back — \
+                    the status above updates automatically.
+                    """
+                )
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 400)
+            case .granted:
+                EmptyView()
+            }
+        }
+    }
+}
+
+struct AccessibilityStepView: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    private var status: PermissionStatus {
+        dependencies.permissions.accessibility
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "accessibility")
+                .font(.system(size: 40, weight: .medium))
+                .foregroundStyle(.tint)
+            Text("Accessibility Access")
+                .font(.title2.bold())
+            Text(
+                """
+                Accessibility access lets EchoNode type the transcribed text into the app \
+                you're using and detect the dictation key anywhere.
+                """
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 400)
+
+            PermissionStatusBadge(status: status)
+
+            if !status.isGranted {
+                HStack(spacing: 10) {
+                    Button("Request Access") {
+                        dependencies.permissions.requestAccessibilityAccess()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("Open System Settings") {
+                        dependencies.permissions.openAccessibilitySettings()
+                    }
+                }
+                Text(
+                    """
+                    Turn on EchoNode under Privacy & Security → Accessibility. macOS only shows \
+                    the prompt once — use the settings button if nothing appears.
+                    """
+                )
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 400)
+            }
+        }
+    }
+}
+
+struct DoneStepView: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Image(systemName: dependencies.permissions.allGranted ? "checkmark.circle.fill" : "checkmark.circle.badge.questionmark")
+                .font(.system(size: 44, weight: .medium))
+                .foregroundStyle(dependencies.permissions.allGranted ? Color.green : Color.orange)
+            Text("You're Set")
+                .font(.title2.bold())
+
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow {
+                    Text("Microphone")
+                    PermissionStatusBadge(status: dependencies.permissions.microphone)
+                }
+                GridRow {
+                    Text("Accessibility")
+                    PermissionStatusBadge(status: dependencies.permissions.accessibility)
+                }
+            }
+            .padding(.vertical, 4)
+
+            if !dependencies.permissions.allGranted {
+                Text("You can grant missing permissions later — reopen this window any time from the menu bar via “Setup & Permissions…”.")
+                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: 420)
+            }
+
+            Text(
+                """
+                Heads-up for source builds: EchoNode is ad-hoc signed, so macOS forgets these \
+                permissions whenever the app is rebuilt. If dictation stops working after an \
+                update, just run “Setup & Permissions…” again.
+                """
+            )
+            .font(.callout)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 420)
+        }
+    }
+}
+
+/// Colored live status pill shared by the permission steps.
+struct PermissionStatusBadge: View {
+    let status: PermissionStatus
+
+    private var color: Color {
+        switch status {
+        case .granted: .green
+        case .denied: .red
+        case .notDetermined: .secondary
+        }
+    }
+
+    private var text: String {
+        switch status {
+        case .granted: "Granted"
+        case .denied: "Not granted"
+        case .notDetermined: "Not requested yet"
+        }
+    }
+
+    var body: some View {
+        Label(text, systemImage: status.isGranted ? "checkmark.circle.fill" : "circle.dashed")
+            .foregroundStyle(color)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+}

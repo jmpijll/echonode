@@ -6,4 +6,5 @@ import Observation
 @MainActor @Observable final class AppDependencies {
     let appState = AppState()
     let settings = SettingsStore()
+    let permissions = PermissionsService()
 }

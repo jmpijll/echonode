@@ -4,6 +4,7 @@ import SwiftUI
 struct MenuBarView: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Text("Status: \(dependencies.appState.phase.displayName)")
@@ -29,6 +30,11 @@ struct MenuBarView: View {
             openSettings()
         }
         .keyboardShortcut(",")
+
+        Button("Setup & Permissions…") {
+            NSApp.activate()
+            openWindow(id: WindowID.onboarding)
+        }
 
         Divider()
 
