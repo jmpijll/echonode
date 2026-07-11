@@ -28,13 +28,13 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Silero VAD via FluidAudio
 - [x] Floating recording pill with live waveform/state
 
-## M3 — Transcription
+## M3 — Transcription (`v0.3.0`)
 
-- [ ] `TranscriptionEngine` protocol
-- [ ] Parakeet TDT 0.6B v3 via FluidAudio (default engine)
-- [ ] Whisper large-v3-turbo via WhisperKit (multilingual option)
-- [ ] Model download manager with progress UI (models to `~/Library/Application Support/EchoNode/Models`)
-- [ ] Language selection
+- [x] `TranscriptionEngine` protocol
+- [x] Parakeet TDT 0.6B v3 via FluidAudio (default engine)
+- [x] Whisper large-v3-turbo via WhisperKit (multilingual option)
+- [x] Model download manager with progress UI (models to `~/Library/Application Support/EchoNode/Models`)
+- [x] Language selection
 
 ## M4 — Insertion + history
 

@@ -5,6 +5,15 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-07-11
+
+### Added
+
+- On-device transcription: dictation is transcribed after capture via a swappable `TranscriptionEngine` (ADR 0002) — Parakeet TDT 0.6B v3 (FluidAudio, default) or Whisper large-v3-turbo (WhisperKit, 99+ languages), selectable in Settings → Models.
+- Model download manager: per-engine download with real progress and a "Ready" status in Settings → Models; models land in `~/Library/Application Support/EchoNode/Models`, never bundled or committed.
+- Language selection in Settings → Dictation: auto-detect by default, or a manual override across the languages Parakeet v3 supports.
+- Menu bar now shows the transcribed text from the last dictation.
+
 ## [0.2.0] - 2026-07-11
 
 ### Added

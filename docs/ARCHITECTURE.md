@@ -45,7 +45,7 @@ flowchart LR
 idle → recording → transcribing → inserting → idle
 ```
 
-Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the loop today: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, and VAD trimming runs under `transcribing` until real transcription (M3) takes that phase over. The state machine itself stays pure and unit-tested.
+Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the loop today: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, and VAD trimming + transcription both run under `transcribing` until insertion (M4) adds the final phase. The state machine itself stays pure and unit-tested.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph.
 
@@ -63,7 +63,7 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── Logging/           os.Logger wrapper with fixed categories
 │   ├── Permissions/       PermissionsService (microphone + accessibility)
 │   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD
-│   ├── Transcription/     TranscriptionEngine protocol + backends (M3)
+│   ├── Transcription/     TranscriptionEngine protocol, Parakeet v3 + WhisperKit backends, ModelManager
 │   ├── Insertion/         AX/paste insertion (M4)
 │   └── Enhancement/       Rule pipeline + Foundation Models polish (M5/M6)
 EchoNodeTests/             Unit tests (Swift Testing)
@@ -72,4 +72,4 @@ scripts/                   bootstrap.sh and future automation
 docs/                      This documentation and ADRs in docs/decisions/
 ```
 
-Directories marked with a milestone (M3–M6) do not exist yet; the paths are reserved so later phases slot in without moving code.
+Directories marked with a milestone (M4–M6) do not exist yet; the paths are reserved so later phases slot in without moving code.
