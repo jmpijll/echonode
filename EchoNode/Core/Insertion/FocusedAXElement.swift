@@ -29,4 +29,19 @@ nonisolated enum FocusedAXElement {
         }
         return String(text.suffix(maxLength))
     }
+
+    /// The focused element's currently selected text, or `nil` when nothing
+    /// is selected — the input Command Mode (M7) rewrites. A read of
+    /// `kAXSelectedTextAttribute`, symmetric with `InsertionService`'s
+    /// existing write of the same attribute.
+    static func currentSelection() -> String? {
+        guard let element = current() else { return nil }
+        var valueRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &valueRef) == .success,
+              let text = valueRef as? String, !text.isEmpty
+        else {
+            return nil
+        }
+        return text
+    }
 }

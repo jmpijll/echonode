@@ -50,11 +50,6 @@ nonisolated enum CaptureOutcome {
     private let appCategories: AppCategoryStore
     private let polisher: FoundationModelsPolisher
 
-    /// Below this, trimmed speech is too short for either ASR engine to
-    /// process meaningfully (Parakeet requires 300ms) — treat it as silence
-    /// rather than surfacing a raw model error for an accidental tap.
-    private static let minimumTranscribableSamples = Int(0.3 * AudioTapProcessor.targetSampleRate)
-
     private(set) var lastOutcome: CaptureOutcome?
 
     /// True from begin until the pipeline settles back to idle, so a
@@ -183,7 +178,9 @@ nonisolated enum CaptureOutcome {
     }
 
     private func transcribeOutcome(from samples: [Float]) async -> CaptureOutcome {
-        guard let trimmed = await trimmedSpeech(in: samples), trimmed.count >= Self.minimumTranscribableSamples else {
+        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
+              trimmed.count >= SpeechTrimming.minimumTranscribableSamples
+        else {
             return .silence
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
@@ -210,22 +207,6 @@ nonisolated enum CaptureOutcome {
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
-        }
-    }
-
-    /// The speech-only samples per VAD, or `nil` for a pure-silence recording.
-    private func trimmedSpeech(in samples: [Float]) async -> [Float]? {
-        do {
-            let ranges = try await vad.speechRanges(in: samples)
-            guard let span = SpeechClipper.speechSpan(from: ranges, totalSamples: samples.count) else {
-                return nil
-            }
-            return Array(samples[span])
-        } catch {
-            // Fail open: dictated audio must never be lost to a missing or
-            // broken VAD model (e.g. first-run download while offline).
-            Log.audio.warning("VAD unavailable, keeping untrimmed audio: \(error.localizedDescription, privacy: .public)")
-            return samples.isEmpty ? nil : samples
         }
     }
 
