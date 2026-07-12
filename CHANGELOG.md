@@ -5,6 +5,14 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-07-12
+
+### Added
+
+- Command Mode (ADR 0006): a dedicated hold-to-talk shortcut (Settings → Dictation), separate from plain dictation. Select text and speak an instruction ("make this more concise") to rewrite the selection; speak with nothing selected to generate text inline at the cursor instead.
+- Menu bar gains a Start/Stop Command Mode entry and status line.
+- Foundation Models only — Command Mode has no deterministic fallback for open-ended rewriting, so it declines with a clear status message when Apple Intelligence is unavailable rather than doing something degraded.
+
 ## [0.6.0] - 2026-07-12
 
 ### Added

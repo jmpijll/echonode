@@ -2,7 +2,9 @@
 
 EchoNode is a native Swift 6 / SwiftUI menu-bar app for macOS 26+. Everything runs on-device; there is no server component and no cloud AI.
 
-## Pipeline
+Two independent hotkey-driven loops share one phase machine (`AppState`) so only one can run at a time: plain **dictation** (below) and **Command Mode** (ADR 0006) — select text and speak an instruction to rewrite it, or speak with nothing selected to generate inline. Command Mode reuses dictation's capture/VAD/transcription stack but replaces enhancement with a Foundation-Models-only instruction-following step (`CommandModelSession`, `Core/Command/`) that has no rule-based fallback, and reuses `InsertionService` unchanged for output — setting `kAXSelectedTextAttribute` already means "replace the selection or insert at the caret," which is exactly rewrite-vs-generate.
+
+## Pipeline (plain dictation)
 
 The core of the app is a dictation pipeline with four processing layers:
 
@@ -44,7 +46,7 @@ flowchart LR
 idle → recording → transcribing → inserting → idle
 ```
 
-Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the full loop: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, VAD trimming + transcription + the enhancement pipeline run under `transcribing`, and a non-empty result (or a standalone "press enter") moves through `inserting` (insertion + history recording) before settling back to `idle`. A silent, empty, or failed transcription skips straight from `transcribing` to `idle`. The state machine itself stays pure and unit-tested.
+Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the full dictation loop: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, VAD trimming + transcription + the enhancement pipeline run under `transcribing`, and a non-empty result (or a standalone "press enter") moves through `inserting` (insertion + history recording) before settling back to `idle`. A silent, empty, or failed transcription skips straight from `transcribing` to `idle`. `CommandModeCoordinator` (M7) drives an equivalent loop over the same `AppState` — since both check `phase == .idle` before starting, they're mutually exclusive by construction, not by an explicit lock. Each coordinator tracks its own `isDictating`/`isRunning` flag locally (not derived from the now-shared phase) so the UI can tell which one actually started a given recording. The state machine itself stays pure and unit-tested.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph.
 
@@ -63,13 +65,14 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── Permissions/       PermissionsService (microphone + accessibility)
 │   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD
 │   ├── Transcription/     TranscriptionEngine protocol, Parakeet v3 + WhisperKit backends, ModelManager
-│   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection
+│   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection, FocusedAXElement
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore
-│   └── Enhancement/       EnhancementPipeline + rule stages, FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
+│   ├── Enhancement/       EnhancementPipeline + rule stages, FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
+│   └── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7)
 EchoNodeTests/             Unit tests (Swift Testing)
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
 scripts/                   bootstrap.sh and future automation
 docs/                      This documentation and ADRs in docs/decisions/
 ```
 
-Directories for M7 (Command Mode) and M8 (scratchpad + extras) don't exist yet; the paths will slot into `Core/` and `UI/` without moving existing code.
+M8 (scratchpad + extras) is the only milestone whose planned work doesn't have a directory yet.

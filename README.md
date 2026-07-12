@@ -27,7 +27,7 @@ Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
 | M4 | Text insertion (AX + paste) and history | ✅ Done |
 | M5 | Rule-based cleanup pipeline, dictionary, snippets | ✅ Done |
 | M6 | Foundation Models polish: cleanup levels, tone, context | ✅ Done |
-| M7 | Command Mode | ⬜ Planned |
+| M7 | Command Mode | ✅ Done |
 | M8 | Scratchpad and extras | ⬜ Planned |
 | M9 | Release pipeline, app icon, v0.9 | ⬜ Planned |
 

@@ -46,7 +46,7 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 ## M5 — Cleanup pipeline v1 (`v0.5.0`)
 
 - [x] Deterministic rules: fillers, self-corrections, punctuation, list formatting
-- [x] Personal dictionary (manual entries; auto-learning deferred to M7 — needs Command Mode's selection/edit observation to detect corrections)
+- [x] Personal dictionary (manual entries; auto-learning still not implemented — M7 added the AX selection-reading infrastructure it would need, but the auto-learn heuristic itself is unscheduled, not part of any milestone's checklist)
 - [x] Voice snippets
 - [x] "Press enter" spoken command
 - [x] Heavy unit tests (pure logic core) — 40 tests across the enhancement pipeline alone
@@ -59,11 +59,11 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Context-aware output (surrounding text)
 - [x] Graceful fallback to rule pipeline
 
-## M7 — Command Mode
+## M7 — Command Mode (`v0.7.0`)
 
-- [ ] Selection capture via AX
-- [ ] Spoken instruction → rewrite/replace selection
-- [ ] Inline generation when nothing is selected
+- [x] Selection capture via AX
+- [x] Spoken instruction → rewrite/replace selection
+- [x] Inline generation when nothing is selected
 
 ## M8 — Scratchpad + extras
 
