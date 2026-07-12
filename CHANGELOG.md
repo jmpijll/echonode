@@ -5,6 +5,18 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.1] - 2026-07-12
+
+### Added
+
+- Dictionary auto-learning: when Command Mode rewrites a short selection (a name or term, not a sentence) into a different short result — "select the misheard word, say the right one" — it's automatically added as a personal dictionary correction. Learned entries are flagged in Settings → Dictionary and can be reviewed or removed like any other entry.
+- Dictation history now retains the raw pre-cleanup text alongside the final text (the ASR transcript for dictation, the transcribed instruction for Command Mode), shown as a secondary line in Settings → History whenever it differs from the final result.
+
+### Fixed
+
+- Command Mode now checks Apple Intelligence availability before recording, not after transcribing an instruction it has no way to act on.
+- The AI polish prompt now explicitly preserves numbered/bulleted list structure instead of risking a "helpful" reformat.
+
 ## [0.7.0] - 2026-07-12
 
 ### Added
