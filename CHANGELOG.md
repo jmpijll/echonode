@@ -5,6 +5,15 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.0] - 2026-07-12
+
+### Added
+
+- Per-app overrides (Settings → App Overrides): disable dictation and Command Mode entirely for a given app, or force a specific transcription engine, language, or AI polish cleanup intensity while that app is frontmost — independent of the global defaults and M6's per-category tone.
+- Floating scratchpad window (Option+S by default, rebindable in Settings → Dictation): a small persistent notepad. It needs no dedicated capture loop — dictation and Command Mode insert into it exactly like any other app's text field.
+- Sound feedback (Settings → General): short chimes mark recording start/stop; on by default.
+- Mute system audio while dictating (Settings → General): temporarily silences the default output device for the duration of a recording so background music or video doesn't bleed into the microphone; off by default.
+
 ## [0.7.1] - 2026-07-12
 
 ### Added

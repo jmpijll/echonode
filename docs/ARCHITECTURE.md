@@ -29,13 +29,14 @@ flowchart LR
 
 - **MenuBar** — `MenuBarExtra` scene; status, start dictation, and entry points to every other surface. The app is `LSUIElement` (no Dock icon).
 - **HUD** — floating recording pill (non-activating `NSPanel`) with live level waveform and pipeline state; it never takes focus from the target app.
-- **Settings** — tabbed settings window: General, Dictation, Models, AI Polish, Dictionary, History, About. Each tab is its own file (`UI/Settings/`) sharing one `TabView` container in `SettingsView.swift`; tabs are programmatically selectable via `AppDependencies.selectedSettingsTab`.
+- **Scratchpad** (M8) — a real, key-able floating `NSPanel` (`ScratchpadWindowController`) toggled by a global shortcut (Option+S by default); the opposite of the HUD's non-activating panel, since the user types directly into it and dictation must be able to insert into it via Accessibility like any other app.
+- **Settings** — tabbed settings window: General, Dictation, Models, AI Polish, Dictionary, App Overrides, History, About. Each tab is its own file (`UI/Settings/`) sharing one `TabView` container in `SettingsView.swift`; tabs are programmatically selectable via `AppDependencies.selectedSettingsTab`.
 - **Onboarding** — first-launch flow that requests Microphone and Accessibility permissions and explains the ad-hoc-signing re-grant caveat.
 
 ## Storage
 
-- **SwiftData** for dictation history (`DictationHistoryEntry`), personal dictionary corrections (`DictionaryEntry`), voice snippets (`VoiceSnippet`), and app-category assignments (`AppCategoryAssignment`). One `ModelContainer` (all four model types) is built in `AppDependencies` and shared by the non-view stores (`HistoryStore`, `DictionaryStore`, `SnippetStore`, `AppCategoryStore` — used from `DictationCoordinator`) and the Settings scene's `@Query`-based tabs.
-- **UserDefaults** (via `@AppStorage` keys centralized in `SettingsStore`) for simple preferences.
+- **SwiftData** for dictation history (`DictationHistoryEntry`), personal dictionary corrections (`DictionaryEntry`), voice snippets (`VoiceSnippet`), app-category assignments (`AppCategoryAssignment`), and per-app overrides (`AppOverride`, M8). One `ModelContainer` (all five model types) is built in `AppDependencies` and shared by the non-view stores (`HistoryStore`, `DictionaryStore`, `SnippetStore`, `AppCategoryStore`, `AppOverrideStore` — used from both coordinators) and the Settings scene's `@Query`-based tabs.
+- **UserDefaults** (via `@AppStorage` keys centralized in `SettingsStore`) for simple preferences — including the scratchpad's own text content (M8): a single blob, so a SwiftData model would be overkill.
 - **os.Logger** unified logging with fixed categories: `app`, `audio`, `asr`, `insertion`, `ai`.
 
 ## App state
@@ -50,6 +51,10 @@ Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph.
 
+## Per-app overrides (M8)
+
+`AppOverrideStore` resolution happens at two different points in each coordinator's loop, deliberately not one: the "disabled for this app" check runs in `beginDictation`/`beginCommand`, against the frontmost app read right then — there's no point starting capture at all for an app the user has silenced. Engine/language/cleanup-intensity overrides resolve later, right before transcription starts (the same point `DictationCoordinator` already read the frontmost bundle ID for M6's per-category tone) — reusing that read rather than re-querying `NSWorkspace` a second time. Every resolution method takes the global `SettingsStore` value as an explicit `fallback:` parameter, so a call site never needs to know whether an override exists.
+
 ## Directory layout
 
 ```text
@@ -59,20 +64,20 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── MenuBar/           MenuBarExtra content
 │   ├── Settings/          Settings window and tabs, SettingsStore
 │   ├── Onboarding/        First-launch permission flow
-│   └── HUD/               Floating recording pill (non-activating NSPanel + SwiftUI view)
+│   ├── HUD/               Floating recording pill (non-activating NSPanel + SwiftUI view)
+│   └── Scratchpad/        Floating notepad window (key-able NSPanel + SwiftUI view, M8)
 ├── Core/
 │   ├── Logging/           os.Logger wrapper with fixed categories
 │   ├── Permissions/       PermissionsService (microphone + accessibility)
-│   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD
+│   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD, SoundFeedback + SystemAudioMuter (M8)
 │   ├── Transcription/     TranscriptionEngine protocol, Parakeet v3 + WhisperKit backends, ModelManager
 │   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection, FocusedAXElement
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore
 │   ├── Enhancement/       EnhancementPipeline + rule stages, FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
-│   └── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7)
+│   ├── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7)
+│   └── AppOverrides/      SwiftData AppOverride model + AppOverrideStore — per-app disable/engine/language/intensity (M8)
 EchoNodeTests/             Unit tests (Swift Testing)
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
 scripts/                   bootstrap.sh and future automation
 docs/                      This documentation and ADRs in docs/decisions/
 ```
-
-M8 (scratchpad + extras) is the only milestone whose planned work doesn't have a directory yet.

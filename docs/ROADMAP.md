@@ -65,12 +65,12 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Spoken instruction → rewrite/replace selection
 - [x] Inline generation when nothing is selected
 
-## M8 — Scratchpad + extras
+## M8 — Scratchpad + extras (`v0.8.0`)
 
-- [ ] Floating scratchpad window
-- [ ] Per-app overrides
-- [ ] Sound feedback
-- [ ] Mute system audio while dictating
+- [x] Floating scratchpad window
+- [x] Per-app overrides (disable, engine, language, cleanup intensity)
+- [x] Sound feedback
+- [x] Mute system audio while dictating
 
 ## M9 — Release pipeline + polish
 
