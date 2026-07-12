@@ -7,12 +7,16 @@ struct MenuBarView: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Text("Status: \(dependencies.appState.phase.displayName)")
+        Text(dependencies.appState.phase.displayName)
             .onAppear {
                 // Menu opening is a natural moment to re-check TCC state so the
                 // Start Dictation enablement is never stale.
                 dependencies.permissions.refresh()
             }
+
+        if case let .downloading(progress) = dependencies.modelManager.status[dependencies.settings.transcriptionEngine] {
+            Text("Setting up speech recognition — \(Int(progress * 100))%")
+        }
 
         if let outcome = dependencies.dictation.lastOutcome {
             Text(outcome.statusDescription)
@@ -45,7 +49,7 @@ struct MenuBarView: View {
             openSettings()
         }
 
-        Button("Toggle Scratchpad") {
+        Button(dependencies.scratchpad.isVisible ? "Hide Scratchpad" : "Show Scratchpad") {
             dependencies.scratchpad.toggle()
         }
 

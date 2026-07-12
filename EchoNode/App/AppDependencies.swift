@@ -92,6 +92,12 @@ import SwiftData
         dictation.activate()
         commandMode.activate()
         scratchpad.activate()
+
+        // Download the selected engine's model proactively at launch rather
+        // than waiting for the first dictation to trigger it lazily — a
+        // fresh install's very first Fn press otherwise blocks on a
+        // multi-minute download with no warning it's coming.
+        Task { await modelManager.prepare(settings.transcriptionEngine) }
     }
 
     private static func makeModelContainer() -> ModelContainer {

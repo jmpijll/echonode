@@ -44,7 +44,8 @@ struct AIPolishSettingsTab: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 HStack {
-                    TextField("Bundle identifier (e.g. com.apple.mail)", text: $newBundleID)
+                    TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
+                        .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
                     Picker("Category", selection: $newCategory) {
                         ForEach(AppCategory.allCases, id: \.self) { category in
                             Text(category.displayName).tag(category)
@@ -91,10 +92,10 @@ struct AIPolishSettingsTab: View {
 
     private func unavailableMessage(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {
         switch reason {
-        case .deviceNotEligible: "This Mac doesn't support Apple Intelligence — using deterministic cleanup only."
+        case .deviceNotEligible: "This Mac doesn't support Apple Intelligence, so text is cleaned up without AI polish."
         case .appleIntelligenceNotEnabled: "Turn on Apple Intelligence in System Settings to enable AI polish."
-        case .modelNotReady: "Apple Intelligence model is still downloading — using deterministic cleanup for now."
-        @unknown default: "Apple Intelligence is unavailable — using deterministic cleanup only."
+        case .modelNotReady: "Apple Intelligence is still downloading — text is cleaned up without AI polish for now."
+        @unknown default: "Apple Intelligence is unavailable right now, so text is cleaned up without AI polish."
         }
     }
 

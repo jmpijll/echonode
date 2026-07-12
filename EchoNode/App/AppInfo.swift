@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Static information about the app, for About surfaces.
 enum AppInfo {
@@ -14,4 +15,22 @@ enum AppInfo {
 
     static let privacyStatement =
         "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+
+    /// Whether the running binary is ad-hoc signed (no Developer ID team) —
+    /// checked live so onboarding's TCC-reset caveat only shows for local
+    /// source builds, not the notarized release (which keeps its
+    /// permissions across updates, same team every time).
+    static var isAdHocSigned: Bool {
+        var code: SecCode?
+        guard SecCodeCopySelf(SecCSFlags(), &code) == errSecSuccess, let code else { return true }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, SecCSFlags(), &staticCode) == errSecSuccess, let staticCode else { return true }
+        var info: CFDictionary?
+        guard
+            SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+            let signingInfo = info as? [String: Any]
+        else { return true }
+        let teamID = signingInfo[kSecCodeInfoTeamIdentifier as String] as? String
+        return teamID?.isEmpty ?? true
+    }
 }

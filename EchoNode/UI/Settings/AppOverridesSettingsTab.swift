@@ -14,19 +14,20 @@ struct AppOverridesSettingsTab: View {
         Form {
             Section {
                 Text(
-                    "Overrides apply while the given app is frontmost — e.g. always use Whisper and German for a "
-                        + "specific messaging app, or turn dictation off entirely inside a game."
+                    "Customize how EchoNode behaves in specific apps — for example, always transcribe in German "
+                        + "for a messaging app, or turn dictation off entirely inside a game."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 Text(
-                    "Forcing an engine you haven't used yet downloads its model on first dictation into that app "
-                        + "— check Settings → Models beforehand if you'd rather see the progress."
+                    "Switching to a transcription mode you haven't used before downloads what it needs the first "
+                        + "time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 HStack {
-                    TextField("Bundle identifier (e.g. com.apple.mail)", text: $newBundleID)
+                    TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
+                        .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
                     Button("Add", action: addOverride)
                         .disabled(trimmedBundleID.isEmpty)
                 }
@@ -68,7 +69,7 @@ private struct AppOverrideRow: View {
                 Text(level.displayName).tag(Optional(level))
             }
         }
-        Picker("Transcription engine", selection: transcriptionEngineBinding) {
+        Picker("Transcription mode", selection: transcriptionEngineBinding) {
             Text("Global default").tag(TranscriptionEngineKind?.none)
             ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
                 Text(engine.displayName).tag(Optional(engine))

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Transcription engine selection and model downloads.
+/// Transcription mode selection and downloads.
 struct ModelsSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
 
@@ -9,24 +9,25 @@ struct ModelsSettingsTab: View {
 
         Form {
             Section {
-                Picker("Engine", selection: $settings.transcriptionEngine) {
+                Picker("Transcription mode", selection: $settings.transcriptionEngine) {
                     ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
                         Text(kind.displayName).tag(kind)
                     }
                 }
                 .pickerStyle(.radioGroup)
-                Text(
-                    "Parakeet v3 covers 25 European languages (incl. Dutch) and is faster; "
-                        + "Whisper large-v3-turbo covers 99+ languages."
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                Text(settings.transcriptionEngine.summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
                 ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
                     EngineStatusRow(kind: kind)
                 }
+            } footer: {
+                Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
@@ -42,7 +43,12 @@ private struct EngineStatusRow: View {
 
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(kind.displayName)
+                HStack(spacing: 6) {
+                    Text(kind.displayName)
+                    Text(kind.technicalName)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
                 statusDetail(status)
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -56,7 +62,7 @@ private struct EngineStatusRow: View {
     private func statusDetail(_ status: ModelStatus) -> some View {
         switch status {
         case .notDownloaded:
-            Text("Not downloaded")
+            Text("Not downloaded yet")
         case let .downloading(progress):
             ProgressView(value: progress)
                 .frame(width: 160)
@@ -74,9 +80,7 @@ private struct EngineStatusRow: View {
             Button("Download") {
                 Task { await dependencies.modelManager.prepare(kind) }
             }
-        case .downloading:
-            EmptyView()
-        case .ready:
+        case .downloading, .ready:
             EmptyView()
         }
     }

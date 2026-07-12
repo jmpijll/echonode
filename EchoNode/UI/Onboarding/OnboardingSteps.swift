@@ -158,17 +158,18 @@ struct DoneStepView: View {
                     .frame(maxWidth: 420)
             }
 
-            Text(
-                """
-                Heads-up for source builds: EchoNode is ad-hoc signed, so macOS forgets these \
-                permissions whenever the app is rebuilt. If dictation stops working after an \
-                update, just run “Setup & Permissions…” again.
-                """
-            )
-            .font(.callout)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: 420)
+            if AppInfo.isAdHocSigned {
+                Text(
+                    """
+                    Building from source resets these permissions on every rebuild. If dictation \
+                    stops working after you rebuild, just run “Setup & Permissions…” again.
+                    """
+                )
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: 420)
+            }
         }
     }
 }

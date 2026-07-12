@@ -17,7 +17,7 @@ struct DictionarySettingsTab: View {
     var body: some View {
         Form {
             Section("Personal Dictionary") {
-                Text("Fix words the ASR engine consistently mishears — e.g. \u{201C}jimmy\u{201D} → \u{201C}Jamie\u{201D}.")
+                Text("Fix words EchoNode consistently mishears — e.g. \u{201C}jimmy\u{201D} → \u{201C}Jamie\u{201D}.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 HStack {

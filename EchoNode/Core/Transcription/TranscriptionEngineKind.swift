@@ -3,10 +3,31 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeet
     case whisper
 
+    /// Plain-language name shown to users — deliberately no model naming,
+    /// which means nothing to most people. `technicalName` carries that for
+    /// anyone curious enough to look.
     var displayName: String {
         switch self {
-        case .parakeet: "Parakeet v3 (default)"
-        case .whisper: "Whisper large-v3-turbo (multilingual)"
+        case .parakeet: "Fast (Recommended)"
+        case .whisper: "Multilingual"
+        }
+    }
+
+    /// One-line summary of what actually differs — shown as secondary text
+    /// next to `displayName`, not instead of it.
+    var summary: String {
+        switch self {
+        case .parakeet: "Quicker, and covers 25 languages including Dutch."
+        case .whisper: "A little slower, but understands 99+ languages."
+        }
+    }
+
+    /// The underlying model — shown only as small print for anyone curious,
+    /// never as the primary label.
+    var technicalName: String {
+        switch self {
+        case .parakeet: "Parakeet TDT v3"
+        case .whisper: "Whisper large-v3-turbo"
         }
     }
 }

@@ -9,9 +9,13 @@ import SwiftUI
 /// to be the focused element so dictation can insert into it via the exact
 /// same path (`kAXSelectedTextAttribute`) it uses for any other app; no
 /// dedicated capture loop is needed for the scratchpad itself.
-@MainActor final class ScratchpadWindowController {
+@MainActor @Observable final class ScratchpadWindowController: NSObject, NSWindowDelegate {
     private let settings: SettingsStore
     private var panel: NSPanel?
+
+    /// Drives the menu bar's "Show/Hide Scratchpad" label — kept in sync
+    /// with the close button too via `windowWillClose`, not just `toggle()`.
+    private(set) var isVisible = false
 
     init(settings: SettingsStore) {
         self.settings = settings
@@ -26,6 +30,7 @@ import SwiftUI
         let panel = panel ?? makePanel()
         if panel.isVisible {
             panel.orderOut(nil)
+            isVisible = false
         } else {
             // Verified live: `makeKeyAndOrderFront` alone is enough for the
             // panel to actually receive keystrokes (and so for AX to route
@@ -36,7 +41,12 @@ import SwiftUI
             // only to raise the panel visually above whatever was in front.
             NSRunningApplication.current.activate(options: [.activateAllWindows])
             panel.makeKeyAndOrderFront(nil)
+            isVisible = true
         }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        isVisible = false
     }
 
     private func makePanel() -> NSPanel {
@@ -56,6 +66,7 @@ import SwiftUI
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentViewController = NSHostingController(rootView: ScratchpadView(settings: settings))
         panel.setFrameAutosaveName("Scratchpad")
+        panel.delegate = self
         self.panel = panel
         return panel
     }

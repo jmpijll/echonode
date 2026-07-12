@@ -1,6 +1,14 @@
 /// A finished transcript from an ASR backend.
 nonisolated struct Transcript {
     let text: String
+    /// ISO 639-1 code the engine itself detected, when it auto-detects and
+    /// reports one back (WhisperKit does; Parakeet/FluidAudio doesn't expose
+    /// this, so it's always `nil` for that engine). Used to tell the AI
+    /// polish step what language to preserve when the user didn't pick one
+    /// explicitly — without this, a model asked to "detect and preserve the
+    /// language itself" is measurably less reliable, especially for
+    /// non-English questions.
+    var detectedLanguageCode: String?
 }
 
 nonisolated enum TranscriptionError: Error {

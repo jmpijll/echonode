@@ -5,6 +5,22 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-07-12
+
+### Fixed
+
+- **Crash on every dictation attempt**: pressing the dictation hotkey crashed the app immediately (`EXC_BREAKPOINT`/`SIGTRAP` in `AudioCaptureService`). The project's default main-actor isolation setting caused the microphone tap callback to be silently mis-inferred as running on the main actor, when it actually runs on a real-time Core Audio thread — Swift's runtime isolation checker caught the mismatch and crashed. Fixed by explicitly marking the callback `@Sendable`.
+- **AI polish was translating non-English dictation to English and answering dictated questions instead of transcribing them.** Both were the on-device AI model being "too helpful" — the polish step's instructions didn't explicitly forbid either behavior. Rewrote the instructions with explicit, tested rules against translating and against answering/responding to the text, and — where the dictation language is known (either you picked one, or Whisper detected one automatically) — now tell the model that language explicitly rather than asking it to guess, which measurably improved reliability in testing.
+- Also fixed a related, smaller issue found during the same testing: the AI polish output would occasionally come back wrapped in `**markdown bold**` formatting, which now gets stripped automatically (dictated text never legitimately contains markdown).
+- EchoNode now starts downloading its default speech-recognition model as soon as it launches, instead of waiting for your first dictation — the first real use should no longer involve an unexpected long wait.
+- If you try to dictate before that download finishes, EchoNode now tells you clearly ("Setting up speech recognition — NN%") instead of silently making you wait.
+
+### Changed
+
+- Reworded settings and onboarding text throughout for clarity — removed leftover technical/development-era language (e.g. the ad-hoc-signing notice in onboarding now only appears for local source builds, not the notarized release).
+- The Transcription tab (formerly "Models") now shows plain-language names — "Fast (Recommended)" and "Multilingual" — instead of model names; the underlying model name is still shown in small print for anyone curious.
+- Renamed "App Overrides" to "Per-App Settings."
+
 ## [0.9.0] - 2026-07-12
 
 ### Added

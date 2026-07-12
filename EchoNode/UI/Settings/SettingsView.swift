@@ -21,7 +21,7 @@ struct SettingsView: View {
             Tab("Dictation", systemImage: "mic", value: SettingsTab.dictation) {
                 DictationSettingsTab()
             }
-            Tab("Models", systemImage: "cpu", value: SettingsTab.models) {
+            Tab("Transcription", systemImage: "waveform", value: SettingsTab.models) {
                 ModelsSettingsTab()
             }
             Tab("AI Polish", systemImage: "sparkles", value: SettingsTab.aiPolish) {
@@ -30,7 +30,7 @@ struct SettingsView: View {
             Tab("Dictionary", systemImage: "character.book.closed", value: SettingsTab.dictionary) {
                 DictionarySettingsTab()
             }
-            Tab("App Overrides", systemImage: "app.badge", value: SettingsTab.appOverrides) {
+            Tab("Per-App Settings", systemImage: "app.badge", value: SettingsTab.appOverrides) {
                 AppOverridesSettingsTab()
             }
             Tab("History", systemImage: "clock.arrow.circlepath", value: SettingsTab.history) {

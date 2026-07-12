@@ -38,7 +38,10 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let options = DecodingOptions(language: language.isoCode, detectLanguage: language.isoCode == nil)
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ")
-        return Transcript(text: text)
+        // Only meaningful when auto-detecting — when a language was already
+        // specified, `results.first?.language` just echoes it back.
+        let detected = language.isoCode == nil ? results.first?.language : nil
+        return Transcript(text: text, detectedLanguageCode: detected)
     }
 
     private static var modelDirectory: URL {

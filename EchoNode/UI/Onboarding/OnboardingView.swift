@@ -19,8 +19,8 @@ nonisolated enum OnboardingStep: Int, CaseIterable {
 /// Multi-step onboarding window: welcome → microphone → accessibility → done.
 ///
 /// Shown automatically on first launch and re-openable from the menu bar —
-/// ad-hoc signed builds lose TCC grants on every rebuild, so this flow must
-/// always be one click away.
+/// local source builds are ad-hoc signed and lose TCC grants on every
+/// rebuild, so this flow must always be one click away.
 struct OnboardingView: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.dismiss) private var dismiss

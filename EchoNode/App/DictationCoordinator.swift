@@ -22,9 +22,13 @@ nonisolated enum CaptureOutcome {
     /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
     /// trimmed speech was too short for the ASR engine to process.
     case silence
-    /// The frontmost app is disabled for dictation (Settings → App
-    /// Overrides, M8) — surfaced so the hotkey doesn't look silently broken.
+    /// The frontmost app is disabled for dictation (Settings → Per-App
+    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
     case disabled
+    /// The transcription model isn't downloaded/loaded yet — surfaced
+    /// upfront, before recording starts, rather than letting the user
+    /// speak and then wait through a long silent download on release.
+    case modelPreparing(progress: Double)
     case failed(String)
 
     var statusDescription: String {
@@ -36,7 +40,9 @@ nonisolated enum CaptureOutcome {
         case .silence:
             "Last capture: no speech detected"
         case .disabled:
-            "Dictation is turned off for this app (Settings → App Overrides)."
+            "Dictation is turned off for this app (Settings → Per-App Settings)."
+        case let .modelPreparing(progress):
+            "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment."
         case let .failed(message):
             "Last capture failed: \(message)"
         }
@@ -155,6 +161,21 @@ nonisolated enum CaptureOutcome {
             Log.app.warning("Dictation requested without microphone permission")
             return
         }
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
+        switch modelManager.status[engine] ?? .notDownloaded {
+        case .ready:
+            break
+        case let .downloading(progress):
+            lastOutcome = .modelPreparing(progress: progress)
+            return
+        case .notDownloaded, .failed:
+            // Not the common case — the default engine downloads proactively
+            // at launch — but a per-app override to an engine that's never
+            // been used needs the same "don't record into a silent wait" fix.
+            Task { await modelManager.prepare(engine) }
+            lastOutcome = .modelPreparing(progress: 0)
+            return
+        }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
         do {
@@ -235,11 +256,13 @@ nonisolated enum CaptureOutcome {
             let enhanced = EnhancementPipeline.process(
                 transcript.text, dictionary: dictionary.allReplacements(), snippets: snippets.allReplacements()
             )
+            let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
             let polished = await polisher.polish(
                 enhanced.text,
                 context: fieldContext,
                 intensity: intensity,
-                tone: settings.tone(for: appCategories.category(forBundleID: bundleID))
+                tone: settings.tone(for: appCategories.category(forBundleID: bundleID)),
+                languageHint: languageHint
             )
             return .transcribed(
                 CapturedDictation(

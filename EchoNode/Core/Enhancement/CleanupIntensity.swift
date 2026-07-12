@@ -19,7 +19,7 @@ nonisolated enum CleanupIntensity: String, CaseIterable {
 
     var explanation: String {
         switch self {
-        case .off: "Only the deterministic cleanup pipeline runs — no AI rewriting."
+        case .off: "No AI rewriting — just the basics, like removing filler words."
         case .light: "Minor wording tweaks; stays very close to what you said."
         case .standard: "Natural phrasing and flow while preserving your meaning."
         case .aggressive: "More thorough rewriting for clarity and tone."

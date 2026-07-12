@@ -22,9 +22,12 @@ nonisolated enum CommandOutcome {
     /// Foundation Models is unavailable — Command Mode has no rule-based
     /// fallback for open-ended rewrite/generation (ADR 0006).
     case unavailable
-    /// The frontmost app is disabled for Command Mode (Settings → App
-    /// Overrides, M8) — surfaced so the hotkey doesn't look silently broken.
+    /// The frontmost app is disabled for Command Mode (Settings → Per-App
+    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
     case disabled
+    /// The transcription model isn't downloaded/loaded yet — surfaced
+    /// upfront, before recording starts.
+    case modelPreparing(progress: Double)
     case failed(String)
 
     var statusDescription: String {
@@ -36,7 +39,9 @@ nonisolated enum CommandOutcome {
         case .unavailable:
             "Command Mode needs Apple Intelligence, which is unavailable right now."
         case .disabled:
-            "Command Mode is turned off for this app (Settings → App Overrides)."
+            "Command Mode is turned off for this app (Settings → Per-App Settings)."
+        case let .modelPreparing(progress):
+            "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment."
         case let .failed(message):
             "Command failed: \(message)"
         }
@@ -142,6 +147,18 @@ nonisolated enum CommandOutcome {
         guard commandSession.isAvailable else {
             Log.ai.warning("Command Mode requested but Apple Intelligence is unavailable")
             lastOutcome = .unavailable
+            return
+        }
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
+        switch modelManager.status[engine] ?? .notDownloaded {
+        case .ready:
+            break
+        case let .downloading(progress):
+            lastOutcome = .modelPreparing(progress: progress)
+            return
+        case .notDownloaded, .failed:
+            Task { await modelManager.prepare(engine) }
+            lastOutcome = .modelPreparing(progress: 0)
             return
         }
         guard appState.transition(to: .recording) else { return }

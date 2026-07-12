@@ -46,7 +46,7 @@ nonisolated enum ModelStatus: Equatable {
             return true
         } catch {
             Log.asr.error("Failed to prepare \(kind.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            status[kind] = .failed(error.localizedDescription)
+            status[kind] = .failed("Download failed — check your internet connection and try again.")
             return false
         }
     }
