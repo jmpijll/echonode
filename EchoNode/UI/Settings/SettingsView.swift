@@ -3,7 +3,7 @@ import SwiftUI
 /// Identifies each settings tab so it can be selected programmatically
 /// (e.g. the menu bar's "Open History" jumps straight to `.history`).
 nonisolated enum SettingsTab: Hashable {
-    case general, dictation, models, dictionary, history, about
+    case general, dictation, models, aiPolish, dictionary, history, about
 }
 
 /// Tabbed settings window (SwiftUI `Settings` scene). Each tab's content
@@ -23,6 +23,9 @@ struct SettingsView: View {
             }
             Tab("Models", systemImage: "cpu", value: SettingsTab.models) {
                 ModelsSettingsTab()
+            }
+            Tab("AI Polish", systemImage: "sparkles", value: SettingsTab.aiPolish) {
+                AIPolishSettingsTab()
             }
             Tab("Dictionary", systemImage: "character.book.closed", value: SettingsTab.dictionary) {
                 DictionarySettingsTab()
