@@ -102,6 +102,14 @@ nonisolated enum CommandOutcome {
             Log.app.warning("Command Mode requested without microphone permission")
             return
         }
+        // Pre-flight check (synchronous — see CommandModelSession.isAvailable):
+        // don't waste the user's time recording an instruction Command Mode
+        // has no way to act on.
+        guard commandSession.isAvailable else {
+            Log.ai.warning("Command Mode requested but Apple Intelligence is unavailable")
+            lastOutcome = .unavailable
+            return
+        }
         guard appState.transition(to: .recording) else { return }
         isRunning = true
         do {

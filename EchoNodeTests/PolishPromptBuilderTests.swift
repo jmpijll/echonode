@@ -28,6 +28,13 @@ struct PolishPromptBuilderTests {
         #expect(instructions.contains(CleanupIntensity.aggressive.promptDescription))
     }
 
+    @Test func instructionsAskToPreserveListFormatting() {
+        // M5's ListFormatter output shouldn't get "helpfully" reformatted or
+        // renumbered away by the polish pass.
+        let instructions = PolishPromptBuilder.instructions(intensity: .standard, tone: .casual)
+        #expect(instructions.localizedCaseInsensitiveContains("list"))
+    }
+
     // MARK: - prompt
 
     @Test func promptIsJustTheTextWithoutContext() {

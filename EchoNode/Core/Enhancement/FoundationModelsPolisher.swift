@@ -10,7 +10,8 @@ import FoundationModels
 /// input text unchanged. A fresh `LanguageModelSession` is created per call
 /// since each dictation is an independent rewrite, not a conversation.
 actor FoundationModelsPolisher {
-    var isAvailable: Bool {
+    /// `nonisolated` — see `CommandModelSession.isAvailable`.
+    nonisolated var isAvailable: Bool {
         SystemLanguageModel.default.availability == .available
     }
 

@@ -10,7 +10,11 @@ import FoundationModels
 /// Intelligence" rather than silently doing something else. A fresh
 /// `LanguageModelSession` is created per call; each command is independent.
 actor CommandModelSession {
-    var isAvailable: Bool {
+    /// `nonisolated` because the underlying `SystemLanguageModel.default.availability`
+    /// read is already synchronous and thread-safe (a `Sendable` singleton) —
+    /// this lets callers check availability synchronously, e.g. before
+    /// starting a recording, without needing to `await` the actor.
+    nonisolated var isAvailable: Bool {
         SystemLanguageModel.default.availability == .available
     }
 

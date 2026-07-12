@@ -14,8 +14,11 @@ nonisolated enum PolishPromptBuilder {
         filler words and self-corrections removed by an earlier pass. Rewrite the \
         given text so it reads naturally in a \(tone.promptDescription) tone, with \
         \(intensity.promptDescription) rewriting. Preserve the original meaning and \
-        every factual detail exactly — do not add or remove information. Output only \
-        the rewritten text: no preamble, quotation marks, or explanation.
+        every factual detail exactly — do not add or remove information. If the text \
+        is already formatted as a numbered or bulleted list, keep it as a list with \
+        the same items and numbering — rewrite the wording of each item, not the \
+        list structure. Output only the rewritten text: no preamble, quotation marks, \
+        or explanation.
         """
     }
 
