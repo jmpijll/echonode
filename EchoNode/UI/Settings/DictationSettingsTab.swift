@@ -1,3 +1,4 @@
+import FoundationModels
 import KeyboardShortcuts
 import SwiftUI
 
@@ -60,6 +61,24 @@ struct DictationSettingsTab: View {
                 Text("Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Command Mode") {
+                KeyboardShortcuts.Recorder("Command Mode shortcut", name: .commandMode)
+                Text(
+                    "Select text and speak an instruction to rewrite it — or speak with nothing selected to "
+                        + "generate text inline. Always hold-to-talk, and separate from the dictation shortcut above."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                if case .unavailable = SystemLanguageModel.default.availability {
+                    Label(
+                        "Command Mode needs Apple Intelligence, which is currently unavailable.",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .foregroundStyle(.yellow)
+                    .font(.callout)
+                }
             }
         }
         .formStyle(.grouped)
