@@ -5,6 +5,13 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-07-12
+
+### Added
+
+- Localization: EchoNode's interface now speaks Dutch as well as English, matching whichever language macOS is set to (System Settings → General → Language & Region) — no in-app language switcher needed, and it falls back to English on any other system language. Covers the menu bar, onboarding, all Settings tabs, and every status message the app shows, including AI polish's language/tone names.
+- `DictationLanguage` gained a locale-invariant `englishName`, used only for the AI polish language hint — keeps that hint in English regardless of the app's own display language, since the on-device model's instructions were tuned and live-verified specifically against English language names.
+
 ## [0.9.2] - 2026-07-12
 
 ### Fixed

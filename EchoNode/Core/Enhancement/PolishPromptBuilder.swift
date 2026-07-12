@@ -28,9 +28,9 @@ nonisolated enum PolishPromptBuilder {
     /// falls back to what the ASR engine itself detected, when it reports one.
     static func languageHint(selected: DictationLanguage, detectedCode: String?) -> String? {
         if selected.isoCode != nil {
-            return selected.displayName
+            return selected.englishName
         }
-        return detectedCode.map { DictationLanguage(isoCode: $0).displayName }
+        return detectedCode.map { DictationLanguage(isoCode: $0).englishName }
     }
 
     static func instructions(intensity: CleanupIntensity, tone: ToneStyle, languageHint: String?) -> String {

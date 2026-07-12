@@ -15,7 +15,7 @@ struct MenuBarView: View {
             }
 
         if case let .downloading(progress) = dependencies.modelManager.status[dependencies.settings.transcriptionEngine] {
-            Text("Setting up speech recognition — \(Int(progress * 100))%")
+            Text("Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
         }
 
         if let outcome = dependencies.dictation.lastOutcome {
@@ -27,21 +27,12 @@ struct MenuBarView: View {
 
         Divider()
 
-        Button(dependencies.dictation.isDictating ? "Stop Dictation" : "Start Dictation") {
-            dependencies.dictation.toggleDictation()
-        }
-        .disabled(!canToggleDictation)
-        .help(
-            dependencies.permissions.microphone.isGranted
-                ? "Or hold the Fn (Globe) key and speak."
-                : "Grant microphone access first via Setup & Permissions."
-        )
+        dictationButton
+            .disabled(!canToggleDictation)
 
-        Button(dependencies.commandMode.isRunning ? "Stop Command Mode" : "Start Command Mode") {
-            dependencies.commandMode.toggleCommand()
-        }
-        .disabled(!canToggleCommandMode)
-        .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
+        commandModeButton
+            .disabled(!canToggleCommandMode)
+            .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
         Button("Open History") {
             NSApp.activate()
@@ -49,9 +40,7 @@ struct MenuBarView: View {
             openSettings()
         }
 
-        Button(dependencies.scratchpad.isVisible ? "Hide Scratchpad" : "Show Scratchpad") {
-            dependencies.scratchpad.toggle()
-        }
+        scratchpadButton
 
         Divider()
 
@@ -76,6 +65,38 @@ struct MenuBarView: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    @ViewBuilder
+    private var dictationButton: some View {
+        if dependencies.dictation.isDictating {
+            Button("Stop Dictation") { dependencies.dictation.toggleDictation() }
+                .help("Or hold the Fn (Globe) key and speak.")
+        } else if dependencies.permissions.microphone.isGranted {
+            Button("Start Dictation") { dependencies.dictation.toggleDictation() }
+                .help("Or hold the Fn (Globe) key and speak.")
+        } else {
+            Button("Start Dictation") { dependencies.dictation.toggleDictation() }
+                .help("Grant microphone access first via Setup & Permissions.")
+        }
+    }
+
+    @ViewBuilder
+    private var commandModeButton: some View {
+        if dependencies.commandMode.isRunning {
+            Button("Stop Command Mode") { dependencies.commandMode.toggleCommand() }
+        } else {
+            Button("Start Command Mode") { dependencies.commandMode.toggleCommand() }
+        }
+    }
+
+    @ViewBuilder
+    private var scratchpadButton: some View {
+        if dependencies.scratchpad.isVisible {
+            Button("Hide Scratchpad") { dependencies.scratchpad.toggle() }
+        } else {
+            Button("Show Scratchpad") { dependencies.scratchpad.toggle() }
+        }
     }
 
     /// Toggling is possible while idle (with microphone access) or while

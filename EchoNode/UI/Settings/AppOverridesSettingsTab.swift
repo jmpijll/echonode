@@ -14,14 +14,18 @@ struct AppOverridesSettingsTab: View {
         Form {
             Section {
                 Text(
-                    "Customize how EchoNode behaves in specific apps — for example, always transcribe in German "
-                        + "for a messaging app, or turn dictation off entirely inside a game."
+                    """
+                    Customize how EchoNode behaves in specific apps — for example, always transcribe in German \
+                    for a messaging app, or turn dictation off entirely inside a game.
+                    """
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 Text(
-                    "Switching to a transcription mode you haven't used before downloads what it needs the first "
-                        + "time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress."
+                    """
+                    Switching to a transcription mode you haven't used before downloads what it needs the first \
+                    time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress.
+                    """
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)

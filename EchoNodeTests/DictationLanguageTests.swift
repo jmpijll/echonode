@@ -25,4 +25,19 @@ struct DictationLanguageTests {
         let dutch = DictationLanguage(isoCode: "nl")
         #expect(dutch.id == "nl")
     }
+
+    // MARK: - englishName
+
+    /// `englishName` feeds `PolishPromptBuilder`'s AI polish language hint,
+    /// tuned and live-verified against English language names — it must
+    /// stay fixed regardless of the app's own display locale, unlike
+    /// `displayName` which intentionally follows `Locale.current`.
+    @Test func englishNameIsAlwaysEnglishRegardlessOfLocale() {
+        #expect(DictationLanguage(isoCode: "nl").englishName == "Dutch")
+        #expect(DictationLanguage(isoCode: "de").englishName == "German")
+    }
+
+    @Test func autoEnglishNameIsHumanReadable() {
+        #expect(DictationLanguage.auto.englishName == "the detected language")
+    }
 }

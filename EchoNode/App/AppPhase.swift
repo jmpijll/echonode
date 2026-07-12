@@ -11,10 +11,10 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// User-visible name for the menu bar status line and the HUD.
     var displayName: String {
         switch self {
-        case .idle: "Ready"
-        case .recording: "Recording…"
-        case .transcribing: "Transcribing…"
-        case .inserting: "Typing…"
+        case .idle: String(localized: "Ready")
+        case .recording: String(localized: "Recording…")
+        case .transcribing: String(localized: "Transcribing…")
+        case .inserting: String(localized: "Typing…")
         }
     }
 

@@ -8,8 +8,8 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     /// anyone curious enough to look.
     var displayName: String {
         switch self {
-        case .parakeet: "Fast (Recommended)"
-        case .whisper: "Multilingual"
+        case .parakeet: String(localized: "Fast (Recommended)")
+        case .whisper: String(localized: "Multilingual")
         }
     }
 
@@ -17,8 +17,8 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     /// next to `displayName`, not instead of it.
     var summary: String {
         switch self {
-        case .parakeet: "Quicker, and covers 25 languages including Dutch."
-        case .whisper: "A little slower, but understands 99+ languages."
+        case .parakeet: String(localized: "Quicker, and covers 25 languages including Dutch.")
+        case .whisper: String(localized: "A little slower, but understands 99+ languages.")
         }
     }
 

@@ -1,0 +1,2342 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "A little slower, but understands 99+ languages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A little slower, but understands 99+ languages."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iets langzamer, maar begrijpt 99+ talen."
+          }
+        }
+      }
+    },
+    "AI Polish": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI Polish"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-verfijning"
+          }
+        }
+      }
+    },
+    "About": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over"
+          }
+        }
+      }
+    },
+    "About EchoNode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About EchoNode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over EchoNode"
+          }
+        }
+      }
+    },
+    "Accessibility": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accessibility"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegankelijkheid"
+          }
+        }
+      }
+    },
+    "Accessibility Access": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accessibility Access"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegankelijkheidstoegang"
+          }
+        }
+      }
+    },
+    "Accessibility access lets EchoNode type the transcribed text into the app you're using and detect the dictation key anywhere.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accessibility access lets EchoNode type the transcribed text into the app you're using and detect the dictation key anywhere."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Met toegankelijkheidstoegang kan EchoNode de getranscribeerde tekst typen in de app die je gebruikt en de dictaattoets overal detecteren."
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toevoegen"
+          }
+        }
+      }
+    },
+    "Aggressive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggressive"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grondig"
+          }
+        }
+      }
+    },
+    "Allow Microphone Access": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Microphone Access"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoontoegang toestaan"
+          }
+        }
+      }
+    },
+    "An additional shortcut that works even without the Fn key or Accessibility access.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An additional shortcut that works even without the Fn key or Accessibility access."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een extra sneltoets die ook werkt zonder de Fn-toets of toegankelijkheidstoegang."
+          }
+        }
+      }
+    },
+    "App Categories": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Categories"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appcategorieën"
+          }
+        }
+      }
+    },
+    "App identifier (e.g. com.apple.mail)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App identifier (e.g. com.apple.mail)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-ID (bijv. com.apple.mail)"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is ready"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is gereed"
+          }
+        }
+      }
+    },
+    "Apple Intelligence is still downloading — text is cleaned up without AI polish for now.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is still downloading — text is cleaned up without AI polish for now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence wordt nog gedownload — tekst wordt voorlopig opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "Apple Intelligence is unavailable right now, so text is cleaned up without AI polish.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is unavailable right now, so text is cleaned up without AI polish."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence is momenteel niet beschikbaar, dus tekst wordt opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "Assign apps to a category so their tone applies automatically. Unassigned apps use “Other.”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign apps to a category so their tone applies automatically. Unassigned apps use “Other.”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijs apps toe aan een categorie zodat hun toon automatisch wordt toegepast. Niet-toegewezen apps gebruiken “Overig.”"
+          }
+        }
+      }
+    },
+    "Auto-detect": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-detect"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch detecteren"
+          }
+        }
+      }
+    },
+    "Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch detecteren werkt goed voor de meeste spraak; kies een taal om herkenning te versnellen of foutieve detectie te verhelpen."
+          }
+        }
+      }
+    },
+    "Back": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terug"
+          }
+        }
+      }
+    },
+    "Building from source resets these permissions on every rebuild. If dictation stops working after you rebuild, just run “Setup & Permissions…” again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Building from source resets these permissions on every rebuild. If dictation stops working after you rebuild, just run “Setup & Permissions…” again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bouwen vanuit de broncode zet deze machtigingen bij elke nieuwe build terug. Werkt dictaat niet meer na een nieuwe build, voer dan gewoon opnieuw “Instellen & Machtigingen…” uit."
+          }
+        }
+      }
+    },
+    "Casual": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Casual"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Informeel"
+          }
+        }
+      }
+    },
+    "Category": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Category"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categorie"
+          }
+        }
+      }
+    },
+    "Cleanup intensity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup intensity"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opschoonintensiteit"
+          }
+        }
+      }
+    },
+    "Clear All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear All"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles wissen"
+          }
+        }
+      }
+    },
+    "Command Mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus"
+          }
+        }
+      }
+    },
+    "Command Mode is turned off for this app (Settings → Per-App Settings).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode is turned off for this app (Settings → Per-App Settings)."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+          }
+        }
+      }
+    },
+    "Command Mode needs Apple Intelligence, which is currently unavailable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode needs Apple Intelligence, which is currently unavailable."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus heeft Apple Intelligence nodig, wat momenteel niet beschikbaar is."
+          }
+        }
+      }
+    },
+    "Command Mode needs Apple Intelligence, which is unavailable right now.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode needs Apple Intelligence, which is unavailable right now."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus heeft Apple Intelligence nodig, wat momenteel niet beschikbaar is."
+          }
+        }
+      }
+    },
+    "Command Mode shortcut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode shortcut"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sneltoets voor opdrachtmodus"
+          }
+        }
+      }
+    },
+    "Command failed: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command failed: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht mislukt: %@"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doorgaan"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiëren"
+          }
+        }
+      }
+    },
+    "Custom shortcut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom shortcut"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aangepaste sneltoets"
+          }
+        }
+      }
+    },
+    "Customize how EchoNode behaves in specific apps — for example, always transcribe in German for a messaging app, or turn dictation off entirely inside a game.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Customize how EchoNode behaves in specific apps — for example, always transcribe in German for a messaging app, or turn dictation off entirely inside a game."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pas aan hoe EchoNode zich gedraagt in specifieke apps — transcribeer bijvoorbeeld altijd in het Duits voor een berichten-app, of schakel dictaat volledig uit in een game."
+          }
+        }
+      }
+    },
+    "Dictation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat"
+          }
+        }
+      }
+    },
+    "Dictation is turned off for this app (Settings → Per-App Settings).": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation is turned off for this app (Settings → Per-App Settings)."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+          }
+        }
+      }
+    },
+    "Dictionary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictionary"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woordenboek"
+          }
+        }
+      }
+    },
+    "Disable dictation for this app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable dictation for this app"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat uitschakelen voor deze app"
+          }
+        }
+      }
+    },
+    "Download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaden"
+          }
+        }
+      }
+    },
+    "Download failed — check your internet connection and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download failed — check your internet connection and try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaden mislukt — controleer je internetverbinding en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode downloads what it needs the first time, so the very first dictation may take a little longer."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode downloadt wat nodig is bij de eerste keer, dus het allereerste dictaat kan iets langer duren."
+          }
+        }
+      }
+    },
+    "EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode luistert alleen zolang je de dictaattoets ingedrukt houdt. Audio wordt op het apparaat getranscribeerd en nooit opgeslagen of geüpload."
+          }
+        }
+      }
+    },
+    "EchoNode lives in the menu bar — starting it at login keeps dictation always one key away.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode lives in the menu bar — starting it at login keeps dictation always one key away."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode bevindt zich in de menubalk — door het bij inloggen te starten is dictaat altijd één toets verwijderd."
+          }
+        }
+      }
+    },
+    "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode werkt volledig op deze Mac. Audio, transcripties en instellingen verlaten nooit je apparaat."
+          }
+        }
+      }
+    },
+    "Email": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Email"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-mail"
+          }
+        }
+      }
+    },
+    "Enable EchoNode under Privacy & Security → Microphone, then come back — the status above updates automatically.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable EchoNode under Privacy & Security → Microphone, then come back — the status above updates automatically."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schakel EchoNode in onder Privacy en beveiliging → Microfoon, en kom dan terug — de status hierboven wordt automatisch bijgewerkt."
+          }
+        }
+      }
+    },
+    "Excited": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Excited"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enthousiast"
+          }
+        }
+      }
+    },
+    "Expands to": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expands to"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt uitgebreid naar"
+          }
+        }
+      }
+    },
+    "Fast (Recommended)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast (Recommended)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snel (aanbevolen)"
+          }
+        }
+      }
+    },
+    "Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vind dit in Finder: rechtsklik de app → Info, of zoek op “[appnaam] bundle identifier.”"
+          }
+        }
+      }
+    },
+    "Finish": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finish"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltooien"
+          }
+        }
+      }
+    },
+    "Fix words EchoNode consistently mishears — e.g. “jimmy” → “Jamie”.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix words EchoNode consistently mishears — e.g. “jimmy” → “Jamie”."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigeer woorden die EchoNode steeds verkeerd verstaat — bijv. “jimmy” → “Jamie”."
+          }
+        }
+      }
+    },
+    "Formal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formal"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formeel"
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algemeen"
+          }
+        }
+      }
+    },
+    "Global default": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global default"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algemene standaard"
+          }
+        }
+      }
+    },
+    "Grant microphone access first via Setup & Permissions.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant microphone access first via Setup & Permissions."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geef eerst microfoontoegang via Instellen & Machtigingen."
+          }
+        }
+      }
+    },
+    "Granted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Granted"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verleend"
+          }
+        }
+      }
+    },
+    "Hide Scratchpad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Scratchpad"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kladblok verbergen"
+          }
+        }
+      }
+    },
+    "History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschiedenis"
+          }
+        }
+      }
+    },
+    "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houd een toets ingedrukt, spreek, en nette tekst verschijnt in de app die je gebruikt. Alles — audio, transcriptie en AI-verwerking — gebeurt op deze Mac. Er wordt nooit iets verzonden."
+          }
+        }
+      }
+    },
+    "Hold to talk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold to talk"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingedrukt houden"
+          }
+        }
+      }
+    },
+    "Hotkey behavior": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hotkey behavior"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedrag van sneltoets"
+          }
+        }
+      }
+    },
+    "Insert instead": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert instead"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg in plaats daarvan in"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taal"
+          }
+        }
+      }
+    },
+    "Last capture failed: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last capture failed: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste opname mislukt: %@"
+          }
+        }
+      }
+    },
+    "Last capture: %@ s, no words recognized": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last capture: %@ s, no words recognized"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste opname: %@ s, geen woorden herkend"
+          }
+        }
+      }
+    },
+    "Last capture: no speech detected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last capture: no speech detected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste opname: geen spraak gedetecteerd"
+          }
+        }
+      }
+    },
+    "Last command: no instruction heard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last command: no instruction heard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste opdracht: geen instructie gehoord"
+          }
+        }
+      }
+    },
+    "Last command: “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last command: “%@”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste opdracht: “%@”"
+          }
+        }
+      }
+    },
+    "Last dictation: “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last dictation: “%@”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste dictaat: “%@”"
+          }
+        }
+      }
+    },
+    "Launch EchoNode at login": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Launch EchoNode at login"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode starten bij inloggen"
+          }
+        }
+      }
+    },
+    "Learned": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learned"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aangeleerd"
+          }
+        }
+      }
+    },
+    "Learned automatically from a Command Mode correction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learned automatically from a Command Mode correction"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch aangeleerd via een correctie in de opdrachtmodus"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Licht"
+          }
+        }
+      }
+    },
+    "Microphone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoon"
+          }
+        }
+      }
+    },
+    "Microphone Access": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone Access"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoontoegang"
+          }
+        }
+      }
+    },
+    "Minor wording tweaks; stays very close to what you said.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minor wording tweaks; stays very close to what you said."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleine woordaanpassingen; blijft heel dicht bij wat je zei."
+          }
+        }
+      }
+    },
+    "More thorough rewriting for clarity and tone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More thorough rewriting for clarity and tone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grondigere herschrijving voor duidelijkheid en toon."
+          }
+        }
+      }
+    },
+    "Multilingual": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multilingual"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meertalig"
+          }
+        }
+      }
+    },
+    "Mute system audio while dictating": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute system audio while dictating"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeemaudio dempen tijdens dictaat"
+          }
+        }
+      }
+    },
+    "Natural phrasing and flow while preserving your meaning.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural phrasing and flow while preserving your meaning."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natuurlijke formulering en vloeiendheid, met behoud van je betekenis."
+          }
+        }
+      }
+    },
+    "No AI rewriting — just the basics, like removing filler words.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No AI rewriting — just the basics, like removing filler words."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen AI-herschrijving — alleen de basis, zoals het verwijderen van stopwoorden."
+          }
+        }
+      }
+    },
+    "No Dictations Yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Dictations Yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen dictaten"
+          }
+        }
+      }
+    },
+    "Not downloaded yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not downloaded yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niet gedownload"
+          }
+        }
+      }
+    },
+    "Not granted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not granted"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet verleend"
+          }
+        }
+      }
+    },
+    "Not requested yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not requested yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niet aangevraagd"
+          }
+        }
+      }
+    },
+    "Off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uit"
+          }
+        }
+      }
+    },
+    "Open History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschiedenis openen"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systeeminstellingen openen"
+          }
+        }
+      }
+    },
+    "Opens a small floating notepad — dictate or use Command Mode in it just like any other text field.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens a small floating notepad — dictate or use Command Mode in it just like any other text field."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent een klein zwevend kladblok — dicteer of gebruik de opdrachtmodus erin, net als in elk ander tekstveld."
+          }
+        }
+      }
+    },
+    "Or hold the Fn (Globe) key and speak.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or hold the Fn (Globe) key and speak."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Of houd de Fn-toets (wereldbol) ingedrukt en spreek."
+          }
+        }
+      }
+    },
+    "Originally: “%@”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originally: “%@”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oorspronkelijk: “%@”"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overig"
+          }
+        }
+      }
+    },
+    "Per-App Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per-App Settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per-app-instellingen"
+          }
+        }
+      }
+    },
+    "Personal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persoonlijk"
+          }
+        }
+      }
+    },
+    "Personal Dictionary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal Dictionary"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Persoonlijk woordenboek"
+          }
+        }
+      }
+    },
+    "Play a sound when recording starts and stops": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play a sound when recording starts and stops"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speel een geluid af bij starten en stoppen van opname"
+          }
+        }
+      }
+    },
+    "Press once to start recording, press again to stop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press once to start recording, press again to stop."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Druk eenmaal om de opname te starten, druk nogmaals om te stoppen."
+          }
+        }
+      }
+    },
+    "Prevents background music or video from bleeding into the microphone recording.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prevents background music or video from bleeding into the microphone recording."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voorkomt dat achtergrondmuziek of video doorklinkt in de microfoonopname."
+          }
+        }
+      }
+    },
+    "Quicker, and covers 25 languages including Dutch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quicker, and covers 25 languages including Dutch."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sneller, en ondersteunt 25 talen waaronder Nederlands."
+          }
+        }
+      }
+    },
+    "Quit EchoNode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit EchoNode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode afsluiten"
+          }
+        }
+      }
+    },
+    "Ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klaar"
+          }
+        }
+      }
+    },
+    "Recording runs while the key is held down and stops when you release it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording runs while the key is held down and stops when you release it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname loopt zolang de toets ingedrukt blijft en stopt zodra je loslaat."
+          }
+        }
+      }
+    },
+    "Recording…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname…"
+          }
+        }
+      }
+    },
+    "Remove override": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove override"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitzondering verwijderen"
+          }
+        }
+      }
+    },
+    "Report an Issue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report an Issue"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een probleem melden"
+          }
+        }
+      }
+    },
+    "Request Access": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request Access"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang aanvragen"
+          }
+        }
+      }
+    },
+    "Say": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeg"
+          }
+        }
+      }
+    },
+    "Say a short cue to expand it into full text — e.g. “my email” → your address.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Say a short cue to expand it into full text — e.g. “my email” → your address."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeg een korte aanwijzing om deze uit te breiden naar volledige tekst — bijv. “mijn e-mail” → je adres."
+          }
+        }
+      }
+    },
+    "Scratchpad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scratchpad"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kladblok"
+          }
+        }
+      }
+    },
+    "Search dictations": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search dictations"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek in dictaten"
+          }
+        }
+      }
+    },
+    "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut above.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut above."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecteer tekst en spreek een instructie in om deze te herschrijven — of spreek zonder selectie om tekst rechtstreeks te genereren. Altijd indrukken-en-spreken, en los van de dictaatsneltoets hierboven."
+          }
+        }
+      }
+    },
+    "Select text, then speak an instruction — or speak with nothing selected to generate inline.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select text, then speak an instruction — or speak with nothing selected to generate inline."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecteer tekst en spreek een instructie in — of spreek zonder selectie om tekst rechtstreeks te genereren."
+          }
+        }
+      }
+    },
+    "Setting up speech recognition (%@%) — try again in a moment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setting up speech recognition (%@%) — try again in a moment."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakherkenning wordt voorbereid (%@%) — probeer het zo opnieuw."
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellingen…"
+          }
+        }
+      }
+    },
+    "Setup & Permissions…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup & Permissions…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instellen & Machtigingen…"
+          }
+        }
+      }
+    },
+    "Show Scratchpad": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Scratchpad"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kladblok tonen"
+          }
+        }
+      }
+    },
+    "Show/hide shortcut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show/hide shortcut"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sneltoets voor tonen/verbergen"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standaard"
+          }
+        }
+      }
+    },
+    "Start Command Mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Command Mode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus starten"
+          }
+        }
+      }
+    },
+    "Start Dictation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Dictation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat starten"
+          }
+        }
+      }
+    },
+    "Stop Command Mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Command Mode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus stoppen"
+          }
+        }
+      }
+    },
+    "Stop Dictation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Dictation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat stoppen"
+          }
+        }
+      }
+    },
+    "Switching to a transcription mode you haven't used before downloads what it needs the first time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching to a transcription mode you haven't used before downloads what it needs the first time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overschakelen naar een transcriptiemodus die je nog niet eerder hebt gebruikt, downloadt wat nodig is zodra je voor het eerst in die app dicteert — bekijk vooraf het tabblad Transcriptie als je liever de voortgang ziet."
+          }
+        }
+      }
+    },
+    "Text you dictate will show up here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text you dictate will show up here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst die je dicteert, verschijnt hier."
+          }
+        }
+      }
+    },
+    "The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Fn-toets heeft toegankelijkheidstoegang nodig. Geef deze via Instellen & Machtigingen in de menubalk."
+          }
+        }
+      }
+    },
+    "This Mac doesn't support Apple Intelligence, so text is cleaned up without AI polish.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This Mac doesn't support Apple Intelligence, so text is cleaned up without AI polish."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze Mac ondersteunt Apple Intelligence niet, dus tekst wordt opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” so macOS dictation does not open alongside EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” so macOS dictation does not open alongside EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tip: zet Systeeminstellingen › Toetsenbord › “Bij indrukken van 🌐-toets” op “Niets doen” zodat macOS-dictaat niet naast EchoNode opent."
+          }
+        }
+      }
+    },
+    "Toggle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schakelen"
+          }
+        }
+      }
+    },
+    "Tone by App Category": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tone by App Category"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon per appcategorie"
+          }
+        }
+      }
+    },
+    "Transcribing…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriberen…"
+          }
+        }
+      }
+    },
+    "Transcription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriptie"
+          }
+        }
+      }
+    },
+    "Transcription mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcription mode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcriptiemodus"
+          }
+        }
+      }
+    },
+    "Turn on Apple Intelligence in System Settings to enable AI polish.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on Apple Intelligence in System Settings to enable AI polish."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schakel Apple Intelligence in via Systeeminstellingen om AI-verfijning te gebruiken."
+          }
+        }
+      }
+    },
+    "Turn on EchoNode under Privacy & Security → Accessibility. macOS only shows the prompt once — use the settings button if nothing appears.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on EchoNode under Privacy & Security → Accessibility. macOS only shows the prompt once — use the settings button if nothing appears."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schakel EchoNode in onder Privacy en beveiliging → Toegankelijkheid. macOS toont de melding maar één keer — gebruik de instellingenknop als er niets verschijnt."
+          }
+        }
+      }
+    },
+    "Two permissions are needed to make that work. The next steps walk you through them.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Two permissions are needed to make that work. The next steps walk you through them."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daarvoor zijn twee machtigingen nodig. De volgende stappen leiden je erdoorheen."
+          }
+        }
+      }
+    },
+    "Typing…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typing…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typen…"
+          }
+        }
+      }
+    },
+    "Use the Fn (Globe) key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the Fn (Globe) key"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik de Fn-toets (wereldbol)"
+          }
+        }
+      }
+    },
+    "Version %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versie %@"
+          }
+        }
+      }
+    },
+    "Very Casual": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Very Casual"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heel informeel"
+          }
+        }
+      }
+    },
+    "Voice Snippets": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice Snippets"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraaksnippets"
+          }
+        }
+      }
+    },
+    "Welcome to EchoNode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to EchoNode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welkom bij EchoNode"
+          }
+        }
+      }
+    },
+    "Work": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Work"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werk"
+          }
+        }
+      }
+    },
+    "You can grant missing permissions later — reopen this window any time from the menu bar via “Setup & Permissions…”.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can grant missing permissions later — reopen this window any time from the menu bar via “Setup & Permissions…”."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt ontbrekende machtigingen later alsnog geven — open dit venster op elk moment opnieuw via “Instellen & Machtigingen…” in de menubalk."
+          }
+        }
+      }
+    },
+    "You're Set": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're Set"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je bent klaar"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

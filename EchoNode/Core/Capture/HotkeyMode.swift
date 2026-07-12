@@ -8,8 +8,8 @@ nonisolated enum HotkeyMode: String, CaseIterable {
     /// User-visible name for the Dictation settings picker.
     var displayName: String {
         switch self {
-        case .pushToTalk: "Hold to talk"
-        case .toggle: "Toggle"
+        case .pushToTalk: String(localized: "Hold to talk")
+        case .toggle: String(localized: "Toggle")
         }
     }
 }

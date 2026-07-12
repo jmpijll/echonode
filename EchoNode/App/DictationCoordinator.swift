@@ -34,17 +34,22 @@ nonisolated enum CaptureOutcome {
     var statusDescription: String {
         switch self {
         case let .transcribed(capture) where capture.transcript.isEmpty:
-            "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s, no words recognized"
+            String(
+                localized: "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s, no words recognized"
+            )
         case let .transcribed(capture):
-            "Last dictation: \u{201C}\(capture.transcript)\u{201D}"
+            // `capture.transcript` is the user's own dictated/polished text — never
+            // translated, only the surrounding wrapper text is looked up.
+            String(localized: "Last dictation: \u{201C}\(capture.transcript)\u{201D}")
         case .silence:
-            "Last capture: no speech detected"
+            String(localized: "Last capture: no speech detected")
         case .disabled:
-            "Dictation is turned off for this app (Settings → Per-App Settings)."
+            String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
-            "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment."
+            String(localized: "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
         case let .failed(message):
-            "Last capture failed: \(message)"
+            // `message` is a system/engine error description — not translated.
+            String(localized: "Last capture failed: \(message)")
         }
     }
 }

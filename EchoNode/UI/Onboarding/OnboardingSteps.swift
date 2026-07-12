@@ -188,9 +188,9 @@ struct PermissionStatusBadge: View {
 
     private var text: String {
         switch status {
-        case .granted: "Granted"
-        case .denied: "Not granted"
-        case .notDetermined: "Not requested yet"
+        case .granted: String(localized: "Granted")
+        case .denied: String(localized: "Not granted")
+        case .notDetermined: String(localized: "Not requested yet")
         }
     }
 

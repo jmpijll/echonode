@@ -10,19 +10,19 @@ nonisolated enum CleanupIntensity: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .off: "Off"
-        case .light: "Light"
-        case .standard: "Standard"
-        case .aggressive: "Aggressive"
+        case .off: String(localized: "Off")
+        case .light: String(localized: "Light")
+        case .standard: String(localized: "Standard")
+        case .aggressive: String(localized: "Aggressive")
         }
     }
 
     var explanation: String {
         switch self {
-        case .off: "No AI rewriting — just the basics, like removing filler words."
-        case .light: "Minor wording tweaks; stays very close to what you said."
-        case .standard: "Natural phrasing and flow while preserving your meaning."
-        case .aggressive: "More thorough rewriting for clarity and tone."
+        case .off: String(localized: "No AI rewriting — just the basics, like removing filler words.")
+        case .light: String(localized: "Minor wording tweaks; stays very close to what you said.")
+        case .standard: String(localized: "Natural phrasing and flow while preserving your meaning.")
+        case .aggressive: String(localized: "More thorough rewriting for clarity and tone.")
         }
     }
 

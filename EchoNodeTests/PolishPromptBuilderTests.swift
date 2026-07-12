@@ -24,12 +24,12 @@ struct PolishPromptBuilderTests {
 
     @Test func languageHintUsesTheExplicitlySelectedLanguage() {
         let hint = PolishPromptBuilder.languageHint(selected: DictationLanguage(isoCode: "nl"), detectedCode: nil)
-        #expect(hint == DictationLanguage(isoCode: "nl").displayName)
+        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
     }
 
     @Test func languageHintFallsBackToTheDetectedLanguageWhenAuto() {
         let hint = PolishPromptBuilder.languageHint(selected: .auto, detectedCode: "nl")
-        #expect(hint == DictationLanguage(isoCode: "nl").displayName)
+        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
     }
 
     @Test func languageHintIsNilWhenAutoAndNothingWasDetected() {
@@ -41,7 +41,7 @@ struct PolishPromptBuilderTests {
         // straight to the ASR engine, so it wouldn't also report a detected
         // code), but the explicit choice should win if it ever did.
         let hint = PolishPromptBuilder.languageHint(selected: DictationLanguage(isoCode: "nl"), detectedCode: "en")
-        #expect(hint == DictationLanguage(isoCode: "nl").displayName)
+        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
     }
 
     // MARK: - instructions

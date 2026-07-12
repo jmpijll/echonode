@@ -13,8 +13,9 @@ enum AppInfo {
     static let repositoryURL = URL(string: "https://github.com/jmpijll/echonode")!
     static let issuesURL = URL(string: "https://github.com/jmpijll/echonode/issues")!
 
-    static let privacyStatement =
-        "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+    static let privacyStatement = String(
+        localized: "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+    )
 
     /// Whether the running binary is ad-hoc signed (no Developer ID team) —
     /// checked live so onboarding's TCC-reset caveat only shows for local

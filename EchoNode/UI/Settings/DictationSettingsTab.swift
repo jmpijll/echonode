@@ -17,13 +17,15 @@ struct DictationSettingsTab: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                Text(
-                    settings.hotkeyMode == .pushToTalk
-                        ? "Recording runs while the key is held down and stops when you release it."
-                        : "Press once to start recording, press again to stop."
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                if settings.hotkeyMode == .pushToTalk {
+                    Text("Recording runs while the key is held down and stops when you release it.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("Press once to start recording, press again to stop.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {
@@ -38,8 +40,10 @@ struct DictationSettingsTab: View {
                     .font(.callout)
                 }
                 Text(
-                    "Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” "
-                        + "so macOS dictation does not open alongside EchoNode."
+                    """
+                    Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” \
+                    so macOS dictation does not open alongside EchoNode.
+                    """
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -66,8 +70,10 @@ struct DictationSettingsTab: View {
             Section("Command Mode") {
                 KeyboardShortcuts.Recorder("Command Mode shortcut", name: .commandMode)
                 Text(
-                    "Select text and speak an instruction to rewrite it — or speak with nothing selected to "
-                        + "generate text inline. Always hold-to-talk, and separate from the dictation shortcut above."
+                    """
+                    Select text and speak an instruction to rewrite it — or speak with nothing selected to \
+                    generate text inline. Always hold-to-talk, and separate from the dictation shortcut above.
+                    """
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)

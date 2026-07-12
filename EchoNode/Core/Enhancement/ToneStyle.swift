@@ -7,10 +7,10 @@ nonisolated enum ToneStyle: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .formal: "Formal"
-        case .casual: "Casual"
-        case .veryCasual: "Very Casual"
-        case .excited: "Excited"
+        case .formal: String(localized: "Formal")
+        case .casual: String(localized: "Casual")
+        case .veryCasual: String(localized: "Very Casual")
+        case .excited: String(localized: "Excited")
         }
     }
 

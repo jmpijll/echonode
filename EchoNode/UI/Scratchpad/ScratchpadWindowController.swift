@@ -56,7 +56,7 @@ import SwiftUI
             backing: .buffered,
             defer: true
         )
-        panel.title = "Scratchpad"
+        panel.title = String(localized: "Scratchpad")
         panel.level = .floating
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false

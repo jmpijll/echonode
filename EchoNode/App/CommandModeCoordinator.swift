@@ -33,17 +33,21 @@ nonisolated enum CommandOutcome {
     var statusDescription: String {
         switch self {
         case let .completed(result):
-            "Last command: \u{201C}\(result.text)\u{201D}"
+            // `result.text` is the AI-rewritten/generated content in whatever
+            // language the user was working in — never translated, only the
+            // surrounding wrapper text is looked up.
+            String(localized: "Last command: \u{201C}\(result.text)\u{201D}")
         case .silence:
-            "Last command: no instruction heard"
+            String(localized: "Last command: no instruction heard")
         case .unavailable:
-            "Command Mode needs Apple Intelligence, which is unavailable right now."
+            String(localized: "Command Mode needs Apple Intelligence, which is unavailable right now.")
         case .disabled:
-            "Command Mode is turned off for this app (Settings → Per-App Settings)."
+            String(localized: "Command Mode is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
-            "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment."
+            String(localized: "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
         case let .failed(message):
-            "Command failed: \(message)"
+            // `message` is a system/engine error description — not translated.
+            String(localized: "Command failed: \(message)")
         }
     }
 }

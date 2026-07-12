@@ -8,10 +8,10 @@ nonisolated enum AppCategory: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .personal: "Personal"
-        case .work: "Work"
-        case .email: "Email"
-        case .other: "Other"
+        case .personal: String(localized: "Personal")
+        case .work: String(localized: "Work")
+        case .email: String(localized: "Email")
+        case .other: String(localized: "Other")
         }
     }
 }
