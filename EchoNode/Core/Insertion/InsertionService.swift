@@ -40,15 +40,7 @@ import ApplicationServices
     /// more broadly supported across app frameworks than manipulating the
     /// full field value plus a selection range.
     private func insertViaAccessibility(_ text: String) -> Bool {
-        let systemWide = AXUIElementCreateSystemWide()
-        var focusedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
-              let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
-        else {
-            return false
-        }
-        // Type checked above via CFGetTypeID, so the cast cannot fail.
-        let element = focusedRef as! AXUIElement // swiftlint:disable:this force_cast
+        guard let element = FocusedAXElement.current() else { return false }
 
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) == .success,

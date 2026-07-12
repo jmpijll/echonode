@@ -1,0 +1,32 @@
+import ApplicationServices
+
+/// Locates the system-wide focused UI element — shared by `InsertionService`
+/// (writing text) and the M6 context reader (reading surrounding text for
+/// AI polish).
+nonisolated enum FocusedAXElement {
+    static func current() -> AXUIElement? {
+        let systemWide = AXUIElementCreateSystemWide()
+        var focusedRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
+              let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
+        else {
+            return nil
+        }
+        // Type checked above via CFGetTypeID, so the cast cannot fail.
+        return (focusedRef as! AXUIElement) // swiftlint:disable:this force_cast
+    }
+
+    /// The focused element's current text value, if it exposes one — used as
+    /// context so AI polish (M6) can continue a sentence naturally. Capped
+    /// to avoid feeding an oversized document into the model prompt.
+    static func currentFieldText(maxLength: Int = 2000) -> String? {
+        guard let element = current() else { return nil }
+        var valueRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
+              let text = valueRef as? String, !text.isEmpty
+        else {
+            return nil
+        }
+        return String(text.suffix(maxLength))
+    }
+}
