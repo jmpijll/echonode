@@ -72,6 +72,7 @@ import SwiftData
             modelManager: modelManager,
             insertion: insertion,
             history: history,
+            dictionary: dictionary,
             commandSession: commandSession
         )
         // The app has exactly one composition root, created at launch — this

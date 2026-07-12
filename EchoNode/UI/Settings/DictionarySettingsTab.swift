@@ -28,7 +28,8 @@ struct DictionarySettingsTab: View {
                         .disabled(trimmed(newPhrase).isEmpty || trimmed(newCorrection).isEmpty)
                 }
                 ForEach(entries) { entry in
-                    ReplacementRow(from: entry.phrase, to: entry.correction) { modelContext.delete(entry)
+                    ReplacementRow(from: entry.phrase, to: entry.correction, isLearned: entry.isLearned) {
+                        modelContext.delete(entry)
                         save()
                     }
                 }
@@ -81,6 +82,7 @@ struct DictionarySettingsTab: View {
 private struct ReplacementRow: View {
     let from: String
     let to: String
+    var isLearned = false
     let onDelete: () -> Void
 
     var body: some View {
@@ -88,6 +90,12 @@ private struct ReplacementRow: View {
             Text(from)
             Image(systemName: "arrow.right").foregroundStyle(.secondary)
             Text(to).lineLimit(1)
+            if isLearned {
+                Label("Learned", systemImage: "wand.and.stars")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(.secondary)
+                    .help("Learned automatically from a Command Mode correction")
+            }
             Spacer()
             Button(role: .destructive, action: onDelete) {
                 Image(systemName: "trash")

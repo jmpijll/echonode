@@ -50,6 +50,7 @@ nonisolated enum CommandOutcome {
     private let modelManager: ModelManager
     private let insertion: InsertionService
     private let history: HistoryStore
+    private let dictionary: DictionaryStore
     private let commandSession: CommandModelSession
 
     private(set) var lastOutcome: CommandOutcome?
@@ -70,6 +71,7 @@ nonisolated enum CommandOutcome {
         modelManager: ModelManager,
         insertion: InsertionService,
         history: HistoryStore,
+        dictionary: DictionaryStore,
         commandSession: CommandModelSession
     ) {
         self.appState = appState
@@ -81,6 +83,7 @@ nonisolated enum CommandOutcome {
         self.modelManager = modelManager
         self.insertion = insertion
         self.history = history
+        self.dictionary = dictionary
         self.commandSession = commandSession
     }
 
@@ -180,11 +183,17 @@ nonisolated enum CommandOutcome {
 
     /// Inserts the result into the frontmost app (replacing the selection,
     /// or at the caret if there wasn't one — `InsertionService` already does
-    /// both via the same mechanism, ADR 0006) and records it to history.
+    /// both via the same mechanism, ADR 0006), auto-learns a personal
+    /// dictionary correction when the rewrite looks like one, and records
+    /// the result to history.
     private func insertAndRecord(_ result: CommandResult, selection: String?, targeting bundleID: String?) async {
         let method = await insertion.insert(result.text, targeting: bundleID)
         if method == nil {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
+        }
+        if CorrectionHeuristic.isLikelyCorrection(selection: selection, result: result.text), let selection {
+            dictionary.learn(phrase: selection, correction: result.text)
+            Log.ai.info("Learned a personal dictionary correction from Command Mode")
         }
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
