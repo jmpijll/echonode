@@ -13,10 +13,11 @@ import SwiftData
 
     @discardableResult
     func record(
-        text: String, targetAppBundleID: String?, duration: TimeInterval, engine: TranscriptionEngineKind
+        text: String, rawText: String, targetAppBundleID: String?, duration: TimeInterval, engine: TranscriptionEngineKind
     ) -> DictationHistoryEntry {
         let entry = DictationHistoryEntry(
             text: text,
+            rawText: rawText,
             timestamp: Date(),
             targetAppBundleID: targetAppBundleID,
             duration: duration,

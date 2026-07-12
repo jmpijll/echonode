@@ -62,11 +62,24 @@ struct HistorySettingsTab: View {
 private struct HistoryRow: View {
     let entry: DictationHistoryEntry
 
+    /// Only worth a second line when it actually differs — most of the time
+    /// cleanup/polish barely touches the transcript, so showing an identical
+    /// raw line under every entry would just be noise.
+    private var showsRawText: Bool {
+        !entry.rawText.isEmpty && entry.rawText != entry.text
+    }
+
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.text)
                     .lineLimit(3)
+                if showsRawText {
+                    Text("Originally: \u{201C}\(entry.rawText)\u{201D}")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(2)
+                }
                 Text(entry.timestamp, format: .dateTime)
                     .font(.caption)
                     .foregroundStyle(.secondary)

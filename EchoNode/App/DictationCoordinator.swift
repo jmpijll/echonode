@@ -6,6 +6,9 @@ import Observation
 /// recorded to history.
 nonisolated struct CapturedDictation {
     let transcript: String
+    /// The ASR output before the M5/M6 cleanup and polish stages — kept for
+    /// history so a false-positive filler/correction removal is debuggable.
+    let rawTranscript: String
     let duration: TimeInterval
     let shouldPressEnter: Bool
 }
@@ -176,6 +179,7 @@ nonisolated enum CaptureOutcome {
         guard !capture.transcript.isEmpty else { return }
         history.record(
             text: capture.transcript,
+            rawText: capture.rawTranscript,
             targetAppBundleID: bundleID,
             duration: capture.duration,
             engine: settings.transcriptionEngine
@@ -207,7 +211,9 @@ nonisolated enum CaptureOutcome {
                 tone: settings.tone(for: appCategories.category(forBundleID: bundleID))
             )
             return .transcribed(
-                CapturedDictation(transcript: polished, duration: duration, shouldPressEnter: enhanced.shouldPressEnter)
+                CapturedDictation(
+                    transcript: polished, rawTranscript: transcript.text, duration: duration, shouldPressEnter: enhanced.shouldPressEnter
+                )
             )
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")

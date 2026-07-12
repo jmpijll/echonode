@@ -2,9 +2,17 @@ import AppKit
 import KeyboardShortcuts
 import Observation
 
+/// A completed Command Mode result, plus the instruction that produced it —
+/// the instruction is kept for history (`rawText`) and for the auto-learn
+/// heuristic, neither of which the final `text` alone can supply.
+nonisolated struct CommandResult {
+    let instruction: String
+    let text: String
+}
+
 /// Result of one Command Mode attempt, for user-visible status.
 nonisolated enum CommandOutcome {
-    case completed(String)
+    case completed(CommandResult)
     /// VAD found nothing but silence, or the trimmed speech was too short
     /// to transcribe meaningfully.
     case silence
@@ -15,8 +23,8 @@ nonisolated enum CommandOutcome {
 
     var statusDescription: String {
         switch self {
-        case let .completed(text):
-            "Last command: \u{201C}\(text)\u{201D}"
+        case let .completed(result):
+            "Last command: \u{201C}\(result.text)\u{201D}"
         case .silence:
             "Last command: no instruction heard"
         case .unavailable:
@@ -137,7 +145,7 @@ nonisolated enum CommandOutcome {
 
         if case let .completed(result) = outcome {
             appState.transition(to: .inserting)
-            await insertAndRecord(result, targeting: bundleID)
+            await insertAndRecord(result, selection: selection, targeting: bundleID)
         }
 
         appState.transition(to: .idle)
@@ -163,7 +171,7 @@ nonisolated enum CommandOutcome {
             guard let result = await commandSession.run(instruction: instruction, selectedText: selection) else {
                 return .unavailable
             }
-            return .completed(result)
+            return .completed(CommandResult(instruction: instruction, text: result))
         } catch {
             Log.asr.error("Command Mode transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
@@ -173,13 +181,15 @@ nonisolated enum CommandOutcome {
     /// Inserts the result into the frontmost app (replacing the selection,
     /// or at the caret if there wasn't one — `InsertionService` already does
     /// both via the same mechanism, ADR 0006) and records it to history.
-    private func insertAndRecord(_ result: String, targeting bundleID: String?) async {
-        let method = await insertion.insert(result, targeting: bundleID)
+    private func insertAndRecord(_ result: CommandResult, selection: String?, targeting bundleID: String?) async {
+        let method = await insertion.insert(result.text, targeting: bundleID)
         if method == nil {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
         }
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
-        history.record(text: result, targetAppBundleID: bundleID, duration: 0, engine: settings.transcriptionEngine)
+        history.record(
+            text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: settings.transcriptionEngine
+        )
     }
 }

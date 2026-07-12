@@ -13,9 +13,12 @@ struct HistoryStoreTests {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
 
-        let entry = store.record(text: "hello world", targetAppBundleID: "com.apple.TextEdit", duration: 1.5, engine: .parakeet)
+        let entry = store.record(
+            text: "hello world", rawText: "um hello world", targetAppBundleID: "com.apple.TextEdit", duration: 1.5, engine: .parakeet
+        )
 
         #expect(entry.text == "hello world")
+        #expect(entry.rawText == "um hello world")
         #expect(entry.targetAppBundleID == "com.apple.TextEdit")
         #expect(entry.duration == 1.5)
         #expect(entry.engine == TranscriptionEngineKind.parakeet.rawValue)
@@ -24,8 +27,8 @@ struct HistoryStoreTests {
     @Test func recordedEntriesAreFetchable() throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
-        store.record(text: "first", targetAppBundleID: nil, duration: 1, engine: .parakeet)
-        store.record(text: "second", targetAppBundleID: nil, duration: 1, engine: .whisper)
+        store.record(text: "first", rawText: "first", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        store.record(text: "second", rawText: "second", targetAppBundleID: nil, duration: 1, engine: .whisper)
 
         let fetched = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
         #expect(fetched.count == 2)
@@ -35,8 +38,8 @@ struct HistoryStoreTests {
     @Test func deleteRemovesOnlyThatEntry() throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
-        let keep = store.record(text: "keep", targetAppBundleID: nil, duration: 1, engine: .parakeet)
-        let remove = store.record(text: "remove", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        let keep = store.record(text: "keep", rawText: "keep", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        let remove = store.record(text: "remove", rawText: "remove", targetAppBundleID: nil, duration: 1, engine: .parakeet)
 
         store.delete(remove)
 
@@ -47,8 +50,8 @@ struct HistoryStoreTests {
     @Test func deleteAllClearsEverything() throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
-        store.record(text: "one", targetAppBundleID: nil, duration: 1, engine: .parakeet)
-        store.record(text: "two", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        store.record(text: "one", rawText: "one", targetAppBundleID: nil, duration: 1, engine: .parakeet)
+        store.record(text: "two", rawText: "two", targetAppBundleID: nil, duration: 1, engine: .parakeet)
 
         store.deleteAll()
 
