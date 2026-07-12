@@ -22,6 +22,9 @@ nonisolated enum CaptureOutcome {
     /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
     /// trimmed speech was too short for the ASR engine to process.
     case silence
+    /// The frontmost app is disabled for dictation (Settings → App
+    /// Overrides, M8) — surfaced so the hotkey doesn't look silently broken.
+    case disabled
     case failed(String)
 
     var statusDescription: String {
@@ -32,6 +35,8 @@ nonisolated enum CaptureOutcome {
             "Last dictation: \u{201C}\(capture.transcript)\u{201D}"
         case .silence:
             "Last capture: no speech detected"
+        case .disabled:
+            "Dictation is turned off for this app (Settings → App Overrides)."
         case let .failed(message):
             "Last capture failed: \(message)"
         }
@@ -142,6 +147,7 @@ nonisolated enum CaptureOutcome {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         guard !appOverrides.isDisabled(bundleID: bundleID) else {
             Log.app.info("Dictation is disabled for the frontmost app")
+            lastOutcome = .disabled
             return
         }
         permissions.refresh()
@@ -168,14 +174,21 @@ nonisolated enum CaptureOutcome {
         let samples = audio.stop()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
+        // Read once, here, and thread through — not re-read after
+        // transcription/polish complete, which can take long enough for the
+        // user to have switched apps by then. A single read keeps the
+        // engine/language/intensity/tone resolved for this dictation
+        // consistent with what history records and what insertion strategy
+        // is chosen, matching CommandModeCoordinator's pattern.
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
 
         appState.transition(to: .transcribing)
-        let outcome = await transcribeOutcome(from: samples)
+        let outcome = await transcribeOutcome(from: samples, bundleID: bundleID)
         lastOutcome = outcome
 
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             appState.transition(to: .inserting)
-            await insertAndRecord(capture)
+            await insertAndRecord(capture, targeting: bundleID)
         }
 
         appState.transition(to: .idle)
@@ -186,8 +199,7 @@ nonisolated enum CaptureOutcome {
     /// Inserts the transcript into the frontmost app and records a history
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
-    private func insertAndRecord(_ capture: CapturedDictation) async {
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    private func insertAndRecord(_ capture: CapturedDictation, targeting bundleID: String?) async {
         if !capture.transcript.isEmpty {
             let method = await insertion.insert(capture.transcript, targeting: bundleID)
             if method == nil {
@@ -207,17 +219,13 @@ nonisolated enum CaptureOutcome {
         )
     }
 
-    private func transcribeOutcome(from samples: [Float]) async -> CaptureOutcome {
+    private func transcribeOutcome(from samples: [Float], bundleID: String?) async -> CaptureOutcome {
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return .silence
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
-        // Read before transcription so it reflects what was in the field
-        // when the user started dictating, for the AI polish step (M6) and
-        // for resolving M8 per-app overrides.
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let fieldContext = FocusedAXElement.currentFieldText()
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
         let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)

@@ -5,6 +5,14 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-07-12
+
+### Fixed
+
+- Dictation now reads the frontmost app's bundle identifier once per dictation and reuses it consistently for engine/language/cleanup-intensity/tone resolution, insertion targeting, and the history entry — previously it was read again after transcription and AI polish finished, so switching apps mid-processing could resolve settings against one app but record/insert against another. Command Mode was already correct; this brings dictation in line with it.
+- The menu bar now shows a clear status ("Dictation is turned off for this app") when a per-app override blocks the hotkey, instead of the hotkey silently doing nothing.
+- Settings → App Overrides now notes that forcing an engine you haven't used yet triggers a model download on the next dictation into that app.
+
 ## [0.8.0] - 2026-07-12
 
 ### Added

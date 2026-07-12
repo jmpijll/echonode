@@ -22,6 +22,9 @@ nonisolated enum CommandOutcome {
     /// Foundation Models is unavailable — Command Mode has no rule-based
     /// fallback for open-ended rewrite/generation (ADR 0006).
     case unavailable
+    /// The frontmost app is disabled for Command Mode (Settings → App
+    /// Overrides, M8) — surfaced so the hotkey doesn't look silently broken.
+    case disabled
     case failed(String)
 
     var statusDescription: String {
@@ -32,6 +35,8 @@ nonisolated enum CommandOutcome {
             "Last command: no instruction heard"
         case .unavailable:
             "Command Mode needs Apple Intelligence, which is unavailable right now."
+        case .disabled:
+            "Command Mode is turned off for this app (Settings → App Overrides)."
         case let .failed(message):
             "Command failed: \(message)"
         }
@@ -123,6 +128,7 @@ nonisolated enum CommandOutcome {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         guard !appOverrides.isDisabled(bundleID: bundleID) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
+            lastOutcome = .disabled
             return
         }
         permissions.refresh()

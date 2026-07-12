@@ -19,6 +19,12 @@ struct AppOverridesSettingsTab: View {
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
+                Text(
+                    "Forcing an engine you haven't used yet downloads its model on first dictation into that app "
+                        + "— check Settings → Models beforehand if you'd rather see the progress."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
                 HStack {
                     TextField("Bundle identifier (e.g. com.apple.mail)", text: $newBundleID)
                     Button("Add", action: addOverride)
