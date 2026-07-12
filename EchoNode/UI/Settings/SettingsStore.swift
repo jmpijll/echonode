@@ -14,6 +14,8 @@ import Observation
         static let dictationLanguageCode = "dictationLanguageCode"
         static let parakeetModelReady = "parakeetModelReady"
         static let whisperModelReady = "whisperModelReady"
+        static let cleanupIntensity = "cleanupIntensity"
+        static let toneByCategory = "toneByCategory"
     }
 
     private let defaults: UserDefaults
@@ -44,6 +46,18 @@ import Observation
         didSet { defaults.set(dictationLanguage.isoCode, forKey: Keys.dictationLanguageCode) }
     }
 
+    /// How aggressively the Foundation Models AI polish (M6) rewrites the
+    /// rule pipeline's output; `.off` skips AI polish entirely.
+    var cleanupIntensity: CleanupIntensity {
+        didSet { defaults.set(cleanupIntensity.rawValue, forKey: Keys.cleanupIntensity) }
+    }
+
+    /// `AppCategory.rawValue` → `ToneStyle.rawValue`; a plain `[String: String]`
+    /// is natively property-list-compatible, so no JSON encoding is needed.
+    private var toneByCategory: [String: String] {
+        didSet { defaults.set(toneByCategory, forKey: Keys.toneByCategory) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -52,6 +66,16 @@ import Observation
         transcriptionEngine = defaults.string(forKey: Keys.transcriptionEngine)
             .flatMap(TranscriptionEngineKind.init) ?? .parakeet
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
+        cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
+        toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
+    }
+
+    func tone(for category: AppCategory) -> ToneStyle {
+        toneByCategory[category.rawValue].flatMap(ToneStyle.init) ?? .casual
+    }
+
+    func setTone(_ tone: ToneStyle, for category: AppCategory) {
+        toneByCategory[category.rawValue] = tone.rawValue
     }
 
     /// Whether an engine's model has finished downloading in a previous

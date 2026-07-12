@@ -47,6 +47,8 @@ nonisolated enum CaptureOutcome {
     private let history: HistoryStore
     private let dictionary: DictionaryStore
     private let snippets: SnippetStore
+    private let appCategories: AppCategoryStore
+    private let polisher: FoundationModelsPolisher
 
     /// Below this, trimmed speech is too short for either ASR engine to
     /// process meaningfully (Parakeet requires 300ms) — treat it as silence
@@ -73,7 +75,9 @@ nonisolated enum CaptureOutcome {
         insertion: InsertionService,
         history: HistoryStore,
         dictionary: DictionaryStore,
-        snippets: SnippetStore
+        snippets: SnippetStore,
+        appCategories: AppCategoryStore,
+        polisher: FoundationModelsPolisher
     ) {
         self.appState = appState
         self.settings = settings
@@ -87,6 +91,8 @@ nonisolated enum CaptureOutcome {
         self.history = history
         self.dictionary = dictionary
         self.snippets = snippets
+        self.appCategories = appCategories
+        self.polisher = polisher
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -181,6 +187,10 @@ nonisolated enum CaptureOutcome {
             return .silence
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
+        // Read before transcription so it reflects what was in the field
+        // when the user started dictating, for the AI polish step (M6).
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let fieldContext = FocusedAXElement.currentFieldText()
         do {
             let transcript = try await modelManager.transcribe(
                 trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
@@ -188,8 +198,14 @@ nonisolated enum CaptureOutcome {
             let enhanced = EnhancementPipeline.process(
                 transcript.text, dictionary: dictionary.allReplacements(), snippets: snippets.allReplacements()
             )
+            let polished = await polisher.polish(
+                enhanced.text,
+                context: fieldContext,
+                intensity: settings.cleanupIntensity,
+                tone: settings.tone(for: appCategories.category(forBundleID: bundleID))
+            )
             return .transcribed(
-                CapturedDictation(transcript: enhanced.text, duration: duration, shouldPressEnter: enhanced.shouldPressEnter)
+                CapturedDictation(transcript: polished, duration: duration, shouldPressEnter: enhanced.shouldPressEnter)
             )
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
