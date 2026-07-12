@@ -57,6 +57,7 @@ nonisolated enum CommandOutcome {
     private let appOverrides: AppOverrideStore
     private let commandSession: CommandModelSession
     private let soundFeedback: SoundFeedback
+    private let systemAudioMuter: SystemAudioMuter
 
     private(set) var lastOutcome: CommandOutcome?
 
@@ -79,7 +80,8 @@ nonisolated enum CommandOutcome {
         dictionary: DictionaryStore,
         appOverrides: AppOverrideStore,
         commandSession: CommandModelSession,
-        soundFeedback: SoundFeedback
+        soundFeedback: SoundFeedback,
+        systemAudioMuter: SystemAudioMuter
     ) {
         self.appState = appState
         self.settings = settings
@@ -94,6 +96,7 @@ nonisolated enum CommandOutcome {
         self.appOverrides = appOverrides
         self.commandSession = commandSession
         self.soundFeedback = soundFeedback
+        self.systemAudioMuter = systemAudioMuter
     }
 
     /// Call once at app start. Hold-to-talk only (ADR 0006) — no toggle mode.
@@ -141,6 +144,7 @@ nonisolated enum CommandOutcome {
             try audio.start()
             hud.show()
             soundFeedback.playStart()
+            systemAudioMuter.mute()
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
@@ -151,6 +155,7 @@ nonisolated enum CommandOutcome {
     private func endCommand() async {
         guard isRunning, appState.phase == .recording else { return }
         let samples = audio.stop()
+        systemAudioMuter.unmute()
         soundFeedback.playStop()
         // Read before transcription so it reflects what was selected when
         // the user finished speaking, not whatever is selected by the time

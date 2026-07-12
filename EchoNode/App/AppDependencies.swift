@@ -49,6 +49,7 @@ import SwiftData
         let hud = HUDPanelController(appState: appState, audio: audioCapture)
         let insertion = InsertionService()
         let soundFeedback = SoundFeedback(settings: settings)
+        let systemAudioMuter = SystemAudioMuter(settings: settings)
 
         dictation = DictationCoordinator(
             appState: appState,
@@ -66,7 +67,8 @@ import SwiftData
             appCategories: appCategories,
             appOverrides: appOverrides,
             polisher: foundationModelsPolisher,
-            soundFeedback: soundFeedback
+            soundFeedback: soundFeedback,
+            systemAudioMuter: systemAudioMuter
         )
         commandMode = CommandModeCoordinator(
             appState: appState,
@@ -81,7 +83,8 @@ import SwiftData
             dictionary: dictionary,
             appOverrides: appOverrides,
             commandSession: commandSession,
-            soundFeedback: soundFeedback
+            soundFeedback: soundFeedback,
+            systemAudioMuter: systemAudioMuter
         )
         scratchpad = ScratchpadWindowController(settings: settings)
         // The app has exactly one composition root, created at launch — this

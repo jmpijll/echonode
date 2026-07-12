@@ -20,6 +20,11 @@ struct GeneralSettingsTab: View {
                 .foregroundStyle(.secondary)
 
             Toggle("Play a sound when recording starts and stops", isOn: $settings.soundFeedbackEnabled)
+
+            Toggle("Mute system audio while dictating", isOn: $settings.muteSystemAudioWhileDictating)
+            Text("Prevents background music or video from bleeding into the microphone recording.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
         .onAppear { dependencies.launchAtLogin.refresh() }

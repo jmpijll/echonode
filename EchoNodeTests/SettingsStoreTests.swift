@@ -99,4 +99,19 @@ struct SettingsStoreTests {
         let reloaded = SettingsStore(defaults: defaults)
         #expect(!reloaded.soundFeedbackEnabled)
     }
+
+    @Test func muteSystemAudioDefaultsToDisabled() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.muteSystemAudioWhileDictating)
+    }
+
+    @Test func muteSystemAudioEnablingPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.muteSystemAudioWhileDictating = true
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.muteSystemAudioWhileDictating)
+    }
 }

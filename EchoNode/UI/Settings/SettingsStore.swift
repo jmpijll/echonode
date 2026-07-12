@@ -18,6 +18,7 @@ import Observation
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
         static let soundFeedbackEnabled = "soundFeedbackEnabled"
+        static let muteSystemAudioWhileDictating = "muteSystemAudioWhileDictating"
     }
 
     private let defaults: UserDefaults
@@ -72,6 +73,15 @@ import Observation
         didSet { defaults.set(soundFeedbackEnabled, forKey: Keys.soundFeedbackEnabled) }
     }
 
+    /// Temporarily mutes the system output device while recording (M8);
+    /// off by default — unlike sound feedback, this reaches outside the
+    /// app's own boundary into system-wide audio state.
+    var muteSystemAudioWhileDictating: Bool {
+        didSet {
+            defaults.set(muteSystemAudioWhileDictating, forKey: Keys.muteSystemAudioWhileDictating)
+        }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -84,6 +94,7 @@ import Observation
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
         scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""
         soundFeedbackEnabled = defaults.object(forKey: Keys.soundFeedbackEnabled) as? Bool ?? true
+        muteSystemAudioWhileDictating = defaults.bool(forKey: Keys.muteSystemAudioWhileDictating)
     }
 
     func tone(for category: AppCategory) -> ToneStyle {
