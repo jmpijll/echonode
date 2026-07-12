@@ -30,7 +30,16 @@ nonisolated enum AudioCaptureError: Error {
             throw AudioCaptureError.inputUnavailable
         }
 
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
+        // `@Sendable` here is load-bearing, not decorative: this file sets
+        // SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor project-wide, so a plain
+        // closure literal here would be *inferred* as @MainActor-isolated
+        // (silently — no warning) despite AVFoundation actually invoking it
+        // on Core Audio's own realtime tap thread. That mismatch compiles
+        // clean but traps at runtime the moment a real audio buffer arrives
+        // (`swift_task_checkIsolated`, EXC_BREAKPOINT) — only reproducible
+        // with a live microphone, which no agent can test. `@Sendable`
+        // forces correct nonisolated inference and fixed the crash.
+        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { @Sendable buffer, _ in
             // Audio tap thread: convert + accumulate, then hop to the main
             // actor with the level (~12 Hz at the requested buffer size).
             let rms = processor.process(buffer)
