@@ -5,7 +5,14 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.10.0] - 2026-07-12
+## [0.10.1] - 2026-07-12
+
+### Fixed
+
+- **Three of the eight Settings tabs (Per-App Settings, History, About) were invisible**, tucked behind a "more toolbar items" overflow menu — the window was too narrow for all 8 tab icons. Widened the window so all 8 tabs show directly at the top, same as before.
+- **The App Categories section (AI Polish tab), and the "add new" rows on the Dictionary and Per-App Settings tabs, were invisible.** The Settings window doesn't resize itself when switching tabs — it kept whatever size it had from the first tab shown (General, a short one), silently clipping the bottom of taller tabs with no visible scrollbar. Gave the window a fixed height tall enough for the tallest tab (AI Polish) to show in full.
+- **Several text fields (App identifier, dictionary Say/Insert-instead, snippet Say/Expands-to) had no visible border or background**, making them indistinguishable from plain text at a glance even though they were always clickable and typeable. All now use the same rounded-border style as the History tab's search field.
+- Settings/onboarding windows now more reliably receive real keyboard focus when opened — briefly shows a Dock icon while the window is open (a known trade-off other menu-bar utilities use for this exact `LSUIElement` limitation), reverting once it closes.
 
 ### Added
 

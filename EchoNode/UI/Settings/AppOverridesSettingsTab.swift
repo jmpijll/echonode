@@ -31,6 +31,7 @@ struct AppOverridesSettingsTab: View {
                 .foregroundStyle(.secondary)
                 HStack {
                     TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
+                        .textFieldStyle(.roundedBorder)
                         .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
                     Button("Add", action: addOverride)
                         .disabled(trimmedBundleID.isEmpty)

@@ -40,7 +40,19 @@ struct SettingsView: View {
                 AboutSettingsTab()
             }
         }
-        .frame(width: 480)
+        // Tabs stay in the classic top icon toolbar (not the sidebar style —
+        // tried once, reverted: it looked wrong for a small settings window).
+        // The previous 480pt width only fit ~5 of these 8 tabs before macOS
+        // tucked the rest behind a "more toolbar items" overflow chevron;
+        // widened until all 8 render directly with no overflow.
+        //
+        // Height is fixed (not auto-sized) because the Settings window does
+        // not resize itself when switching tabs — it keeps whatever size it
+        // had when first shown, so a short first tab (General) silently
+        // clipped taller tabs' bottom content with no visible scrollbar.
+        // AI Polish is the tallest tab; 680 was sized against its content
+        // with zero app-category assignments (each added row needs more).
+        .frame(width: 720, height: 680)
         .scenePadding()
     }
 }

@@ -45,6 +45,7 @@ struct AIPolishSettingsTab: View {
                     .foregroundStyle(.secondary)
                 HStack {
                     TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
+                        .textFieldStyle(.roundedBorder)
                         .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
                     Picker("Category", selection: $newCategory) {
                         ForEach(AppCategory.allCases, id: \.self) { category in

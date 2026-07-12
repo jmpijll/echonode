@@ -22,8 +22,10 @@ struct DictionarySettingsTab: View {
                     .foregroundStyle(.secondary)
                 HStack {
                     TextField("Say", text: $newPhrase)
+                        .textFieldStyle(.roundedBorder)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
                     TextField("Insert instead", text: $newCorrection)
+                        .textFieldStyle(.roundedBorder)
                     Button("Add", action: addDictionaryEntry)
                         .disabled(trimmed(newPhrase).isEmpty || trimmed(newCorrection).isEmpty)
                 }
@@ -41,8 +43,10 @@ struct DictionarySettingsTab: View {
                     .foregroundStyle(.secondary)
                 HStack {
                     TextField("Say", text: $newTrigger)
+                        .textFieldStyle(.roundedBorder)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
                     TextField("Expands to", text: $newExpansion)
+                        .textFieldStyle(.roundedBorder)
                     Button("Add", action: addSnippet)
                         .disabled(trimmed(newTrigger).isEmpty || trimmed(newExpansion).isEmpty)
                 }

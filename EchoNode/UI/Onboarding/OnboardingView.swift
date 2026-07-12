@@ -47,7 +47,7 @@ struct OnboardingView: View {
         .frame(width: 520, height: 420)
         .onAppear {
             dependencies.permissions.refresh()
-            NSApp.activate()
+            WindowActivation.activateNewestWindow()
         }
         .task {
             // Live status: poll while the window is open so granting a permission

@@ -35,9 +35,9 @@ struct MenuBarView: View {
             .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
         Button("Open History") {
-            NSApp.activate()
             dependencies.selectedSettingsTab = .history
             openSettings()
+            WindowActivation.activateNewestWindow()
         }
 
         scratchpadButton
@@ -45,14 +45,14 @@ struct MenuBarView: View {
         Divider()
 
         Button("Settings…") {
-            NSApp.activate()
             openSettings()
+            WindowActivation.activateNewestWindow()
         }
         .keyboardShortcut(",")
 
         Button("Setup & Permissions…") {
-            NSApp.activate()
             openWindow(id: WindowID.onboarding)
+            WindowActivation.activateNewestWindow()
         }
 
         Divider()
@@ -117,14 +117,15 @@ struct MenuBarView: View {
         return dependencies.appState.phase == .idle && dependencies.permissions.microphone.isGranted
     }
 
-    /// Standard about panel; the app is LSUIElement so it must activate itself first.
+    /// Standard about panel; see `WindowActivation` for why it needs help
+    /// becoming key even after `orderFrontStandardAboutPanel`.
     private func showAboutPanel() {
-        NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [
             .credits: NSAttributedString(
                 string: AppInfo.privacyStatement,
                 attributes: [.font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)]
             )
         ])
+        WindowActivation.activateNewestWindow()
     }
 }
