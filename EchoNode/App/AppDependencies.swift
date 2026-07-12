@@ -17,6 +17,7 @@ import SwiftData
     let dictionary: DictionaryStore
     let snippets: SnippetStore
     let appCategories: AppCategoryStore
+    let appOverrides: AppOverrideStore
     let foundationModelsPolisher = FoundationModelsPolisher()
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
@@ -38,6 +39,7 @@ import SwiftData
         dictionary = DictionaryStore(context: modelContainer.mainContext)
         snippets = SnippetStore(context: modelContainer.mainContext)
         appCategories = AppCategoryStore(context: modelContainer.mainContext)
+        appOverrides = AppOverrideStore(context: modelContainer.mainContext)
 
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
@@ -60,6 +62,7 @@ import SwiftData
             dictionary: dictionary,
             snippets: snippets,
             appCategories: appCategories,
+            appOverrides: appOverrides,
             polisher: foundationModelsPolisher
         )
         commandMode = CommandModeCoordinator(
@@ -73,6 +76,7 @@ import SwiftData
             insertion: insertion,
             history: history,
             dictionary: dictionary,
+            appOverrides: appOverrides,
             commandSession: commandSession
         )
         // The app has exactly one composition root, created at launch — this
@@ -84,7 +88,8 @@ import SwiftData
     private static func makeModelContainer() -> ModelContainer {
         do {
             return try ModelContainer(
-                for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self
+                for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
+                AppOverride.self
             )
         } catch {
             // A corrupt or inaccessible on-disk store must never keep
@@ -96,6 +101,7 @@ import SwiftData
             // swiftlint:disable:next force_try
             return try! ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
+                AppOverride.self,
                 configurations: inMemory
             )
         }

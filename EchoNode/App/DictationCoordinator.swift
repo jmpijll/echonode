@@ -11,6 +11,9 @@ nonisolated struct CapturedDictation {
     let rawTranscript: String
     let duration: TimeInterval
     let shouldPressEnter: Bool
+    /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
+    /// if the frontmost app has an M8 per-app engine override.
+    let engine: TranscriptionEngineKind
 }
 
 /// How the last dictation attempt ended, for user-visible status.
@@ -51,6 +54,7 @@ nonisolated enum CaptureOutcome {
     private let dictionary: DictionaryStore
     private let snippets: SnippetStore
     private let appCategories: AppCategoryStore
+    private let appOverrides: AppOverrideStore
     private let polisher: FoundationModelsPolisher
 
     private(set) var lastOutcome: CaptureOutcome?
@@ -77,6 +81,7 @@ nonisolated enum CaptureOutcome {
         dictionary: DictionaryStore,
         snippets: SnippetStore,
         appCategories: AppCategoryStore,
+        appOverrides: AppOverrideStore,
         polisher: FoundationModelsPolisher
     ) {
         self.appState = appState
@@ -92,6 +97,7 @@ nonisolated enum CaptureOutcome {
         self.dictionary = dictionary
         self.snippets = snippets
         self.appCategories = appCategories
+        self.appOverrides = appOverrides
         self.polisher = polisher
     }
 
@@ -127,6 +133,11 @@ nonisolated enum CaptureOutcome {
 
     private func beginDictation() {
         guard appState.phase == .idle else { return }
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard !appOverrides.isDisabled(bundleID: bundleID) else {
+            Log.app.info("Dictation is disabled for the frontmost app")
+            return
+        }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Dictation requested without microphone permission")
@@ -182,7 +193,7 @@ nonisolated enum CaptureOutcome {
             rawText: capture.rawTranscript,
             targetAppBundleID: bundleID,
             duration: capture.duration,
-            engine: settings.transcriptionEngine
+            engine: capture.engine
         )
     }
 
@@ -194,25 +205,31 @@ nonisolated enum CaptureOutcome {
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
         // Read before transcription so it reflects what was in the field
-        // when the user started dictating, for the AI polish step (M6).
+        // when the user started dictating, for the AI polish step (M6) and
+        // for resolving M8 per-app overrides.
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let fieldContext = FocusedAXElement.currentFieldText()
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
+        let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, fallback: settings.cleanupIntensity)
         do {
-            let transcript = try await modelManager.transcribe(
-                trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
-            )
+            let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
             let enhanced = EnhancementPipeline.process(
                 transcript.text, dictionary: dictionary.allReplacements(), snippets: snippets.allReplacements()
             )
             let polished = await polisher.polish(
                 enhanced.text,
                 context: fieldContext,
-                intensity: settings.cleanupIntensity,
+                intensity: intensity,
                 tone: settings.tone(for: appCategories.category(forBundleID: bundleID))
             )
             return .transcribed(
                 CapturedDictation(
-                    transcript: polished, rawTranscript: transcript.text, duration: duration, shouldPressEnter: enhanced.shouldPressEnter
+                    transcript: polished,
+                    rawTranscript: transcript.text,
+                    duration: duration,
+                    shouldPressEnter: enhanced.shouldPressEnter,
+                    engine: engine
                 )
             )
         } catch {

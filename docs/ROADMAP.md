@@ -46,7 +46,7 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 ## M5 — Cleanup pipeline v1 (`v0.5.0`)
 
 - [x] Deterministic rules: fillers, self-corrections, punctuation, list formatting
-- [x] Personal dictionary (manual entries; auto-learning still not implemented — M7 added the AX selection-reading infrastructure it would need, but the auto-learn heuristic itself is unscheduled, not part of any milestone's checklist)
+- [x] Personal dictionary (manual entries; auto-learning from Command Mode corrections was added later, in the `v0.7.1` fix pass)
 - [x] Voice snippets
 - [x] "Press enter" spoken command
 - [x] Heavy unit tests (pure logic core) — 40 tests across the enhancement pipeline alone

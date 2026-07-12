@@ -8,6 +8,9 @@ import Observation
 nonisolated struct CommandResult {
     let instruction: String
     let text: String
+    /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
+    /// if the frontmost app has an M8 per-app engine override.
+    let engine: TranscriptionEngineKind
 }
 
 /// Result of one Command Mode attempt, for user-visible status.
@@ -51,6 +54,7 @@ nonisolated enum CommandOutcome {
     private let insertion: InsertionService
     private let history: HistoryStore
     private let dictionary: DictionaryStore
+    private let appOverrides: AppOverrideStore
     private let commandSession: CommandModelSession
 
     private(set) var lastOutcome: CommandOutcome?
@@ -72,6 +76,7 @@ nonisolated enum CommandOutcome {
         insertion: InsertionService,
         history: HistoryStore,
         dictionary: DictionaryStore,
+        appOverrides: AppOverrideStore,
         commandSession: CommandModelSession
     ) {
         self.appState = appState
@@ -84,6 +89,7 @@ nonisolated enum CommandOutcome {
         self.insertion = insertion
         self.history = history
         self.dictionary = dictionary
+        self.appOverrides = appOverrides
         self.commandSession = commandSession
     }
 
@@ -108,6 +114,11 @@ nonisolated enum CommandOutcome {
 
     private func beginCommand() {
         guard appState.phase == .idle else { return }
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard !appOverrides.isDisabled(bundleID: bundleID) else {
+            Log.app.info("Command Mode is disabled for the frontmost app")
+            return
+        }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Command Mode requested without microphone permission")
@@ -143,7 +154,7 @@ nonisolated enum CommandOutcome {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
 
         appState.transition(to: .transcribing)
-        let outcome = await runCommand(from: samples, selection: selection)
+        let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID)
         lastOutcome = outcome
 
         if case let .completed(result) = outcome {
@@ -156,16 +167,16 @@ nonisolated enum CommandOutcome {
         hud.hide()
     }
 
-    private func runCommand(from samples: [Float], selection: String?) async -> CommandOutcome {
+    private func runCommand(from samples: [Float], selection: String?, bundleID: String?) async -> CommandOutcome {
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return .silence
         }
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
+        let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)
         do {
-            let transcript = try await modelManager.transcribe(
-                trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
-            )
+            let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
             // Light cleanup only — the full M5 pipeline's dictionary/snippet/
             // list-formatting stages don't apply to a spoken instruction.
             let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text))
@@ -174,7 +185,7 @@ nonisolated enum CommandOutcome {
             guard let result = await commandSession.run(instruction: instruction, selectedText: selection) else {
                 return .unavailable
             }
-            return .completed(CommandResult(instruction: instruction, text: result))
+            return .completed(CommandResult(instruction: instruction, text: result, engine: engine))
         } catch {
             Log.asr.error("Command Mode transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
@@ -198,7 +209,7 @@ nonisolated enum CommandOutcome {
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
         history.record(
-            text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: settings.transcriptionEngine
+            text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine
         )
     }
 }
