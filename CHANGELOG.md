@@ -5,6 +5,13 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.0] - 2026-07-12
+
+### Added
+
+- Release pipeline: `.github/workflows/release.yml` builds a DMG and publishes a GitHub Release on every version tag. Signing is env-gated — with the Developer ID + notarization secrets present (as they are on this repo), releases are signed, hardened, notarized, and stapled automatically; without them, it still produces a working ad-hoc DMG with a Gatekeeper note in the release body.
+- App icon: a waveform-on-gradient squircle, matching the menu bar glyph.
+
 ## [0.8.1] - 2026-07-12
 
 ### Fixed

@@ -1,8 +1,8 @@
 # Signing & Notarization
 
-## Current approach: ad-hoc signing
+## Local development builds: ad-hoc signing
 
-EchoNode is built **without an Apple Developer account**:
+`make build`/`make test` and local Debug builds are built **without an Apple Developer account**:
 
 - `CODE_SIGN_IDENTITY: "-"` (ad-hoc), `CODE_SIGN_STYLE: Manual`, no team — see `project.yml`.
 - Hardened runtime is enabled for Release builds with the `com.apple.security.device.audio-input` entitlement; Debug builds disable it so unsigned unit-test bundles can load.
@@ -15,9 +15,11 @@ EchoNode is built **without an Apple Developer account**:
 - **Gatekeeper**: a downloaded ad-hoc-signed app shows the "unidentified developer" warning; users must right-click → Open (or use `xattr -d com.apple.quarantine`). Locally built apps are unaffected.
 - No notarization is possible without a Developer ID.
 
-## Future: Developer ID + notarization (env-gated design)
+## Release builds: Developer ID + notarization (env-gated)
 
-The release pipeline (M9) will be written so that "real" signing turns on by **setting repository secrets — no workflow changes**. The steps below are the concrete walkthrough for setting that up once you have an active Apple Developer Program membership. **Do this entirely on your own machine, in your own terminal** — an agent should never see or handle your certificate password, private key, or notarization credentials (see "What to hand an agent" below).
+`.github/workflows/release.yml` (M9) builds on every `v*` tag push. It signs, hardens, notarizes, and staples automatically whenever the six secrets below exist on the repo — no workflow changes needed to turn this on or off, just the presence of the secrets. They're already set on `jmpijll/echonode` as of 2026-07-11 (see `docs/HANDOFF.md`), so tags **do** produce a real Developer-ID-signed, notarized build starting with `v0.9`. If the secrets are ever removed, the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body rather than failing.
+
+The steps below are the concrete walkthrough for setting these secrets up from scratch, kept for reference (e.g. if the certificate needs renewing). **Do this entirely on your own machine, in your own terminal** — an agent should never see or handle your certificate password, private key, or notarization credentials (see "What to hand an agent" below).
 
 ### 1. Create a Developer ID Application certificate
 
@@ -71,17 +73,19 @@ gh secret set NOTARY_KEY --repo jmpijll/echonode                   # paste base6
 
 Delete `certificate.p12` and the `.p8` key file from disk once they're in GitHub Secrets (or move them somewhere encrypted, like a password manager) — don't leave signing keys sitting in `~/Downloads`.
 
-### 7. What the M9 release workflow will do with these
+### 7. What `.github/workflows/release.yml` does with these
 
-Once the secrets exist, the M9 release workflow (not built yet — it's later in the roadmap) will:
+On a `v*` tag push, once it detects `MACOS_CERTIFICATE` and `APPLE_TEAM_ID` are both set:
 
-- import the certificate into a temporary CI keychain from `MACOS_CERTIFICATE` + `MACOS_CERTIFICATE_PASSWORD`,
-- `codesign --sign "Developer ID Application: … ($APPLE_TEAM_ID)" --options runtime --entitlements Support/EchoNode.entitlements` the app,
-- `xcrun notarytool submit EchoNode.dmg --key <(echo "$NOTARY_KEY" | base64 -d) --key-id $NOTARY_KEY_ID --issuer $NOTARY_ISSUER_ID --wait` then `xcrun stapler staple`,
-- fall back to the ad-hoc path (unsigned DMG, Gatekeeper caveat in release notes) if the secrets aren't present — so this stays optional and CI never breaks for lack of a certificate.
+- imports the certificate into a temporary CI keychain from `MACOS_CERTIFICATE` + `MACOS_CERTIFICATE_PASSWORD`, then reads the imported identity's exact name back out via `security find-identity` (rather than hardcoding "Developer ID Application: Jamie van der Pijll (…)" in the workflow, which would break if the certificate's registered name ever changes),
+- runs `xcodebuild archive` with `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" DEVELOPMENT_TEAM="$APPLE_TEAM_ID"` — hardened runtime and the audio-input entitlement come from `project.yml`'s existing Release config, no override needed,
+- zips the exported `.app`, `xcrun notarytool submit … --key notary_key.p8 --key-id … --issuer … --wait`, then `xcrun stapler staple` the `.app` itself (so the staple travels with it even outside the original DMG),
+- packages the (possibly stapled) `.app` into a DMG via `create-dmg`, and publishes a GitHub Release with notes pulled from the matching `CHANGELOG.md` section.
+
+If the secrets are absent, it builds and packages an ad-hoc DMG instead (`project.yml`'s default `CODE_SIGN_IDENTITY: "-"`, no signing overrides needed) and adds a Gatekeeper caveat to the release notes — so a missing certificate degrades gracefully rather than failing the release.
 
 ### What to hand an agent
 
-An agent (Claude Code or otherwise) can safely: read this checklist, write/review the M9 workflow YAML that *consumes* `secrets.MACOS_CERTIFICATE` etc. by name, and tell you which secret names it expects. It should never see the certificate password, the `.p12`/`.p8` file contents, or the notarization key — those go straight from your terminal into GitHub Secrets, never into chat, a file the agent reads, or a command the agent runs. If an agent ever asks you to paste one of these values to it, decline and do that step yourself instead.
+An agent (Claude Code or otherwise) can safely: read this checklist, write/review the release workflow YAML that *consumes* `secrets.MACOS_CERTIFICATE` etc. by name, and tell you which secret names it expects. It should never see the certificate password, the `.p12`/`.p8` file contents, or the notarization key — those go straight from your terminal into GitHub Secrets, never into chat, a file the agent reads, or a command the agent runs. If an agent ever asks you to paste one of these values to it, decline and do that step yourself instead.
 
-Until the secrets exist and the M9 workflow is built, tags produce ad-hoc builds only, and this file is the checklist for flipping the switch.
+The signing/notarization steps specifically (certificate import, `notarytool submit`, `stapler staple`) can only be exercised for real by actually pushing a tag with the real secrets present — an agent can validate everything else locally (the archive build, `create-dmg`, the changelog-notes extraction, YAML/shellcheck linting) but cannot rehearse the signing path itself without seeing secret material, which it must never do. The first tag pushed after the secrets existed is the first real test of that path.

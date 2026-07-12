@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
+Feature-complete as of `v0.9.0` (see the [roadmap](docs/ROADMAP.md) for milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
@@ -15,6 +15,8 @@ Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
 - **Command Mode** — select text, speak an instruction ("make this more concise"), the selection is rewritten in place.
 - **History & scratchpad** — searchable dictation history and a floating note window.
+- **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost.
+- **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
 
 ## Status
 
@@ -29,13 +31,17 @@ Planned feature set (see the [roadmap](docs/ROADMAP.md) for what is done today):
 | M6 | Foundation Models polish: cleanup levels, tone, context | ✅ Done |
 | M7 | Command Mode | ✅ Done |
 | M8 | Scratchpad and extras | ✅ Done |
-| M9 | Release pipeline, app icon, v0.9 | ⬜ Planned |
+| M9 | Release pipeline, app icon, v0.9 | ✅ Done |
 
 ## Requirements
 
 - Apple Silicon Mac (M1 or newer)
 - macOS 26 (Tahoe) or newer
 - For AI polish: Apple Intelligence enabled in System Settings (optional — the rule pipeline works without it)
+
+## Download
+
+Signed, notarized DMGs are published on the [Releases page](https://github.com/jmpijll/echonode/releases) starting with `v0.9.0` — download, open the DMG, drag EchoNode to Applications. No Gatekeeper warning, since these builds are notarized (see [docs/SIGNING.md](docs/SIGNING.md)).
 
 ## Building
 

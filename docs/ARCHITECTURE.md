@@ -60,6 +60,7 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
 ├── App/                   @main entry, AppState (phase state machine), AppDependencies (DI), DictationCoordinator
+├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── UI/
 │   ├── MenuBar/           MenuBarExtra content
 │   ├── Settings/          Settings window and tabs, SettingsStore
@@ -79,5 +80,6 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 EchoNodeTests/             Unit tests (Swift Testing)
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
 scripts/                   bootstrap.sh and future automation
+.github/workflows/         ci.yml (every push/PR) and release.yml (version tags, M9) — see docs/SIGNING.md
 docs/                      This documentation and ADRs in docs/decisions/
 ```

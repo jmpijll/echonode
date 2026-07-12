@@ -72,9 +72,11 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Sound feedback
 - [x] Mute system audio while dictating
 
-## M9 — Release pipeline + polish
+## M9 — Release pipeline + polish (`v0.9.0`)
 
-- [ ] Release workflow: DMG on tag, env-gated Developer ID signing/notarization
-- [ ] App icon
-- [ ] Docs final pass
-- [ ] `v0.9` release
+- [x] Release workflow: DMG on tag, env-gated Developer ID signing/notarization
+- [x] App icon
+- [x] Docs final pass
+- [x] `v0.9` release
+
+Feature-complete for `v1.0`. From here, real users test the app and reported issues drive fixes — see `docs/HANDOFF.md`'s "Where things stand" for the current state.
