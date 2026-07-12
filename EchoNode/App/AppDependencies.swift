@@ -48,6 +48,7 @@ import SwiftData
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture)
         let insertion = InsertionService()
+        let soundFeedback = SoundFeedback(settings: settings)
 
         dictation = DictationCoordinator(
             appState: appState,
@@ -64,7 +65,8 @@ import SwiftData
             snippets: snippets,
             appCategories: appCategories,
             appOverrides: appOverrides,
-            polisher: foundationModelsPolisher
+            polisher: foundationModelsPolisher,
+            soundFeedback: soundFeedback
         )
         commandMode = CommandModeCoordinator(
             appState: appState,
@@ -78,7 +80,8 @@ import SwiftData
             history: history,
             dictionary: dictionary,
             appOverrides: appOverrides,
-            commandSession: commandSession
+            commandSession: commandSession,
+            soundFeedback: soundFeedback
         )
         scratchpad = ScratchpadWindowController(settings: settings)
         // The app has exactly one composition root, created at launch — this

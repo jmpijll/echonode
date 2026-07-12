@@ -17,6 +17,7 @@ import Observation
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
+        static let soundFeedbackEnabled = "soundFeedbackEnabled"
     }
 
     private let defaults: UserDefaults
@@ -66,6 +67,11 @@ import Observation
         didSet { defaults.set(scratchpadText, forKey: Keys.scratchpadText) }
     }
 
+    /// Short chimes marking recording start/stop (M8); on by default.
+    var soundFeedbackEnabled: Bool {
+        didSet { defaults.set(soundFeedbackEnabled, forKey: Keys.soundFeedbackEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -77,6 +83,7 @@ import Observation
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
         scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""
+        soundFeedbackEnabled = defaults.object(forKey: Keys.soundFeedbackEnabled) as? Bool ?? true
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

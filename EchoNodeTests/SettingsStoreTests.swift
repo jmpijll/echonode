@@ -84,4 +84,19 @@ struct SettingsStoreTests {
         let reloaded = SettingsStore(defaults: defaults)
         #expect(reloaded.scratchpadText == "call mom at 5")
     }
+
+    @Test func soundFeedbackDefaultsToEnabled() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.soundFeedbackEnabled)
+    }
+
+    @Test func soundFeedbackDisablingPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.soundFeedbackEnabled = false
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(!reloaded.soundFeedbackEnabled)
+    }
 }

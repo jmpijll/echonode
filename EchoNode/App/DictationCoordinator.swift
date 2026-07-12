@@ -56,6 +56,7 @@ nonisolated enum CaptureOutcome {
     private let appCategories: AppCategoryStore
     private let appOverrides: AppOverrideStore
     private let polisher: FoundationModelsPolisher
+    private let soundFeedback: SoundFeedback
 
     private(set) var lastOutcome: CaptureOutcome?
 
@@ -82,7 +83,8 @@ nonisolated enum CaptureOutcome {
         snippets: SnippetStore,
         appCategories: AppCategoryStore,
         appOverrides: AppOverrideStore,
-        polisher: FoundationModelsPolisher
+        polisher: FoundationModelsPolisher,
+        soundFeedback: SoundFeedback
     ) {
         self.appState = appState
         self.settings = settings
@@ -99,6 +101,7 @@ nonisolated enum CaptureOutcome {
         self.appCategories = appCategories
         self.appOverrides = appOverrides
         self.polisher = polisher
+        self.soundFeedback = soundFeedback
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -148,6 +151,7 @@ nonisolated enum CaptureOutcome {
         do {
             try audio.start()
             hud.show()
+            soundFeedback.playStart()
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
@@ -158,6 +162,7 @@ nonisolated enum CaptureOutcome {
     private func endDictation() async {
         guard isDictating, appState.phase == .recording else { return }
         let samples = audio.stop()
+        soundFeedback.playStop()
 
         appState.transition(to: .transcribing)
         let outcome = await transcribeOutcome(from: samples)
