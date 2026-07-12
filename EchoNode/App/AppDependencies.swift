@@ -18,7 +18,9 @@ import SwiftData
     let snippets: SnippetStore
     let appCategories: AppCategoryStore
     let foundationModelsPolisher = FoundationModelsPolisher()
+    let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
+    let commandMode: CommandModeCoordinator
 
     /// Which Settings tab is showing; not persisted — just shared UI state
     /// so menu bar actions like "Open History" can select a tab.
@@ -36,25 +38,46 @@ import SwiftData
         dictionary = DictionaryStore(context: modelContainer.mainContext)
         snippets = SnippetStore(context: modelContainer.mainContext)
         appCategories = AppCategoryStore(context: modelContainer.mainContext)
+
+        // Shared by both coordinators — one VAD model instance, one HUD
+        // window, one insertion mechanism, matching AppState's shared phase
+        // machine that keeps dictation and Command Mode mutually exclusive.
+        let vad = SileroVoiceActivityDetector()
+        let hud = HUDPanelController(appState: appState, audio: audioCapture)
+        let insertion = InsertionService()
+
         dictation = DictationCoordinator(
             appState: appState,
             settings: settings,
             permissions: permissions,
             hotkeys: hotkeys,
             audio: audioCapture,
-            hud: HUDPanelController(appState: appState, audio: audioCapture),
-            vad: SileroVoiceActivityDetector(),
+            hud: hud,
+            vad: vad,
             modelManager: modelManager,
-            insertion: InsertionService(),
+            insertion: insertion,
             history: history,
             dictionary: dictionary,
             snippets: snippets,
             appCategories: appCategories,
             polisher: foundationModelsPolisher
         )
+        commandMode = CommandModeCoordinator(
+            appState: appState,
+            settings: settings,
+            permissions: permissions,
+            audio: audioCapture,
+            hud: hud,
+            vad: vad,
+            modelManager: modelManager,
+            insertion: insertion,
+            history: history,
+            commandSession: commandSession
+        )
         // The app has exactly one composition root, created at launch — this
-        // is where the dictation loop (hotkey listeners included) comes alive.
+        // is where both hotkey-driven loops come alive.
         dictation.activate()
+        commandMode.activate()
     }
 
     private static func makeModelContainer() -> ModelContainer {

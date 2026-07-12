@@ -5,6 +5,9 @@ extension KeyboardShortcuts.Name {
     /// The user-configurable dictation shortcut, complementing the built-in Fn key.
     /// KeyboardShortcuts persists the recorded combo itself under this name.
     static let dictation = Self("dictation")
+    /// Command Mode's dedicated shortcut (ADR 0006) — deliberately separate
+    /// from `.dictation` and never bound to Fn.
+    static let commandMode = Self("commandMode")
 }
 
 /// Funnels every dictation hotkey source into one stream of `HotkeyEdge`s.

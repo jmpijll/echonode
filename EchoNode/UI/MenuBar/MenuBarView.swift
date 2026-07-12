@@ -17,10 +17,13 @@ struct MenuBarView: View {
         if let outcome = dependencies.dictation.lastOutcome {
             Text(outcome.statusDescription)
         }
+        if let outcome = dependencies.commandMode.lastOutcome {
+            Text(outcome.statusDescription)
+        }
 
         Divider()
 
-        Button(dependencies.appState.phase == .recording ? "Stop Dictation" : "Start Dictation") {
+        Button(dependencies.dictation.isDictating ? "Stop Dictation" : "Start Dictation") {
             dependencies.dictation.toggleDictation()
         }
         .disabled(!canToggleDictation)
@@ -29,6 +32,12 @@ struct MenuBarView: View {
                 ? "Or hold the Fn (Globe) key and speak."
                 : "Grant microphone access first via Setup & Permissions."
         )
+
+        Button(dependencies.commandMode.isRunning ? "Stop Command Mode" : "Start Command Mode") {
+            dependencies.commandMode.toggleCommand()
+        }
+        .disabled(!canToggleCommandMode)
+        .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
         Button("Open History") {
             NSApp.activate()
@@ -61,14 +70,22 @@ struct MenuBarView: View {
         .keyboardShortcut("q")
     }
 
-    /// Toggling is possible while idle (with microphone access) or recording;
-    /// the brief processing phases ignore clicks rather than queueing them.
+    /// Toggling is possible while idle (with microphone access) or while
+    /// dictation itself is recording — not while Command Mode is running,
+    /// and not during the brief processing phases, which ignore clicks
+    /// rather than queueing them.
     private var canToggleDictation: Bool {
-        switch dependencies.appState.phase {
-        case .idle: dependencies.permissions.microphone.isGranted
-        case .recording: true
-        case .transcribing, .inserting: false
+        if dependencies.dictation.isDictating {
+            return true
         }
+        return dependencies.appState.phase == .idle && dependencies.permissions.microphone.isGranted
+    }
+
+    private var canToggleCommandMode: Bool {
+        if dependencies.commandMode.isRunning {
+            return true
+        }
+        return dependencies.appState.phase == .idle && dependencies.permissions.microphone.isGranted
     }
 
     /// Standard about panel; the app is LSUIElement so it must activate itself first.

@@ -1,0 +1,177 @@
+import AppKit
+import KeyboardShortcuts
+import Observation
+
+/// Result of one Command Mode attempt, for user-visible status.
+nonisolated enum CommandOutcome {
+    case completed(String)
+    /// VAD found nothing but silence, or the trimmed speech was too short
+    /// to transcribe meaningfully.
+    case silence
+    /// Foundation Models is unavailable — Command Mode has no rule-based
+    /// fallback for open-ended rewrite/generation (ADR 0006).
+    case unavailable
+    case failed(String)
+
+    var statusDescription: String {
+        switch self {
+        case let .completed(text):
+            "Last command: \u{201C}\(text)\u{201D}"
+        case .silence:
+            "Last command: no instruction heard"
+        case .unavailable:
+            "Command Mode needs Apple Intelligence, which is unavailable right now."
+        case let .failed(message):
+            "Command failed: \(message)"
+        }
+    }
+}
+
+/// Conducts the Command Mode loop (ADR 0006): a dedicated hold-to-talk
+/// hotkey → capture → transcribe the spoken instruction → rewrite the
+/// current selection (or generate inline if nothing is selected) via
+/// Foundation Models → insert the result. Shares `AppState`'s phase machine
+/// with `DictationCoordinator`, so the two can never run concurrently.
+@MainActor @Observable final class CommandModeCoordinator {
+    private let appState: AppState
+    private let settings: SettingsStore
+    private let permissions: PermissionsService
+    private let audio: AudioCaptureService
+    private let hud: HUDPanelController
+    private let vad: any VoiceActivityDetecting
+    private let modelManager: ModelManager
+    private let insertion: InsertionService
+    private let history: HistoryStore
+    private let commandSession: CommandModelSession
+
+    private(set) var lastOutcome: CommandOutcome?
+
+    /// True from begin until the pipeline settles back to idle. Tracked
+    /// locally, not derived from `appState.phase` — that phase is shared
+    /// with `DictationCoordinator` (mutual exclusion via the same phase
+    /// machine), but only one of them is ever the one actually running it.
+    private(set) var isRunning = false
+
+    init(
+        appState: AppState,
+        settings: SettingsStore,
+        permissions: PermissionsService,
+        audio: AudioCaptureService,
+        hud: HUDPanelController,
+        vad: any VoiceActivityDetecting,
+        modelManager: ModelManager,
+        insertion: InsertionService,
+        history: HistoryStore,
+        commandSession: CommandModelSession
+    ) {
+        self.appState = appState
+        self.settings = settings
+        self.permissions = permissions
+        self.audio = audio
+        self.hud = hud
+        self.vad = vad
+        self.modelManager = modelManager
+        self.insertion = insertion
+        self.history = history
+        self.commandSession = commandSession
+    }
+
+    /// Call once at app start. Hold-to-talk only (ADR 0006) — no toggle mode.
+    func activate() {
+        KeyboardShortcuts.onKeyDown(for: .commandMode) { [weak self] in self?.beginCommand() }
+        KeyboardShortcuts.onKeyUp(for: .commandMode) { [weak self] in
+            guard let self else { return }
+            Task { await self.endCommand() }
+        }
+    }
+
+    /// Menu-bar entry point: always toggles, because a menu click has no
+    /// meaningful "release".
+    func toggleCommand() {
+        if isRunning {
+            Task { await endCommand() }
+        } else if appState.phase == .idle {
+            beginCommand()
+        }
+    }
+
+    private func beginCommand() {
+        guard appState.phase == .idle else { return }
+        permissions.refresh()
+        guard permissions.microphone.isGranted else {
+            Log.app.warning("Command Mode requested without microphone permission")
+            return
+        }
+        guard appState.transition(to: .recording) else { return }
+        isRunning = true
+        do {
+            try audio.start()
+            hud.show()
+        } catch {
+            Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
+            appState.transition(to: .idle)
+            isRunning = false
+        }
+    }
+
+    private func endCommand() async {
+        guard isRunning, appState.phase == .recording else { return }
+        let samples = audio.stop()
+        // Read before transcription so it reflects what was selected when
+        // the user finished speaking, not whatever is selected by the time
+        // transcription completes.
+        let selection = FocusedAXElement.currentSelection()
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+
+        appState.transition(to: .transcribing)
+        let outcome = await runCommand(from: samples, selection: selection)
+        lastOutcome = outcome
+
+        if case let .completed(result) = outcome {
+            appState.transition(to: .inserting)
+            await insertAndRecord(result, targeting: bundleID)
+        }
+
+        appState.transition(to: .idle)
+        isRunning = false
+        hud.hide()
+    }
+
+    private func runCommand(from samples: [Float], selection: String?) async -> CommandOutcome {
+        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
+              trimmed.count >= SpeechTrimming.minimumTranscribableSamples
+        else {
+            return .silence
+        }
+        do {
+            let transcript = try await modelManager.transcribe(
+                trimmed, language: settings.dictationLanguage, using: settings.transcriptionEngine
+            )
+            // Light cleanup only — the full M5 pipeline's dictionary/snippet/
+            // list-formatting stages don't apply to a spoken instruction.
+            let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text))
+            guard !instruction.isEmpty else { return .silence }
+
+            guard let result = await commandSession.run(instruction: instruction, selectedText: selection) else {
+                return .unavailable
+            }
+            return .completed(result)
+        } catch {
+            Log.asr.error("Command Mode transcription failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// Inserts the result into the frontmost app (replacing the selection,
+    /// or at the caret if there wasn't one — `InsertionService` already does
+    /// both via the same mechanism, ADR 0006) and records it to history.
+    private func insertAndRecord(_ result: String, targeting bundleID: String?) async {
+        let method = await insertion.insert(result, targeting: bundleID)
+        if method == nil {
+            Log.insertion.warning("Could not insert Command Mode result into the focused app")
+        }
+        // No natural "duration" for a generated/rewritten result the way
+        // dictation has a speech duration; recorded as 0.
+        history.record(text: result, targetAppBundleID: bundleID, duration: 0, engine: settings.transcriptionEngine)
+    }
+}

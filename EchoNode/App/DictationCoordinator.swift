@@ -53,10 +53,12 @@ nonisolated enum CaptureOutcome {
     private(set) var lastOutcome: CaptureOutcome?
 
     /// True from begin until the pipeline settles back to idle, so a
-    /// push-to-talk release during trimming still maps to "end".
-    var isDictating: Bool {
-        appState.phase != .idle
-    }
+    /// push-to-talk release during trimming still maps to "end". Tracked
+    /// locally rather than derived from `appState.phase` — that phase is
+    /// now shared with `CommandModeCoordinator` (they're mutually exclusive
+    /// via the same phase machine, but only one of them is ever the one
+    /// actually running it).
+    private(set) var isDictating = false
 
     init(
         appState: AppState,
@@ -101,7 +103,7 @@ nonisolated enum CaptureOutcome {
     /// Menu-bar entry point: always toggles, regardless of hotkey mode,
     /// because a menu click has no meaningful "release".
     func toggleDictation() {
-        if appState.phase == .recording {
+        if isDictating {
             Task { await endDictation() }
         } else if appState.phase == .idle {
             beginDictation()
@@ -128,17 +130,19 @@ nonisolated enum CaptureOutcome {
             return
         }
         guard appState.transition(to: .recording) else { return }
+        isDictating = true
         do {
             try audio.start()
             hud.show()
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
+            isDictating = false
         }
     }
 
     private func endDictation() async {
-        guard appState.phase == .recording else { return }
+        guard isDictating, appState.phase == .recording else { return }
         let samples = audio.stop()
 
         appState.transition(to: .transcribing)
@@ -151,6 +155,7 @@ nonisolated enum CaptureOutcome {
         }
 
         appState.transition(to: .idle)
+        isDictating = false
         hud.hide()
     }
 
