@@ -2,14 +2,14 @@
 
 Read this first if you are picking up development. It captures the current state, knowledge from previous work phases that is not obvious from the code, and exactly what to do next.
 
-**Last updated:** 2026-07-12, end of M5 (cleanup pipeline v1 complete, tag `v0.5.0`). Working one milestone per review round at the owner's request.
+**Last updated:** 2026-07-12, end of M6 (AI polish complete, tag `v0.6.0`). Working one milestone per review round at the owner's request.
 **Keep it current:** update this file (state, gotchas, "next up") as part of the final commit of every work phase.
 
 ## Where things stand
 
-- **Done:** M0 (bootstrap), M1 (app shell), M2 (capture), M3 (transcription), M4 (insertion + history), M5 (cleanup pipeline v1). The core dictation loop (M2–M4) plus output-quality polish (M5) are both complete: hold Fn (or a custom shortcut) → speak → release → audio is captured, VAD-trimmed, transcribed, run through the deterministic cleanup pipeline (fillers/corrections/dictionary/snippets/normalization/lists), inserted into the frontmost app's focused field (AX, falling back to clipboard paste), and recorded to a searchable history. M6 onward is where AI-assisted polish and new capabilities (Command Mode, scratchpad) start layering on top of a functionally complete app.
+- **Done:** M0 (bootstrap), M1 (app shell), M2 (capture), M3 (transcription), M4 (insertion + history), M5 (cleanup pipeline v1), M6 (AI polish). Hold Fn (or a custom shortcut) → speak → release → audio is captured, VAD-trimmed, transcribed, run through the deterministic cleanup pipeline (fillers/corrections/dictionary/snippets/normalization/lists), optionally polished further by Apple Foundation Models (intensity/tone/context, availability-gated and always falling back silently), inserted into the frontmost app's focused field (AX, falling back to clipboard paste), and recorded to a searchable history. M7 onward adds new capabilities (Command Mode, scratchpad) on top of what is now a functionally complete, quality-polished app.
 - **Signing:** Developer ID + notarization secrets (`MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PASSWORD`, `APPLE_TEAM_ID`, `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID`, `NOTARY_KEY`) are set on the GitHub repo as of 2026-07-11 (owner did this himself per `docs/SIGNING.md` — an agent never saw the values). The M9 release workflow that consumes them doesn't exist yet; `gh secret list` confirms names only.
-- **Repo:** `jmpijll/echonode` (must stay **private**), branch `main`, linear history of conventional commits, tags through `v0.5.0`, CI green on `macos-26`.
+- **Repo:** `jmpijll/echonode` (must stay **private**), branch `main`, linear history of conventional commits, tags through `v0.6.0`, CI green on `macos-26`.
 - **Working style:** the owner (Jamie) reviews between phases. Complete a phase, push, ensure CI is green, tag the milestone, update this file — then stop for review rather than rolling into the next phase uninvited.
 
 Verify the state yourself before starting:
@@ -30,22 +30,24 @@ make generate build test lint                    # must all pass locally
 5. [`docs/RESEARCH.md`](RESEARCH.md) — Wispr Flow feature-parity targets and the 2026 local-ASR landscape, with sources.
 6. [`docs/ORIGINAL_PLAN.md`](ORIGINAL_PLAN.md) — the kickoff plan, frozen for historical rationale; not kept current.
 
-## Next up: M6 AI polish (Foundation Models)
+## Next up: M7 Command Mode
 
-**M6 AI polish** (extends `EchoNode/Core/Enhancement/`)
+**M7 Command Mode** (new `EchoNode/Core/Command/`, likely)
 
-- Apple Foundation Models integration, gated on `SystemLanguageModel.default.availability` — never assume it's present; the M5 rule pipeline (`EnhancementPipeline`) is already the always-available fallback, so M6 is additive, not a replacement. Likely shape: `EnhancementPipeline` (or a new wrapping type) tries Foundation Models first when available, falls back to the pure rule pipeline otherwise — the M5 stages stay exactly as they are.
-- Auto Cleanup intensity levels (replaces Wispr Flow's old "Smart Formatting" toggle per `docs/RESEARCH.md`) — a user-facing setting for how aggressively output gets rewritten.
-- Tone per app category: Personal/Work/Email/Other, with styles Formal/Casual/Very Casual/Excited. Needs a way to categorize the frontmost app's bundle ID into one of those buckets — likely a new settings section (per-app or per-category tone mapping), possibly reusing `InsertionStrategySelector`'s per-bundle-ID table pattern.
-- Context-aware output: reads surrounding text in the focused field (via AX, same `AXUIElementCopyAttributeValue` mechanism `InsertionService` already uses to find the focused element) so dictation continues a sentence naturally instead of starting fresh every time.
-- Graceful fallback: any Foundation Models failure (unavailable, request error, timeout) must fall through to the M5 pipeline output, not surface an error to the user or block the dictation loop.
+- Selection capture via AX: read the frontmost app's current text selection (`kAXSelectedTextAttribute` get, not just set — `InsertionService`/`FocusedAXElement` currently only write; reading the existing selection is new). This is also the missing piece for M5's deferred dictionary auto-learning (see below).
+- Spoken instruction → rewrite/replace selection: user selects text, speaks an instruction ("make this more concise"), the selection is replaced with the rewritten result. This needs Foundation Models (reuse `FoundationModelsPolisher`'s session pattern, or a sibling type) with a different prompt shape than dictation polish — an instruction-following rewrite, not a tone/intensity pass.
+- Inline generation when nothing is selected: the spoken instruction becomes a generation prompt instead of a rewrite instruction.
+- Needs its own hotkey or a mode toggle distinct from plain dictation — check `docs/RESEARCH.md`'s Command Mode description for the exact trigger UX Wispr Flow uses, and decide whether it reuses the existing Fn/shortcut infrastructure (`HotkeyService`) or needs a second one.
 
-Constraints unchanged: unit tests must not require Microphone/Accessibility grants (CI has none). Foundation Models itself can't be meaningfully unit-tested (it's a live on-device model) — keep the availability-check/fallback *decision logic* pure and testable, verify the actual model calls manually.
+## Deferred from M5, now unblocked by M7's AX selection-reading
 
-## Deferred from M5 (tracked, not forgotten)
+- **Dictionary auto-learning**: M5 shipped manual-only dictionary entries because detecting "the user corrected a word" needs to observe an edit after insertion — M7's selection-capture AX work is exactly that infrastructure. Wire it in then: if a user selects previously-inserted dictated text and speaks/types a correction, that's a natural auto-learn signal.
 
-- **Dictionary auto-learning** ("learned" corrections from Wispr Flow's parity list) needs to observe what the user edits after insertion, which needs Command Mode's (M7) selection/AX-edit infrastructure. M5 shipped manual-only dictionary entries; wire auto-learning into M7 when that selection-capture plumbing exists.
-- **History stores only the cleaned text**, not the raw ASR output — if false-positive filler/correction removal becomes a real problem worth debugging, consider adding a `rawText` field to `DictationHistoryEntry` then (schema migration, not currently planned).
+## Deferred from M6 (tracked, not forgotten)
+
+- **Numbered lists (M5's `ListFormatter` output) haven't been manually verified going through AI polish** — the polish prompt doesn't know the input is a formatted list, so it could plausibly "helpfully" reformat or renumber it oddly. Check this specifically in manual testing (checklist below); if it's a real problem, the fix is probably telling `PolishPromptBuilder.instructions` to preserve existing list/number formatting verbatim.
+- **History still stores only the *final* (polished) text**, not the pre-AI-polish or raw ASR text — same deferred decision as M5, now one layer deeper. No `rawText`/`cleanedText` fields planned unless this becomes a real debugging need.
+- **Context reading (`FocusedAXElement.currentFieldText`) reads the whole field value**, not text specifically *before the caret* — for a long document this could feed irrelevant trailing content as "context." Precise caret-relative context (via `kAXSelectedTextRangeAttribute`) is a clean follow-up if it turns out to matter in practice; the current 2000-character cap keeps worst-case prompt size bounded in the meantime.
 
 ## Implementation facts you would otherwise rediscover slowly
 
@@ -61,6 +63,9 @@ Constraints unchanged: unit tests must not require Microphone/Accessibility gran
 - **Insertion (M4):** `InsertionService` (`Core/Insertion/`) tries `kAXSelectedTextAttribute` on the system-wide focused element first (replaces the selection / inserts at the caret — simpler and more broadly supported than manipulating the full field value + a range), then falls back to a save/paste/restore clipboard cycle with a synthesized ⌘V (`CGEvent`, physical keycode 9, posted at `.cghidEventTap`). Which strategies to try for a given frontmost bundle ID is decided by the pure, tested `InsertionStrategySelector` — its `pasteOnlyBundleIDs` table is empty in v1; add entries there (not inside `InsertionService`) as quirky apps are found manually. Only the pasteboard's *string* type is saved/restored — rich clipboard content (image, file) is lost across a dictation; a known, documented limitation, not a bug if it comes up.
 - **History (M4):** `DictationHistoryEntry` (`Core/History/`, `@Model`) + `HistoryStore` (thin `ModelContext` wrapper). `AppDependencies` builds one `ModelContainer` for the whole app and attaches it to the Settings scene via `.modelContainer(dependencies.modelContainer)` so the History tab's `@Query` and `HistoryStore`'s direct `ModelContext` access stay in sync — don't build a second container anywhere. Container creation falls back to an in-memory store (logged, not fatal) rather than crashing the app if the on-disk store is unavailable. Only non-empty transcripts get inserted + recorded; insertion failure is logged but never blocks the history write, so a dictation is never silently lost even if it couldn't land in the target app.
 - **Enhancement pipeline (M5):** `EnhancementPipeline.process(_:dictionary:snippets:)` (`Core/Enhancement/`) composes five pure stages in a fixed order — self-correction → filler removal → "press enter" extraction → dictionary replacement → snippet replacement → normalize → list format — and is called from `DictationCoordinator.transcribeOutcome` right after transcription succeeds, before the empty-transcript check (so an utterance that's *entirely* filler words correctly collapses to silence). Every stage is deliberately conservative to avoid false positives: filler removal only touches a fixed word list (not "like"/"you know"), self-correction cues exclude ambiguous mid-sentence words ("actually"), list formatting only triggers on clauses that *start* with a recognized ordinal. `PhraseReplacer` (shared by dictionary + snippets) does a **single-pass** regex-alternation replacement, not sequential per-phrase replacement — sequential application lets one replacement's output get re-matched by a later phrase's trigger (a real bug caught by a test with overlapping phrases: "new york"/"york"). `DictionaryEntry`/`VoiceSnippet` (`@Model`) + their stores follow `HistoryStore`'s exact pattern and share the same `ModelContainer`/fallback.
+- **AI polish (M6):** `FoundationModelsPolisher` (actor, `Core/Enhancement/`) is a thin wrapper: `SystemLanguageModel.default.availability` checked live inside `polish(...)` on every call (a `var isAvailable` computed property, not cached — the model can become available/unavailable between dictations, e.g. user toggles Apple Intelligence mid-session), a fresh `LanguageModelSession` per call (each dictation is an independent rewrite, not a multi-turn conversation — don't reuse sessions across calls), `respond(to: String)` (the plain-string overload, no `Prompt`/`Instructions` builder DSL needed for this use case). Every failure path (`catch`) returns the *input* text unchanged — never propagates an error up to `DictationCoordinator`, so a broken/refusing model can never block or corrupt a dictation. `PolishPromptBuilder` holds all prompt-string construction and the `shouldAttempt` gate as pure functions specifically so this logic is unit-testable without the real framework. **The exact `FoundationModels` Swift API (not just prose docs) lives in the installed SDK's `.swiftinterface` file** — `find /Applications/Xcode.app -iname "*.swiftinterface" -path "*FoundationModels*"` — read that directly if the framework's shape is ever in doubt; Apple's web docs are JS-rendered and don't return real content to a fetch tool.
+- **Tone/category (M6):** `AppCategoryAssignment` (`@Model`) + `AppCategoryStore` follow the same pattern as `DictionaryEntry`/`DictionaryStore`. Per-category tone is a `SettingsStore` property (`toneByCategory: [String: String]`, keyed by `AppCategory.rawValue`) persisted as a **native UserDefaults dictionary** (`defaults.set(_:forKey:)` on a `[String: String]` directly — property-list-compatible types don't need JSON encoding/decoding; simpler than the pattern used elsewhere).
+- **Context reading (M6):** `FocusedAXElement` (`Core/Insertion/`) is shared by `InsertionService` (writing) and the M6 context reader (reading) — it used to be private code inside `InsertionService` alone; if you need the focused element for a third purpose, extend this shared type rather than re-deriving the `AXUIElementCopyAttributeValue` dance a third time.
 - **Logging:** only via `Log.app/audio/asr/insertion/ai` (`Core/Logging`); no `print`.
 
 ## Known gotchas (each cost time in Phase 1)
@@ -81,18 +86,18 @@ Constraints unchanged: unit tests must not require Microphone/Accessibility gran
 
 Apple M4, 16 GB RAM, macOS 26.5.1 (Tahoe), Xcode 26.6, `gh` authenticated as `jmpijll`. Homebrew has `xcodegen`, `swiftlint`, `swiftformat`, `create-dmg`.
 
-## Manual verification checklist for M5 (owner)
+## Manual verification checklist for M6 (owner)
 
-Rebuilds drop TCC grants, so after building: menu bar → "Setup & Permissions…" → re-grant Microphone and Accessibility. Then:
+Rebuilds drop TCC grants, so after building: menu bar → "Setup & Permissions…" → re-grant Microphone and Accessibility. Requires Apple Intelligence enabled (System Settings → Apple Intelligence & Siri) to exercise the AI-polish path at all — without it, steps below should still work but silently skip straight to M5 output (that's the correct fallback behavior, not a bug).
 
-1. Dictate a sentence with an obvious filler word ("um", "uh") in it — confirm the filler doesn't appear in the inserted text or the history entry.
-2. Dictate a self-correction: "Call John, no wait, I mean call Sarah" — confirm only "Call Sarah." (or similar) lands, not the full sentence.
-3. Settings → Dictionary → Personal Dictionary: add an entry (e.g. a name the ASR mishears → the correct spelling), dictate a sentence containing the mis-heard word, confirm the correction is applied.
-4. Settings → Dictionary → Voice Snippets: add a snippet (e.g. trigger "my email" → your actual email address), dictate "email me at my email", confirm it expands.
-5. Dictate something ending in "press enter" (e.g. into a chat app's message box) — confirm the phrase itself doesn't appear in the text, and a new line / message send happens depending on the app's Return-key behavior.
-6. Dictate a spoken list: "first, buy milk, second, get eggs, third, pay rent" — confirm it lands as a numbered list (1. Buy milk / 2. Get eggs / 3. Pay rent), not as one run-on sentence. Also try a sentence that just happens to mention "second" once (e.g. "this is my second try") — confirm it does *not* get list-formatted.
-7. Settings → History: confirm the recorded text is the *cleaned* version (post-pipeline), not the raw transcript with fillers/corrections still in it.
+1. Settings → AI Polish: confirm the availability status shows "Apple Intelligence is ready" (green) if you have it enabled, or the correct specific reason if not (device ineligible / not enabled / model downloading).
+2. With intensity set to Off: dictate something — confirm output matches exactly what M5 alone would have produced (no AI rewriting).
+3. Set intensity to Standard: dictate the same sentence again — confirm the wording changed at least slightly (proof the model actually ran) while meaning is preserved.
+4. Settings → AI Polish → Tone by App Category: set "Work" tone to Formal, add your terminal or IDE's bundle ID (e.g. `com.apple.Terminal`, `com.microsoft.VSCode`) assigned to "Work". Dictate into that app vs. an app with no assignment ("Other" tone) — confirm the phrasing style differs appropriately.
+5. Context awareness: type a partial sentence into a text field yourself, then dictate a continuation without finishing the thought out loud (e.g. type "I wanted to let you know that" then dictate "the meeting moved to Friday") — confirm the inserted text reads as a natural continuation, not a jarring restart.
+6. Dictate a spoken list (as in the M5 checklist) with intensity Standard or above — confirm the numbered list still looks like a numbered list after AI polish (this is the deferred-risk item above; if it's mangled, that's a real finding).
+7. Turn off Apple Intelligence in System Settings (or use a Mac/account where it's unavailable) and dictate again — confirm dictation still works end to end with no error shown, just M5-only output.
 
-## After Phase 2 (M6 onward)
+## After Phase 2 (M7 onward)
 
-M6 (Foundation Models polish) → M7 (Command Mode, plus deferred dictionary auto-learning) → M8 (scratchpad + extras) → M9 (release pipeline — signing secrets are already in place, see "Where things stand" — icon, `v0.9`). Details in `docs/ROADMAP.md`; parity targets in `docs/RESEARCH.md`.
+M7 (Command Mode, plus deferred dictionary auto-learning) → M8 (scratchpad + extras) → M9 (release pipeline — signing secrets are already in place, see "Where things stand" — icon, `v0.9`). Details in `docs/ROADMAP.md`; parity targets in `docs/RESEARCH.md`.

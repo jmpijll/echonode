@@ -51,13 +51,13 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] "Press enter" spoken command
 - [x] Heavy unit tests (pure logic core) — 40 tests across the enhancement pipeline alone
 
-## M6 — AI polish
+## M6 — AI polish (`v0.6.0`)
 
-- [ ] Foundation Models integration (availability-gated)
-- [ ] Auto Cleanup intensity levels
-- [ ] Tone per app category (Personal/Work/Email/Other)
-- [ ] Context-aware output (surrounding text)
-- [ ] Graceful fallback to rule pipeline
+- [x] Foundation Models integration (availability-gated)
+- [x] Auto Cleanup intensity levels
+- [x] Tone per app category (Personal/Work/Email/Other)
+- [x] Context-aware output (surrounding text)
+- [x] Graceful fallback to rule pipeline
 
 ## M7 — Command Mode
 

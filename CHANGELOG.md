@@ -5,6 +5,15 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-07-12
+
+### Added
+
+- AI polish via Apple Foundation Models (on-device, macOS 26+): after the deterministic cleanup pipeline runs, dictation is optionally rewritten for natural phrasing and tone. Availability is checked live on every dictation and never assumed — any unavailability or model failure silently falls back to the cleanup pipeline's output, so AI polish is always additive, never load-bearing.
+- Cleanup intensity setting (Settings → AI Polish): Off / Light / Standard / Aggressive, controlling how much the AI rewrites.
+- Tone per app category (Settings → AI Polish): Personal / Work / Email / Other, each with an independent tone (Formal / Casual / Very Casual / Excited); apps are assigned to a category by bundle identifier.
+- Context-aware output: text already present in the focused field is read via Accessibility and given to the model so dictation continues naturally instead of starting fresh.
+
 ## [0.5.0] - 2026-07-12
 
 ### Added
