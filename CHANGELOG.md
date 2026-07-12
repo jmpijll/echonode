@@ -5,6 +5,12 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.2] - 2026-07-12
+
+### Fixed
+
+- **Every dictation attempt failed with "The operation couldn't be completed. (EchoNode.TranscriptionError error 0.)" after relaunching the app once a model had already been downloaded.** `ModelManager` treated its own optimistic "downloaded in a previous session" flag as proof the model was already loaded in memory, so on a fresh launch it never actually loaded the model into the running process — the first (and every) transcription then failed outright. It now checks the transcription engine's real in-memory state instead of the cached flag, so a fresh launch always loads the model for real before transcribing, same as the very first run.
+
 ## [0.9.1] - 2026-07-12
 
 ### Fixed

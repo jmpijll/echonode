@@ -29,14 +29,24 @@ nonisolated enum ModelStatus: Equatable {
     }
 
     /// Downloads and loads an engine's model if it isn't ready yet.
+    ///
+    /// Checks the engine's own `isReady` (in-memory) rather than the cached
+    /// `status` — `status[kind]` starts as `.ready` on launch purely from
+    /// the persisted "downloaded in a previous session" flag (see
+    /// `SettingsStore.isModelReady`), which says nothing about whether
+    /// *this* process has actually loaded the model yet. Every fresh launch
+    /// starts with a nil engine, so trusting `status` here skipped loading
+    /// entirely and every transcription failed with `.notReady`.
     @discardableResult
     func prepare(_ kind: TranscriptionEngineKind) async -> Bool {
-        if case .ready = status[kind] {
+        guard let engine = engines[kind] else { return false }
+        if await engine.isReady {
+            status[kind] = .ready
             return true
         }
         status[kind] = .downloading(progress: 0)
         do {
-            try await engines[kind]?.prepare { [weak self] progress in
+            try await engine.prepare { [weak self] progress in
                 Task { @MainActor [weak self] in
                     self?.status[kind] = .downloading(progress: progress)
                 }
