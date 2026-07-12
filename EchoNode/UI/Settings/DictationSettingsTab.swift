@@ -80,6 +80,13 @@ struct DictationSettingsTab: View {
                     .font(.callout)
                 }
             }
+
+            Section("Scratchpad") {
+                KeyboardShortcuts.Recorder("Toggle scratchpad", name: .scratchpad)
+                Text("Opens a small floating notepad; dictation and Command Mode work in it like any other text field.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
     }

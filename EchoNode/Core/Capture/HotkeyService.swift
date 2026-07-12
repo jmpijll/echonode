@@ -8,6 +8,9 @@ extension KeyboardShortcuts.Name {
     /// Command Mode's dedicated shortcut (ADR 0006) — deliberately separate
     /// from `.dictation` and never bound to Fn.
     static let commandMode = Self("commandMode")
+    /// Toggles the floating scratchpad window (M8); Option+S by default,
+    /// unlike `.dictation`/`.commandMode` which start unbound.
+    static let scratchpad = Self("scratchpad", initial: .init(.s, modifiers: [.option]))
 }
 
 /// Funnels every dictation hotkey source into one stream of `HotkeyEdge`s.

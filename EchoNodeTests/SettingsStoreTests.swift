@@ -69,4 +69,19 @@ struct SettingsStoreTests {
         let store = SettingsStore(defaults: defaults)
         #expect(store.hotkeyMode == .pushToTalk)
     }
+
+    @Test func scratchpadTextDefaultsToEmpty() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.scratchpadText.isEmpty)
+    }
+
+    @Test func scratchpadTextPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.scratchpadText = "call mom at 5"
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.scratchpadText == "call mom at 5")
+    }
 }

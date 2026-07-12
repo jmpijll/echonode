@@ -22,6 +22,7 @@ import SwiftData
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
     let commandMode: CommandModeCoordinator
+    let scratchpad: ScratchpadWindowController
 
     /// Which Settings tab is showing; not persisted — just shared UI state
     /// so menu bar actions like "Open History" can select a tab.
@@ -79,10 +80,12 @@ import SwiftData
             appOverrides: appOverrides,
             commandSession: commandSession
         )
+        scratchpad = ScratchpadWindowController(settings: settings)
         // The app has exactly one composition root, created at launch — this
-        // is where both hotkey-driven loops come alive.
+        // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
         dictation.activate()
         commandMode.activate()
+        scratchpad.activate()
     }
 
     private static func makeModelContainer() -> ModelContainer {

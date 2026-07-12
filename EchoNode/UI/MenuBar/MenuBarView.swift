@@ -45,6 +45,10 @@ struct MenuBarView: View {
             openSettings()
         }
 
+        Button("Toggle Scratchpad") {
+            dependencies.scratchpad.toggle()
+        }
+
         Divider()
 
         Button("Settings…") {

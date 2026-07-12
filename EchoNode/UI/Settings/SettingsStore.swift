@@ -16,6 +16,7 @@ import Observation
         static let whisperModelReady = "whisperModelReady"
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
+        static let scratchpadText = "scratchpadText"
     }
 
     private let defaults: UserDefaults
@@ -58,6 +59,13 @@ import Observation
         didSet { defaults.set(toneByCategory, forKey: Keys.toneByCategory) }
     }
 
+    /// The scratchpad window's content (M8), persisted as plain text —
+    /// there's exactly one scratchpad, so UserDefaults is simpler than a
+    /// SwiftData model for this single blob.
+    var scratchpadText: String {
+        didSet { defaults.set(scratchpadText, forKey: Keys.scratchpadText) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -68,6 +76,7 @@ import Observation
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
+        scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""
     }
 
     func tone(for category: AppCategory) -> ToneStyle {
