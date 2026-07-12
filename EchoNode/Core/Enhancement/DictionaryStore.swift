@@ -23,6 +23,25 @@ import SwiftData
         save()
     }
 
+    /// Records an auto-learned correction (`CorrectionHeuristic`, M7's
+    /// Command Mode). Updates an existing case-insensitive match rather than
+    /// creating a duplicate; a same-named manual entry gets flagged learned
+    /// too once its correction is reinforced this way.
+    @discardableResult
+    func learn(phrase: String, correction: String) -> DictionaryEntry {
+        let entries = (try? context.fetch(FetchDescriptor<DictionaryEntry>())) ?? []
+        if let existing = entries.first(where: { $0.phrase.caseInsensitiveCompare(phrase) == .orderedSame }) {
+            existing.correction = correction
+            existing.isLearned = true
+            save()
+            return existing
+        }
+        let entry = DictionaryEntry(phrase: phrase, correction: correction, isLearned: true)
+        context.insert(entry)
+        save()
+        return entry
+    }
+
     /// Current entries as pipeline-ready replacements, for
     /// `EnhancementPipeline.process(_:dictionary:snippets:)`.
     func allReplacements() -> [PhraseReplacement] {

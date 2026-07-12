@@ -16,6 +16,30 @@ struct DictionaryStoreTests {
 
         #expect(entry.phrase == "jimmy")
         #expect(entry.correction == "Jamie")
+        #expect(!entry.isLearned)
+    }
+
+    @Test func learnInsertsANewLearnedEntry() throws {
+        let container = try makeContainer()
+        let store = DictionaryStore(context: container.mainContext)
+
+        let entry = store.learn(phrase: "jimmy", correction: "Jamie")
+
+        #expect(entry.phrase == "jimmy")
+        #expect(entry.correction == "Jamie")
+        #expect(entry.isLearned)
+    }
+
+    @Test func learnUpdatesAnExistingCaseInsensitiveMatchInsteadOfDuplicating() throws {
+        let container = try makeContainer()
+        let store = DictionaryStore(context: container.mainContext)
+        store.add(phrase: "Jimmy", correction: "Jimbo")
+
+        store.learn(phrase: "jimmy", correction: "Jamie")
+
+        let replacements = store.allReplacements()
+        #expect(replacements.count == 1)
+        #expect(replacements.first?.replacement == "Jamie")
     }
 
     @Test func allReplacementsReflectsAddedEntries() throws {
