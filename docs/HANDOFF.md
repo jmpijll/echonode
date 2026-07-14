@@ -2,7 +2,9 @@
 
 Read this first if you are picking up development. It captures the current state, knowledge from previous work phases that is not obvious from the code, and exactly what to do next.
 
-**Last updated:** 2026-07-12, end of a Settings-UI fix pass (tag `v0.10.1`) — fixed the greyed-out/uneditable Settings tabs the owner reported. **Read "Fixed in v0.10.1" below before touching Settings-window code.** The first fix attempt (a sidebar-style tab list) was visually wrong per the owner's direct feedback and was reverted in favor of keeping the classic top tab bar, just widened. The owner's feedback also corrected the diagnosis: the real cause of "no input fields" was the window not resizing per-tab (clipping taller tabs' content with no visible scrollbar) plus several `TextField`s having no visible border — not primarily the window key-focus issue this session investigated first, which remains a secondary, less-certain fix. EchoNode is feature-complete as of M9; from here, real user feedback drives fixes toward `v1.0`, not a fixed milestone list.
+**Last updated:** 2026-07-15, end of a full-review pass (docs-only, plus one locale-dependent test fix — no version tag). **The plan of record for what to build next is now [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md)** — a complete code/UX/docs review at v0.10.1 with findings by severity and a proposed M11–M14 roadmap to `v1.0.0`. Read it before starting any work. Highlights: three confirmed bugs (a Dutch-localization key mismatch on the "Setting up speech recognition" status; `make test` failing on this Dutch-locale machine, fixed in the pass; leading stray ASR punctuation surviving cleanup — visible in real history data), several silent-failure paths (hotkey with no mic permission, capture-start failure, quit-while-muted), the English-only rule pipeline as the biggest functional gap for the Dutch market, and a set of HIG/native-feel items (fixed-height Settings window leaving short tabs mostly empty, truncated Dutch shortcut-recorder labels, static menu bar icon, Clear All without confirmation). Two new hard conventions landed in `AGENTS.md`: interpolated String Catalog keys must match the runtime format (`%lld`/`%%` — prefer pre-formatted `String` interpolation so keys stay `%@`), and tests must never assert localized string values (this machine runs Dutch; CI runs English).
+
+The v0.10.1 pass before it fixed the greyed-out/uneditable Settings tabs the owner reported. **Read "Fixed in v0.10.1" below before touching Settings-window code.** The first fix attempt (a sidebar-style tab list) was visually wrong per the owner's direct feedback and was reverted in favor of keeping the classic top tab bar, just widened. The owner's feedback also corrected the diagnosis: the real cause of "no input fields" was the window not resizing per-tab (clipping taller tabs' content with no visible scrollbar) plus several `TextField`s having no visible border — not primarily the window key-focus issue this session investigated first, which remains a secondary, less-certain fix. EchoNode is feature-complete as of M9; from here, real user feedback drives fixes toward `v1.0`, not a fixed milestone list.
 **Keep it current:** update this file (state, gotchas, known issues) as part of the final commit of every work phase — including ad hoc bug-fix phases now that there's no next milestone to frame updates around.
 
 ## Where things stand
@@ -25,7 +27,8 @@ make generate build test lint                    # must all pass locally
 
 ## Read in this order
 
-1. [`AGENTS.md`](../AGENTS.md) — hard rules: commit style, push-once-per-phase (CI minutes bill 10x), never-commit list, TCC constraints on tests.
+1. [`AGENTS.md`](../AGENTS.md) — hard rules: commit style, push-once-per-phase (CI minutes bill 10x), never-commit list, TCC constraints on tests, localization-key and locale-independent-test conventions.
+2. [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) — the current work queue: full v0.10.1 review findings and the proposed path to v1.0.
 2. [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) — pipeline layers, module map, directory layout (every milestone has a directory; nothing left unbuilt).
 3. [`docs/ROADMAP.md`](ROADMAP.md) — milestone history, all checked off; kept for context on why things are shaped the way they are, not as a source of future work anymore.
 4. [`docs/decisions/`](decisions/) — ADRs; 0002 (ASR engines), 0003 (enhancement strategy), and 0006 (Command Mode) matter most.
@@ -40,7 +43,7 @@ There is no M10. From `v0.9` onward, work is driven by what real users actually 
 2. If asked to find issues proactively, prefer the same discipline used for the pre-M9 audit ("Fixed in a pre-M9 cross-connection audit" below): look for state read more than once, silent failures, and interactions between features built in different milestones — those are the classes of bug unit tests structurally can't catch in this codebase.
 3. Every fix is still a "phase" in the established sense: commit, verify (`make generate build test lint`), push once, watch CI, tag a patch/minor version bump per semver (a bug fix is a patch; a new user-facing capability is a minor version), update this file. The "push once per phase, stop for review" discipline doesn't change just because there's no roadmap driving it.
 
-**No open item right now** — v0.10.1's three Settings-UI bugs are each individually confirmed fixed via direct screenshot verification (not just automation/AX-tree checks). Wait for the owner's next report or request.
+**Open items are the findings in [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md)** — triage from its severity ordering (confirmed bugs → silent failures → Dutch pipeline → UI polish), or follow its proposed M11–M14 milestones, unless the owner has a newer report that takes priority.
 
 ## Fixed in v0.10.1 (2026-07-12, tag `v0.10.1`): Settings-window UI bugs
 

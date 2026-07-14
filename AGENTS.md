@@ -42,3 +42,6 @@ make lint      # swiftlint --strict + swiftformat --lint
 - Swift 6 language mode, `MainActor` default isolation (see `project.yml`). Prefer plain testable types for logic (state machines, mappers, pipelines); keep SwiftUI views thin.
 - Logging goes through `Core/Logging` (`os.Logger` categories: `app`, `audio`, `asr`, `insertion`, `ai`) — no `print`.
 - Follow the directory layout in `docs/ARCHITECTURE.md`; later milestones expect those exact paths.
+- **Three similar lines beat a premature abstraction.** Small, readable duplication (e.g. the two coordinators' begin/end shape) is preferred over a shared base class or generic indirection; factor out only what is genuinely identical (see ADR 0006).
+- **Every new user-facing string needs matching `en` and `nl` entries in `EchoNode/Resources/Localizable.xcstrings` in the same commit.** Interpolated strings must use the exact runtime-generated key format (`%@` for String, `%lld` for Int, literal `%` escaped as `%%`) — prefer interpolating a pre-formatted `String` so the key stays `%@`. Verify with a process-scoped `-AppleLanguages "(nl)"` launch, not by eye.
+- **Tests must pass on any system locale.** Never assert against a localized string's English value (`String(localized:)` resolves to Dutch on the owner's machine); assert behavior or use locale-invariant properties instead.

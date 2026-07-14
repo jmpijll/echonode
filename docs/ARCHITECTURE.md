@@ -30,13 +30,19 @@ flowchart LR
 - **MenuBar** — `MenuBarExtra` scene; status, start dictation, and entry points to every other surface. The app is `LSUIElement` (no Dock icon).
 - **HUD** — floating recording pill (non-activating `NSPanel`) with live level waveform and pipeline state; it never takes focus from the target app.
 - **Scratchpad** (M8) — a real, key-able floating `NSPanel` (`ScratchpadWindowController`) toggled by a global shortcut (Option+S by default); the opposite of the HUD's non-activating panel, since the user types directly into it and dictation must be able to insert into it via Accessibility like any other app.
-- **Settings** — tabbed settings window: General, Dictation, Models, AI Polish, Dictionary, App Overrides, History, About. Each tab is its own file (`UI/Settings/`) sharing one `TabView` container in `SettingsView.swift`; tabs are programmatically selectable via `AppDependencies.selectedSettingsTab`.
-- **Onboarding** — first-launch flow that requests Microphone and Accessibility permissions and explains the ad-hoc-signing re-grant caveat.
+- **Settings** — tabbed settings window: General, Dictation, Transcription, AI Polish, Dictionary, Per-App Settings, History, About. Each tab is its own file (`UI/Settings/`) sharing one `TabView` container in `SettingsView.swift`; tabs are programmatically selectable via `AppDependencies.selectedSettingsTab`.
+- **Onboarding** — first-launch flow that requests Microphone and Accessibility permissions and (for ad-hoc local builds only, detected at runtime via `AppInfo.isAdHocSigned`) explains the re-grant caveat.
+
+Settings and onboarding windows get help becoming key via `WindowActivation` (`App/`) — an `LSUIElement` app's plain `NSWindow`s are unreliable at taking keyboard focus, so the app briefly promotes itself to a regular activation policy while one is open.
+
+## Localization
+
+The UI ships in English (source language) and Dutch via a single hand-authored String Catalog, `EchoNode/Resources/Localizable.xcstrings` (v0.10.0). macOS picks the language automatically from System Settings → General → Language & Region; there is no in-app switcher. Every new user-facing string needs matching `en`/`nl` entries in the catalog in the same commit (see `AGENTS.md`). Text embedded in Foundation Models prompts (`PolishPromptBuilder`/`CommandPromptBuilder` internals, `DictationLanguage.englishName`) deliberately stays English regardless of UI language.
 
 ## Storage
 
 - **SwiftData** for dictation history (`DictationHistoryEntry`), personal dictionary corrections (`DictionaryEntry`), voice snippets (`VoiceSnippet`), app-category assignments (`AppCategoryAssignment`), and per-app overrides (`AppOverride`, M8). One `ModelContainer` (all five model types) is built in `AppDependencies` and shared by the non-view stores (`HistoryStore`, `DictionaryStore`, `SnippetStore`, `AppCategoryStore`, `AppOverrideStore` — used from both coordinators) and the Settings scene's `@Query`-based tabs.
-- **UserDefaults** (via `@AppStorage` keys centralized in `SettingsStore`) for simple preferences — including the scratchpad's own text content (M8): a single blob, so a SwiftData model would be overkill.
+- **UserDefaults** (wrapped by the observable `SettingsStore`, keys centralized in `SettingsStore.Keys`) for simple preferences — including the scratchpad's own text content (M8): a single blob, so a SwiftData model would be overkill.
 - **os.Logger** unified logging with fixed categories: `app`, `audio`, `asr`, `insertion`, `ai`.
 
 ## App state
@@ -59,8 +65,9 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
-├── App/                   @main entry, AppState (phase state machine), AppDependencies (DI), DictationCoordinator
+├── App/                   @main entry, AppState (phase machine), AppDependencies (DI), both coordinators, WindowActivation, AppInfo
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
+├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/
 │   ├── MenuBar/           MenuBarExtra content
 │   ├── Settings/          Settings window and tabs, SettingsStore

@@ -79,4 +79,17 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 - [x] Docs final pass
 - [x] `v0.9` release
 
-Feature-complete for `v1.0`. From here, real users test the app and reported issues drive fixes — see `docs/HANDOFF.md`'s "Where things stand" for the current state.
+## M10 — Localization (`v0.10.0`)
+
+Added after the roadmap above was declared feature-complete, as the first feedback-driven milestone:
+
+- [x] English/Dutch String Catalog (`EchoNode/Resources/Localizable.xcstrings`), following the macOS system language automatically
+- [x] Locale-invariant `DictationLanguage.englishName` so the AI polish language hint never gets translated
+
+## Post-M9 fix passes (no milestone)
+
+`v0.9.1` (launch crash, AI polish translating/answering, text pass, model download UX), `v0.9.2` (model-readiness bug breaking dictation after relaunch), and `v0.10.1` (Settings window overflow/clipping/borderless-fields) — each documented in `CHANGELOG.md` and `docs/HANDOFF.md`.
+
+## Toward v1.0
+
+Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.

@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Feature-complete as of `v0.9.0` (see the [roadmap](docs/ROADMAP.md) for milestone history):
+Feature-complete as of `v0.9.0`; since then, real-use fix passes and localization have shipped through `v0.10.1` (see the [roadmap](docs/ROADMAP.md) for milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
@@ -17,6 +17,7 @@ Feature-complete as of `v0.9.0` (see the [roadmap](docs/ROADMAP.md) for mileston
 - **History & scratchpad** — searchable dictation history and a floating note window.
 - **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost.
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
+- **English & Dutch interface** — the UI follows the macOS system language (English default, Dutch translation), with no in-app switcher needed.
 
 ## Status
 
@@ -32,6 +33,9 @@ Feature-complete as of `v0.9.0` (see the [roadmap](docs/ROADMAP.md) for mileston
 | M7 | Command Mode | ✅ Done |
 | M8 | Scratchpad and extras | ✅ Done |
 | M9 | Release pipeline, app icon, v0.9 | ✅ Done |
+| M10 | English/Dutch localization (`v0.10.0`) | ✅ Done |
+
+Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings and the proposed path to `v1.0.0`.
 
 ## Requirements
 
@@ -71,7 +75,8 @@ EchoNode is designed so that **no audio, transcript, or any derived data ever le
 | --- | --- |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, next steps, gotchas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0–M9 with current status |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0–M10 with current status, and the proposed path to v1.0 |
+| [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
 | [docs/SIGNING.md](docs/SIGNING.md) | Ad-hoc signing today, Developer ID + notarization later |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Research log: Wispr Flow feature analysis, ASR landscape, on-device AI |
