@@ -7,8 +7,15 @@ struct DictationLanguageTests {
         #expect(DictationLanguage.auto.id == "auto")
     }
 
+    /// Locale-independent on purpose: `displayName` goes through the String
+    /// Catalog, so it resolves to Dutch on a Dutch system (the owner's
+    /// machine) and English on CI — asserting the English text here broke
+    /// `make test` locally the moment the `nl` translation existed. What
+    /// actually matters is that it never leaks the raw `"auto"` identifier.
     @Test func autoDisplayNameIsHumanReadable() {
-        #expect(DictationLanguage.auto.displayName == "Auto-detect")
+        let name = DictationLanguage.auto.displayName
+        #expect(!name.isEmpty)
+        #expect(name.lowercased() != "auto")
     }
 
     @Test func selectableStartsWithAuto() {
