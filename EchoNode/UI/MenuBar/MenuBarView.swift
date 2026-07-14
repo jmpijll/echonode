@@ -15,13 +15,18 @@ struct MenuBarView: View {
             }
 
         if case let .downloading(progress) = dependencies.modelManager.status[dependencies.settings.transcriptionEngine] {
-            Text("Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
+            // Already-localized String, not a literal — takes the
+            // StringProtocol initializer (verbatim display), sidestepping
+            // any separate LocalizedStringKey interpolation-key question.
+            Text(ModelPreparingStatus.message(progress: progress))
         }
 
-        if let outcome = dependencies.dictation.lastOutcome {
+        // Hidden once stale (M11) — this is a long-running menu-bar app, so
+        // a status from a much earlier session shouldn't read as current.
+        if dependencies.dictation.lastOutcomeIsRecent, let outcome = dependencies.dictation.lastOutcome {
             Text(outcome.statusDescription)
         }
-        if let outcome = dependencies.commandMode.lastOutcome {
+        if dependencies.commandMode.lastOutcomeIsRecent, let outcome = dependencies.commandMode.lastOutcome {
             Text(outcome.statusDescription)
         }
 
@@ -62,6 +67,11 @@ struct MenuBarView: View {
         }
 
         Button("Quit EchoNode") {
+            // A recording in progress must never leave system audio muted
+            // after the app exits (M11) — discard any in-flight capture
+            // rather than run the full pipeline, since we're quitting.
+            dependencies.dictation.abortIfActive()
+            dependencies.commandMode.abortIfActive()
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")

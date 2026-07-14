@@ -1,9 +1,16 @@
 import AVFoundation
 import Observation
 
-nonisolated enum AudioCaptureError: Error {
+nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// No usable input device (or its format could not be converted).
     case inputUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .inputUnavailable:
+            String(localized: "No microphone is available. Check your audio input and try again.")
+        }
+    }
 }
 
 /// Captures microphone audio via `AVAudioEngine` and hands back the whole

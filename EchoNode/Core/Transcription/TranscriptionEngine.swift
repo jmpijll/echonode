@@ -1,3 +1,5 @@
+import Foundation
+
 /// A finished transcript from an ASR backend.
 nonisolated struct Transcript {
     let text: String
@@ -11,9 +13,21 @@ nonisolated struct Transcript {
     var detectedLanguageCode: String?
 }
 
-nonisolated enum TranscriptionError: Error {
+nonisolated enum TranscriptionError: Error, LocalizedError {
     /// `transcribe` was called before `prepare()` succeeded.
     case notReady
+
+    /// A friendly fallback in case `.notReady` is ever surfaced directly to
+    /// `CaptureOutcome.failed`/`CommandOutcome.failed` (it shouldn't be, in
+    /// the normal case — `ModelManager.prepare` is meant to be checked
+    /// first — but the v0.9.2 bug shipped exactly this: the raw
+    /// "EchoNode.TranscriptionError error 0." reaching the user).
+    var errorDescription: String? {
+        switch self {
+        case .notReady:
+            String(localized: "Speech recognition isn't ready yet. Try again in a moment.")
+        }
+    }
 }
 
 /// Abstracts the ASR backend (ADR 0002) so Parakeet and Whisper are

@@ -4,9 +4,10 @@ import SwiftUI
 /// Searchable dictation history: read via SwiftData `@Query` against the
 /// shared `ModelContainer` attached to the Settings scene.
 struct HistorySettingsTab: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var entries: [DictationHistoryEntry]
     @State private var searchText = ""
+    @State private var isConfirmingClearAll = false
 
     private var filteredEntries: [DictationHistoryEntry] {
         guard !searchText.isEmpty else { return entries }
@@ -37,25 +38,28 @@ struct HistorySettingsTab: View {
 
                 HStack {
                     Spacer()
-                    Button("Clear All", role: .destructive) { clearAll() }
+                    Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
                 }
             }
         }
         .padding(.vertical, 8)
+        // Destructive, one click, no undo (M11) — confirm before it happens.
+        .confirmationDialog(
+            "Clear all dictation history?",
+            isPresented: $isConfirmingClearAll,
+            titleVisibility: .visible
+        ) {
+            Button("Clear All", role: .destructive) { dependencies.history.deleteAll() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every recorded dictation. This can't be undone.")
+        }
     }
 
     private func delete(at offsets: IndexSet) {
         for index in offsets {
-            modelContext.delete(filteredEntries[index])
+            dependencies.history.delete(filteredEntries[index])
         }
-        try? modelContext.save()
-    }
-
-    private func clearAll() {
-        for entry in entries {
-            modelContext.delete(entry)
-        }
-        try? modelContext.save()
     }
 }
 

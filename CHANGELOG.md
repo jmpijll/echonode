@@ -5,6 +5,21 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-07-15
+
+M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.
+
+### Fixed
+
+- **The "Setting up speech recognition (NN%)" status could never be shown in Dutch.** The String Catalog key didn't match the one the runtime actually generates for an interpolated whole number, so the lookup silently missed and always fell back to English. Fixed by formatting the percentage into text before it's localized, and centralized into one shared message so this can't drift out of sync again.
+- **Stray leading punctuation from the speech engine no longer survives cleanup.** The ASR engine occasionally transcribes a leading noise segment as a stray ". " before the real sentence — visible in real dictation history (e.g. ". How many sandwiches do you want today?"). The cleanup pass now strips it.
+- **Pressing the dictation or Command Mode hotkey without microphone access now says so**, instead of silently doing nothing — the menu bar shows "Microphone access is needed…" with where to grant it.
+- **A failure to start recording (e.g. no input device, or another app has exclusive use of the microphone) now shows a clear status** instead of the hotkey looking like it did nothing.
+- **Quitting EchoNode while a recording is in progress no longer leaves system audio muted.** The Quit menu item now stops any in-progress capture and unmutes before the app exits.
+- Long dictated text or a raw system error message in the menu bar's status line is now truncated, so an unusually long result or error can no longer stretch the menu.
+- The menu bar no longer shows a status from an earlier session as if it just happened — it now only appears for 10 minutes after the fact.
+- **Clear All (Settings → History) now asks for confirmation before deleting every dictation** — previously one click, no undo.
+
 ## [0.10.1] - 2026-07-12
 
 ### Fixed

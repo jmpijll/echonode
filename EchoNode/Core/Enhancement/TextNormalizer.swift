@@ -4,10 +4,17 @@ import Foundation
 /// the earlier rule stages (filler removal, self-correction, dictionary
 /// replacement) and ensures the result reads like a proper sentence.
 nonisolated enum TextNormalizer {
-    // Both patterns are fixed literals, so they are always valid.
+    // All patterns are fixed literals, so they are always valid.
     // swiftlint:disable force_try
     private static let collapseWhitespaceRegex = try! NSRegularExpression(pattern: "\\s{2,}")
     private static let spaceBeforePunctuationRegex = try! NSRegularExpression(pattern: "\\s+([,.!?])")
+    /// Matches a leading run of punctuation/whitespace — the ASR engine
+    /// occasionally emits a stray leading fragment (observed live: Parakeet
+    /// transcribing a leading noise segment as ". "), which nothing else in
+    /// the pipeline strips. Runs before `ListFormatter` (which hasn't added
+    /// any numbering yet at this point in `EnhancementPipeline`), so there's
+    /// no risk of eating a list marker.
+    private static let leadingPunctuationRegex = try! NSRegularExpression(pattern: "^[\\p{P}\\s]+")
     // swiftlint:enable force_try
 
     static func normalize(_ text: String) -> String {
@@ -16,9 +23,19 @@ nonisolated enum TextNormalizer {
 
         result = replacing(collapseWhitespaceRegex, in: result, template: " ")
         result = replacing(spaceBeforePunctuationRegex, in: result, template: "$1")
+        result = strippingLeadingPunctuation(result)
         result = capitalizingFirstLetter(result)
         result = ensuringTerminalPunctuation(result)
         return result
+    }
+
+    /// Fail-safe like the rest of the pipeline's stages: a transcript that
+    /// is *entirely* punctuation would strip to nothing, which is more
+    /// likely a regex edge case than an intentional empty result — leave
+    /// the original text untouched rather than losing it.
+    private static func strippingLeadingPunctuation(_ text: String) -> String {
+        let stripped = replacing(leadingPunctuationRegex, in: text, template: "")
+        return stripped.isEmpty ? text : stripped
     }
 
     private static func replacing(_ regex: NSRegularExpression, in text: String, template: String) -> String {

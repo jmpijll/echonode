@@ -34,6 +34,7 @@ Feature-complete as of `v0.9.0`; since then, real-use fix passes and localizatio
 | M8 | Scratchpad and extras | ✅ Done |
 | M9 | Release pipeline, app icon, v0.9 | ✅ Done |
 | M10 | English/Dutch localization (`v0.10.0`) | ✅ Done |
+| M11 | Nothing fails silently — friendly status for every failure path (`v0.11.0`) | ✅ Done |
 
 Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings and the proposed path to `v1.0.0`.
 

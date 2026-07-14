@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import KeyboardShortcuts
 import Observation
 
@@ -35,8 +36,9 @@ nonisolated enum CommandOutcome {
         case let .completed(result):
             // `result.text` is the AI-rewritten/generated content in whatever
             // language the user was working in — never translated, only the
-            // surrounding wrapper text is looked up.
-            String(localized: "Last command: \u{201C}\(result.text)\u{201D}")
+            // surrounding wrapper text is looked up. Truncated (M11) so a long
+            // result can't blow up the menu row.
+            String(localized: "Last command: \u{201C}\(StatusMessageFormatting.truncatedPreview(result.text))\u{201D}")
         case .silence:
             String(localized: "Last command: no instruction heard")
         case .unavailable:
@@ -44,10 +46,11 @@ nonisolated enum CommandOutcome {
         case .disabled:
             String(localized: "Command Mode is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
-            String(localized: "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
+            ModelPreparingStatus.message(progress: progress)
         case let .failed(message):
-            // `message` is a system/engine error description — not translated.
-            String(localized: "Command failed: \(message)")
+            // `message` is a system/engine error description — not translated,
+            // and truncated (M11) so a raw system error can't blow up the menu row.
+            String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
         }
     }
 }
@@ -74,6 +77,15 @@ nonisolated enum CommandOutcome {
     private let systemAudioMuter: SystemAudioMuter
 
     private(set) var lastOutcome: CommandOutcome?
+    /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
+    private var lastOutcomeSetAt: Date?
+    private static let outcomeDisplayWindow: TimeInterval = 10 * 60
+
+    /// Whether `lastOutcome` is recent enough to still be worth showing.
+    var lastOutcomeIsRecent: Bool {
+        guard let lastOutcomeSetAt else { return false }
+        return Date().timeIntervalSince(lastOutcomeSetAt) < Self.outcomeDisplayWindow
+    }
 
     /// True from begin until the pipeline settles back to idle. Tracked
     /// locally, not derived from `appState.phase` — that phase is shared
@@ -122,6 +134,18 @@ nonisolated enum CommandOutcome {
         }
     }
 
+    /// Called from the Quit menu item (M11) so a Command Mode recording in
+    /// progress never leaves system audio muted after the app exits — see
+    /// `DictationCoordinator.abortIfActive()`, the same shape.
+    func abortIfActive() {
+        guard isRunning else { return }
+        _ = audio.stop()
+        systemAudioMuter.unmute()
+        appState.transition(to: .idle)
+        isRunning = false
+        hud.hide()
+    }
+
     /// Menu-bar entry point: always toggles, because a menu click has no
     /// meaningful "release".
     func toggleCommand() {
@@ -132,17 +156,25 @@ nonisolated enum CommandOutcome {
         }
     }
 
+    /// Every `lastOutcome` write goes through here so the staleness
+    /// timestamp can never drift out of sync with it (M11).
+    private func setOutcome(_ outcome: CommandOutcome) {
+        lastOutcome = outcome
+        lastOutcomeSetAt = Date()
+    }
+
     private func beginCommand() {
         guard appState.phase == .idle else { return }
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         guard !appOverrides.isDisabled(bundleID: bundleID) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
-            lastOutcome = .disabled
+            setOutcome(.disabled)
             return
         }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Command Mode requested without microphone permission")
+            setOutcome(.failed(CaptureFailureStatus.microphonePermissionMissing))
             return
         }
         // Pre-flight check (synchronous — see CommandModelSession.isAvailable):
@@ -150,7 +182,7 @@ nonisolated enum CommandOutcome {
         // has no way to act on.
         guard commandSession.isAvailable else {
             Log.ai.warning("Command Mode requested but Apple Intelligence is unavailable")
-            lastOutcome = .unavailable
+            setOutcome(.unavailable)
             return
         }
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
@@ -158,11 +190,11 @@ nonisolated enum CommandOutcome {
         case .ready:
             break
         case let .downloading(progress):
-            lastOutcome = .modelPreparing(progress: progress)
+            setOutcome(.modelPreparing(progress: progress))
             return
         case .notDownloaded, .failed:
             Task { await modelManager.prepare(engine) }
-            lastOutcome = .modelPreparing(progress: 0)
+            setOutcome(.modelPreparing(progress: 0))
             return
         }
         guard appState.transition(to: .recording) else { return }
@@ -176,6 +208,7 @@ nonisolated enum CommandOutcome {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
             isRunning = false
+            setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
         }
     }
 
@@ -192,7 +225,7 @@ nonisolated enum CommandOutcome {
 
         appState.transition(to: .transcribing)
         let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID)
-        lastOutcome = outcome
+        setOutcome(outcome)
 
         if case let .completed(result) = outcome {
             appState.transition(to: .inserting)

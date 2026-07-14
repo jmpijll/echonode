@@ -90,6 +90,19 @@ Added after the roadmap above was declared feature-complete, as the first feedba
 
 `v0.9.1` (launch crash, AI polish translating/answering, text pass, model download UX), `v0.9.2` (model-readiness bug breaking dictation after relaunch), and `v0.10.1` (Settings window overflow/clipping/borderless-fields) — each documented in `CHANGELOG.md` and `docs/HANDOFF.md`.
 
+## M11 — Nothing fails silently (`v0.11.0`)
+
+The first milestone from the 2026-07-15 full review ([`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md)): every way the app could decline or fail without saying anything now gets a visible, friendly, localized status.
+
+- [x] Fixed the Dutch-localization key mismatch on the "Setting up speech recognition" status
+- [x] Stripped leading stray ASR punctuation surviving the cleanup pipeline
+- [x] Friendly status for missing microphone permission and capture-start failure, in both coordinators
+- [x] `LocalizedError` conformance on `TranscriptionError`/`AudioCaptureError` so a raw error type can never reach the user again
+- [x] Quitting mid-recording now stops capture and unmutes system audio first
+- [x] Long transcript previews and error messages truncate in the menu bar status line
+- [x] Stale menu bar status (from an earlier session) is hidden after 10 minutes
+- [x] Clear All history now asks for confirmation
+
 ## Toward v1.0
 
-Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.
+Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed M12–M14 milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.

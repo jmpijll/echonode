@@ -39,17 +39,19 @@ nonisolated enum CaptureOutcome {
             )
         case let .transcribed(capture):
             // `capture.transcript` is the user's own dictated/polished text — never
-            // translated, only the surrounding wrapper text is looked up.
-            String(localized: "Last dictation: \u{201C}\(capture.transcript)\u{201D}")
+            // translated, only the surrounding wrapper text is looked up. Truncated
+            // (M11) so a long dictation can't blow up the menu row.
+            String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
         case .silence:
             String(localized: "Last capture: no speech detected")
         case .disabled:
             String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
-            String(localized: "Setting up speech recognition (\(Int(progress * 100))%) — try again in a moment.")
+            ModelPreparingStatus.message(progress: progress)
         case let .failed(message):
-            // `message` is a system/engine error description — not translated.
-            String(localized: "Last capture failed: \(message)")
+            // `message` is a system/engine error description — not translated,
+            // and truncated (M11) so a raw system error can't blow up the menu row.
+            String(localized: "Last capture failed: \(StatusMessageFormatting.truncatedError(message))")
         }
     }
 }
@@ -76,6 +78,18 @@ nonisolated enum CaptureOutcome {
     private let systemAudioMuter: SystemAudioMuter
 
     private(set) var lastOutcome: CaptureOutcome?
+    /// When `lastOutcome` was last set — lets the menu bar hide a status
+    /// line once it's old enough to no longer read as "just happened" (M11;
+    /// this is a long-running menu-bar app, so a status from days ago could
+    /// otherwise sit there looking current). See `lastOutcomeIsRecent`.
+    private var lastOutcomeSetAt: Date?
+    private static let outcomeDisplayWindow: TimeInterval = 10 * 60
+
+    /// Whether `lastOutcome` is recent enough to still be worth showing.
+    var lastOutcomeIsRecent: Bool {
+        guard let lastOutcomeSetAt else { return false }
+        return Date().timeIntervalSince(lastOutcomeSetAt) < Self.outcomeDisplayWindow
+    }
 
     /// True from begin until the pipeline settles back to idle, so a
     /// push-to-talk release during trimming still maps to "end". Tracked
@@ -131,6 +145,22 @@ nonisolated enum CaptureOutcome {
         observeFnMonitorInputs()
     }
 
+    /// Called from the Quit menu item (M11) so a recording in progress never
+    /// leaves system audio muted after the app exits — discards any captured
+    /// audio rather than running the full transcribe/insert pipeline, since
+    /// the app is terminating regardless. Safe to call unconditionally: a
+    /// no-op when nothing is in progress, and safe even mid-transcription
+    /// since `audio.stop()`/`systemAudioMuter.unmute()` are themselves
+    /// idempotent (already-stopped/already-unmuted states just no-op).
+    func abortIfActive() {
+        guard isDictating else { return }
+        _ = audio.stop()
+        systemAudioMuter.unmute()
+        appState.transition(to: .idle)
+        isDictating = false
+        hud.hide()
+    }
+
     /// Menu-bar entry point: always toggles, regardless of hotkey mode,
     /// because a menu click has no meaningful "release".
     func toggleDictation() {
@@ -139,6 +169,13 @@ nonisolated enum CaptureOutcome {
         } else if appState.phase == .idle {
             beginDictation()
         }
+    }
+
+    /// Every `lastOutcome` write goes through here so the staleness
+    /// timestamp can never drift out of sync with it (M11).
+    private func setOutcome(_ outcome: CaptureOutcome) {
+        lastOutcome = outcome
+        lastOutcomeSetAt = Date()
     }
 
     private func handle(edge: HotkeyEdge) {
@@ -158,12 +195,13 @@ nonisolated enum CaptureOutcome {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         guard !appOverrides.isDisabled(bundleID: bundleID) else {
             Log.app.info("Dictation is disabled for the frontmost app")
-            lastOutcome = .disabled
+            setOutcome(.disabled)
             return
         }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Dictation requested without microphone permission")
+            setOutcome(.failed(CaptureFailureStatus.microphonePermissionMissing))
             return
         }
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
@@ -171,14 +209,14 @@ nonisolated enum CaptureOutcome {
         case .ready:
             break
         case let .downloading(progress):
-            lastOutcome = .modelPreparing(progress: progress)
+            setOutcome(.modelPreparing(progress: progress))
             return
         case .notDownloaded, .failed:
             // Not the common case — the default engine downloads proactively
             // at launch — but a per-app override to an engine that's never
             // been used needs the same "don't record into a silent wait" fix.
             Task { await modelManager.prepare(engine) }
-            lastOutcome = .modelPreparing(progress: 0)
+            setOutcome(.modelPreparing(progress: 0))
             return
         }
         guard appState.transition(to: .recording) else { return }
@@ -192,6 +230,7 @@ nonisolated enum CaptureOutcome {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
             isDictating = false
+            setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
         }
     }
 
@@ -210,7 +249,7 @@ nonisolated enum CaptureOutcome {
 
         appState.transition(to: .transcribing)
         let outcome = await transcribeOutcome(from: samples, bundleID: bundleID)
-        lastOutcome = outcome
+        setOutcome(outcome)
 
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             appState.transition(to: .inserting)

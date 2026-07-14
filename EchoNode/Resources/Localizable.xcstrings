@@ -337,6 +337,22 @@
         }
       }
     },
+    "Cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Annuleer"
+          }
+        }
+      }
+    },
     "Casual": {
       "localizations": {
         "en": {
@@ -397,6 +413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alles wissen"
+          }
+        }
+      }
+    },
+    "Clear all dictation history?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear all dictation history?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle dictaatgeschiedenis wissen?"
           }
         }
       }
@@ -525,6 +557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopiëren"
+          }
+        }
+      }
+    },
+    "Could not start recording. Check that no other app is using the microphone, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not start recording. Check that no other app is using the microphone, then try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon de opname niet starten. Controleer of geen andere app de microfoon gebruikt en probeer het opnieuw."
           }
         }
       }
@@ -1233,6 +1281,22 @@
         }
       }
     },
+    "Microphone access is needed — open Setup & Permissions from the menu bar to grant it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access is needed — open Setup & Permissions from the menu bar to grant it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoontoegang is nodig — open Instellen & Machtigingen via de menubalk om dit toe te staan."
+          }
+        }
+      }
+    },
     "Minor wording tweaks; stays very close to what you said.": {
       "localizations": {
         "en": {
@@ -1341,6 +1405,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nog geen dictaten"
+          }
+        }
+      }
+    },
+    "No microphone is available. Check your audio input and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No microphone is available. Check your audio input and try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er is geen microfoon beschikbaar. Controleer je audio-invoer en probeer het opnieuw."
           }
         }
       }
@@ -1825,18 +1905,18 @@
         }
       }
     },
-    "Setting up speech recognition (%@%) — try again in a moment.": {
+    "Setting up speech recognition (%@) — try again in a moment.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Setting up speech recognition (%@%) — try again in a moment."
+            "value": "Setting up speech recognition (%@) — try again in a moment."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spraakherkenning wordt voorbereid (%@%) — probeer het zo opnieuw."
+            "value": "Spraakherkenning wordt voorbereid (%@) — probeer het zo opnieuw."
           }
         }
       }
@@ -1901,6 +1981,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sneltoets voor tonen/verbergen"
+          }
+        }
+      }
+    },
+    "Speech recognition isn't ready yet. Try again in a moment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech recognition isn't ready yet. Try again in a moment."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakherkenning is nog niet gereed. Probeer het zo opnieuw."
           }
         }
       }
@@ -2045,6 +2141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze Mac ondersteunt Apple Intelligence niet, dus tekst wordt opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "This removes every recorded dictation. This can't be undone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This removes every recorded dictation. This can't be undone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit verwijdert elk opgeslagen dictaat. Dit kan niet ongedaan worden gemaakt."
           }
         }
       }
