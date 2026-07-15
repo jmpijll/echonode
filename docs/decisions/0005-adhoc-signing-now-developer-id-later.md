@@ -1,6 +1,6 @@
 # 0005 — Ad-hoc signing now; env-gated Developer ID + notarization later
 
-- Status: Accepted
+- Status: Partially superseded by [0008](0008-developer-id-signing-for-local-builds.md) (2026-07-15) — local builds now sign with the Developer ID certificate; the env-gated release-pipeline half below remains the live design
 - Date: 2026-07-11
 
 ## Context

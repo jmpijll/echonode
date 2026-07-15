@@ -21,10 +21,15 @@ settings:
     SWIFT_VERSION: "6.0"
     SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
     SWIFT_APPROACHABLE_CONCURRENCY: YES
-    # Ad-hoc signing: no Apple Developer account required.
+    # Developer ID signing for local builds (ADR 0008, supersedes 0005's
+    # ad-hoc default): a stable signature means macOS TCC grants (Microphone,
+    # Accessibility) survive rebuilds instead of dropping every time.
+    # CI and the release workflow are unaffected — both override signing on
+    # the xcodebuild command line (CODE_SIGNING_ALLOWED=NO in ci.yml; the
+    # imported-certificate identity in release.yml).
     CODE_SIGN_STYLE: Manual
-    CODE_SIGN_IDENTITY: "-"
-    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_IDENTITY: "Developer ID Application"
+    DEVELOPMENT_TEAM: PAW49RLWAA
     MARKETING_VERSION: "1.1.0"
     CURRENT_PROJECT_VERSION: "1"
 
@@ -101,6 +106,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jmpijll.EchoNodeTests
+        # The test bundle is signed too now (ADR 0008) and a signed bundle
+        # must carry an Info.plist; it never needed one while local builds
+        # passed CODE_SIGNING_ALLOWED=NO.
+        GENERATE_INFOPLIST_FILE: YES
 
 schemes:
   EchoNode:

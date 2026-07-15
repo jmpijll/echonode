@@ -1,19 +1,18 @@
 # Signing & Notarization
 
-## Local development builds: ad-hoc signing
+## Local development builds: Developer ID signing (ADR 0008)
 
-`make build`/`make test` and local Debug builds are built **without an Apple Developer account**:
+`make build`/`make test` and local Debug builds sign with the same Developer ID certificate the release pipeline uses ("Developer ID Application: Jamie van der Pijll", in the login keychain):
 
-- `CODE_SIGN_IDENTITY: "-"` (ad-hoc), `CODE_SIGN_STYLE: Manual`, no team — see `project.yml`.
-- Hardened runtime is enabled for Release builds with the `com.apple.security.device.audio-input` entitlement; Debug builds disable it so unsigned unit-test bundles can load.
+- `CODE_SIGN_IDENTITY: "Developer ID Application"`, `CODE_SIGN_STYLE: Manual`, `DEVELOPMENT_TEAM: PAW49RLWAA` — see `project.yml`.
+- **TCC grants survive rebuilds** — the signature is stable across builds, so Microphone/Accessibility only need granting once. This was the whole point of the switch (see [ADR 0008](decisions/0008-developer-id-signing-for-local-builds.md)); before it, every rebuild dropped both grants.
+- Hardened runtime is enabled for Release builds with the `com.apple.security.device.audio-input` entitlement; Debug builds disable it so the unit-test bundle can load into the app host.
 - App Sandbox is off (required for the Accessibility API used for text insertion).
-- CI builds with `CODE_SIGNING_ALLOWED=NO` — CI artifacts are never distributed.
+- CI builds with `CODE_SIGNING_ALLOWED=NO` (a command-line override — CI runners have no certificate and CI artifacts are never distributed). Building locally on a machine without the certificate needs the same override; the Makefile documents it.
 
-### Consequences of ad-hoc signing
+### Historical note: ad-hoc signing (before 2026-07-15)
 
-- **TCC grants do not survive rebuilds.** macOS ties Microphone/Accessibility permission grants to the code signature; every rebuild looks like a new app, so grants must be re-issued. Onboarding detects missing permissions and can be re-run any time from the menu bar.
-- **Gatekeeper**: a downloaded ad-hoc-signed app shows the "unidentified developer" warning; users must right-click → Open (or use `xattr -d com.apple.quarantine`). Locally built apps are unaffected.
-- No notarization is possible without a Developer ID.
+Local builds were ad-hoc signed from the project's start through `v1.1.0` (ADR 0005) because no Apple Developer membership existed yet. The consequence — TCC grants dropped on every rebuild — shaped several docs and workflows (onboarding's re-run support, the re-grant FAQ). Those remain useful for anyone building from source without the certificate, since that path is still ad-hoc.
 
 ## Release builds: Developer ID + notarization (env-gated)
 

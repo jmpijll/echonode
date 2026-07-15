@@ -51,7 +51,7 @@ CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner, usin
 
 `make build` products land in Xcode's default DerivedData. Easiest during development: open the project in Xcode and run the `EchoNode` scheme. The app is menu-bar-only (`LSUIElement`) — look for the waveform icon in the menu bar, not the Dock.
 
-Because builds are ad-hoc signed, macOS revokes Microphone/Accessibility grants whenever the binary changes; re-run onboarding from the menu ("Setup & Permissions…") after a rebuild. See [SIGNING.md](SIGNING.md).
+Local builds sign with the owner's Developer ID certificate (ADR 0008), so Microphone/Accessibility grants persist across rebuilds. On a machine without that certificate, build with `xcodebuild … CODE_SIGNING_ALLOWED=NO` (the ad-hoc path CI uses) — then grants drop on every rebuild; re-run onboarding from the menu ("Setup & Permissions…") after rebuilding. See [SIGNING.md](SIGNING.md).
 
 ## Testing
 

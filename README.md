@@ -105,7 +105,7 @@ make build               # or: open EchoNode.xcodeproj
 
 `EchoNode.xcodeproj` is generated from `project.yml` and is not checked in — run `make generate` (or `xcodegen generate`) after adding or removing source files. Other targets: `make test`, `make lint`, `make format`.
 
-Builds are ad-hoc signed (no Apple Developer account needed). One consequence: macOS treats every rebuild as a new app, so Microphone and Accessibility permissions must be re-granted after rebuilding — the onboarding flow detects this and walks you through it. See [docs/SIGNING.md](docs/SIGNING.md).
+On the maintainer's machine, local builds sign with the same Developer ID certificate as releases, so permissions persist across rebuilds. Building without that certificate works too — pass `CODE_SIGNING_ALLOWED=NO` to `xcodebuild` (see the Makefile) for an ad-hoc build; macOS then treats every rebuild as a new app, so Microphone and Accessibility permissions must be re-granted after rebuilding — the onboarding flow detects this and walks you through it. See [docs/SIGNING.md](docs/SIGNING.md).
 
 ## Privacy
 
@@ -125,7 +125,7 @@ No, except once per transcription engine to download its model the first time yo
 Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](#privacy). History is stored locally in SwiftData and can be cleared at any time from the History window.
 
 **Why do I have to grant Microphone/Accessibility access again after rebuilding from source?**
-Ad-hoc-signed builds (no Apple Developer account) get a new signature on every rebuild, and macOS ties TCC permissions to the exact signature — so each rebuild looks like a new app to the system. The onboarding flow (Setup & Permissions…) detects this and walks you through re-granting. Signed, notarized DMG releases from the [Releases page](https://github.com/jmpijll/echonode/releases) don't have this problem — the signature stays the same across updates. See [docs/SIGNING.md](docs/SIGNING.md).
+This only happens for ad-hoc builds — building without a Developer ID certificate (`CODE_SIGNING_ALLOWED=NO`) gives the app a new signature on every rebuild, and macOS ties TCC permissions to the exact signature, so each rebuild looks like a new app to the system. The onboarding flow (Setup & Permissions…) detects this and walks you through re-granting. Builds signed with a stable Developer ID certificate — including the notarized DMG releases from the [Releases page](https://github.com/jmpijll/echonode/releases) — keep the same signature across rebuilds and updates, so permissions persist. See [docs/SIGNING.md](docs/SIGNING.md).
 
 **Does dictation work in every app?**
 In most native and web-based text fields, yes — EchoNode inserts directly via the Accessibility API, and falls back to a clipboard paste for apps that don't expose an editable field to Accessibility. A handful of apps that block both (custom-drawn editors, some sandboxed or DRM'd apps) may not accept inserted text; use a per-app override to disable dictation there if needed.

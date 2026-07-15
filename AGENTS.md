@@ -34,7 +34,7 @@ make lint      # swiftlint --strict + swiftformat --lint
 - **Never commit model files** (anything under `Models/`, `*.mlmodelc`, `*.mlpackage`) or secrets (certificates, API keys, `.env`). Models are downloaded at runtime.
 - **The repo must stay private** (`gh repo view jmpijll/echonode --json isPrivate` → `true`).
 - CI must never download ASR models or depend on network resources beyond Homebrew/SPM.
-- Tests must not require TCC permission grants (Microphone/Accessibility) — CI runners have none, and ad-hoc signing drops grants locally on every rebuild.
+- Tests must not require TCC permission grants (Microphone/Accessibility) — CI runners build unsigned (`CODE_SIGNING_ALLOWED=NO`) and have no grants. (Local builds sign with the Developer ID certificate since ADR 0008, so grants persist locally — but that never licenses a test to depend on them.)
 - Do not grant TCC permissions programmatically or click through permission prompts in automation.
 
 ## Code conventions
