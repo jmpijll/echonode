@@ -6,10 +6,11 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.1.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.2.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled, and removable anytime to reclaim disk space.
+- **Live streaming transcription (opt-in, Beta)** — select "Live (Beta)" in Settings → Transcription (Nemotron 3.5 Multilingual) to see your words appear in the recording pill as you speak, instead of only after you release the key. Parakeet stays the default; see the [CHANGELOG](CHANGELOG.md)'s known limitations for Auto-detect's current rough edges.
 - **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English and Dutch each have their own verified cue words, not a translation of the other.
 - **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback.
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
@@ -81,8 +82,9 @@ Version, privacy statement, and links back to this repository.
 | M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done |
 | **v1.0.0** | **First stable release** | ✅ **Released** |
 | v1.1.0 | Recording length cap, repositionable pill, quick language switch, remove-download | ✅ Done |
+| v1.2.0 | Live (Beta) streaming transcription (opt-in) | ✅ Done — known Auto-detect rough edges, see CHANGELOG |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the [post-1.0 roadmap](docs/ROADMAP.md) the same day — real user reports still jump that queue ahead of anything else on it.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the [post-1.0 roadmap](docs/ROADMAP.md) the same day, and `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after — real user reports still jump that queue ahead of anything else on it.
 
 ## Requirements
 
@@ -134,7 +136,10 @@ In most native and web-based text fields, yes — EchoNode inserts directly via 
 AI polish falls back to a deterministic rule-based cleanup pipeline (filler-word removal, self-corrections, punctuation, list formatting) that works without it — Apple Intelligence just adds tone/style-aware rewriting on top.
 
 **Which languages are supported?**
-The UI is English and Dutch, following your system language automatically. For transcription, Parakeet TDT v3 (the default engine) covers 25 European languages and Whisper large-v3-turbo covers 99+; the real-time cleanup pipeline (filler words, self-corrections, etc.) is currently hand-tuned for English and Dutch specifically, with other transcription languages passing through unedited.
+The UI is English and Dutch, following your system language automatically. For transcription, Parakeet TDT v3 (the default engine) covers 25 European languages, Whisper large-v3-turbo covers 99+, and the opt-in Live (Beta) engine (Nemotron 3.5 Multilingual) streams in ~40 languages; the real-time cleanup pipeline (filler words, self-corrections, etc.) is currently hand-tuned for English and Dutch specifically, with other transcription languages passing through unedited.
+
+**Is the "Live (Beta)" transcription engine reliable?**
+It's opt-in, and still being tested against real speech. With Auto-detect selected specifically, the detected language can come out wrong, and the very first word(s) of a dictation can occasionally be missing from the final text (though not from what you saw live in the pill while speaking) — see the [CHANGELOG](CHANGELOG.md) for the current known-limitations detail. Parakeet, the default engine, is unaffected. If you hit this, noting whether Auto-detect or an explicit language was selected is the most useful detail to report.
 
 **How do I know if a new version is out?**
 "Check for Updates…" in the menu bar opens the [Releases page](https://github.com/jmpijll/echonode/releases) in your browser — there's no automatic background check (see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why).

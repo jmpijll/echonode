@@ -7,16 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-v1.2: live streaming transcription — the "Bigger bets" roadmap item, researched and built the same day. See `docs/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).
+## [1.2.0] - 2026-07-16
+
+Live streaming transcription — the "Bigger bets" roadmap item, researched and built the previous day, tagged after a real on-device pass turned up two rough edges tracked below. See `docs/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).
 
 ### Added
 
 - A new "Live (Beta)" transcription option (Settings → Transcription): speak, and your words appear in the recording pill as you say them, instead of only after you release the key. Opt-in — Parakeet stays the default engine. Supports English, Dutch, and more; downloads its own model (~640 MB) the first time you select it, and — like the other two engines — can be removed later from the same tab to reclaim the space.
 - As a side effect of the above, dictating with the Live engine and no explicit language selected now gives AI polish a real signal for which language you're speaking, the same way Whisper's auto-detect already did — closing a gap that's existed since v0.9.1 for the every-other-engine "auto-detect" combination.
 
-### Known limitation
+### Known limitations (Live (Beta) engine, Auto-detect specifically)
 
-- The very first word of a Live dictation has occasionally come out wrong in testing (e.g. an English "Hello" in place of a spoken "Hallo") — every word after it was correct in the same tests. Being verified against real speech (testing so far used synthesized audio) before this is called fully resolved; if you notice it, it's a known, tracked issue, not a sign something's broken.
+Found in real on-device testing right after tagging this release, and still being actively investigated — not yet fixed. If you hit either of these, it's a known, tracked issue, not a sign something's broken; if you can, note whether Auto-detect or an explicit language (English/Dutch) was selected when it happens, since that distinction is the main open question:
+
+- **The detected language can be wrong.** With Auto-detect selected, the Live engine's language guess comes from a soft hint over a very small first slice of audio (no hard language lock), which testing has already shown can be wrong (e.g. an English "Hello" transcribed in place of a spoken "Hallo" during earlier synthesized-audio testing) — real speech has now reproduced a version of this too.
+- **The first word(s) of a dictation can be missing from the final text, even though they appeared correctly in the live pill while speaking.** Traced so far to somewhere in the cleanup/AI-polish step, not to audio capture or the speech engine itself (the raw transcript behind the live pill and the raw transcript handed to cleanup are provably identical) — leading theory is that a wrong detected-language guess feeds AI polish a wrong "the input is in X" instruction, which can then mishandle text it doesn't recognize as that language. Selecting an explicit language instead of Auto-detect may avoid this — not yet confirmed.
 
 ### Changed
 
