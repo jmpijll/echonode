@@ -2,6 +2,32 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-15 — v1.2 streaming-transcription research: SDK survey + empirical spike
+
+First half of the v1.2 research phase (the owner-chosen focus). Surveyed every streaming option in the two SDKs we already ship, then ran an empirical spike on the owner's M4 — real audio (macOS `say`-generated English and Dutch, 16 kHz), real-time-paced feeding, against the Parakeet TDT v3 model already on disk. Spike source: `scratchpad/streaming-spike` (session-scoped; reproduce by pointing a small SPM executable at `SlidingWindowAsrManager` the same way).
+
+### The options
+
+1. **`SlidingWindowAsrManager` (FluidAudio)** — pseudo-streaming with our *existing* TDT v3 model: overlapping 15s-max windows, `confirmed`/`volatile` transcript split, `AsyncStream` updates, even hooks for vocabulary rescoring at confirmation time. Zero new downloads, all 25 languages.
+2. **True streaming, cache-aware models (FluidAudio)** — separate model families with native streaming encoders: Parakeet EOU 120M (160–1280 ms chunks), Nemotron 0.6B English (560–2240 ms), **Nemotron 3.5 Multilingual 0.6B** (560/1120/2240/4480 ms; `latin` ship = en/es/fr/it/pt/de, `multilingual` full-vocab ship covers the rest **including — per the code comment — 100+ languages; Dutch routes there**), and Parakeet Unified 0.6B (English-only, "streamed output matches offline quality"). The multilingual FLEURS benchmarks in the package docs are strong: avg WER 8.3% at 2240 ms, RTFx 66–73× on an M2, beating NVIDIA's own published numbers; punctuation thins at the 560 ms tier on long sessions (upstream issue #687). One doc/code drift to verify: `NemotronMultilingual.md` says "local-path-only, convert it yourself," but the newer code in the same checkout has a real HuggingFace repo (`FluidInference/Nemotron-3.5-ASR-Streaming-Multilingual-0.6b-CoreML`) with `downloadAndPreloadShared` — the download path needs one live test.
+3. **`AudioStreamTranscriber` (WhisperKit)** — streaming with confirmed/unconfirmed text for the Whisper engine; re-transcribes a growing buffer, so compute grows with utterance length. Viable later for the Whisper path; not the primary design.
+
+### Spike findings (the part reading docs could never give)
+
+- **`SlidingWindowAsrManager` is not dictation-ready as shipped.** Three independent problems, all reproduced:
+  1. **The `hypothesisChunkSeconds` config knob is dead** — grep the processing loop: the only gate is `chunkSeconds + rightContextSeconds` of accumulated audio (13 s on the default/`.streaming` presets). An 11.8 s utterance — longer than most dictations — produced **zero live updates**; everything arrived after the audio ended.
+  2. **Tuning the window down (3 s chunk + 1 s right) gets real liveness — first text at 4.3 s, updates every ~3 s — but the end-of-stream flush duplicates text.** Both languages' final transcripts contained whole sentences twice (the flush re-decodes a window whose left context overlaps already-emitted text and the dedup doesn't catch it). A seam artifact also appeared in the very first default-config run ("vensters" → "vent.sters" across a window boundary).
+  3. **The first Dutch run stalled ~70 s before its first update** — consistent with one-time Core ML/ANE re-specialization for the non-default window shape (the following English run in a fresh process was fast, and re-runs were fast). Not fully root-caused; flagged as a real first-use-latency risk for any non-15 s window shape.
+- **Conclusion:** using the sliding-window path would mean building our own merge/dedup layer on top of known-buggy seams — at which point the purpose-built cache-aware streaming models (option 2) are the better-engineered route despite requiring a new model download.
+
+### Where this leaves the v1.2 decision (per the roadmap's allowed outcomes)
+
+- **"Ship it" now points at Nemotron 3.5 Multilingual** (1120 or 2240 ms tier — punctuation caveat rules out 560 ms for dictation), *pending one empirical test*: download the `multilingual` ship (~0.5–1 GB, one-time) and verify (a) the HuggingFace download path works as coded, (b) Dutch quality/latency on the owner's M4, (c) the detected-language tag — which would incidentally solve the long-documented "Parakeet gives AI polish no language signal" limitation.
+- **"Descope to chunked-but-not-live"** remains a clean fallback: keep transcribe-on-release UX but process long recordings in windows (fixes the unbounded-buffer/long-dictation concern without any UI change).
+- **"Document why not"** would only trigger if the Nemotron Dutch test disappoints.
+
+Architectural note for whichever path wins: streaming means `AudioCaptureService` feeding buffers to a consumer during capture (today the tap only accumulates and `stop()` returns everything at once), a live-text line in the HUD (volatile styled as tentative), and the existing cleanup pipeline unchanged — it still runs once, on the final text, at release.
+
 ## 2026-07-15 — Post-v1.1 field research: user complaints and the competitor landscape
 
 Owner-requested research pass to drive the v1.x roadmap: what are Wispr Flow users actually complaining about, and what do the other apps in this space do that EchoNode doesn't? Findings, ordered by how much they changed the roadmap:
