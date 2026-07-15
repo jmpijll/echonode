@@ -80,7 +80,7 @@ Version, privacy statement, and links back to this repository.
 | M13 | Native polish — per-tab Settings sizing, an app picker, and other HIG cleanup (`v0.13.0`) | ✅ Done |
 | M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done (unreleased — owner review pending before `v1.0.0`) |
 
-Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings. M11–M14 are complete; `v1.0.0` itself is intentionally not tagged yet, pending a full owner review.
+Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 are complete, and the [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core and found nothing code-shaped left in the way; `v1.0.0` itself is intentionally not tagged yet, pending a full owner review. What comes after lives in the [post-1.0 roadmap](docs/ROADMAP.md).
 
 ## Requirements
 
@@ -146,8 +146,9 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 | --- | --- |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, next steps, gotchas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones M0–M10 with current status, and the proposed path to v1.0 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone history M0–M14, and the proposed post-1.0 roadmap |
 | [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
+| [docs/REVIEW-2026-07-15-FINAL.md](docs/REVIEW-2026-07-15-FINAL.md) | Final pre-1.0 review: verification, Wispr Flow parity matrix, post-1.0 direction |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
 | [docs/SIGNING.md](docs/SIGNING.md) | Ad-hoc signing today, Developer ID + notarization later |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Research log: Wispr Flow feature analysis, ASR landscape, on-device AI |

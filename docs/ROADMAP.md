@@ -141,4 +141,38 @@ The fourth and last milestone from the review (§4): update-availability and REA
 
 ## Toward v1.0
 
-Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) are done; `v1.0.0` itself is held pending the owner's own review of M14 — see `docs/HANDOFF.md`'s "Where things stand" for the current state.
+Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) are done, and the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md) (same day) confirmed practical Wispr Flow parity, fixed its own two small findings, and found nothing else code-shaped in the way. `v1.0.0` itself is held pending the owner's own hands-on review — see `docs/HANDOFF.md`'s "Where things stand" for the current state.
+
+---
+
+## Post-1.0 roadmap (proposed)
+
+From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity check (July 2026 feature set) plus carried-over items. **Proposals, not commitments** — real user reports always jump this queue, and each item becomes a normal tagged phase when picked up. Ordered within each tier by expected user value.
+
+### Near term (v1.0.x – v1.1) — small, high-polish wins
+
+- [ ] **"Remove download" for models** (carried over from M13) — reclaim ~0.5–1.5 GB of disk. The safe approach is already worked out: capture the real on-disk directory at prepare-time (split FluidAudio's `download`/`load` calls the way Whisper's engine already captures its `modelFolder`), never delete a guessed path. See `HANDOFF.md` §M13.
+- [ ] **Repositionable recording pill** — let the user drag the HUD (persist the position); Wispr Flow shipped the same in July 2026 for its Flow Bar.
+- [ ] **Quick language switch in the menu bar** — a small submenu mirroring the Settings language picker, for multilingual users who switch often (Wispr Flow: language picker in the Flow Bar, March 2026).
+- [ ] **Recording length safety cap** — the audio buffer currently grows unbounded in memory (a forgotten toggle-mode recording runs forever); cap with a friendly "still dictating?" status. Wispr Flow caps at 20 minutes.
+
+### Feature parity gaps (v1.1+) — the Wispr Flow satellites
+
+- [ ] **Transforms: saved custom rewrite prompts** — user-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; the highest-value gap. (Wispr Flow: beta, June 2026.)
+- [ ] **Local Insights** — a stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
+- [ ] **Whisper mode** — reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
+- [ ] **Mouse button push-to-talk** — bind spare mouse buttons (Wispr Flow "Mouse Flow", March 2026). Needs an `otherMouseDown/Up` event-tap path alongside the existing Fn/keyboard ones.
+- [ ] **Mid-dictation crash recovery** — spool the recording buffer to a temp file during capture so a crash/force-quit doesn't lose a long dictation; offer to transcribe the recovered audio on next launch.
+
+### Bigger bets (v1.2+)
+
+- [ ] **More cleanup-pipeline languages** — German, French, Spanish cue-word tables at the same verified, conservative bar as Dutch (M12 established the per-language pattern; German "um" is the canonical false-positive to avoid). Best done per-language with a native-speaker check.
+- [ ] **Apple SpeechAnalyzer as a third engine** — built into macOS 26, zero download: a "works instantly, no setup" tier below Parakeet, and a fallback while models download. Flagged as a candidate in the original research.
+- [ ] **Streaming transcription** — live text in the HUD while speaking, instead of transcribe-on-release. Investigate both SDKs' streaming APIs (WhisperKit has one; check FluidAudio's streaming ASR support) — also the structural fix for long dictations (chunked processing instead of one giant buffer).
+- [ ] **Code-aware dictation** — a "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
+- [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); revisit alongside any repo-visibility decision.
+
+### Deliberately not pursued (scope guard)
+
+- **Cloud sync, shared/team dictionaries, cross-device scratchpad, remote telemetry** — every one conflicts with the core "nothing ever leaves your Mac" promise. This is the product's moat, not a gap.
+- **Windows/iOS/Android ports** — EchoNode is a native macOS app; breadth is Wispr Flow's game.

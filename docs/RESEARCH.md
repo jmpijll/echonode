@@ -2,6 +2,24 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-15 — Wispr Flow feature re-check for the final pre-1.0 review
+
+A fresh pass over Wispr Flow's advertised features and changelog for the [final pre-1.0 parity check](REVIEW-2026-07-15-FINAL.md). What's new or clarified since the 2026-07-11 entry below:
+
+- **Scratchpad** shipped in beta (June 2026) — floating notepad with cross-device sync. EchoNode already has the local equivalent (M8).
+- **Transforms** (beta, June 2026) — AI text rewriting with *saved custom prompts*; the notable capability EchoNode's Command Mode doesn't cover yet (it requires speaking the instruction each time).
+- **Insights dashboard** (April 2026) — usage stats, communication profiles, team leaderboards; cloud-backed.
+- **Auto Cleanup** levels confirmed as four (None/Light/Medium/High, April 2026) — EchoNode's Off/Light/Standard/Aggressive matches one-to-one; styles confirmed as Formal/Casual/Very Casual/Excited — EchoNode matches exactly.
+- **Mouse Flow** (March 2026) — bind extra mouse buttons to dictation.
+- **Dictation length** extended to 20 minutes (March 2026) — i.e., Wispr caps recordings; EchoNode has no cap but also no unbounded-buffer protection, which is the more honest thing to fix.
+- **Repositionable Flow Bar** (July 2026) — drag the pill to the left/right edges.
+- **Platforms**: Mac, Windows, iOS, Android as of April 2026; native integrations for Cursor/Windsurf/VS Code; team/enterprise features (shared dictionaries/snippets, IT admin seats).
+- Marketing claims as of July 2026: 99.9% uptime, latency down 30% since the start of the year — a reminder that Wispr is a *cloud* product; EchoNode's zero-network story remains the structural differentiator.
+
+Parity conclusion and the resulting post-1.0 items live in [`REVIEW-2026-07-15-FINAL.md`](REVIEW-2026-07-15-FINAL.md) §4 and [`ROADMAP.md`](ROADMAP.md) "Post-1.0 roadmap."
+
+Sources: [wisprflow.ai/features](https://wisprflow.ai/features), [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new).
+
 ## 2026-07-11 — Initial research: Wispr Flow parity, ASR landscape, on-device AI, CI
 
 ### Wispr Flow feature set (the parity target)
