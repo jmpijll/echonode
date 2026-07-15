@@ -5,9 +5,9 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.0] - 2026-07-15
 
-Post-1.0 work, from `docs/ROADMAP.md`'s "Post-1.0 roadmap (proposed)" section.
+The first post-1.0 release: all four items from `docs/ROADMAP.md`'s "near term" post-1.0 roadmap tier, done in one phase the same day as `v1.0.0`.
 
 ### Added
 

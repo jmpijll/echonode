@@ -28,7 +28,7 @@ flowchart LR
 ## UI surfaces
 
 - **MenuBar** — `MenuBarExtra` scene; status, start dictation, and entry points to every other surface. The app is `LSUIElement` (no Dock icon).
-- **HUD** — floating recording pill (non-activating `NSPanel`) with live level waveform and pipeline state; it never takes focus from the target app.
+- **HUD** — floating recording pill (non-activating `NSPanel`) with live level waveform and pipeline state; it never takes focus from the target app. Draggable (`isMovableByWindowBackground`) and remembers its position across launches; double-click resets it.
 - **Scratchpad** (M8) — a real, key-able floating `NSPanel` (`ScratchpadWindowController`) toggled by a global shortcut (Option+S by default); the opposite of the HUD's non-activating panel, since the user types directly into it and dictation must be able to insert into it via Accessibility like any other app.
 - **Settings** — tabbed settings window: General, Dictation, Transcription, AI Polish, Dictionary, Per-App Settings, History, About. Each tab is its own file (`UI/Settings/`) sharing one `TabView` container in `SettingsView.swift`; tabs are programmatically selectable via `AppDependencies.selectedSettingsTab`.
 - **Onboarding** — first-launch flow that requests Microphone and Accessibility permissions and (for ad-hoc local builds only, detected at runtime via `AppInfo.isAdHocSigned`) explains the re-grant caveat.

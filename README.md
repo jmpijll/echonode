@@ -6,10 +6,10 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.0.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.1.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
-- **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
-- **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
+- **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
+- **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled, and removable anytime to reclaim disk space.
 - **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English and Dutch each have their own verified cue words, not a translation of the other.
 - **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback.
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
@@ -80,8 +80,9 @@ Version, privacy statement, and links back to this repository.
 | M13 | Native polish — per-tab Settings sizing, an app picker, and other HIG cleanup (`v0.13.0`) | ✅ Done |
 | M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done |
 | **v1.0.0** | **First stable release** | ✅ **Released** |
+| v1.1.0 | Recording length cap, repositionable pill, quick language switch, remove-download | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. What comes next lives in the [post-1.0 roadmap](docs/ROADMAP.md) — real user reports still jump the queue.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the [post-1.0 roadmap](docs/ROADMAP.md) the same day — real user reports still jump that queue ahead of anything else on it.
 
 ## Requirements
 
