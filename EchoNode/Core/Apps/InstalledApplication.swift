@@ -4,7 +4,7 @@ import Foundation
 /// One installed macOS application, for the bundle-ID pickers in Settings
 /// (M13) — replaces free-text bundle ID fields, which required a user to
 /// already know (or go look up) an app's identifier.
-nonisolated struct InstalledApplication: Identifiable, Hashable, Sendable {
+nonisolated struct InstalledApplication: Identifiable, Hashable {
     let bundleID: String
     let displayName: String
     /// Filesystem path of the `.app` bundle — used to look up its icon
