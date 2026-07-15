@@ -13,6 +13,7 @@ Post-1.0 work, from `docs/ROADMAP.md`'s "Post-1.0 roadmap (proposed)" section.
 
 - A dictation or Command Mode recording now stops itself automatically after 20 minutes (matching Wispr Flow's own cap) instead of recording indefinitely — protects against a stuck key or a forgotten toggle-mode recording growing the in-memory audio buffer without bound. The recording ends exactly as if you'd released the key or toggled it off; whatever was said up to that point is still transcribed and inserted normally.
 - The recording pill can now be dragged anywhere on screen — click and drag it like any other window. Double-click it to put it back in its default position. Its position is remembered across launches.
+- The menu bar now has a "Language" submenu (next to Start Command Mode) that mirrors the Dictation settings tab's language picker, with a checkmark on the current selection — switch languages between dictations without opening Settings.
 
 ## [1.0.0] - 2026-07-15
 

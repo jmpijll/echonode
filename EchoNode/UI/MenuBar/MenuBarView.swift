@@ -39,6 +39,8 @@ struct MenuBarView: View {
             .disabled(!canToggleCommandMode)
             .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
+        languageMenu
+
         Button("Open History") {
             dependencies.selectedSettingsTab = .history
             openSettings()
@@ -101,6 +103,27 @@ struct MenuBarView: View {
             Button("Stop Command Mode") { dependencies.commandMode.toggleCommand() }
         } else {
             Button("Start Command Mode") { dependencies.commandMode.toggleCommand() }
+        }
+    }
+
+    /// Quick language switch (post-1.0 roadmap) — mirrors the Dictation
+    /// settings tab's picker so a multilingual user doesn't have to open
+    /// Settings just to switch languages between dictations. Reuses
+    /// `DictationLanguage.selectable`/`.displayName` exactly as the
+    /// Settings picker does, so the two stay in sync automatically.
+    private var languageMenu: some View {
+        Menu("Language") {
+            ForEach(DictationLanguage.selectable) { language in
+                Button {
+                    dependencies.settings.dictationLanguage = language
+                } label: {
+                    if dependencies.settings.dictationLanguage == language {
+                        Label(language.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(language.displayName)
+                    }
+                }
+            }
         }
     }
 
