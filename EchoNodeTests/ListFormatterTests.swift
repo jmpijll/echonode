@@ -4,32 +4,77 @@ import Testing
 struct ListFormatterTests {
     @Test func formatsAPauseAfterEachOrdinal() {
         // Realistic ASR punctuation: a comma after the ordinal word itself.
-        let result = ListFormatter.format("First, buy milk, second, get eggs, third, pay rent")
+        let result = ListFormatter.format("First, buy milk, second, get eggs, third, pay rent", language: .english)
         #expect(result == "1. Buy milk\n2. Get eggs\n3. Pay rent")
     }
 
     @Test func formatsOrdinalAndContentInTheSameClause() {
-        let result = ListFormatter.format("first buy milk, second get eggs, third pay rent")
+        let result = ListFormatter.format("first buy milk, second get eggs, third pay rent", language: .english)
         #expect(result == "1. Buy milk\n2. Get eggs\n3. Pay rent")
     }
 
     @Test func preservesALeadInSentence() {
-        let result = ListFormatter.format("For the shopping list, first, buy milk, second, get eggs")
+        let result = ListFormatter.format("For the shopping list, first, buy milk, second, get eggs", language: .english)
         #expect(result == "For the shopping list:\n1. Buy milk\n2. Get eggs")
     }
 
     @Test func aSingleOrdinalMentionIsNotTreatedAsAList() {
         let text = "This is my second time doing this, so bear with me"
-        #expect(ListFormatter.format(text) == text)
+        #expect(ListFormatter.format(text, language: .english) == text)
     }
 
     @Test func textWithoutAnyCommasIsUnchanged() {
         let text = "Just a normal sentence with no pauses at all"
-        #expect(ListFormatter.format(text) == text)
+        #expect(ListFormatter.format(text, language: .english) == text)
     }
 
     @Test func supportsNextAndFinallyAsClosers() {
-        let result = ListFormatter.format("first, open the app, next, sign in, finally, start dictating")
+        let result = ListFormatter.format("first, open the app, next, sign in, finally, start dictating", language: .english)
         #expect(result == "1. Open the app\n2. Sign in\n3. Start dictating")
+    }
+
+    // MARK: - Dutch ordinal words (M12)
+
+    @Test func formatsDutchOrdinalWords() {
+        let result = ListFormatter.format("eerst, koop melk, tweede, koop eieren, derde, betaal huur", language: .dutch)
+        #expect(result == "1. Koop melk\n2. Koop eieren\n3. Betaal huur")
+    }
+
+    @Test func englishOrdinalsAreNotRecognizedUnderDutch() {
+        let text = "first, buy milk, second, get eggs"
+        #expect(ListFormatter.format(text, language: .dutch) == text)
+    }
+
+    // MARK: - Dutch "Op N staat/is" positional pattern (M12, live-observed)
+
+    @Test func formatsTheDutchPositionalPattern() {
+        let result = ListFormatter.format("op 1 staat brood, op 2 staat kaas, op 3 staat melk", language: .dutch)
+        #expect(result == "1. Brood\n2. Kaas\n3. Melk")
+    }
+
+    @Test func positionalPatternWorksWithSpelledOutNumbers() {
+        let result = ListFormatter.format("op een staat niks, op twee is kaas, op drie is melk", language: .dutch)
+        // "een" (one) is deliberately not recognized as a number here (it's
+        // also the indefinite article) — only "twee"/"drie" form items.
+        #expect(result == "op een staat niks:\n1. Kaas\n2. Melk")
+    }
+
+    /// A date expression must not be misread as a list start — the month
+    /// name between the number and the verb breaks the required adjacency.
+    @Test func positionalPatternDoesNotMatchADateExpression() {
+        let text = "Vandaag ga ik winkelen, op 5 mei is het feest"
+        #expect(ListFormatter.format(text, language: .dutch) == text)
+    }
+
+    // MARK: - Unknown / other (M12)
+
+    @Test func unknownLanguageRecognizesEitherOrdinalSet() {
+        let result = ListFormatter.format("first, buy milk, tweede, koop eieren", language: .unknown)
+        #expect(result == "1. Buy milk\n2. Koop eieren")
+    }
+
+    @Test func otherLanguageSkipsListFormattingEntirely() {
+        let text = "erstens, Milch kaufen, zweitens, Eier kaufen"
+        #expect(ListFormatter.format(text, language: .other) == text)
     }
 }

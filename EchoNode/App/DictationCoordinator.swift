@@ -297,8 +297,12 @@ nonisolated enum CaptureOutcome {
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, fallback: settings.cleanupIntensity)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
+            let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
             let enhanced = EnhancementPipeline.process(
-                transcript.text, dictionary: dictionary.allReplacements(), snippets: snippets.allReplacements()
+                transcript.text,
+                dictionary: dictionary.allReplacements(),
+                snippets: snippets.allReplacements(),
+                language: enhancementLanguage
             )
             let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
             let polished = await polisher.polish(

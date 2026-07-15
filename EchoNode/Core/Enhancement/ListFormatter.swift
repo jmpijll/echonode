@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reformats a spoken enumeration ("first, buy milk, second, get eggs…")
-/// into a numbered list.
+/// into a numbered list. Language-aware (M12).
 ///
 /// Conservative by design: only clauses that lead with a recognized ordinal
 /// word start a new list item — the safety net is the leading-anchor regex,
@@ -13,15 +13,33 @@ import Foundation
 /// sentences that each happen to start with a different ordinal word back
 /// to back would still be misread as a list — acceptable for a v1 heuristic.
 nonisolated enum ListFormatter {
-    private static let ordinalRegex: NSRegularExpression = {
-        let words = ["first", "second", "third", "fourth", "fifth", "sixth", "next", "finally", "lastly"]
-        let pattern = "^(?:\(words.joined(separator: "|")))\\b,?\\s*"
+    private static let englishOrdinalWords = ["first", "second", "third", "fourth", "fifth", "sixth", "next", "finally", "lastly"]
+    private static let dutchOrdinalWords = [
+        "eerst", "tweede", "derde", "vierde", "vijfde", "zesde", "vervolgens", "tenslotte", "als laatste"
+    ]
+
+    private static let englishOrdinalRegex = makeOrdinalRegex(englishOrdinalWords)
+    private static let dutchOrdinalRegex = makeOrdinalRegex(dutchOrdinalWords)
+    private static let combinedOrdinalRegex = makeOrdinalRegex(englishOrdinalWords + dutchOrdinalWords)
+
+    /// Dutch speakers commonly introduce a list item as "Op 1 staat …" /
+    /// "Op twee is …" ("At 1 is …") rather than with an ordinal word —
+    /// live-observed in real dictation history. The verb ("staat"/"is") is
+    /// required, not optional: without it, "Op 5 mei is het feest" (a
+    /// perfectly ordinary date expression) would also match. Requiring the
+    /// verb immediately after the number rules that out, since a date
+    /// expression always has the month name in between. "een" (one) is
+    /// deliberately excluded from the number alternation since it's also
+    /// the indefinite article ("a"/"an"); digit "1" covers that case.
+    private static let dutchPositionalRegex: NSRegularExpression = {
+        let numbers = "\\d+|twee|drie|vier|vijf|zes|zeven|acht|negen|tien"
+        let pattern = "^Op\\s+(?:\(numbers))\\b,?\\s*(?:staat|is)\\b,?\\s*"
         // The pattern is a fixed literal alternation, so it is always valid.
         // swiftlint:disable:next force_try
         return try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
     }()
 
-    static func format(_ text: String) -> String {
+    static func format(_ text: String, language: EnhancementLanguage) -> String {
         let clauses = text
             .split(whereSeparator: { $0 == "," || $0 == "." })
             .map { $0.trimmingCharacters(in: .whitespaces) }
@@ -33,7 +51,7 @@ nonisolated enum ListFormatter {
         var currentItem: String?
 
         for clause in clauses {
-            if let remainder = matchOrdinal(in: clause) {
+            if let remainder = matchOrdinal(in: clause, language: language) {
                 if let currentItem {
                     items.append(currentItem)
                 }
@@ -57,14 +75,38 @@ nonisolated enum ListFormatter {
         return lines.joined(separator: "\n")
     }
 
-    private static func matchOrdinal(in clause: String) -> String? {
+    private static func matchOrdinal(in clause: String, language: EnhancementLanguage) -> String? {
+        if let regex = ordinalRegex(for: language), let remainder = firstMatchRemainder(regex, in: clause) {
+            return remainder
+        }
+        guard language == .dutch || language == .unknown else { return nil }
+        return firstMatchRemainder(dutchPositionalRegex, in: clause)
+    }
+
+    private static func firstMatchRemainder(_ regex: NSRegularExpression, in clause: String) -> String? {
         let range = NSRange(clause.startIndex..., in: clause)
-        guard let match = ordinalRegex.firstMatch(in: clause, range: range),
+        guard let match = regex.firstMatch(in: clause, range: range),
               let matchRange = Range(match.range, in: clause)
         else {
             return nil
         }
         return String(clause[matchRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func ordinalRegex(for language: EnhancementLanguage) -> NSRegularExpression? {
+        switch language {
+        case .english: englishOrdinalRegex
+        case .dutch: dutchOrdinalRegex
+        case .unknown: combinedOrdinalRegex
+        case .other: nil
+        }
+    }
+
+    private static func makeOrdinalRegex(_ words: [String]) -> NSRegularExpression {
+        let pattern = "^(?:\(words.joined(separator: "|")))\\b,?\\s*"
+        // The pattern is a fixed literal alternation, so it is always valid.
+        // swiftlint:disable:next force_try
+        return try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
     }
 
     private static func capitalizingFirstLetter(_ text: String) -> String {

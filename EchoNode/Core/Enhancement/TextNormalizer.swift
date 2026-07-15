@@ -24,6 +24,14 @@ nonisolated enum TextNormalizer {
         result = replacing(collapseWhitespaceRegex, in: result, template: " ")
         result = replacing(spaceBeforePunctuationRegex, in: result, template: "$1")
         result = strippingLeadingPunctuation(result)
+
+        // A dictation that was *entirely* a snippet cue (e.g. just "my
+        // email") expands to a bare address/URL by this point — sentence
+        // casing and a trailing period would corrupt it (M12). Only skips
+        // when the whole result is one such token; an address embedded in a
+        // longer sentence is untouched.
+        guard !looksLikeBareEmailOrURL(result) else { return result }
+
         result = capitalizingFirstLetter(result)
         result = ensuringTerminalPunctuation(result)
         return result
@@ -36,6 +44,15 @@ nonisolated enum TextNormalizer {
     private static func strippingLeadingPunctuation(_ text: String) -> String {
         let stripped = replacing(leadingPunctuationRegex, in: text, template: "")
         return stripped.isEmpty ? text : stripped
+    }
+
+    private static func looksLikeBareEmailOrURL(_ text: String) -> Bool {
+        guard !text.contains(where: \.isWhitespace) else { return false }
+        if text.contains("@"), text.contains(".") {
+            return true
+        }
+        let lowercased = text.lowercased()
+        return lowercased.hasPrefix("http://") || lowercased.hasPrefix("https://") || lowercased.hasPrefix("www.")
     }
 
     private static func replacing(_ regex: NSRegularExpression, in text: String, template: String) -> String {

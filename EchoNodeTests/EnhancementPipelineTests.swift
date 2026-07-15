@@ -4,7 +4,7 @@ import Testing
 struct EnhancementPipelineTests {
     @Test func cleansFillersAndNormalizesTheResult() {
         let result = EnhancementPipeline.process(
-            "um so I think we should uh go to the store", dictionary: [], snippets: []
+            "um so I think we should uh go to the store", dictionary: [], snippets: [], language: .english
         )
         #expect(result.text == "So I think we should go to the store.")
         #expect(!result.shouldPressEnter)
@@ -12,7 +12,7 @@ struct EnhancementPipelineTests {
 
     @Test func resolvesASelfCorrectionAndDetectsPressEnter() {
         let result = EnhancementPipeline.process(
-            "Set up a meeting for tomorrow no wait I mean Friday press enter", dictionary: [], snippets: []
+            "Set up a meeting for tomorrow no wait I mean Friday press enter", dictionary: [], snippets: [], language: .english
         )
         #expect(result.text == "Friday.")
         #expect(result.shouldPressEnter)
@@ -22,7 +22,8 @@ struct EnhancementPipelineTests {
         let result = EnhancementPipeline.process(
             "please email jimmy about the report",
             dictionary: [PhraseReplacement(phrase: "jimmy", replacement: "Jamie")],
-            snippets: []
+            snippets: [],
+            language: .english
         )
         #expect(result.text == "Please email Jamie about the report.")
     }
@@ -31,15 +32,52 @@ struct EnhancementPipelineTests {
         let result = EnhancementPipeline.process(
             "reach me at my email",
             dictionary: [],
-            snippets: [PhraseReplacement(phrase: "my email", replacement: "jamie@example.com")]
+            snippets: [PhraseReplacement(phrase: "my email", replacement: "jamie@example.com")],
+            language: .english
         )
         #expect(result.text == "Reach me at jamie@example.com.")
     }
 
+    /// M12: a dictation that's *only* the snippet cue must not corrupt the
+    /// expanded address with sentence-casing/a trailing period.
+    @Test func aBareSnippetCueExpandsWithoutCorruption() {
+        let result = EnhancementPipeline.process(
+            "my email",
+            dictionary: [],
+            snippets: [PhraseReplacement(phrase: "my email", replacement: "jamie@example.com")],
+            language: .english
+        )
+        #expect(result.text == "jamie@example.com")
+    }
+
     @Test func formatsASpokenListEndToEnd() {
         let result = EnhancementPipeline.process(
-            "first, buy milk, second, get eggs, third, pay rent", dictionary: [], snippets: []
+            "first, buy milk, second, get eggs, third, pay rent", dictionary: [], snippets: [], language: .english
         )
         #expect(result.text == "1. Buy milk\n2. Get eggs\n3. Pay rent")
+    }
+
+    // MARK: - Dutch, end to end (M12)
+
+    @Test func cleansDutchFillersAndSelfCorrectionsEndToEnd() {
+        let result = EnhancementPipeline.process(
+            "eh ik denk dat we nee wacht ik bedoel morgen moeten gaan", dictionary: [], snippets: [], language: .dutch
+        )
+        #expect(result.text == "Morgen moeten gaan.")
+    }
+
+    @Test func detectsBareDutchEnterEndToEnd() {
+        let result = EnhancementPipeline.process(
+            "Ik wil graag eten. Enter. Ik wil graag drinken.", dictionary: [], snippets: [], language: .dutch
+        )
+        #expect(result.shouldPressEnter)
+        #expect(result.text == "Ik wil graag eten. Ik wil graag drinken.")
+    }
+
+    @Test func formatsADutchSpokenListEndToEnd() {
+        let result = EnhancementPipeline.process(
+            "eerst, koop melk, tweede, koop eieren", dictionary: [], snippets: [], language: .dutch
+        )
+        #expect(result.text == "1. Koop melk\n2. Koop eieren")
     }
 }

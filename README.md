@@ -10,7 +10,7 @@ Feature-complete as of `v0.9.0`; since then, real-use fix passes and localizatio
 
 - **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
-- **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting.
+- **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English and Dutch each have their own verified cue words, not a translation of the other.
 - **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback.
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
 - **Command Mode** — select text, speak an instruction ("make this more concise"), the selection is rewritten in place.
@@ -35,6 +35,7 @@ Feature-complete as of `v0.9.0`; since then, real-use fix passes and localizatio
 | M9 | Release pipeline, app icon, v0.9 | ✅ Done |
 | M10 | English/Dutch localization (`v0.10.0`) | ✅ Done |
 | M11 | Nothing fails silently — friendly status for every failure path (`v0.11.0`) | ✅ Done |
+| M12 | Dutch-first dictation quality — the cleanup pipeline works in Dutch too (`v0.12.0`) | ✅ Done |
 
 Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings and the proposed path to `v1.0.0`.
 

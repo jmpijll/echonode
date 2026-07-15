@@ -43,7 +43,7 @@ import SwiftData
     }
 
     /// Current entries as pipeline-ready replacements, for
-    /// `EnhancementPipeline.process(_:dictionary:snippets:)`.
+    /// `EnhancementPipeline.process(_:dictionary:snippets:language:)`.
     func allReplacements() -> [PhraseReplacement] {
         let entries = (try? context.fetch(FetchDescriptor<DictionaryEntry>())) ?? []
         return entries.map { PhraseReplacement(phrase: $0.phrase, replacement: $0.correction) }

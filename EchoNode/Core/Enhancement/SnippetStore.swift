@@ -23,7 +23,7 @@ import SwiftData
     }
 
     /// Current snippets as pipeline-ready replacements, for
-    /// `EnhancementPipeline.process(_:dictionary:snippets:)`.
+    /// `EnhancementPipeline.process(_:dictionary:snippets:language:)`.
     func allReplacements() -> [PhraseReplacement] {
         let snippets = (try? context.fetch(FetchDescriptor<VoiceSnippet>())) ?? []
         return snippets.map { PhraseReplacement(phrase: $0.trigger, replacement: $0.expansion) }

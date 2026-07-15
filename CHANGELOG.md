@@ -5,6 +5,20 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.12.0] - 2026-07-15
+
+M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.
+
+### Added
+
+- Filler-word removal now recognizes Dutch fillers ("eh", "ehm", "uhm", "euh") in addition to the existing English ones.
+- Self-correction resolution ("no wait, I mean…") now recognizes Dutch correction cues ("nee wacht", "ik bedoel", "beter gezegd", and others).
+- The "press enter" spoken command now also works in Dutch ("druk op enter"/"druk op return"), and additionally recognizes a bare "Enter" spoken as its own sentence between lines — the exact pattern found in real Dutch dictation history, where "enter" (unlike in English) isn't an ordinary word that could be meant literally.
+- Spoken-list formatting now recognizes Dutch ordinal words ("eerst", "tweede", "derde", …) and a second, distinctly Dutch way of introducing a list item — "Op 1 staat …" ("At 1 is …") — also found in real dictation history.
+- When no language is explicitly selected and the engine doesn't report a detected language (Parakeet, the default, combined with Auto-detect — the out-of-the-box configuration for every new install), the pipeline now checks for both English and Dutch cues instead of English only.
+- An explicitly selected language other than English or Dutch no longer risks having its real words stripped by English/Dutch-tuned rules (e.g. German "um," a common preposition, was previously at risk of being removed as an English filler word) — these rule stages are skipped entirely for a language with no verified cue-word table.
+- A dictation that's entirely a personal-dictionary/snippet cue (e.g. just "my email") no longer gets its expansion corrupted with forced sentence-casing or a trailing period.
+
 ## [0.11.0] - 2026-07-15
 
 M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.

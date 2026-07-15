@@ -247,9 +247,10 @@ nonisolated enum CommandOutcome {
         let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
+            let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
             // Light cleanup only — the full M5 pipeline's dictionary/snippet/
             // list-formatting stages don't apply to a spoken instruction.
-            let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text))
+            let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text, language: enhancementLanguage))
             guard !instruction.isEmpty else { return .silence }
 
             guard let result = await commandSession.run(instruction: instruction, selectedText: selection) else {

@@ -44,4 +44,22 @@ struct TextNormalizerTests {
     @Test func punctuationOnlyTextIsLeftUntouched() {
         #expect(TextNormalizer.normalize("...") == "...")
     }
+
+    // MARK: - Bare email/URL guard (M12)
+
+    /// A dictation that was entirely a snippet cue (e.g. just "my email")
+    /// expands to a bare address by this point — must not get
+    /// sentence-cased or have a period appended.
+    @Test func bareEmailAddressIsNotCapitalizedOrPunctuated() {
+        #expect(TextNormalizer.normalize("jamie@example.com") == "jamie@example.com")
+    }
+
+    @Test func bareURLIsNotCapitalizedOrPunctuated() {
+        #expect(TextNormalizer.normalize("https://example.com") == "https://example.com")
+        #expect(TextNormalizer.normalize("www.example.com") == "www.example.com")
+    }
+
+    @Test func anEmailEmbeddedInALongerSentenceIsStillNormalizedNormally() {
+        #expect(TextNormalizer.normalize("reach me at jamie@example.com") == "Reach me at jamie@example.com.")
+    }
 }

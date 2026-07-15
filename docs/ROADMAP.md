@@ -103,6 +103,18 @@ The first milestone from the 2026-07-15 full review ([`docs/REVIEW-2026-07-15.md
 - [x] Stale menu bar status (from an earlier session) is hidden after 10 minutes
 - [x] Clear All history now asks for confirmation
 
+## M12 — Dutch-first dictation quality (`v0.12.0`)
+
+The second milestone from the review (§3): the deterministic cleanup pipeline only ever recognized English cue words. Real Dutch dictation history showed every one of these gaps directly.
+
+- [x] Dutch filler words (eh, ehm, uhm, euh)
+- [x] Dutch self-correction cues (nee wacht, ik bedoel, beter gezegd, and others)
+- [x] Dutch "press enter" phrases, plus a live-observed bare "Enter" spoken as its own sentence
+- [x] Dutch list ordinals, plus a live-observed "Op N staat/is …" positional pattern
+- [x] No-signal (Parakeet + Auto-detect, the default) now checks both English and Dutch cues instead of English only
+- [x] An explicitly selected third language skips these rule stages entirely rather than risking real words being stripped by the wrong-language table
+- [x] A dictation that's entirely a dictionary/snippet cue no longer gets its expansion corrupted with forced casing/punctuation
+
 ## Toward v1.0
 
-Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed M12–M14 milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.
+Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed M13–M14 milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.
