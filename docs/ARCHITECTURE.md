@@ -70,7 +70,7 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/
 │   ├── MenuBar/           MenuBarExtra content, MenuBarIcon (state-driven, pulses while non-idle, M13)
-│   ├── Settings/          Settings window and tabs, SettingsStore, AppIdentifierField (app-picker suggestions, M13)
+│   ├── Settings/          Settings window and tabs, SettingsStore, AppPickerField (app-picker dropdown, M13/M13.1)
 │   ├── Onboarding/        First-launch permission flow
 │   ├── HUD/               Floating recording pill (non-activating NSPanel + SwiftUI view)
 │   └── Scratchpad/        Floating notepad window (key-able NSPanel + SwiftUI view, M8)

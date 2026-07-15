@@ -5,9 +5,9 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.0] - 2026-07-15
 
-M14, "v1.0 readiness" — the fourth milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §4). Not yet tagged: the owner is doing a full hands-on review of this milestone before `v1.0.0` is cut.
+The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's planned next.
 
 ### Added
 

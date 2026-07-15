@@ -130,18 +130,19 @@ The third milestone from the review (§4): closing the gap between "works" and "
 - [ ] Shortcut recorder Dutch-placeholder truncation — investigated, confirmed to be a hardcoded limit in the third-party `KeyboardShortcuts` package with no public override; not fixed, documented in `docs/HANDOFF.md`
 - [ ] "Remove download" for a downloaded model — deferred; the real on-disk model directory name doesn't match what this app's code computes, and the actual path resolution goes through the FluidAudio SDK's internal `ModelHub` in a way not safely predictable from outside without risking a wrong deletion; needs its own careful pass
 
-## M14 — v1.0 readiness (`Unreleased`)
+## M14 — v1.0 readiness (`v1.0.0`)
 
-The fourth and last milestone from the review (§4): update-availability and README polish, ahead of an owner-led full review before `v1.0.0` is tagged.
+The fourth and last milestone from the review (§4): update-availability and README polish, ahead of the `v1.0.0` tag.
 
 - [x] "Check for Updates…" menu bar item opens the GitHub Releases page in the browser — no automatic in-app check, since the repo must stay private (see [ADR 0007](decisions/0007-manual-update-check-not-automatic.md))
 - [x] README Screenshots section (menu bar, Dictation/AI Polish/About settings tabs)
 - [x] README FAQ section
-- [ ] Owner's own full hands-on review — **`v1.0.0` is deliberately not tagged yet**; the owner asked to review M14 in full first
+- [x] Final pre-1.0 review ([`REVIEW-2026-07-15-FINAL.md`](REVIEW-2026-07-15-FINAL.md)) — verification, Wispr Flow parity check, two small fixes
+- [x] `v1.0.0` tagged and released
 
-## Toward v1.0
+## Toward v1.0 — done
 
-Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) are done, and the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md) (same day) confirmed practical Wispr Flow parity, fixed its own two small findings, and found nothing else code-shaped in the way. `v1.0.0` itself is held pending the owner's own hands-on review — see `docs/HANDOFF.md`'s "Where things stand" for the current state.
+Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) and the same-day [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md) are all complete — `v1.0.0` shipped 2026-07-15. What's next lives in "Post-1.0 roadmap (proposed)" below.
 
 ---
 

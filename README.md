@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Feature-complete as of `v0.9.0`; since then, real-use fix passes and localization have shipped through `v0.10.1` (see the [roadmap](docs/ROADMAP.md) for milestone history):
+Current as of `v1.0.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode. A floating pill shows live recording state.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled.
@@ -78,9 +78,10 @@ Version, privacy statement, and links back to this repository.
 | M11 | Nothing fails silently — friendly status for every failure path (`v0.11.0`) | ✅ Done |
 | M12 | Dutch-first dictation quality — the cleanup pipeline works in Dutch too (`v0.12.0`) | ✅ Done |
 | M13 | Native polish — per-tab Settings sizing, an app picker, and other HIG cleanup (`v0.13.0`) | ✅ Done |
-| M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done (unreleased — owner review pending before `v1.0.0`) |
+| M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done |
+| **v1.0.0** | **First stable release** | ✅ **Released** |
 
-Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 are complete, and the [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core and found nothing code-shaped left in the way; `v1.0.0` itself is intentionally not tagged yet, pending a full owner review. What comes after lives in the [post-1.0 roadmap](docs/ROADMAP.md).
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. What comes next lives in the [post-1.0 roadmap](docs/ROADMAP.md) — real user reports still jump the queue.
 
 ## Requirements
 
