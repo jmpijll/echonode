@@ -12,6 +12,11 @@ enum AppInfo {
 
     static let repositoryURL = URL(string: "https://github.com/jmpijll/echonode")!
     static let issuesURL = URL(string: "https://github.com/jmpijll/echonode/issues")!
+    /// "Check for Updates…" (M14/ADR 0007) opens this rather than checking
+    /// in-app — the repo must stay private (`AGENTS.md`), so an anonymous
+    /// in-app version check would always silently fail; the owner's own
+    /// authenticated browser session already has access.
+    static let releasesURL = URL(string: "https://github.com/jmpijll/echonode/releases")!
 
     static let privacyStatement = String(
         localized: "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."

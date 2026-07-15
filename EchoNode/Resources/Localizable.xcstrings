@@ -385,6 +385,22 @@
         }
       }
     },
+    "Check for Updates…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleren op updates…"
+          }
+        }
+      }
+    },
     "Choose an App": {
       "localizations": {
         "en": {

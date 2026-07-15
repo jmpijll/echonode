@@ -19,6 +19,47 @@ Feature-complete as of `v0.9.0`; since then, real-use fix passes and localizatio
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
 - **English & Dutch interface** — the UI follows the macOS system language (English default, Dutch translation), with no in-app switcher needed.
 
+## Screenshots
+
+<table>
+<tr>
+<td width="50%">
+
+**Menu bar**
+Start dictation, open Command Mode, jump to History or the scratchpad — everything is one click from the menu bar icon.
+
+<img src="docs/images/menu-bar.png" alt="EchoNode menu bar dropdown showing Start Dictation, Start Command Mode, Open History, Show Scratchpad, Settings, Setup & Permissions, Check for Updates, and About" width="100%">
+
+</td>
+<td width="50%">
+
+**Dictation settings**
+Pick a transcription engine and language, tune the hotkey, and control auto-edit behavior.
+
+<img src="docs/images/settings-dictation.png" alt="EchoNode Dictation settings tab" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+**AI Polish settings**
+Cleanup level and tone per app category, with a native app picker — search by name, or browse via Finder for anything not auto-detected.
+
+<img src="docs/images/settings-ai-polish.png" alt="EchoNode AI Polish settings tab, showing the app picker" width="100%">
+
+</td>
+<td width="50%">
+
+**About**
+Version, privacy statement, and links back to this repository.
+
+<img src="docs/images/settings-about.png" alt="EchoNode About settings tab" width="100%">
+
+</td>
+</tr>
+</table>
+
 ## Status
 
 | Milestone | Description | Status |
@@ -37,8 +78,9 @@ Feature-complete as of `v0.9.0`; since then, real-use fix passes and localizatio
 | M11 | Nothing fails silently — friendly status for every failure path (`v0.11.0`) | ✅ Done |
 | M12 | Dutch-first dictation quality — the cleanup pipeline works in Dutch too (`v0.12.0`) | ✅ Done |
 | M13 | Native polish — per-tab Settings sizing, an app picker, and other HIG cleanup (`v0.13.0`) | ✅ Done |
+| M14 | v1.0 readiness — manual update check, README screenshots/FAQ | ✅ Done (unreleased — owner review pending before `v1.0.0`) |
 
-Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings and the proposed path to `v1.0.0`.
+Work after M10 is driven by real user feedback and review findings rather than a fixed milestone list — see [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) for the current findings. M11–M14 are complete; `v1.0.0` itself is intentionally not tagged yet, pending a full owner review.
 
 ## Requirements
 
@@ -71,6 +113,32 @@ EchoNode is designed so that **no audio, transcript, or any derived data ever le
 - AI enhancement uses Apple's on-device Foundation Models — no cloud LLM, no API keys.
 - The app has no networking except downloading ASR models (in-app, from public model repositories) into `~/Library/Application Support/EchoNode/Models`.
 - History is stored locally and can be cleared at any time.
+
+## FAQ
+
+**Does EchoNode need an internet connection?**
+No, except once per transcription engine to download its model the first time you select it (a few hundred MB–GB, shown as a progress status in the menu bar). After that, dictation, AI polish, and everything else run fully offline.
+
+**Where does my audio and transcript data go?**
+Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](#privacy). History is stored locally in SwiftData and can be cleared at any time from the History window.
+
+**Why do I have to grant Microphone/Accessibility access again after rebuilding from source?**
+Ad-hoc-signed builds (no Apple Developer account) get a new signature on every rebuild, and macOS ties TCC permissions to the exact signature — so each rebuild looks like a new app to the system. The onboarding flow (Setup & Permissions…) detects this and walks you through re-granting. Signed, notarized DMG releases from the [Releases page](https://github.com/jmpijll/echonode/releases) don't have this problem — the signature stays the same across updates. See [docs/SIGNING.md](docs/SIGNING.md).
+
+**Does dictation work in every app?**
+In most native and web-based text fields, yes — EchoNode inserts directly via the Accessibility API, and falls back to a clipboard paste for apps that don't expose an editable field to Accessibility. A handful of apps that block both (custom-drawn editors, some sandboxed or DRM'd apps) may not accept inserted text; use a per-app override to disable dictation there if needed.
+
+**What happens if Apple Intelligence isn't available or enabled on my Mac?**
+AI polish falls back to a deterministic rule-based cleanup pipeline (filler-word removal, self-corrections, punctuation, list formatting) that works without it — Apple Intelligence just adds tone/style-aware rewriting on top.
+
+**Which languages are supported?**
+The UI is English and Dutch, following your system language automatically. For transcription, Parakeet TDT v3 (the default engine) covers 25 European languages and Whisper large-v3-turbo covers 99+; the real-time cleanup pipeline (filler words, self-corrections, etc.) is currently hand-tuned for English and Dutch specifically, with other transcription languages passing through unedited.
+
+**How do I know if a new version is out?**
+"Check for Updates…" in the menu bar opens the [Releases page](https://github.com/jmpijll/echonode/releases) in your browser — there's no automatic background check (see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why).
+
+**An app isn't in the app picker's list — what do I do?**
+Click "Browse for App…" at the bottom of the picker to select it directly via a Finder-style dialog; it's remembered afterward like any other app.
 
 ## Documentation
 

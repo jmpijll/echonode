@@ -62,6 +62,10 @@ struct MenuBarView: View {
 
         Divider()
 
+        Button("Check for Updates…") {
+            NSWorkspace.shared.open(AppInfo.releasesURL)
+        }
+
         Button("About EchoNode") {
             showAboutPanel()
         }

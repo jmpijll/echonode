@@ -5,6 +5,15 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+M14, "v1.0 readiness" — the fourth milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §4). Not yet tagged: the owner is doing a full hands-on review of this milestone before `v1.0.0` is cut.
+
+### Added
+
+- A "Check for Updates…" menu bar item opens the [Releases page](https://github.com/jmpijll/echonode/releases) in the browser. There's no automatic in-app check — see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why (the repo must stay private, which rules out an anonymous version check or Sparkle).
+- README now includes a Screenshots section (menu bar, Dictation/AI Polish/About settings tabs) and an FAQ covering connectivity, privacy, permission re-granting, app compatibility, Apple Intelligence fallback, supported languages, and updates.
+
 ## [0.13.1] - 2026-07-15
 
 Same-day follow-up to `v0.13.0`'s app picker, based on direct owner feedback that the initial design still exposed a technical concept ("app identifier") end users shouldn't need to know.
