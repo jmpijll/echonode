@@ -193,22 +193,6 @@
         }
       }
     },
-    "App identifier (e.g. com.apple.mail)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App identifier (e.g. com.apple.mail)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App-ID (bijv. com.apple.mail)"
-          }
-        }
-      }
-    },
     "Apple Intelligence is ready": {
       "localizations": {
         "en": {
@@ -321,6 +305,22 @@
         }
       }
     },
+    "Browse for App…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse for App…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blader naar app…"
+          }
+        }
+      }
+    },
     "Building from source resets these permissions on every rebuild. If dictation stops working after you rebuild, just run “Setup & Permissions…” again.": {
       "localizations": {
         "en": {
@@ -381,6 +381,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Categorie"
+          }
+        }
+      }
+    },
+    "Choose an App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an App"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een app"
+          }
+        }
+      }
+    },
+    "Choose an App…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an App…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een app…"
           }
         }
       }
@@ -877,22 +909,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snel (aanbevolen)"
-          }
-        }
-      }
-    },
-    "Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vind dit in Finder: rechtsklik de app → Info, of zoek op “[appnaam] bundle identifier.”"
           }
         }
       }
@@ -1457,6 +1473,22 @@
         }
       }
     },
+    "No matching apps": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching apps"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen overeenkomende apps"
+          }
+        }
+      }
+    },
     "No microphone is available. Check your audio input and try again.": {
       "localizations": {
         "en": {
@@ -1901,6 +1933,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kladblok"
+          }
+        }
+      }
+    },
+    "Search apps…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search apps…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek apps…"
           }
         }
       }

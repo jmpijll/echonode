@@ -29,8 +29,8 @@ struct AppOverridesSettingsTab: View {
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                HStack(alignment: .top) {
-                    AppIdentifierField(placeholder: "App identifier (e.g. com.apple.mail)", bundleID: $newBundleID)
+                HStack {
+                    AppPickerField(bundleID: $newBundleID)
                     Button("Add", action: addOverride)
                         .disabled(trimmedBundleID.isEmpty)
                 }

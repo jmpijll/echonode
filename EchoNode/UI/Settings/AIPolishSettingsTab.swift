@@ -43,8 +43,8 @@ struct AIPolishSettingsTab: View {
                 Text("Assign apps to a category so their tone applies automatically. Unassigned apps use \u{201C}Other.\u{201D}")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                HStack(alignment: .top) {
-                    AppIdentifierField(placeholder: "App identifier (e.g. com.apple.mail)", bundleID: $newBundleID)
+                HStack {
+                    AppPickerField(bundleID: $newBundleID)
                     Picker("Category", selection: $newCategory) {
                         ForEach(AppCategory.allCases, id: \.self) { category in
                             Text(category.displayName).tag(category)

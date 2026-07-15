@@ -5,6 +5,14 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.1] - 2026-07-15
+
+Same-day follow-up to `v0.13.0`'s app picker, based on direct owner feedback that the initial design still exposed a technical concept ("app identifier") end users shouldn't need to know.
+
+### Changed
+
+- The app picker for bundle-ID fields (AI Polish app categories, Per-App Settings) is now a real dropdown: a button showing the chosen app's icon and name, which opens a small panel with a live search filter over every installed app plus a "Browse for App…" option (a real Finder-style picker) for the rare app not found automatically. The bundle identifier itself is no longer shown to or typed by the user anywhere in this flow.
+
 ## [0.13.0] - 2026-07-15
 
 M13, "native polish" — the third milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §4): closing the gap between "works" and "feels finished."

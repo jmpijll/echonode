@@ -43,19 +43,12 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
             guard let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             else { continue }
             for url in contents where url.pathExtension == "app" {
-                guard let bundle = Bundle(url: url),
-                      let bundleID = bundle.bundleIdentifier,
-                      seenBundleIDs.insert(bundleID).inserted
-                else { continue }
-                let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-                    ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
-                    ?? url.deletingPathExtension().lastPathComponent
-                apps.append(InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: url.path))
+                guard let app = makeApplication(at: url), seenBundleIDs.insert(app.bundleID).inserted else { continue }
+                apps.append(app)
             }
         }
-        let sorted = apps.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-        cached = sorted
-        return sorted
+        cached = sortedByName(apps)
+        return cached ?? []
     }
 
     /// A friendly name for `bundleID`, for surfaces (like History rows)
@@ -63,5 +56,33 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
     /// itself if the app can't be found (e.g. it was since uninstalled).
     static func displayName(forBundleID bundleID: String) -> String {
         all().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
+    }
+
+    /// Reads app metadata directly from an arbitrary `.app` bundle URL —
+    /// for the "Browse for App…" picker fallback (M13.1), which lets a
+    /// user pick an app living outside the standard scanned directories
+    /// (`all()`'s own scan) via a real Finder-style open panel, the same
+    /// pattern several other Mac apps use for this exact situation.
+    static func makeApplication(at url: URL) -> InstalledApplication? {
+        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return nil }
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? url.deletingPathExtension().lastPathComponent
+        return InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: url.path)
+    }
+
+    /// Adds an app found via `makeApplication(at:)` to the cache so it
+    /// resolves correctly (icon, name) everywhere `all()`/`displayName(
+    /// forBundleID:)` are used afterward, not just for the one picker
+    /// invocation that just found it.
+    static func register(_ app: InstalledApplication) {
+        var apps = all()
+        guard !apps.contains(where: { $0.bundleID == app.bundleID }) else { return }
+        apps.append(app)
+        cached = sortedByName(apps)
+    }
+
+    private static func sortedByName(_ apps: [InstalledApplication]) -> [InstalledApplication] {
+        apps.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 }
