@@ -2,6 +2,38 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-15 — Post-v1.1 field research: user complaints and the competitor landscape
+
+Owner-requested research pass to drive the v1.x roadmap: what are Wispr Flow users actually complaining about, and what do the other apps in this space do that EchoNode doesn't? Findings, ordered by how much they changed the roadmap:
+
+### The universal hardware complaint: Bluetooth/AirPods microphone degradation
+
+When AirPods (or any Bluetooth headset) act as the input device, macOS drops them into HFP call mode — bandwidth falls from ~256 kbps to ~64 kbps — and transcription accuracy collapses. This shows up in Apple's own support forums, Wispr Flow's help center, and every comparison review; the standard mitigation competitors ship is a **"prefer built-in microphone" option and/or an explicit input-device picker**. EchoNode records from the system-default input with no control at all — to an AirPods user this reads as "EchoNode suddenly got inaccurate," with no hint why. → New roadmap item (microphone control), highest value-per-effort finding of this pass.
+
+### Wispr Flow's trust collapse (the leader's documented weaknesses)
+
+- **Screenshot scandal:** Wispr Flow was found to capture screenshots of the active window every few seconds and transmit them to cloud servers for "context awareness"; a Reddit user who posted about it was banned, the CTO publicly apologized, and AI-training data use became opt-in only after the backlash.
+- **Trustpilot 2.7/5** vs. curated 4.5+ elsewhere — organic daily-driver reviews diverge sharply from launch-window praise. Recurring themes: reliability degrading right after the trial converts to paid, mid-sentence freezes/dropped connections (fully cloud-dependent — audio goes to AWS via OpenAI/Anthropic subprocessors), and **AI cleanup over-editing** — "improving" what the user said instead of transcribing it.
+- **Implication for EchoNode:** the local-only architecture, deterministic-cleanup-first design, and raw-transcript-in-history are aimed exactly at the leader's documented failure modes. No feature response needed — the response is *not diluting this*, ever.
+
+### Competitor differentiators (what they have that EchoNode doesn't)
+
+| App | Model | Differentiators relevant to us |
+| --- | --- | --- |
+| Superwhisper | $249 lifetime | **Custom modes** (speech model + AI prompt + context sources per mode — the category's most-praised power feature; validates our Transforms item); file/YouTube transcription; meeting recording with diarization |
+| VoiceInk | $25–49 one-time, GPL open source, 4,700+ stars | **Power Mode: per-app *and per-browser-URL* automatic settings** (we do per-app only); closest philosophical neighbor (local, on-device by default) |
+| MacWhisper | €59 lifetime | A *transcription studio*: drag-in audio/video files, batch folders, watch folders, system-audio meeting recording with auto-detect, SRT/DOCX export. Different product category — but shows file transcription is a cheap adjacency (we already ship the same engines) |
+| Aqua Voice | subscription | **Real-time text as you speak** (validates our streaming item); proprietary model tuned for technical jargon; ~800-entry custom dictionary that biases *recognition itself*, not post-processing |
+| Willow Voice | subscription | "Style memory" (learns your tone per app over time — requires observing user edits; rejected for us as creepy-adjacent); AI note-to-message mode (Transforms-shaped) |
+
+### Roadmap consequences (owner-decided, 2026-07-15)
+
+- **New items:** microphone control (input picker + prefer-built-in-mic), file transcription (lite — single file, no studio ambitions), per-URL browser overrides (AX research first), ASR-level custom vocabulary (FluidAudio has beta custom-vocab support — could bias recognition with the user's dictionary, not just fix afterwards).
+- **v1.2 focus: streaming transcription, research phase first** — live text while speaking, per the owner's explicit choice over the alternatives offered (Transforms-first, or small-fixes-first).
+- **Explicitly rejected:** meeting transcription/diarization (a different product; MacWhisper/Granola own it), style memory (see above), anything cloud.
+
+Sources: [Voibe — Wispr Flow review](https://www.getvoibe.com/resources/wispr-flow-review/), [Voibe — Is Wispr Flow safe?](https://www.getvoibe.com/resources/is-wispr-flow-safe/), [eesel — Wispr Flow deep dive](https://www.eesel.ai/blog/wispr-flow-review), [Spokenly — Wispr Flow vs Superwhisper vs MacWhisper](https://spokenly.app/blog/wispr-flow-vs-superwhisper-vs-macwhisper), [Superwhisper — custom modes docs](https://superwhisper.com/docs/modes/custom), [VoiceInk on GitHub](https://github.com/beingpax/VoiceInk), [tryvoiceink.com](https://tryvoiceink.com/), [MacWhisper](https://www.macwhisper.com/), [Voibe — VoiceInk review](https://www.getvoibe.com/resources/voiceink-review/), [Voibe — Aqua Voice vs Wispr Flow](https://www.getvoibe.com/resources/aqua-voice-vs-wispr-flow/), [Voibe — Willow Voice review](https://www.getvoibe.com/resources/willow-voice-review/), [Wispr Flow help — AirPods audio issues](https://docs.wisprflow.ai/articles/8533503284-knwon-audio-playback-airpod-issues-ios-macos), [Apple Communities — dictation accuracy with AirPods](https://discussions.apple.com/thread/253891373).
+
 ## 2026-07-15 — Wispr Flow feature re-check for the final pre-1.0 review
 
 A fresh pass over Wispr Flow's advertised features and changelog for the [final pre-1.0 parity check](REVIEW-2026-07-15-FINAL.md). What's new or clarified since the 2026-07-11 entry below:
