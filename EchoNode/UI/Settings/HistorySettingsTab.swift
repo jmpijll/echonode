@@ -11,7 +11,13 @@ struct HistorySettingsTab: View {
 
     private var filteredEntries: [DictationHistoryEntry] {
         guard !searchText.isEmpty else { return entries }
-        return entries.filter { $0.text.localizedCaseInsensitiveContains(searchText) }
+        // Match the original pre-cleanup text too — the user remembers what
+        // they *said*, which cleanup/polish may have rewritten out of the
+        // final text.
+        return entries.filter {
+            $0.text.localizedCaseInsensitiveContains(searchText)
+                || $0.rawText.localizedCaseInsensitiveContains(searchText)
+        }
     }
 
     var body: some View {

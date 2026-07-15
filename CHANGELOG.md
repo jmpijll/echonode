@@ -19,6 +19,7 @@ M14, "v1.0 readiness" — the fourth milestone from the 2026-07-15 full review (
 Small gaps found in the 2026-07-15 final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`):
 
 - The app picker now also finds apps that live one folder deep — Terminal, Disk Utility, and the rest of `/System/Applications/Utilities`, plus apps grouped in vendor folders inside `/Applications` — instead of only apps at the top level of the standard application directories.
+- Searching dictation history now also matches the original, pre-cleanup text — previously a word you actually said (but cleanup or AI polish rewrote) couldn't be found, even though that original text is stored and shown.
 
 ## [0.13.1] - 2026-07-15
 
