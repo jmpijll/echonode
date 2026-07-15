@@ -5,9 +5,12 @@ struct EchoNodeApp: App {
     @State private var dependencies = AppDependencies()
 
     var body: some Scene {
-        MenuBarExtra("EchoNode", systemImage: "waveform") {
+        MenuBarExtra {
             MenuBarView()
                 .environment(dependencies)
+        } label: {
+            MenuBarIcon(appState: dependencies.appState)
+                .accessibilityLabel("EchoNode")
         }
 
         // Presented automatically on first launch only; afterwards it stays

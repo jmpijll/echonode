@@ -29,17 +29,15 @@ struct AppOverridesSettingsTab: View {
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                HStack {
-                    TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
-                        .textFieldStyle(.roundedBorder)
-                        .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
+                HStack(alignment: .top) {
+                    AppIdentifierField(placeholder: "App identifier (e.g. com.apple.mail)", bundleID: $newBundleID)
                     Button("Add", action: addOverride)
                         .disabled(trimmedBundleID.isEmpty)
                 }
             }
 
             ForEach(overrides) { override in
-                Section(override.bundleID) {
+                Section(InstalledApplicationDirectory.displayName(forBundleID: override.bundleID)) {
                     AppOverrideRow(override: override, store: dependencies.appOverrides)
                     Button(role: .destructive) {
                         dependencies.appOverrides.delete(override)

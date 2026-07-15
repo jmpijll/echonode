@@ -43,10 +43,8 @@ struct AIPolishSettingsTab: View {
                 Text("Assign apps to a category so their tone applies automatically. Unassigned apps use \u{201C}Other.\u{201D}")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                HStack {
-                    TextField("App identifier (e.g. com.apple.mail)", text: $newBundleID)
-                        .textFieldStyle(.roundedBorder)
-                        .help("Find this in Finder: right-click the app → Get Info, or search “[app name] bundle identifier.”")
+                HStack(alignment: .top) {
+                    AppIdentifierField(placeholder: "App identifier (e.g. com.apple.mail)", bundleID: $newBundleID)
                     Picker("Category", selection: $newCategory) {
                         ForEach(AppCategory.allCases, id: \.self) { category in
                             Text(category.displayName).tag(category)
@@ -59,7 +57,7 @@ struct AIPolishSettingsTab: View {
                 }
                 ForEach(assignments) { assignment in
                     HStack {
-                        Text(assignment.bundleID)
+                        Text(InstalledApplicationDirectory.displayName(forBundleID: assignment.bundleID))
                         Spacer()
                         Text((AppCategory(rawValue: assignment.category) ?? .other).displayName)
                             .foregroundStyle(.secondary)
@@ -112,7 +110,13 @@ struct AIPolishSettingsTab: View {
     }
 
     private func addAssignment() {
-        modelContext.insert(AppCategoryAssignment(bundleID: trimmedBundleID, category: newCategory.rawValue))
+        // Update in place rather than inserting a duplicate row (M13) if
+        // this bundle ID already has an assignment.
+        if let existing = assignments.first(where: { $0.bundleID == trimmedBundleID }) {
+            existing.category = newCategory.rawValue
+        } else {
+            modelContext.insert(AppCategoryAssignment(bundleID: trimmedBundleID, category: newCategory.rawValue))
+        }
         try? modelContext.save()
         newBundleID = ""
         newCategory = .other

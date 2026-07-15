@@ -64,8 +64,15 @@ private struct EngineStatusRow: View {
         case .notDownloaded:
             Text("Not downloaded yet")
         case let .downloading(progress):
-            ProgressView(value: progress)
-                .frame(width: 160)
+            // Progress reports the file download only — loading the model
+            // into memory afterward has no progress signal of its own, so a
+            // full bar with nothing changing could look stuck (M13).
+            if progress >= 0.999 {
+                Label("Finishing setup…", systemImage: "gearshape")
+            } else {
+                ProgressView(value: progress)
+                    .frame(width: 160)
+            }
         case .ready:
             Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
         case let .failed(message):

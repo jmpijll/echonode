@@ -5,6 +5,29 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-07-15
+
+M13, "native polish" — the third milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §4): closing the gap between "works" and "feels finished."
+
+### Added
+
+- Settings window now sizes itself per tab (measured against each tab's real content) instead of one fixed height for all eight — short tabs no longer sit in a mostly-empty window, and taller tabs have more headroom for added content.
+- Bundle-identifier fields (AI Polish app categories, Per-App Settings) now show live suggestions with the app's icon and name as you type, instead of requiring you to already know or go look up the exact identifier — still a plain text field underneath, so pasting a known identifier directly still works. Existing per-app entries now show the app's name instead of its raw identifier where it can be resolved.
+- The menu bar icon now pulses while recording or processing, instead of staying static regardless of what the app is doing.
+- The About tab shows the app's real icon instead of a generic placeholder glyph.
+- Dictation history rows now show which app a dictation went to, how long it took, and which engine transcribed it — all of which were already being recorded but never shown. A dictation with a different pre-cleanup version now has its own "copy original text" button alongside the existing copy button.
+- The scratchpad shows placeholder text when empty instead of a bare, unexplained rectangle.
+- A model download that's finished fetching files but is still loading into memory now shows "Finishing setup…" instead of a progress bar stuck at 100% with no further feedback.
+
+### Fixed
+
+- The HUD recording pill no longer briefly flashes its idle content for one frame right as a dictation or Command Mode finishes.
+- Assigning an app to an AI Polish category it's already assigned to no longer creates a silent duplicate entry — it now updates the existing one.
+
+### Known limitation
+
+- The Dictation tab's two unbound keyboard-shortcut recorders (Custom shortcut, Command Mode shortcut) still show truncated placeholder text in Dutch. This is a hardcoded 130pt width inside the third-party `KeyboardShortcuts` package's own recorder control (confirmed by reading its source and testing directly), with no public way to override it from this app's code — not fixed in this pass; see `docs/HANDOFF.md`.
+
 ## [0.12.0] - 2026-07-15
 
 M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.

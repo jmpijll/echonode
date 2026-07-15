@@ -7,10 +7,23 @@ struct ScratchpadView: View {
     @Bindable var settings: SettingsStore
 
     var body: some View {
-        TextEditor(text: $settings.scratchpadText)
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .padding(8)
-            .frame(minWidth: 320, minHeight: 240)
+        ZStack(alignment: .topLeading) {
+            TextEditor(text: $settings.scratchpadText)
+                .font(.body)
+                .scrollContentBackground(.hidden)
+
+            // TextEditor has no built-in placeholder (M13) — an empty
+            // scratchpad otherwise looks like a bare, unexplained rectangle.
+            if settings.scratchpadText.isEmpty {
+                Text("Dictate here, or use Command Mode — just like any other text field.")
+                    .font(.body)
+                    .foregroundStyle(.tertiary)
+                    .padding(.top, 8)
+                    .padding(.leading, 5)
+                    .allowsHitTesting(false)
+            }
+        }
+        .padding(8)
+        .frame(minWidth: 320, minHeight: 240)
     }
 }

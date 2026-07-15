@@ -561,6 +561,22 @@
         }
       }
     },
+    "Copy the original, pre-cleanup text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the original, pre-cleanup text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer de oorspronkelijke tekst, vóór opschoning"
+          }
+        }
+      }
+    },
     "Could not start recording. Check that no other app is using the microphone, then try again.": {
       "localizations": {
         "en": {
@@ -605,6 +621,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas aan hoe EchoNode zich gedraagt in specifieke apps — transcribeer bijvoorbeeld altijd in het Duits voor een berichten-app, of schakel dictaat volledig uit in een game."
+          }
+        }
+      }
+    },
+    "Dictate here, or use Command Mode — just like any other text field.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate here, or use Command Mode — just like any other text field."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteer hier, of gebruik de opdrachtmodus — net als in elk ander tekstveld."
           }
         }
       }
@@ -877,6 +909,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voltooien"
+          }
+        }
+      }
+    },
+    "Finishing setup…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finishing setup…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installatie wordt afgerond…"
           }
         }
       }

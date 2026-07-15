@@ -156,9 +156,12 @@ nonisolated enum CaptureOutcome {
         guard isDictating else { return }
         _ = audio.stop()
         systemAudioMuter.unmute()
+        // Hide before the phase transition (M13) — otherwise the HUD can
+        // briefly re-render its idle content for one frame while still
+        // visible, right before `hide()` actually removes it from screen.
+        hud.hide()
         appState.transition(to: .idle)
         isDictating = false
-        hud.hide()
     }
 
     /// Menu-bar entry point: always toggles, regardless of hotkey mode,
@@ -256,9 +259,11 @@ nonisolated enum CaptureOutcome {
             await insertAndRecord(capture, targeting: bundleID)
         }
 
+        // Hide before the phase transition (M13) — see the same note on
+        // `abortIfActive()`.
+        hud.hide()
         appState.transition(to: .idle)
         isDictating = false
-        hud.hide()
     }
 
     /// Inserts the transcript into the frontmost app and records a history

@@ -115,6 +115,21 @@ The second milestone from the review (§3): the deterministic cleanup pipeline o
 - [x] An explicitly selected third language skips these rule stages entirely rather than risking real words being stripped by the wrong-language table
 - [x] A dictation that's entirely a dictionary/snippet cue no longer gets its expansion corrupted with forced casing/punctuation
 
+## M13 — Native polish (`v0.13.0`)
+
+The third milestone from the review (§4): closing the gap between "works" and "feels finished."
+
+- [x] Per-tab Settings window sizing, measured against each tab's real content, replacing one fixed height for all eight
+- [x] App picker (icon + name suggestions) for bundle-ID fields in AI Polish and Per-App Settings, plus a duplicate-assignment guard
+- [x] Dynamic, pulsing menu bar icon while recording/processing
+- [x] Real app icon in the About tab
+- [x] History rows show app/duration/engine metadata, plus a copy-original-text button when it differs from the final text
+- [x] Scratchpad empty-state placeholder
+- [x] HUD flicker fix (idle content no longer flashes for one frame as a dictation ends)
+- [x] Model download shows "Finishing setup…" instead of a stuck-looking progress bar during the post-download load
+- [ ] Shortcut recorder Dutch-placeholder truncation — investigated, confirmed to be a hardcoded limit in the third-party `KeyboardShortcuts` package with no public override; not fixed, documented in `docs/HANDOFF.md`
+- [ ] "Remove download" for a downloaded model — deferred; the real on-disk model directory name doesn't match what this app's code computes, and the actual path resolution goes through the FluidAudio SDK's internal `ModelHub` in a way not safely predictable from outside without risking a wrong deletion; needs its own careful pass
+
 ## Toward v1.0
 
-Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed M13–M14 milestones to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.
+Feature-complete since `v0.9.0`. From here, real user feedback and review findings drive the remaining work — see [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) for the full v0.10.1 review (findings by severity) and the proposed M14 milestone to `v1.0.0`, and `docs/HANDOFF.md`'s "Where things stand" for the current state.

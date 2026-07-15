@@ -50,6 +50,15 @@ struct DictationSettingsTab: View {
             }
 
             Section {
+                // The KeyboardShortcuts package's own unbound-state
+                // placeholder text truncates in Dutch translation — its
+                // recorder control has a hardcoded 130pt internal width
+                // (`RecorderCocoa.minimumWidth`, private, no public
+                // override) that doesn't grow even inside a wider SwiftUI
+                // `.frame()` (tried and confirmed live, M13 review). Not
+                // fixable from this app's code short of forking the
+                // dependency — tracked as a known limitation, not silently
+                // dropped.
                 KeyboardShortcuts.Recorder("Custom shortcut", name: .dictation)
                 Text("An additional shortcut that works even without the Fn key or Accessibility access.")
                     .font(.callout)

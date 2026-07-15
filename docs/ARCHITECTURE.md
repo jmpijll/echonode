@@ -69,8 +69,8 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/
-│   ├── MenuBar/           MenuBarExtra content
-│   ├── Settings/          Settings window and tabs, SettingsStore
+│   ├── MenuBar/           MenuBarExtra content, MenuBarIcon (state-driven, pulses while non-idle, M13)
+│   ├── Settings/          Settings window and tabs, SettingsStore, AppIdentifierField (app-picker suggestions, M13)
 │   ├── Onboarding/        First-launch permission flow
 │   ├── HUD/               Floating recording pill (non-activating NSPanel + SwiftUI view)
 │   └── Scratchpad/        Floating notepad window (key-able NSPanel + SwiftUI view, M8)
@@ -83,7 +83,8 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore
 │   ├── Enhancement/       EnhancementPipeline + rule stages, FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
 │   ├── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7)
-│   └── AppOverrides/      SwiftData AppOverride model + AppOverrideStore — per-app disable/engine/language/intensity (M8)
+│   ├── AppOverrides/      SwiftData AppOverride model + AppOverrideStore — per-app disable/engine/language/intensity (M8)
+│   └── Apps/              InstalledApplicationDirectory — scans /Applications for the bundle-ID picker + history app names (M13)
 EchoNodeTests/             Unit tests (Swift Testing)
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
 scripts/                   bootstrap.sh and future automation

@@ -1,11 +1,14 @@
+import AppKit
 import SwiftUI
 
 struct AboutSettingsTab: View {
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "waveform")
-                .font(.system(size: 40, weight: .medium))
-                .foregroundStyle(.tint)
+            // The real built app icon (M13) — was a generic SF Symbol,
+            // unrelated to the actual icon built in M9.
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 64, height: 64)
             Text(AppInfo.name)
                 .font(.title2.bold())
             Text("Version \(AppInfo.version)")

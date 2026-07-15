@@ -73,6 +73,22 @@ private struct HistoryRow: View {
         !entry.rawText.isEmpty && entry.rawText != entry.text
     }
 
+    /// App name, duration, and engine (M13) — all three were already
+    /// recorded per entry but never shown anywhere.
+    private var metadataLine: String {
+        var parts: [String] = []
+        if let bundleID = entry.targetAppBundleID {
+            parts.append(InstalledApplicationDirectory.displayName(forBundleID: bundleID))
+        }
+        if entry.duration > 0 {
+            parts.append("\(entry.duration.formatted(.number.precision(.fractionLength(1))))s")
+        }
+        if let engine = TranscriptionEngineKind(rawValue: entry.engine) {
+            parts.append(engine.displayName)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
@@ -84,11 +100,27 @@ private struct HistoryRow: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(2)
                 }
-                Text(entry.timestamp, format: .dateTime)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    if !metadataLine.isEmpty {
+                        Text(metadataLine)
+                        Text("·")
+                    }
+                    Text(entry.timestamp, format: .dateTime)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
+            if showsRawText {
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(entry.rawText, forType: .string)
+                } label: {
+                    Image(systemName: "doc.on.doc.fill")
+                }
+                .buttonStyle(.borderless)
+                .help("Copy the original, pre-cleanup text")
+            }
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(entry.text, forType: .string)

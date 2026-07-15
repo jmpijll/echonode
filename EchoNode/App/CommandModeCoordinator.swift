@@ -141,9 +141,11 @@ nonisolated enum CommandOutcome {
         guard isRunning else { return }
         _ = audio.stop()
         systemAudioMuter.unmute()
+        // Hide before the phase transition (M13) — see the note on
+        // `DictationCoordinator.abortIfActive()`.
+        hud.hide()
         appState.transition(to: .idle)
         isRunning = false
-        hud.hide()
     }
 
     /// Menu-bar entry point: always toggles, because a menu click has no
@@ -232,9 +234,11 @@ nonisolated enum CommandOutcome {
             await insertAndRecord(result, selection: selection, targeting: bundleID)
         }
 
+        // Hide before the phase transition (M13) — see the note on
+        // `abortIfActive()`.
+        hud.hide()
         appState.transition(to: .idle)
         isRunning = false
-        hud.hide()
     }
 
     private func runCommand(from samples: [Float], selection: String?, bundleID: String?) async -> CommandOutcome {
