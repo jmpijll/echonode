@@ -22,9 +22,13 @@ import SwiftUI
         self.settings = settings
     }
 
-    func show() {
+    /// `expanded`: true for a streaming (v1.2) dictation showing live text
+    /// — sized once here, at the start of the dictation, not re-decided
+    /// continuously as the live transcript grows (see `RecordingHUDMetrics
+    /// .expandedSize`'s doc comment).
+    func show(expanded: Bool = false) {
         let panel = panel ?? makePanel()
-        position(panel)
+        position(panel, size: expanded ? RecordingHUDMetrics.expandedSize : RecordingHUDMetrics.size)
         panel.orderFrontRegardless()
     }
 
@@ -64,32 +68,37 @@ import SwiftUI
     /// offset by however far the user has previously dragged the pill
     /// (`SettingsStore.hudOffsetX/Y`), clamped back onto the *current*
     /// screen's visible frame so a position saved on a since-disconnected
-    /// external display can never push the pill off-screen.
-    private func position(_ panel: NSPanel) {
+    /// external display can never push the pill off-screen. `size` is
+    /// `RecordingHUDMetrics.size` by default, but the caller passes the
+    /// panel's actual current size where it matters (v1.2's expanded pill)
+    /// so a reposition never also silently resizes the panel.
+    private func position(_ panel: NSPanel, size: CGSize = RecordingHUDMetrics.size) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let visible = screen.visibleFrame
-        let offsetOrigin = defaultOrigin(in: visible).applying(
+        let offsetOrigin = defaultOrigin(in: visible, size: size).applying(
             CGAffineTransform(translationX: settings.hudOffsetX, y: settings.hudOffsetY)
         )
         let clampedOrigin = NSPoint(
-            x: min(max(offsetOrigin.x, visible.minX), visible.maxX - RecordingHUDMetrics.size.width),
-            y: min(max(offsetOrigin.y, visible.minY), visible.maxY - RecordingHUDMetrics.size.height)
+            x: min(max(offsetOrigin.x, visible.minX), visible.maxX - size.width),
+            y: min(max(offsetOrigin.y, visible.minY), visible.maxY - size.height)
         )
-        panel.setFrame(NSRect(origin: clampedOrigin, size: RecordingHUDMetrics.size), display: false)
+        panel.setFrame(NSRect(origin: clampedOrigin, size: size), display: false)
     }
 
-    private func defaultOrigin(in visibleFrame: NSRect) -> NSPoint {
-        NSPoint(x: visibleFrame.midX - RecordingHUDMetrics.size.width / 2, y: visibleFrame.minY + 24)
+    private func defaultOrigin(in visibleFrame: NSRect, size: CGSize = RecordingHUDMetrics.size) -> NSPoint {
+        NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.minY + 24)
     }
 
     /// Double-clicking the pill puts it back at the default bottom-center
     /// position — the only way to recover it without editing UserDefaults
-    /// directly if it's ever dragged somewhere awkward.
+    /// directly if it's ever dragged somewhere awkward. Keeps whatever size
+    /// the pill currently is (e.g. mid streaming dictation) — a position
+    /// reset shouldn't also silently resize it.
     private func resetPosition() {
         settings.hudOffsetX = 0
         settings.hudOffsetY = 0
         if let panel {
-            position(panel)
+            position(panel, size: panel.frame.size)
         }
     }
 
@@ -97,7 +106,7 @@ import SwiftUI
     /// `position(_:)`) whenever the panel's frame changes.
     func windowDidMove(_ notification: Notification) {
         guard let panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let defaultOrigin = defaultOrigin(in: screen.visibleFrame)
+        let defaultOrigin = defaultOrigin(in: screen.visibleFrame, size: panel.frame.size)
         settings.hudOffsetX = panel.frame.origin.x - defaultOrigin.x
         settings.hudOffsetY = panel.frame.origin.y - defaultOrigin.y
     }

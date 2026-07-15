@@ -15,8 +15,15 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     private let converter: AVAudioConverter
     private let targetFormat: AVAudioFormat
     private let samples = Mutex<[Float]>([])
+    /// Live consumer for streaming transcription (v1.2) — invoked with the
+    /// same converted 16 kHz chunk the accumulator receives, right on the
+    /// tap thread. Purely additive: `nil` (the non-streaming default)
+    /// leaves this file's existing accumulation behavior untouched. `[Float]`
+    /// is a plain value type, so handing a chunk to this closure has none of
+    /// the Swift 6 sending-checker concerns a class-typed buffer would.
+    private let onSamples: (@Sendable ([Float]) -> Void)?
 
-    init?(inputFormat: AVAudioFormat) {
+    init?(inputFormat: AVAudioFormat, onSamples: (@Sendable ([Float]) -> Void)? = nil) {
         guard
             inputFormat.sampleRate > 0,
             inputFormat.channelCount > 0,
@@ -30,6 +37,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         else { return nil }
         self.targetFormat = targetFormat
         self.converter = converter
+        self.onSamples = onSamples
     }
 
     /// Converts one tap buffer and appends it; returns the buffer's RMS level
@@ -64,6 +72,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         guard let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return 0 }
         let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
         samples.withLock { $0.append(contentsOf: chunk) }
+        onSamples?(chunk)
         return AudioLevel.rms(of: chunk)
     }
 

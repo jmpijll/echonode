@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+v1.2: live streaming transcription — the "Bigger bets" roadmap item, researched and built the same day. See `docs/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).
+
+### Added
+
+- A new "Live (Beta)" transcription option (Settings → Transcription): speak, and your words appear in the recording pill as you say them, instead of only after you release the key. Opt-in — Parakeet stays the default engine. Supports English, Dutch, and more; downloads its own model (~640 MB) the first time you select it, and — like the other two engines — can be removed later from the same tab to reclaim the space.
+- As a side effect of the above, dictating with the Live engine and no explicit language selected now gives AI polish a real signal for which language you're speaking, the same way Whisper's auto-detect already did — closing a gap that's existed since v0.9.1 for the every-other-engine "auto-detect" combination.
+
+### Known limitation
+
+- The very first word of a Live dictation has occasionally come out wrong in testing (e.g. an English "Hello" in place of a spoken "Hallo") — every word after it was correct in the same tests. Being verified against real speech (testing so far used synthesized audio) before this is called fully resolved; if you notice it, it's a known, tracked issue, not a sign something's broken.
+
 ### Changed
 
 - Local development builds now sign with the project's Developer ID certificate instead of ad-hoc ([ADR 0008](docs/decisions/0008-developer-id-signing-for-local-builds.md)) — Microphone and Accessibility permissions now persist across rebuilds when building from source on a machine with the certificate. Building without it still works via an explicit `CODE_SIGNING_ALLOWED=NO` override (documented in the Makefile); CI and the release pipeline are unaffected.

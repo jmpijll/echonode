@@ -2,60 +2,6 @@ import AppKit
 import Foundation
 import Observation
 
-/// One finished, transcribed dictation, inserted into the frontmost app and
-/// recorded to history.
-nonisolated struct CapturedDictation {
-    let transcript: String
-    /// The ASR output before the M5/M6 cleanup and polish stages — kept for
-    /// history so a false-positive filler/correction removal is debuggable.
-    let rawTranscript: String
-    let duration: TimeInterval
-    let shouldPressEnter: Bool
-    /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
-    /// if the frontmost app has an M8 per-app engine override.
-    let engine: TranscriptionEngineKind
-}
-
-/// How the last dictation attempt ended, for user-visible status.
-nonisolated enum CaptureOutcome {
-    case transcribed(CapturedDictation)
-    /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
-    /// trimmed speech was too short for the ASR engine to process.
-    case silence
-    /// The frontmost app is disabled for dictation (Settings → Per-App
-    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
-    case disabled
-    /// The transcription model isn't downloaded/loaded yet — surfaced
-    /// upfront, before recording starts, rather than letting the user
-    /// speak and then wait through a long silent download on release.
-    case modelPreparing(progress: Double)
-    case failed(String)
-
-    var statusDescription: String {
-        switch self {
-        case let .transcribed(capture) where capture.transcript.isEmpty:
-            String(
-                localized: "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s, no words recognized"
-            )
-        case let .transcribed(capture):
-            // `capture.transcript` is the user's own dictated/polished text — never
-            // translated, only the surrounding wrapper text is looked up. Truncated
-            // (M11) so a long dictation can't blow up the menu row.
-            String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
-        case .silence:
-            String(localized: "Last capture: no speech detected")
-        case .disabled:
-            String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
-        case let .modelPreparing(progress):
-            ModelPreparingStatus.message(progress: progress)
-        case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and truncated (M11) so a raw system error can't blow up the menu row.
-            String(localized: "Last capture failed: \(StatusMessageFormatting.truncatedError(message))")
-        }
-    }
-}
-
 /// Conducts the dictation loop: hotkey edges → phase transitions → audio
 /// capture → VAD trim. All phase changes go through `AppState.transition(to:)`.
 @MainActor @Observable final class DictationCoordinator {
@@ -76,6 +22,9 @@ nonisolated enum CaptureOutcome {
     private let polisher: FoundationModelsPolisher
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
+    /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
+    /// see its own doc comment for why it isn't just more of this class.
+    private let streamingController: StreamingDictationController
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -104,6 +53,10 @@ nonisolated enum CaptureOutcome {
     /// forgotten toggle-mode recording can't grow the in-memory sample
     /// buffer forever.
     private var autoStopTask: Task<Void, Never>?
+    /// Locked in by `beginDictation()` when streaming; `endDictation()` uses
+    /// this instead of re-resolving from a possibly-different frontmost app,
+    /// since a session's language can't change once audio is flowing.
+    private var activeStreamingLanguage: DictationLanguage?
 
     init(
         appState: AppState,
@@ -122,7 +75,8 @@ nonisolated enum CaptureOutcome {
         appOverrides: AppOverrideStore,
         polisher: FoundationModelsPolisher,
         soundFeedback: SoundFeedback,
-        systemAudioMuter: SystemAudioMuter
+        systemAudioMuter: SystemAudioMuter,
+        streamingController: StreamingDictationController
     ) {
         self.appState = appState
         self.settings = settings
@@ -141,6 +95,7 @@ nonisolated enum CaptureOutcome {
         self.polisher = polisher
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
+        self.streamingController = streamingController
     }
 
     /// Call once at app start: wires hotkey edges in and keeps the Fn event
@@ -164,6 +119,8 @@ nonisolated enum CaptureOutcome {
         autoStopTask = nil
         _ = audio.stop()
         systemAudioMuter.unmute()
+        activeStreamingLanguage = nil
+        appState.liveTranscript = ""
         // Hide before the phase transition (M13) — otherwise the HUD can
         // briefly re-render its idle content for one frame while still
         // visible, right before `hide()` actually removes it from screen.
@@ -190,14 +147,10 @@ nonisolated enum CaptureOutcome {
     }
 
     private func handle(edge: HotkeyEdge) {
-        let intent = HotkeyIntentMapper.intent(for: edge, mode: settings.hotkeyMode, isDictating: isDictating)
-        switch intent {
-        case .begin:
-            beginDictation()
-        case .end:
-            Task { await endDictation() }
-        case nil:
-            break
+        switch HotkeyIntentMapper.intent(for: edge, mode: settings.hotkeyMode, isDictating: isDictating) {
+        case .begin: beginDictation()
+        case .end: Task { await endDictation() }
+        case nil: break
         }
     }
 
@@ -232,18 +185,54 @@ nonisolated enum CaptureOutcome {
         }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
-        do {
-            try audio.start()
-            hud.show()
-            soundFeedback.playStart()
-            systemAudioMuter.mute()
-            scheduleAutoStop()
-        } catch {
-            Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
-            appState.transition(to: .idle)
-            isDictating = false
-            setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
+        // Locked in now (v1.2), not re-derived at end time — re-resolving
+        // from a possibly-different frontmost app in endDictation() would
+        // desync the coordinator from the session actually in flight.
+        if engine == .nemotronStreaming {
+            let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)
+            activeStreamingLanguage = language
+            beginStreamingCapture(language: language)
+        } else {
+            activeStreamingLanguage = nil
+            do {
+                try audio.start()
+                hud.show()
+                soundFeedback.playStart()
+                systemAudioMuter.mute()
+                scheduleAutoStop()
+            } catch {
+                handleBeginCaptureFailure(error)
+            }
         }
+    }
+
+    /// `streamingController.begin` must complete before the tap installs —
+    /// its session setup establishes state a stray early chunk could
+    /// otherwise land against — a small (sub-10ms; in-memory only) extra
+    /// delay versus the non-streaming path.
+    private func beginStreamingCapture(language: DictationLanguage) {
+        Task { [weak self] in
+            guard let self else { return }
+            do {
+                let onSamples = try await streamingController.begin(language: language)
+                try audio.start(onSamples: onSamples)
+                hud.show(expanded: true)
+                soundFeedback.playStart()
+                systemAudioMuter.mute()
+                scheduleAutoStop()
+            } catch {
+                handleBeginCaptureFailure(error)
+            }
+        }
+    }
+
+    /// `activeStreamingLanguage = nil` is a no-op for the non-streaming path.
+    private func handleBeginCaptureFailure(_ error: Error) {
+        Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
+        appState.transition(to: .idle)
+        isDictating = false
+        activeStreamingLanguage = nil
+        setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
     }
 
     /// See `autoStopTask`'s doc comment.
@@ -272,7 +261,12 @@ nonisolated enum CaptureOutcome {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
 
         appState.transition(to: .transcribing)
-        let outcome = await transcribeOutcome(from: samples, bundleID: bundleID)
+        let outcome: CaptureOutcome = if let language = activeStreamingLanguage {
+            await streamingOutcome(recordedSampleCount: samples.count, language: language, bundleID: bundleID)
+        } else {
+            await transcribeOutcome(from: samples, bundleID: bundleID)
+        }
+        activeStreamingLanguage = nil
         setOutcome(outcome)
 
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
@@ -323,34 +317,66 @@ nonisolated enum CaptureOutcome {
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, fallback: settings.cleanupIntensity)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
-            let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
-            let enhanced = EnhancementPipeline.process(
-                transcript.text,
-                dictionary: dictionary.allReplacements(),
-                snippets: snippets.allReplacements(),
-                language: enhancementLanguage
-            )
-            let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
-            let polished = await polisher.polish(
-                enhanced.text,
-                context: fieldContext,
-                intensity: intensity,
-                tone: settings.tone(for: appCategories.category(forBundleID: bundleID)),
-                languageHint: languageHint
-            )
-            return .transcribed(
-                CapturedDictation(
-                    transcript: polished,
-                    rawTranscript: transcript.text,
-                    duration: duration,
-                    shouldPressEnter: enhanced.shouldPressEnter,
-                    engine: engine
-                )
-            )
+            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            return await enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// The streaming (v1.2) counterpart to `transcribeOutcome` — the ASR
+    /// already ran live during recording via `appendSamples`; this just
+    /// closes the session. No VAD trim needed: an all-silence recording
+    /// simply comes back as empty text, falling into the same "no words
+    /// recognized" status the non-streaming path already has for that case.
+    private func streamingOutcome(recordedSampleCount: Int, language: DictationLanguage, bundleID: String?) async -> CaptureOutcome {
+        let duration = Double(recordedSampleCount) / AudioTapProcessor.targetSampleRate
+        let fieldContext = FocusedAXElement.currentFieldText()
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, fallback: settings.cleanupIntensity)
+        do {
+            let transcript = try await streamingController.finish()
+            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            return await enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
+        } catch {
+            Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// Shared tail of `transcribeOutcome`/`streamingOutcome` (v1.2 dedup):
+    /// cleanup pipeline, AI polish, then build the outcome.
+    private func enhanceAndPolish(
+        _ transcript: Transcript,
+        resolution: DictationResolution,
+        duration: TimeInterval,
+        engine: TranscriptionEngineKind
+    ) async -> CaptureOutcome {
+        let language = resolution.language
+        let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
+        let enhanced = EnhancementPipeline.process(
+            transcript.text,
+            dictionary: dictionary.allReplacements(),
+            snippets: snippets.allReplacements(),
+            language: enhancementLanguage
+        )
+        let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
+        let polished = await polisher.polish(
+            enhanced.text,
+            context: resolution.fieldContext,
+            intensity: resolution.intensity,
+            tone: settings.tone(for: appCategories.category(forBundleID: resolution.bundleID)),
+            languageHint: languageHint
+        )
+        return .transcribed(
+            CapturedDictation(
+                transcript: polished,
+                rawTranscript: transcript.text,
+                duration: duration,
+                shouldPressEnter: enhanced.shouldPressEnter,
+                engine: engine
+            )
+        )
     }
 
     /// Re-arms observation of everything that determines whether the Fn tap

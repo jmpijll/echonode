@@ -1,0 +1,66 @@
+import Foundation
+
+/// Per-app-override resolution `DictationCoordinator.enhanceAndPolish` needs
+/// — bundled into one type (rather than four parameters) to stay under
+/// SwiftLint's function-parameter-count limit; both the streaming and
+/// non-streaming paths already resolve these together at their call site.
+nonisolated struct DictationResolution {
+    let language: DictationLanguage
+    let intensity: CleanupIntensity
+    let fieldContext: String?
+    let bundleID: String?
+}
+
+/// One finished, transcribed dictation, inserted into the frontmost app and
+/// recorded to history.
+nonisolated struct CapturedDictation {
+    let transcript: String
+    /// The ASR output before the M5/M6 cleanup and polish stages — kept for
+    /// history so a false-positive filler/correction removal is debuggable.
+    let rawTranscript: String
+    let duration: TimeInterval
+    let shouldPressEnter: Bool
+    /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
+    /// if the frontmost app has an M8 per-app engine override.
+    let engine: TranscriptionEngineKind
+}
+
+/// How the last dictation attempt ended, for user-visible status.
+nonisolated enum CaptureOutcome {
+    case transcribed(CapturedDictation)
+    /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
+    /// trimmed speech was too short for the ASR engine to process.
+    case silence
+    /// The frontmost app is disabled for dictation (Settings → Per-App
+    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
+    case disabled
+    /// The transcription model isn't downloaded/loaded yet — surfaced
+    /// upfront, before recording starts, rather than letting the user
+    /// speak and then wait through a long silent download on release.
+    case modelPreparing(progress: Double)
+    case failed(String)
+
+    var statusDescription: String {
+        switch self {
+        case let .transcribed(capture) where capture.transcript.isEmpty:
+            String(
+                localized: "Last capture: \(capture.duration.formatted(.number.precision(.fractionLength(1)))) s, no words recognized"
+            )
+        case let .transcribed(capture):
+            // `capture.transcript` is the user's own dictated/polished text — never
+            // translated, only the surrounding wrapper text is looked up. Truncated
+            // (M11) so a long dictation can't blow up the menu row.
+            String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
+        case .silence:
+            String(localized: "Last capture: no speech detected")
+        case .disabled:
+            String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
+        case let .modelPreparing(progress):
+            ModelPreparingStatus.message(progress: progress)
+        case let .failed(message):
+            // `message` is a system/engine error description — not translated,
+            // and truncated (M11) so a raw system error can't blow up the menu row.
+            String(localized: "Last capture failed: \(StatusMessageFormatting.truncatedError(message))")
+        }
+    }
+}

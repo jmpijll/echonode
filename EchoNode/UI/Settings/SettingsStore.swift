@@ -14,8 +14,10 @@ import Observation
         static let dictationLanguageCode = "dictationLanguageCode"
         static let parakeetModelReady = "parakeetModelReady"
         static let whisperModelReady = "whisperModelReady"
+        static let nemotronStreamingModelReady = "nemotronStreamingModelReady"
         static let parakeetModelDirectoryPath = "parakeetModelDirectoryPath"
         static let whisperModelDirectoryPath = "whisperModelDirectoryPath"
+        static let nemotronStreamingModelDirectoryPath = "nemotronStreamingModelDirectoryPath"
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
@@ -141,6 +143,7 @@ import Observation
         switch engine {
         case .parakeet: Keys.parakeetModelReady
         case .whisper: Keys.whisperModelReady
+        case .nemotronStreaming: Keys.nemotronStreamingModelReady
         }
     }
 
@@ -160,6 +163,7 @@ import Observation
         switch engine {
         case .parakeet: Keys.parakeetModelDirectoryPath
         case .whisper: Keys.whisperModelDirectoryPath
+        case .nemotronStreaming: Keys.nemotronStreamingModelDirectoryPath
         }
     }
 }

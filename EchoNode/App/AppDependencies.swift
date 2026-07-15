@@ -1,6 +1,16 @@
 import Observation
 import SwiftData
 
+/// The five SwiftData-backed stores, grouped so `AppDependencies.init` can
+/// assign them in one line (see `AppDependencies.stores`'s doc comment).
+private struct Stores {
+    let history: HistoryStore
+    let dictionary: DictionaryStore
+    let snippets: SnippetStore
+    let appCategories: AppCategoryStore
+    let appOverrides: AppOverrideStore
+}
+
 /// Composition root: every service is constructed once here and handed to views
 /// via the SwiftUI environment. Tests build their own instances instead of
 /// reaching for globals.
@@ -13,11 +23,32 @@ import SwiftData
     let hotkeys: HotkeyService
     let modelManager: ModelManager
     let modelContainer: ModelContainer
-    let history: HistoryStore
-    let dictionary: DictionaryStore
-    let snippets: SnippetStore
-    let appCategories: AppCategoryStore
-    let appOverrides: AppOverrideStore
+    /// Grouped into one struct (rather than 5 separate stored properties
+    /// each assigned in `init`) purely to keep `init`'s body under
+    /// SwiftLint's length limit — exposed as plain pass-through properties
+    /// below so every existing `dependencies.history`-style call site is
+    /// unaffected.
+    private let stores: Stores
+    var history: HistoryStore {
+        stores.history
+    }
+
+    var dictionary: DictionaryStore {
+        stores.dictionary
+    }
+
+    var snippets: SnippetStore {
+        stores.snippets
+    }
+
+    var appCategories: AppCategoryStore {
+        stores.appCategories
+    }
+
+    var appOverrides: AppOverrideStore {
+        stores.appOverrides
+    }
+
     let foundationModelsPolisher = FoundationModelsPolisher()
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
@@ -30,17 +61,19 @@ import SwiftData
 
     init() {
         hotkeys = HotkeyService(settings: settings)
+        // Shared with DictationCoordinator below — one instance, so
+        // ModelManager's prepare/download/status/removeDownload machinery
+        // and the coordinator's live-session calls stay in sync (v1.2).
+        let streamingEngine = NemotronStreamingEngine()
         modelManager = ModelManager(
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(),
-            whisper: WhisperKitTranscriptionEngine()
+            whisper: WhisperKitTranscriptionEngine(),
+            nemotronStreaming: streamingEngine
         )
+        let streamingController = StreamingDictationController(streamingEngine: streamingEngine, appState: appState)
         modelContainer = Self.makeModelContainer()
-        history = HistoryStore(context: modelContainer.mainContext)
-        dictionary = DictionaryStore(context: modelContainer.mainContext)
-        snippets = SnippetStore(context: modelContainer.mainContext)
-        appCategories = AppCategoryStore(context: modelContainer.mainContext)
-        appOverrides = AppOverrideStore(context: modelContainer.mainContext)
+        stores = Self.makeStores(context: modelContainer.mainContext)
 
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
@@ -61,14 +94,15 @@ import SwiftData
             vad: vad,
             modelManager: modelManager,
             insertion: insertion,
-            history: history,
-            dictionary: dictionary,
-            snippets: snippets,
-            appCategories: appCategories,
-            appOverrides: appOverrides,
+            history: stores.history,
+            dictionary: stores.dictionary,
+            snippets: stores.snippets,
+            appCategories: stores.appCategories,
+            appOverrides: stores.appOverrides,
             polisher: foundationModelsPolisher,
             soundFeedback: soundFeedback,
-            systemAudioMuter: systemAudioMuter
+            systemAudioMuter: systemAudioMuter,
+            streamingController: streamingController
         )
         commandMode = CommandModeCoordinator(
             appState: appState,
@@ -79,9 +113,9 @@ import SwiftData
             vad: vad,
             modelManager: modelManager,
             insertion: insertion,
-            history: history,
-            dictionary: dictionary,
-            appOverrides: appOverrides,
+            history: stores.history,
+            dictionary: stores.dictionary,
+            appOverrides: stores.appOverrides,
             commandSession: commandSession,
             soundFeedback: soundFeedback,
             systemAudioMuter: systemAudioMuter
@@ -98,6 +132,16 @@ import SwiftData
         // fresh install's very first Fn press otherwise blocks on a
         // multi-minute download with no warning it's coming.
         Task { await modelManager.prepare(settings.transcriptionEngine) }
+    }
+
+    private static func makeStores(context: ModelContext) -> Stores {
+        Stores(
+            history: HistoryStore(context: context),
+            dictionary: DictionaryStore(context: context),
+            snippets: SnippetStore(context: context),
+            appCategories: AppCategoryStore(context: context),
+            appOverrides: AppOverrideStore(context: context)
+        )
     }
 
     private static func makeModelContainer() -> ModelContainer {

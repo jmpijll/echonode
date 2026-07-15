@@ -1345,6 +1345,22 @@
         }
       }
     },
+    "Live (Beta)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live (Beta)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live (Bèta)"
+          }
+        }
+      }
+    },
     "Microphone": {
       "localizations": {
         "en": {
@@ -2029,6 +2045,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoek in dictaten"
+          }
+        }
+      }
+    },
+    "See your words appear as you speak — English, Dutch, and more.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See your words appear as you speak — English, Dutch, and more."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie je woorden verschijnen terwijl je spreekt — Engels, Nederlands en meer."
           }
         }
       }

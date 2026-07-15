@@ -14,15 +14,21 @@ nonisolated enum ModelStatus: Equatable {
 @MainActor @Observable final class ModelManager {
     private(set) var status: [TranscriptionEngineKind: ModelStatus] = [
         .parakeet: .notDownloaded,
-        .whisper: .notDownloaded
+        .whisper: .notDownloaded,
+        .nemotronStreaming: .notDownloaded
     ]
 
     private let settings: SettingsStore
     private let engines: [TranscriptionEngineKind: any TranscriptionEngine]
 
-    init(settings: SettingsStore, parakeet: any TranscriptionEngine, whisper: any TranscriptionEngine) {
+    init(
+        settings: SettingsStore,
+        parakeet: any TranscriptionEngine,
+        whisper: any TranscriptionEngine,
+        nemotronStreaming: any TranscriptionEngine
+    ) {
         self.settings = settings
-        engines = [.parakeet: parakeet, .whisper: whisper]
+        engines = [.parakeet: parakeet, .whisper: whisper, .nemotronStreaming: nemotronStreaming]
         for kind in TranscriptionEngineKind.allCases where settings.isModelReady(for: kind) {
             status[kind] = .ready
         }

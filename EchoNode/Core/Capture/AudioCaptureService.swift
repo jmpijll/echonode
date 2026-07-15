@@ -26,13 +26,17 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private var engine: AVAudioEngine?
     private var processor: AudioTapProcessor?
 
-    func start() throws {
+    /// `onSamples`: live consumer for streaming transcription (v1.2) —
+    /// invoked with each converted 16 kHz mono chunk as it arrives, in
+    /// addition to (not instead of) the normal accumulation `stop()`
+    /// returns. `nil` for a non-streaming dictation, unchanged behavior.
+    func start(onSamples: (@Sendable ([Float]) -> Void)? = nil) throws {
         guard !isCapturing else { return }
 
         let engine = AVAudioEngine()
         let input = engine.inputNode
         let inputFormat = input.inputFormat(forBus: 0)
-        guard let processor = AudioTapProcessor(inputFormat: inputFormat) else {
+        guard let processor = AudioTapProcessor(inputFormat: inputFormat, onSamples: onSamples) else {
             Log.audio.error("No usable audio input (format: \(inputFormat, privacy: .public))")
             throw AudioCaptureError.inputUnavailable
         }

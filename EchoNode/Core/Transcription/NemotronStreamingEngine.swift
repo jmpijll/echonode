@@ -1,0 +1,146 @@
+import FluidAudio
+import Foundation
+
+/// Live streaming transcription (v1.2, opt-in — Parakeet stays the default):
+/// Nemotron 3.5 Multilingual via FluidAudio, chosen over FluidAudio's
+/// sliding-window pseudo-streamer after a real empirical spike showed the
+/// sliding-window path duplicating sentences on every end-of-stream flush.
+/// See `docs/RESEARCH.md`'s v1.2 entry for the full comparison.
+///
+/// Conforms to `TranscriptionEngine` (a `beginSession`/`appendSamples`/
+/// `finishSession` round trip in one call) purely so `ModelManager`'s
+/// existing prepare/download/status/removeDownload machinery — shared with
+/// Parakeet and Whisper, unchanged since v1.1.0 — works uniformly across
+/// all three engines with no special-casing. `DictationCoordinator` talks
+/// to the streaming-specific methods directly for live dictation, bypassing
+/// `ModelManager.transcribe(...)` entirely.
+actor NemotronStreamingEngine: TranscriptionEngine {
+    /// The chunk-latency tier: 1120ms was the tier tested (and confirmed
+    /// clean) during v1.2 research. FluidAudio also ships 560ms (punctuation
+    /// degrades on long sessions, per FluidAudio's own docs) and 2240ms
+    /// (higher latency, no clear upside for a dictation use case).
+    private nonisolated static let chunkMs = 1120
+
+    private var manager: StreamingNemotronMultilingualAsrManager?
+
+    var isReady: Bool {
+        manager != nil
+    }
+
+    func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        guard manager == nil else { return }
+        Log.asr.info("Loading Nemotron 3.5 Streaming Multilingual model")
+        // "auto" at prepare-time only decides which model *ship* downloads
+        // (routes to the full-vocab "multilingual" ship, same one used for
+        // every language this app offers — see the research doc for why a
+        // single ship beats routing English to the smaller "latin" ship);
+        // the actual per-dictation language is set later via
+        // `beginSession(language:)`.
+        let shared = try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
+            languageCode: "auto",
+            chunkMs: Self.chunkMs,
+            to: Self.modelsRoot
+        ) { downloadProgress in
+            progress(downloadProgress.fractionCompleted)
+        }
+        let manager = StreamingNemotronMultilingualAsrManager()
+        try await manager.loadFromShared(shared)
+        self.manager = manager
+    }
+
+    /// Begins a fresh streaming session for one dictation. Must be called
+    /// before `appendSamples`/`finishSession`.
+    func beginSession(language: DictationLanguage) async throws {
+        guard let manager else { throw TranscriptionError.notReady }
+        // Bare ISO 639-1 codes ("nl", "en", ...) resolve directly against
+        // the model's own prompt dictionary — confirmed by reading the real
+        // downloaded metadata.json during research, no mapping table needed.
+        // `nil` (DictationLanguage.auto) already falls back to the model's
+        // own auto-detect prompt.
+        await manager.setLanguage(language.isoCode)
+        await manager.reset()
+    }
+
+    /// Feeds one chunk of 16 kHz mono Float32 samples — safe to call
+    /// repeatedly as audio arrives live, or once with a whole buffer.
+    /// Never `AVAudioPCMBuffer`: `[Float]` is a plain value type, sidestepping
+    /// the Swift 6 sending-checker issue a class-typed buffer runs into when
+    /// crossing an actor boundary (see the research doc's engineering note).
+    func appendSamples(_ samples: [Float]) async throws {
+        guard let manager else { throw TranscriptionError.notReady }
+        _ = try await manager.process(samples: samples)
+    }
+
+    /// Ends the session and returns the final transcript, including the
+    /// language Nemotron itself detected — this is what closes the
+    /// long-standing "Parakeet + Auto-detect gives AI polish no language
+    /// signal" gap, independent of anything else in this file.
+    func finishSession() async throws -> Transcript {
+        guard let manager else { throw TranscriptionError.notReady }
+        let text = try await manager.finish()
+        let detected = await manager.detectedLanguage()
+        return Transcript(text: text, detectedLanguageCode: detected)
+    }
+
+    /// Registers a callback for live partial-text updates during an active
+    /// session. `DictationCoordinator` wires this to `AppState.liveTranscript`.
+    func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {
+        guard let manager else { return }
+        await manager.setPartialCallback(callback)
+    }
+
+    /// Convenience, feed-then-finish fallback satisfying `TranscriptionEngine`
+    /// — exists only so `ModelManager`'s generic engine dictionary works
+    /// uniformly; `DictationCoordinator`'s real (live) dictation path never
+    /// calls this, it drives `beginSession`/`appendSamples`/`finishSession`
+    /// directly instead.
+    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
+        try await beginSession(language: language)
+        try await appendSamples(samples)
+        return try await finishSession()
+    }
+
+    /// Always knowable — computed purely from public FluidAudio API, no
+    /// captured runtime state needed, matching `ParakeetTranscriptionEngine
+    /// .actualModelDirectory`'s pattern. Ignores `knownDirectory` (the
+    /// persisted fallback engines that *can't* self-derive their path need).
+    var modelDirectory: URL? {
+        Self.actualModelDirectory
+    }
+
+    /// Deletes the downloaded model files and resets in-memory state so
+    /// `isReady` becomes false again.
+    func removeDownload(knownDirectory _: URL?) async throws {
+        manager = nil
+        let directory = Self.actualModelDirectory
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.removeItem(at: directory)
+    }
+
+    /// `~/Library/Application Support/EchoNode/Models` — the same root
+    /// every other EchoNode-managed model (Parakeet, Whisper, Silero VAD)
+    /// downloads into (see `ModelStorage`'s doc comment: "a user only has
+    /// one folder to check disk usage or clear"). Passed as `to:` so
+    /// Nemotron's files land there too, instead of FluidAudio's own default
+    /// cache root (`~/Library/Application Support/FluidAudio/Models`) —
+    /// which is where the *research spike* left its files, since the spike
+    /// was a standalone tool with no reason to match EchoNode's layout.
+    private nonisolated static var modelsRoot: URL {
+        ModelStorage.appSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
+    }
+
+    /// Where `downloadAndPreloadShared`/`downloadVariant` actually write
+    /// files: `modelsRoot` + the repo's own folder name + `<language
+    /// ship>/<chunkMs>ms` (`StreamingNemotronMultilingualAsrManager
+    /// .languageDirectory(for:)`/`downloadVariant`, read directly from the
+    /// FluidAudio source during research — replicated here since those are
+    /// internal, not public API). "multilingual" because `prepare()` always
+    /// requests `languageCode: "auto"`, which `languageDirectory(for:)`
+    /// routes to the full-vocab ship (see `prepare()`'s comment).
+    private nonisolated static var actualModelDirectory: URL {
+        modelsRoot
+            .appendingPathComponent(Repo.nemotronMultilingual.folderName)
+            .appendingPathComponent("multilingual")
+            .appendingPathComponent("\(chunkMs)ms")
+    }
+}

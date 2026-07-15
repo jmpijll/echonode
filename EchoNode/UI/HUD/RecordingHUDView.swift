@@ -16,6 +16,19 @@ struct RecordingHUDView: View {
     var body: some View {
         HStack(spacing: 8) {
             switch appState.phase {
+            case .recording where !appState.liveTranscript.isEmpty:
+                // Live streaming text (v1.2, "Live (Beta)" engine only —
+                // empty for every other engine, so this branch never
+                // affects the normal waveform recording pill below.
+                // `.truncationMode(.head)` keeps the *end* of a growing
+                // transcript visible (the most recent words) with no
+                // custom scrolling/truncation logic needed.
+                Text(appState.liveTranscript)
+                    .font(.callout)
+                    .lineLimit(2)
+                    .truncationMode(.head)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             case .recording:
                 Image(systemName: "mic.fill")
                     .foregroundStyle(.red)
@@ -29,12 +42,24 @@ struct RecordingHUDView: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(width: RecordingHUDMetrics.size.width, height: RecordingHUDMetrics.size.height)
+        .frame(width: currentSize.width, height: currentSize.height)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
         .onChange(of: audio.level) { _, newLevel in
             levelHistory.removeFirst()
             levelHistory.append(newLevel)
+        }
+    }
+
+    /// Matches whichever size `HUDPanelController.show(expanded:)` chose
+    /// for the actual NSPanel — decided once per dictation (not
+    /// continuously as live text grows), so this doesn't need to track
+    /// `liveTranscript`'s length, only whether it's non-empty.
+    private var currentSize: CGSize {
+        if appState.phase == .recording, !appState.liveTranscript.isEmpty {
+            RecordingHUDMetrics.expandedSize
+        } else {
+            RecordingHUDMetrics.size
         }
     }
 
@@ -55,4 +80,11 @@ struct RecordingHUDView: View {
 /// Fixed pill dimensions shared with the hosting panel.
 nonisolated enum RecordingHUDMetrics {
     static let size = CGSize(width: 230, height: 44)
+    /// Used only while a streaming (v1.2) dictation is showing live text —
+    /// two lines of text need meaningfully more room than the waveform's
+    /// fixed 44pt height. `HUDPanelController.show(expanded:)` picks this
+    /// size once, at the start of a streaming dictation; it's a fixed cap,
+    /// not something that grows further as the live transcript lengthens
+    /// (the text itself scrolls via `.truncationMode(.head)` instead).
+    static let expandedSize = CGSize(width: 380, height: 64)
 }
