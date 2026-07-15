@@ -155,7 +155,7 @@ From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity 
 - [ ] **"Remove download" for models** (carried over from M13) — reclaim ~0.5–1.5 GB of disk. The safe approach is already worked out: capture the real on-disk directory at prepare-time (split FluidAudio's `download`/`load` calls the way Whisper's engine already captures its `modelFolder`), never delete a guessed path. See `HANDOFF.md` §M13.
 - [ ] **Repositionable recording pill** — let the user drag the HUD (persist the position); Wispr Flow shipped the same in July 2026 for its Flow Bar.
 - [ ] **Quick language switch in the menu bar** — a small submenu mirroring the Settings language picker, for multilingual users who switch often (Wispr Flow: language picker in the Flow Bar, March 2026).
-- [ ] **Recording length safety cap** — the audio buffer currently grows unbounded in memory (a forgotten toggle-mode recording runs forever); cap with a friendly "still dictating?" status. Wispr Flow caps at 20 minutes.
+- [x] **Recording length safety cap** — both coordinators now auto-stop a recording after `SpeechTrimming.maximumRecordingDuration` (20 minutes, matching Wispr Flow's own cap) instead of letting the in-memory sample buffer grow forever. The recording ends exactly like a normal release/toggle-off — no special "still dictating?" status; a 20-minute continuous recording is rare enough that the plain "here's what you said" outcome is the right amount of UI for it.
 
 ### Feature parity gaps (v1.1+) — the Wispr Flow satellites
 

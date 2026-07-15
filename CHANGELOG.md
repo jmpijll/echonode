@@ -5,6 +5,14 @@ All notable changes to EchoNode are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Post-1.0 work, from `docs/ROADMAP.md`'s "Post-1.0 roadmap (proposed)" section.
+
+### Added
+
+- A dictation or Command Mode recording now stops itself automatically after 20 minutes (matching Wispr Flow's own cap) instead of recording indefinitely — protects against a stuck key or a forgotten toggle-mode recording growing the in-memory audio buffer without bound. The recording ends exactly as if you'd released the key or toggled it off; whatever was said up to that point is still transcribed and inserted normally.
+
 ## [1.0.0] - 2026-07-15
 
 The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's planned next.

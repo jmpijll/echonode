@@ -92,6 +92,11 @@ nonisolated enum CommandOutcome {
     /// with `DictationCoordinator` (mutual exclusion via the same phase
     /// machine), but only one of them is ever the one actually running it.
     private(set) var isRunning = false
+    /// See `DictationCoordinator.autoStopTask` — same mechanism, same shape.
+    /// Command Mode is hold-to-talk only (ADR 0006), so this mainly guards
+    /// against a stuck key rather than a forgotten toggle, but the risk
+    /// (an unbounded in-memory sample buffer) is identical.
+    private var autoStopTask: Task<Void, Never>?
 
     init(
         appState: AppState,
@@ -139,6 +144,8 @@ nonisolated enum CommandOutcome {
     /// `DictationCoordinator.abortIfActive()`, the same shape.
     func abortIfActive() {
         guard isRunning else { return }
+        autoStopTask?.cancel()
+        autoStopTask = nil
         _ = audio.stop()
         systemAudioMuter.unmute()
         // Hide before the phase transition (M13) — see the note on
@@ -206,6 +213,7 @@ nonisolated enum CommandOutcome {
             hud.show()
             soundFeedback.playStart()
             systemAudioMuter.mute()
+            scheduleAutoStop()
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
@@ -214,8 +222,20 @@ nonisolated enum CommandOutcome {
         }
     }
 
+    /// See `autoStopTask`'s doc comment.
+    private func scheduleAutoStop() {
+        autoStopTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(SpeechTrimming.maximumRecordingDuration))
+            guard !Task.isCancelled, let self, isRunning else { return }
+            Log.app.info("Auto-stopping Command Mode: reached the maximum recording length")
+            await endCommand()
+        }
+    }
+
     private func endCommand() async {
         guard isRunning, appState.phase == .recording else { return }
+        autoStopTask?.cancel()
+        autoStopTask = nil
         let samples = audio.stop()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
