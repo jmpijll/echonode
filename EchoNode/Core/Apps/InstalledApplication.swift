@@ -40,15 +40,37 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
         var seenBundleIDs = Set<String>()
         var apps: [InstalledApplication] = []
         for directory in directories {
-            guard let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
-            else { continue }
-            for url in contents where url.pathExtension == "app" {
-                guard let app = makeApplication(at: url), seenBundleIDs.insert(app.bundleID).inserted else { continue }
-                apps.append(app)
-            }
+            collectApps(in: directory, descendingOneLevel: true, seen: &seenBundleIDs, into: &apps)
         }
         cached = sortedByName(apps)
         return cached ?? []
+    }
+
+    /// Collects `.app` bundles in `directory` and — one level deep only —
+    /// inside its plain subdirectories. Real apps live one folder down often
+    /// enough to matter (`/System/Applications/Utilities` holds Terminal and
+    /// Disk Utility; vendors like Adobe group their apps in a folder), but a
+    /// full recursive walk of `/Applications` would be wasted work — anything
+    /// deeper is reachable via the picker's "Browse for App…" fallback.
+    private static func collectApps(
+        in directory: URL,
+        descendingOneLevel: Bool,
+        seen: inout Set<String>,
+        into apps: inout [InstalledApplication]
+    ) {
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey]
+        ) else { return }
+        for url in contents {
+            if url.pathExtension == "app" {
+                guard let app = makeApplication(at: url), seen.insert(app.bundleID).inserted else { continue }
+                apps.append(app)
+            } else if descendingOneLevel,
+                      (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                collectApps(in: url, descendingOneLevel: false, seen: &seen, into: &apps)
+            }
+        }
     }
 
     /// A friendly name for `bundleID`, for surfaces (like History rows)

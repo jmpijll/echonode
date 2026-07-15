@@ -14,6 +14,12 @@ M14, "v1.0 readiness" — the fourth milestone from the 2026-07-15 full review (
 - A "Check for Updates…" menu bar item opens the [Releases page](https://github.com/jmpijll/echonode/releases) in the browser. There's no automatic in-app check — see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why (the repo must stay private, which rules out an anonymous version check or Sparkle).
 - README now includes a Screenshots section (menu bar, Dictation/AI Polish/About settings tabs) and an FAQ covering connectivity, privacy, permission re-granting, app compatibility, Apple Intelligence fallback, supported languages, and updates.
 
+### Fixed
+
+Small gaps found in the 2026-07-15 final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`):
+
+- The app picker now also finds apps that live one folder deep — Terminal, Disk Utility, and the rest of `/System/Applications/Utilities`, plus apps grouped in vendor folders inside `/Applications` — instead of only apps at the top level of the standard application directories.
+
 ## [0.13.1] - 2026-07-15
 
 Same-day follow-up to `v0.13.0`'s app picker, based on direct owner feedback that the initial design still exposed a technical concept ("app identifier") end users shouldn't need to know.
