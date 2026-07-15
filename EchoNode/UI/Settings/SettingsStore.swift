@@ -19,6 +19,8 @@ import Observation
         static let scratchpadText = "scratchpadText"
         static let soundFeedbackEnabled = "soundFeedbackEnabled"
         static let muteSystemAudioWhileDictating = "muteSystemAudioWhileDictating"
+        static let hudOffsetX = "hudOffsetX"
+        static let hudOffsetY = "hudOffsetY"
     }
 
     private let defaults: UserDefaults
@@ -82,6 +84,20 @@ import Observation
         }
     }
 
+    /// How far the recording pill has been dragged from its default
+    /// bottom-center position (screen points) — 0 until the user drags it.
+    /// Stored as an *offset* from the default, not an absolute screen
+    /// point, so `HUDPanelController` can re-derive a sane position even if
+    /// the screen it was dragged on is no longer the active one (e.g. an
+    /// external display gets disconnected).
+    var hudOffsetX: Double {
+        didSet { defaults.set(hudOffsetX, forKey: Keys.hudOffsetX) }
+    }
+
+    var hudOffsetY: Double {
+        didSet { defaults.set(hudOffsetY, forKey: Keys.hudOffsetY) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -95,6 +111,8 @@ import Observation
         scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""
         soundFeedbackEnabled = defaults.object(forKey: Keys.soundFeedbackEnabled) as? Bool ?? true
         muteSystemAudioWhileDictating = defaults.bool(forKey: Keys.muteSystemAudioWhileDictating)
+        hudOffsetX = defaults.double(forKey: Keys.hudOffsetX)
+        hudOffsetY = defaults.double(forKey: Keys.hudOffsetY)
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

@@ -46,7 +46,7 @@ import SwiftData
         // window, one insertion mechanism, matching AppState's shared phase
         // machine that keeps dictation and Command Mode mutually exclusive.
         let vad = SileroVoiceActivityDetector()
-        let hud = HUDPanelController(appState: appState, audio: audioCapture)
+        let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService()
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)

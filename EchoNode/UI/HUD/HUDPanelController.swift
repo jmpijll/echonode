@@ -4,17 +4,22 @@ import SwiftUI
 /// Owns the floating recording pill's window.
 ///
 /// The panel is a borderless, non-activating `NSPanel` so it can never steal
-/// focus from the app being dictated into — that would redirect the inserted
-/// text. It ignores mouse events, joins every Space (including full-screen
-/// apps), and floats at status-bar level near the bottom of the active screen.
-@MainActor final class HUDPanelController {
+/// *keyboard* focus from the app being dictated into — that would redirect
+/// the inserted text. `.nonactivatingPanel` means it can still accept mouse
+/// events (needed so the user can drag it, below) without ever becoming key
+/// or activating the app, so dragging is safe with respect to insertion
+/// targeting. It joins every Space (including full-screen apps) and floats
+/// at status-bar level, by default near the bottom of the active screen.
+@MainActor final class HUDPanelController: NSObject, NSWindowDelegate {
     private let appState: AppState
     private let audio: AudioCaptureService
-    private var panel: NSPanel?
+    private let settings: SettingsStore
+    private var panel: DraggableHUDPanel?
 
-    init(appState: AppState, audio: AudioCaptureService) {
+    init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore) {
         self.appState = appState
         self.audio = audio
+        self.settings = settings
     }
 
     func show() {
@@ -27,8 +32,8 @@ import SwiftUI
         panel?.orderOut(nil)
     }
 
-    private func makePanel() -> NSPanel {
-        let panel = NSPanel(
+    private func makePanel() -> DraggableHUDPanel {
+        let panel = DraggableHUDPanel(
             contentRect: NSRect(origin: .zero, size: RecordingHUDMetrics.size),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -40,8 +45,14 @@ import SwiftUI
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false // the pill draws its own material edge
-        panel.ignoresMouseEvents = true
+        // Draggable (post-1.0 roadmap item) — needs real mouse events, so
+        // this can no longer ignore them the way it did pre-1.0. A
+        // nonactivating panel doesn't become key from a click, so the
+        // dictation target app's focus is unaffected either way.
+        panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        panel.delegate = self
+        panel.onDoubleClick = { [weak self] in self?.resetPosition() }
         panel.contentViewController = NSHostingController(
             rootView: RecordingHUDView(appState: appState, audio: audio)
         )
@@ -49,14 +60,60 @@ import SwiftUI
         return panel
     }
 
-    /// Bottom-center of the screen the user is working on, above the Dock.
+    /// Bottom-center of the screen the user is working on, above the Dock —
+    /// offset by however far the user has previously dragged the pill
+    /// (`SettingsStore.hudOffsetX/Y`), clamped back onto the *current*
+    /// screen's visible frame so a position saved on a since-disconnected
+    /// external display can never push the pill off-screen.
     private func position(_ panel: NSPanel) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let visible = screen.visibleFrame
-        let origin = NSPoint(
-            x: visible.midX - RecordingHUDMetrics.size.width / 2,
-            y: visible.minY + 24
+        let offsetOrigin = defaultOrigin(in: visible).applying(
+            CGAffineTransform(translationX: settings.hudOffsetX, y: settings.hudOffsetY)
         )
-        panel.setFrame(NSRect(origin: origin, size: RecordingHUDMetrics.size), display: false)
+        let clampedOrigin = NSPoint(
+            x: min(max(offsetOrigin.x, visible.minX), visible.maxX - RecordingHUDMetrics.size.width),
+            y: min(max(offsetOrigin.y, visible.minY), visible.maxY - RecordingHUDMetrics.size.height)
+        )
+        panel.setFrame(NSRect(origin: clampedOrigin, size: RecordingHUDMetrics.size), display: false)
+    }
+
+    private func defaultOrigin(in visibleFrame: NSRect) -> NSPoint {
+        NSPoint(x: visibleFrame.midX - RecordingHUDMetrics.size.width / 2, y: visibleFrame.minY + 24)
+    }
+
+    /// Double-clicking the pill puts it back at the default bottom-center
+    /// position — the only way to recover it without editing UserDefaults
+    /// directly if it's ever dragged somewhere awkward.
+    private func resetPosition() {
+        settings.hudOffsetX = 0
+        settings.hudOffsetY = 0
+        if let panel {
+            position(panel)
+        }
+    }
+
+    /// Persists a user drag as an offset from the default position (see
+    /// `position(_:)`) whenever the panel's frame changes.
+    func windowDidMove(_ notification: Notification) {
+        guard let panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
+        let defaultOrigin = defaultOrigin(in: screen.visibleFrame)
+        settings.hudOffsetX = panel.frame.origin.x - defaultOrigin.x
+        settings.hudOffsetY = panel.frame.origin.y - defaultOrigin.y
+    }
+}
+
+/// A plain `NSPanel` that also reports a double-click anywhere in its
+/// background — `isMovableByWindowBackground` already handles the drag
+/// itself, but AppKit has no built-in "double-click the background" signal
+/// to hook into otherwise.
+private final class DraggableHUDPanel: NSPanel {
+    var onDoubleClick: (() -> Void)?
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        if event.clickCount == 2 {
+            onDoubleClick?()
+        }
     }
 }
