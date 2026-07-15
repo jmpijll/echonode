@@ -641,6 +641,22 @@
         }
       }
     },
+    "Couldn't remove the downloaded files. Try again, or delete them manually from Finder.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't remove the downloaded files. Try again, or delete them manually from Finder."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon de gedownloade bestanden niet verwijderen. Probeer het opnieuw, of verwijder ze handmatig via Finder."
+          }
+        }
+      }
+    },
     "Custom shortcut": {
       "localizations": {
         "en": {
@@ -1857,6 +1873,22 @@
         }
       }
     },
+    "Remove Download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Download"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download verwijderen"
+          }
+        }
+      }
+    },
     "Remove override": {
       "localizations": {
         "en": {
@@ -1869,6 +1901,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uitzondering verwijderen"
+          }
+        }
+      }
+    },
+    "Remove the downloaded %@ model?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the downloaded %@ model?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het gedownloade %@-model verwijderen?"
           }
         }
       }
@@ -2253,6 +2301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deze Mac ondersteunt Apple Intelligence niet, dus tekst wordt opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "This frees up disk space. You can download it again anytime.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This frees up disk space. You can download it again anytime."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit maakt schijfruimte vrij. Je kunt het model op elk moment opnieuw downloaden."
           }
         }
       }

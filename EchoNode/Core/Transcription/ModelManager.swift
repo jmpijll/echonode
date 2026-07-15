@@ -42,6 +42,7 @@ nonisolated enum ModelStatus: Equatable {
         guard let engine = engines[kind] else { return false }
         if await engine.isReady {
             status[kind] = .ready
+            await persistModelDirectory(for: kind, engine: engine)
             return true
         }
         status[kind] = .downloading(progress: 0)
@@ -53,11 +54,45 @@ nonisolated enum ModelStatus: Equatable {
             }
             status[kind] = .ready
             settings.setModelReady(true, for: kind)
+            await persistModelDirectory(for: kind, engine: engine)
             return true
         } catch {
             Log.asr.error("Failed to prepare \(kind.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
             status[kind] = .failed(String(localized: "Download failed — check your internet connection and try again."))
             return false
+        }
+    }
+
+    /// Deletes a downloaded model's files ("Remove Download", Settings →
+    /// Transcription) and resets its status back to "not downloaded".
+    /// Refuses while a download is actively in progress — removing files
+    /// mid-download would just race the download's own writes.
+    @discardableResult
+    func removeDownload(_ kind: TranscriptionEngineKind) async -> Bool {
+        guard let engine = engines[kind] else { return false }
+        if case .downloading = status[kind] ?? .notDownloaded {
+            return false
+        }
+        do {
+            try await engine.removeDownload(knownDirectory: settings.modelDirectory(for: kind))
+            status[kind] = .notDownloaded
+            settings.setModelReady(false, for: kind)
+            settings.setModelDirectory(nil, for: kind)
+            return true
+        } catch {
+            Log.asr.error(
+                "Failed to remove \(kind.rawValue, privacy: .public) model files: \(error.localizedDescription, privacy: .public)"
+            )
+            status[kind] = .failed(
+                String(localized: "Couldn't remove the downloaded files. Try again, or delete them manually from Finder.")
+            )
+            return false
+        }
+    }
+
+    private func persistModelDirectory(for kind: TranscriptionEngineKind, engine: any TranscriptionEngine) async {
+        if let directory = await engine.modelDirectory {
+            settings.setModelDirectory(directory, for: kind)
         }
     }
 

@@ -37,6 +37,7 @@ struct ModelsSettingsTab: View {
 private struct EngineStatusRow: View {
     let kind: TranscriptionEngineKind
     @Environment(AppDependencies.self) private var dependencies
+    @State private var isConfirmingRemoval = false
 
     var body: some View {
         let status = dependencies.modelManager.status[kind] ?? .notDownloaded
@@ -87,8 +88,24 @@ private struct EngineStatusRow: View {
             Button("Download") {
                 Task { await dependencies.modelManager.prepare(kind) }
             }
-        case .downloading, .ready:
+        case .downloading:
             EmptyView()
+        case .ready:
+            Button("Remove Download", role: .destructive) {
+                isConfirmingRemoval = true
+            }
+            .confirmationDialog(
+                "Remove the downloaded \(kind.displayName) model?",
+                isPresented: $isConfirmingRemoval,
+                titleVisibility: .visible
+            ) {
+                Button("Remove Download", role: .destructive) {
+                    Task { await dependencies.modelManager.removeDownload(kind) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This frees up disk space. You can download it again anytime.")
+            }
         }
     }
 }

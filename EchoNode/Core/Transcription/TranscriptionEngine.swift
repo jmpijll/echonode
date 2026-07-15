@@ -44,4 +44,21 @@ protocol TranscriptionEngine: Sendable {
     /// Transcribes 16 kHz mono Float32 samples. `language` of `.auto` lets
     /// the backend auto-detect.
     func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript
+
+    /// The real on-disk directory the downloaded model's files live in, if
+    /// currently known — distinct from wherever `prepare()` was *told* to
+    /// download to, since some backends (WhisperKit) resolve their actual
+    /// folder name dynamically. `nil` when not knowable; see each
+    /// implementation's doc comment. `ModelManager` persists this after
+    /// every successful `prepare()` so `removeDownload(knownDirectory:)`
+    /// still has it after a relaunch that never calls `prepare()` again.
+    var modelDirectory: URL? { get async }
+
+    /// Deletes the downloaded model's files from disk ("Remove Download",
+    /// Settings → Transcription) and resets in-memory state so `isReady`
+    /// becomes false again. `knownDirectory` is `ModelManager`'s persisted
+    /// value (see `modelDirectory`) — implementations that can always
+    /// derive their own real path ignore it; implementations that can't
+    /// fall back to it, and no-op (never guess) if it's also `nil`.
+    func removeDownload(knownDirectory: URL?) async throws
 }

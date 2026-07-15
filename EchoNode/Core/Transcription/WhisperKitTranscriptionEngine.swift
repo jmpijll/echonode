@@ -11,6 +11,15 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private static let modelVariant = "large-v3-v20240930_turbo"
 
     private var pipe: WhisperKit?
+    /// The real folder `WhisperKit.download` resolved and downloaded into —
+    /// captured the moment it's known, since WhisperKit derives this
+    /// dynamically (a HuggingFace file-listing search to disambiguate the
+    /// variant path) rather than from a static formula the way Parakeet's
+    /// folder name can be. Only known once `prepare()` has succeeded at
+    /// least once *in this process*; `ModelManager` persists it via
+    /// `modelDirectory` so `removeDownload` still has it after a relaunch
+    /// that never calls `prepare()` again.
+    private var resolvedModelFolder: URL?
 
     var isReady: Bool {
         pipe != nil
@@ -25,6 +34,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         ) { downloadProgress in
             progress(downloadProgress.fractionCompleted)
         }
+        resolvedModelFolder = modelFolder
         pipe = try await WhisperKit(WhisperKitConfig(
             modelFolder: modelFolder.path,
             verbose: false,
@@ -46,5 +56,26 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     private static var modelDirectory: URL {
         ModelStorage.appSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
+    }
+
+    /// Only known this process if `prepare()` has already succeeded once —
+    /// otherwise `nil`, and `removeDownload` falls back to whatever
+    /// `ModelManager` last persisted (see the protocol's doc comment).
+    var modelDirectory: URL? {
+        resolvedModelFolder
+    }
+
+    /// Deletes the downloaded model's files and resets in-memory state so
+    /// `isReady` becomes false again. `resolvedModelFolder` (this process)
+    /// takes priority; falls back to `knownDirectory` (persisted from a
+    /// prior process) only when this process never resolved its own — and
+    /// no-ops rather than guessing if neither is known, since a wrong path
+    /// could delete something that isn't actually this model's files.
+    func removeDownload(knownDirectory: URL?) async throws {
+        pipe = nil
+        guard let directory = resolvedModelFolder ?? knownDirectory else { return }
+        resolvedModelFolder = nil
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        try FileManager.default.removeItem(at: directory)
     }
 }

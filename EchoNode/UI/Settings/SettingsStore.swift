@@ -14,6 +14,8 @@ import Observation
         static let dictationLanguageCode = "dictationLanguageCode"
         static let parakeetModelReady = "parakeetModelReady"
         static let whisperModelReady = "whisperModelReady"
+        static let parakeetModelDirectoryPath = "parakeetModelDirectoryPath"
+        static let whisperModelDirectoryPath = "whisperModelDirectoryPath"
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
@@ -139,6 +141,25 @@ import Observation
         switch engine {
         case .parakeet: Keys.parakeetModelReady
         case .whisper: Keys.whisperModelReady
+        }
+    }
+
+    /// The real on-disk directory a downloaded model's files live in, if
+    /// known — see `TranscriptionEngine.modelDirectory`'s doc comment for
+    /// why this needs persisting at all (only WhisperKit actually depends
+    /// on the stored value; Parakeet always derives its own and ignores it).
+    func modelDirectory(for engine: TranscriptionEngineKind) -> URL? {
+        defaults.string(forKey: directoryKey(for: engine)).map { URL(fileURLWithPath: $0) }
+    }
+
+    func setModelDirectory(_ url: URL?, for engine: TranscriptionEngineKind) {
+        defaults.set(url?.path, forKey: directoryKey(for: engine))
+    }
+
+    private func directoryKey(for engine: TranscriptionEngineKind) -> String {
+        switch engine {
+        case .parakeet: Keys.parakeetModelDirectoryPath
+        case .whisper: Keys.whisperModelDirectoryPath
         }
     }
 }
