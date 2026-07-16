@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.5.1` (a Dutch-localization fix pass, not a new milestone — see below).
+**Last updated:** 2026-07-16, through `v1.6.0` (M18).
 
 ## Before you start
 
@@ -120,6 +120,23 @@ This one is about testing a crash on purpose — safe to do, but read this first
 Not a new feature — if your Mac's system language is Dutch, about 20 strings across Settings, onboarding, and status messages were reworded because they read as stiff, literal translations rather than natural Dutch (e.g. a "Cancel" button that used the wrong verb form, an "Annuleer" instead of "Annuleren").
 
 **How to test:** if you run EchoNode with Dutch as your system language, look through Settings (all tabs), the onboarding flow, and the menu bar status messages, and flag anything that still reads as translated-from-English rather than something a Dutch app would actually say. Feature = "Dutch translation" in your report.
+
+---
+
+## Since `v1.6.0` (M18) — Local Insights
+
+**Where:** Settings → Insights (new tab)
+
+**How to test:**
+1. Dictate a few things (or transcribe an audio file) into different apps, then open Settings → Insights.
+2. Check "Words dictated" and "Dictation time" look roughly right for what you've actually said.
+3. Check "Time saved vs. typing" — this is an estimate (assumes 40 words/minute typing speed), not a measurement of your own typing.
+4. Check the "By App" list — each app you've dictated into should show up with a plausible word count and duration, sorted by time spent.
+5. If you've only ever used Command Mode or Transforms (no plain dictation or file transcription), the tab should show an empty state rather than a broken/zeroed view.
+
+**Expected:** numbers that plausibly match your real usage; nothing here is sent anywhere — it's computed from the History data already on your Mac.
+
+**Known limitations:** Command Mode instructions and Transforms don't count toward these stats — neither currently records a real audio duration, so including them would either undercount (using 0) or require guessing. If a lot of your usage is Command Mode/Transforms, expect the numbers here to look lower than your actual total usage.
 
 ---
 

@@ -184,9 +184,11 @@ Implemented and verified (`make generate build test lint` green, 204 tests — 2
 
 - [x] *(field research, 2026-07-15)* Drag an audio file onto EchoNode (or a menu action) → transcript, reusing the engines and models already on disk. Deliberately *lite*: single file, plain text out. Batch folders, YouTube URLs, subtitle export, and diarization are MacWhisper's product, not ours — if this item ever wants to grow those, that's the signal it's out of scope.
 
-### M18 — Local Insights (`v1.6.0`)
+### M18 — Local Insights (`v1.6.0`) — done, 2026-07-16
 
-- [ ] A stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
+Implemented and verified (`make generate build test lint` green, 212 tests — 8 new `HistoryInsightsTests`). Scoped with the owner before building: stats count only entries with a real recorded audio duration (live dictation + file transcription), excluding Command Mode and Transforms, which don't track a duration today — a real fork settled via a clarifying question, not assumed. **Live-verified against the real running app with real history data**: the new Insights Settings tab (a 10th tab, window widened from 720pt to 800pt to fit it with no toolbar overflow) shows correct word counts, formatted dictation time, an estimated time-saved figure, and a per-app breakdown sorted by duration — including the M17 test-transcription entry correctly bucketed under "No app." See `docs/HANDOFF.md`'s "Built in M18".
+
+- [x] A stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
 
 ### M19 — Per-URL browser overrides (`v1.7.0`)
 

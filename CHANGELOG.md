@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-07-16
+
+M18, "Local Insights" — a stats view over the history store that already has the data, all local, no telemetry. The fourth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- Insights (Settings → Insights, new tab): words dictated, total dictation time, an estimated time saved vs. typing (assuming a 40 words-per-minute typing speed), and a per-app breakdown, all computed from history entries already on disk. Counts only entries with a real recorded audio duration — live dictation and file transcription; Command Mode instructions and Transforms don't track a duration today, so they're excluded rather than counted as free words.
+
 ## [1.5.1] - 2026-07-16
 
 A Dutch-localization quality pass, not a new milestone. Several `nl` strings across Settings, onboarding, and status messages read as too literal/calqued from the English source rather than natural Dutch — fixed roughly 20 of them (e.g. "Annuleer" → "Annuleren" to match the standard macOS button-label convention; "Cleanup intensity" → "Opschoonniveau" instead of a stiff compound; "Granted"/"Not granted" now use "Toegestaan"/"Niet toegestaan" for consistency with the rest of the permission UI; a few sentences with English idioms translated word-for-word, like "one key away," were reworded to a natural Dutch equivalent). No user-facing English text or app behavior changed.

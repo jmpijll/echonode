@@ -401,6 +401,22 @@
         }
       }
     },
+    "By App": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By App"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per app"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "en": {
@@ -817,6 +833,22 @@
         }
       }
     },
+    "Dictate something, or transcribe an audio file, and your stats will show up here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate something, or transcribe an audio file, and your stats will show up here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteer iets, of transcribeer een audiobestand, en je statistieken verschijnen hier."
+          }
+        }
+      }
+    },
     "Dictation": {
       "localizations": {
         "en": {
@@ -845,6 +877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictaat is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+          }
+        }
+      }
+    },
+    "Dictation time": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation time"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaattijd"
           }
         }
       }
@@ -1345,6 +1393,22 @@
         }
       }
     },
+    "Insights": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insights"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inzichten"
+          }
+        }
+      }
+    },
     "Instruction (e.g. “Summarize this in one sentence”)": {
       "localizations": {
         "en": {
@@ -1741,6 +1805,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nog geen dictaten"
+          }
+        }
+      }
+    },
+    "No Insights Yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Insights Yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen inzichten"
+          }
+        }
+      }
+    },
+    "No app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen app"
           }
         }
       }
@@ -2737,6 +2833,38 @@
         }
       }
     },
+    "Time saved assumes an average typing speed of 40 words per minute.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time saved assumes an average typing speed of 40 words per minute."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bespaarde tijd is gebaseerd op een gemiddelde typsnelheid van 40 woorden per minuut."
+          }
+        }
+      }
+    },
+    "Time saved vs. typing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time saved vs. typing"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bespaarde tijd t.o.v. typen"
+          }
+        }
+      }
+    },
     "Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” so macOS dictation does not open alongside EchoNode.": {
       "localizations": {
         "en": {
@@ -3069,6 +3197,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Welkom bij EchoNode"
+          }
+        }
+      }
+    },
+    "Words dictated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words dictated"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gedicteerde woorden"
           }
         }
       }
