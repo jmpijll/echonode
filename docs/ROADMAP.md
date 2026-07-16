@@ -142,46 +142,84 @@ The fourth and last milestone from the review (§4): update-availability and REA
 
 ## Toward v1.0 — done
 
-Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) and the same-day [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md) are all complete — `v1.0.0` shipped 2026-07-15. What's next lives in "Post-1.0 roadmap (proposed)" below.
+Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's findings) and the same-day [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md) are all complete — `v1.0.0` shipped 2026-07-15. What's next lives in "Post-1.0 roadmap: working toward v2.0.0" below.
 
 ---
 
-## Post-1.0 roadmap (proposed)
+## Post-1.0 roadmap: working toward v2.0.0
 
-From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity check plus carried-over items, **updated 2026-07-15 after a post-v1.1 field-research pass** (user complaints across the category, competitor differentiators — see `RESEARCH.md`'s "Post-v1.1 field research" entry for the findings and sources). **Proposals, not commitments** — real user reports always jump this queue, and each item becomes a normal tagged phase when picked up. Ordered within each tier by expected user value.
+From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity check plus carried-over items, **updated 2026-07-15 after a post-v1.1 field-research pass** (user complaints across the category, competitor differentiators — see `RESEARCH.md`'s "Post-v1.1 field research" entry for the findings and sources), **restructured 2026-07-16 into numbered milestones** the same way the pre-1.0 roadmap used M0–M14 to build up to `v1.0.0`. `M15` onward below builds up the same way toward a **`v2.0.0`** release. **Proposals, not commitments** — real user/beta reports always jump this queue ahead of anything below, and a milestone's scope can change when it's actually picked up, same as pre-1.0 milestones sometimes did. Pick one up by name (e.g. "let's do M17"). Sequenced by expected value, with research-dependent items placed after whatever they depend on.
 
-**v1.2 (owner-decided, 2026-07-15): streaming transcription — researched and shipped the same day.** Chosen over a Transforms-first or small-fixes-first v1.2 for its wow-factor, accepting the research risk; the risk paid off — see its entry under "Bigger bets" below. One open item (a first-word accuracy quirk, not yet checked against real speech) is tracked in `docs/HANDOFF.md`, not blocking.
+### Already shipped
 
-### Near term (v1.0.x – v1.1) — small, high-polish wins — done, 2026-07-15
+**`v1.1.0` (near-term post-1.0 polish, done 2026-07-15)** — all four items below shipped in one post-1.0.0 phase, same day as the `v1.0.0` tag; full detail in `docs/HANDOFF.md`'s "Built in v1.1.0" and `CHANGELOG.md`'s `[1.1.0]` entry.
 
-All four items below shipped in one post-1.0.0 phase, same day as the `v1.0.0` tag, and were released together as **`v1.1.0`**; each is its own commit with its own CHANGELOG entry.
+- [x] "Remove download" for models (carried over from M13)
+- [x] Repositionable recording pill
+- [x] Quick language switch in the menu bar
+- [x] Recording length safety cap
 
-- [x] **"Remove download" for models** (carried over from M13) — reclaim ~0.5–1.5 GB of disk. Turned out simpler than M13 anticipated for Parakeet: `FluidAudio.Repo.parakeetV3.folderName` is public API, so the real on-disk directory (`Models/parakeet-tdt-0.6b-v3` — empirically re-confirmed against the owner's actual 461 MB download, exact match) is derivable from a pure formula, no need to split `downloadAndLoad` into separate `download`/`load` calls after all. WhisperKit's real folder name *is* only resolvable by capturing its `download()` return value (M13's original read was right about this one) — `WhisperKitTranscriptionEngine` now persists it via `SettingsStore` after every successful `prepare()`, so `removeDownload` still has it after a relaunch; if it's genuinely never been captured (e.g. downloaded before this feature existed), removal safely no-ops rather than guessing. `TranscriptionEngine` gained `modelDirectory: URL? { get async }` and `removeDownload(knownDirectory:) async throws`; "Remove Download" appears on a ready model's row in Settings → Transcription with a confirmation dialog.
-- [x] **Repositionable recording pill** — the HUD panel is now draggable (`isMovableByWindowBackground`) and remembers its position across launches, stored in `SettingsStore` as an offset from the default bottom-center position (not an absolute point, so it re-clamps sanely if the screen it was dragged on is no longer active). Double-click resets to the default position. Wispr Flow shipped the same for its Flow Bar in July 2026.
-- [x] **Quick language switch in the menu bar** — a "Language" submenu next to Start Command Mode, mirroring `DictationLanguage.selectable`/`.displayName` exactly as the Dictation settings tab's picker does, with a checkmark on the current selection. Wispr Flow: language picker in the Flow Bar, March 2026.
-- [x] **Recording length safety cap** — both coordinators now auto-stop a recording after `SpeechTrimming.maximumRecordingDuration` (20 minutes, matching Wispr Flow's own cap) instead of letting the in-memory sample buffer grow forever. The recording ends exactly like a normal release/toggle-off — no special "still dictating?" status; a 20-minute continuous recording is rare enough that the plain "here's what you said" outcome is the right amount of UI for it.
+**`v1.2.0` (streaming transcription, done 2026-07-15, tagged 2026-07-16)** — the "Bigger bets" item chosen first, for its wow-factor over a Transforms-first or small-fixes-first v1.2; full detail in `docs/HANDOFF.md`'s "Built in v1.2" and `CHANGELOG.md`'s `[1.2.0]` entry.
 
-### Feature parity gaps and field-research fixes (v1.2+)
+- [x] Live (Beta) transcription engine (Nemotron 3.5 Multilingual streaming), opt-in, Parakeet stays default
+- [ ] **Open, not a new M** — a fix pass on this already-shipped milestone, not part of the M15+ sequence below: the owner's own first real on-device pass (2026-07-16) found the detected language can be wrong and the first word(s) of a dictation can go missing, both scoped to Live (Beta) + Auto-detect. Diagnosis in progress in `docs/HANDOFF.md`'s "Next up"; picked up whenever the owner's beta-testing report comes back, ahead of M15+ regardless of where that sequence is at.
+
+### M15 — Capture control & reliability (`v1.3.0`)
+
+Three independent capture-layer improvements, bundled the way M2 originally bundled hotkeys + audio capture + VAD + the recording pill into one milestone.
 
 - [ ] **Microphone control** *(field research, 2026-07-15)* — an input-device picker plus a "prefer built-in microphone" option. The single most common hardware complaint across every app in this category: a Bluetooth headset (AirPods especially) as the input device drops macOS into low-bandwidth HFP call mode and transcription accuracy collapses, looking like the app "got dumb" with no hint why. EchoNode currently records from the system-default input with no control at all. Small to build, disproportionate goodwill.
-- [ ] **Transforms: saved custom rewrite prompts** — user-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; the field research confirmed this shape (Superwhisper's custom modes, Willow's AI Mode) is the most-praised power feature in the category, not just a Wispr gap.
-- [ ] **File transcription (lite)** *(field research, 2026-07-15)* — drag an audio file onto EchoNode (or a menu action) → transcript, reusing the engines and models already on disk. Deliberately *lite*: single file, plain text out. Batch folders, YouTube URLs, subtitle export, and diarization are MacWhisper's product, not ours — if this item ever wants to grow those, that's the signal it's out of scope.
-- [ ] **Local Insights** — a stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
-- [ ] **Per-URL browser overrides** *(field research, 2026-07-15)* — extend Per-App Settings so a browser can carry site-level rules (Gmail vs. a random tab in the same browser), the way VoiceInk's Power Mode does. Needs AX research first: reading the frontmost browser's URL reliably (and across browsers) is the hard part, not the settings plumbing.
-- [ ] **Whisper mode** — reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
 - [ ] **Mouse button push-to-talk** — bind spare mouse buttons (Wispr Flow "Mouse Flow", March 2026). Needs an `otherMouseDown/Up` event-tap path alongside the existing Fn/keyboard ones.
 - [ ] **Mid-dictation crash recovery** — spool the recording buffer to a temp file during capture so a crash/force-quit doesn't lose a long dictation; offer to transcribe the recovered audio on next launch.
 
-### Bigger bets (v1.2+)
+### M16 — Transforms: saved custom rewrite prompts (`v1.4.0`)
 
-- [x] **Streaming transcription** ← **the v1.2 focus (owner-decided, 2026-07-15). Shipped, 2026-07-15; tagged `v1.2.0`, 2026-07-16.** Full trail in `docs/RESEARCH.md`'s three-part v1.2 entry and `docs/HANDOFF.md`'s "Built in v1.2" section. Summary: FluidAudio's sliding-window pseudo-streaming (would've reused the existing Parakeet model, zero downloads) was disqualified — a real spike showed dead config knobs, duplicated sentences on every flush, and seam artifacts. Shipped as a third, opt-in `TranscriptionEngineKind` — **"Live (Beta)"**, Nemotron 3.5 Multilingual streaming at the 1120ms chunk tier — always using the single "multilingual" ship rather than routing English to the smaller "latin" one (simpler, one code path, both were close enough in size that the split wasn't worth it). Parakeet stays the default. Bonus: `detectedLanguage()` also fixes the long-standing "Parakeet + Auto-detect gives AI polish no language signal" limitation for anyone who opts into Live. The cleanup pipeline is unchanged — still runs once, on the final text, at release; live text is purely a HUD concern.
-  - **Open, not blocking the ship — tagged anyway on owner instruction to get real beta-tester mileage on it**: the owner's own first real on-device pass (2026-07-16) confirmed the research-flagged first-word quirk goes beyond a synthesized-audio artifact — with Auto-detect specifically, the detected language can be wrong on real speech, and the first word(s) of a dictation can be missing from the final text despite appearing correctly in the live pill. Root cause not yet confirmed; see `docs/HANDOFF.md`'s "Next up" for the diagnosis in progress and the proposed fix. Tracked in `CHANGELOG.md`'s `[1.2.0]` known limitations.
-  - Also settles the "chunked processing for long dictations" structural item that was originally scoped alongside streaming — Nemotron's native chunking is exactly that fix, so no separate work was needed there.
-- [ ] **ASR-level custom vocabulary** *(field research, 2026-07-15)* — FluidAudio ships beta custom-vocabulary support (a CTC head biasing recognition); Aqua Voice's recognition-level dictionary shows why this matters: today a misheard name is *corrected afterwards* by our dictionary, but biasing recognition itself would get it right the first time, including inflections the replacement table can't cover. Research-first: the beta is flagged for a different Parakeet variant (`tdtCtc110m`) than the v3 model we ship — feasibility on v3 is the open question.
-- [ ] **More cleanup-pipeline languages** — German, French, Spanish cue-word tables at the same verified, conservative bar as Dutch (M12 established the per-language pattern; German "um" is the canonical false-positive to avoid). Best done per-language with a native-speaker check.
-- [ ] **Apple SpeechAnalyzer as a third engine** — built into macOS 26, zero download: a "works instantly, no setup" tier below Parakeet, and a fallback while models download. Flagged as a candidate in the original research.
-- [ ] **Code-aware dictation** — a "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
-- [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); revisit alongside any repo-visibility decision.
+- [ ] User-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; field research confirmed this shape (Superwhisper's custom modes, Willow's AI Mode) is the most-praised power feature in the category, not just a Wispr gap.
+
+### M17 — File transcription, lite (`v1.5.0`)
+
+- [ ] *(field research, 2026-07-15)* Drag an audio file onto EchoNode (or a menu action) → transcript, reusing the engines and models already on disk. Deliberately *lite*: single file, plain text out. Batch folders, YouTube URLs, subtitle export, and diarization are MacWhisper's product, not ours — if this item ever wants to grow those, that's the signal it's out of scope.
+
+### M18 — Local Insights (`v1.6.0`)
+
+- [ ] A stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
+
+### M19 — Per-URL browser overrides (`v1.7.0`)
+
+- [ ] *(field research, 2026-07-15)* Extend Per-App Settings so a browser can carry site-level rules (Gmail vs. a random tab in the same browser), the way VoiceInk's Power Mode does. Needs AX research first: reading the frontmost browser's URL reliably (and across browsers) is the hard part, not the settings plumbing.
+
+### M20 — Whisper mode (`v1.8.0`)
+
+- [ ] Reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
+
+### M21 — More cleanup-pipeline languages (`v1.9.0`)
+
+- [ ] German, French, Spanish cue-word tables at the same verified, conservative bar as Dutch (M12 established the per-language pattern; German "um" is the canonical false-positive to avoid). Best done per-language with a native-speaker check.
+
+### M22 — ASR-level custom vocabulary (`v1.10.0`)
+
+- [ ] *(field research, 2026-07-15)* FluidAudio ships beta custom-vocabulary support (a CTC head biasing recognition); Aqua Voice's recognition-level dictionary shows why this matters: today a misheard name is *corrected afterwards* by our dictionary, but biasing recognition itself would get it right the first time, including inflections the replacement table can't cover. Research-first: the beta is flagged for a different Parakeet variant (`tdtCtc110m`) than the v3 model we ship — feasibility on v3 is the open question.
+
+### M23 — Apple SpeechAnalyzer as a third engine (`v1.11.0`)
+
+- [ ] Built into macOS 26, zero download: a "works instantly, no setup" tier below Parakeet, and a fallback while models download. Flagged as a candidate in the original research.
+
+### M24 — Code-aware dictation (`v1.12.0`)
+
+- [ ] A "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
+
+### M25 — v2.0 readiness (`v2.0.0`)
+
+Mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone, not a new feature, closing out the M15–M24 arc before the major-version tag.
+
+- [ ] Full review pass across everything shipped in M15–M24, same discipline as `docs/REVIEW-2026-07-15.md`
+- [ ] A fresh Wispr Flow / category parity check, the same way the pre-1.0 final review did
+- [ ] README/docs pass reflecting the full post-1.0 feature set
+- [ ] `v2.0.0` tagged — only on the owner's explicit go-ahead in that session, same standing rule as every release before it
+
+### Not scheduled (blocked on a precondition)
+
+- [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); not part of the M15–M25 sequence since that precondition doesn't exist yet. Revisit alongside any repo-visibility decision.
 
 ### Deliberately not pursued (scope guard)
 

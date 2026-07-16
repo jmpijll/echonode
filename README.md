@@ -84,7 +84,7 @@ Version, privacy statement, and links back to this repository.
 | v1.1.0 | Recording length cap, repositionable pill, quick language switch, remove-download | ✅ Done |
 | v1.2.0 | Live (Beta) streaming transcription (opt-in) | ✅ Done — known Auto-detect rough edges, see CHANGELOG |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the [post-1.0 roadmap](docs/ROADMAP.md) the same day, and `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after — real user reports still jump that queue ahead of anything else on it.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, and `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after — real user reports still jump the queue ahead of any numbered milestone.
 
 ## Requirements
 
@@ -153,7 +153,7 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 | --- | --- |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, next steps, gotchas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone history M0–M14, and the proposed post-1.0 roadmap |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone history M0–M14, and the active M15–M25 roadmap toward `v2.0.0` |
 | [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
 | [docs/REVIEW-2026-07-15-FINAL.md](docs/REVIEW-2026-07-15-FINAL.md) | Final pre-1.0 review: verification, Wispr Flow parity matrix, post-1.0 direction |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
