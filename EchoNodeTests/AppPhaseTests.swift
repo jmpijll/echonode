@@ -27,6 +27,21 @@ struct AppPhaseTests {
         #expect(!AppPhase.generating.canTransition(to: .transcribing))
     }
 
+    @Test func fileTranscriptionPathIsAllowed() {
+        #expect(AppPhase.idle.canTransition(to: .transcribingFile), "a file transcription (M17) has no recording step")
+        #expect(AppPhase.transcribingFile.canTransition(to: .idle), "no insertion step either — result goes to a file/clipboard")
+    }
+
+    @Test func fileTranscriptionPathNeverCrossesLiveDictationOrTransforms() {
+        #expect(!AppPhase.recording.canTransition(to: .transcribingFile))
+        #expect(!AppPhase.transcribing.canTransition(to: .transcribingFile))
+        #expect(!AppPhase.generating.canTransition(to: .transcribingFile))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .recording))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .transcribing))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .inserting))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .generating))
+    }
+
     @Test(arguments: AppPhase.allCases)
     func selfTransitionsAreRejected(phase: AppPhase) {
         #expect(!phase.canTransition(to: phase))

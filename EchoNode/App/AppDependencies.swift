@@ -58,6 +58,7 @@ private struct Stores {
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
     let commandMode: CommandModeCoordinator
+    let fileTranscription: FileTranscriptionCoordinator
     let scratchpad: ScratchpadWindowController
 
     /// Which Settings tab is showing; not persisted — just shared UI state
@@ -125,6 +126,9 @@ private struct Stores {
             commandSession: commandSession,
             soundFeedback: soundFeedback,
             systemAudioMuter: systemAudioMuter
+        )
+        fileTranscription = FileTranscriptionCoordinator(
+            appState: appState, settings: settings, modelManager: modelManager, history: stores.history
         )
         scratchpad = ScratchpadWindowController(settings: settings)
 

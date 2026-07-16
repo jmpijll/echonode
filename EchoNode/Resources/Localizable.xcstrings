@@ -497,6 +497,22 @@
         }
       }
     },
+    "Choose an Audio File": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an Audio File"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een audiobestand"
+          }
+        }
+      }
+    },
     "Cleanup intensity": {
       "localizations": {
         "en": {
@@ -689,6 +705,22 @@
         }
       }
     },
+    "Could not read this as an audio file. Check that it's a supported format and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read this as an audio file. Check that it's a supported format and try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon dit niet als audiobestand lezen. Controleer of het een ondersteund formaat is en probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Could not start recording. Check that no other app is using the microphone, then try again.": {
       "localizations": {
         "en": {
@@ -701,6 +733,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kon de opname niet starten. Controleer of geen andere app de microfoon gebruikt en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Could not transcribe that file: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not transcribe that file: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon dat bestand niet transcriberen: %@"
           }
         }
       }
@@ -877,6 +925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "EchoNode downloadt wat nodig is bij de eerste keer, dus het allereerste dictaat kan iets langer duren."
+          }
+        }
+      }
+    },
+    "EchoNode is busy with something else right now — try again in a moment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is busy with something else right now — try again in a moment."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is momenteel met iets anders bezig — probeer het straks opnieuw."
           }
         }
       }
@@ -1725,6 +1789,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nog geen transformaties opgeslagen."
+          }
+        }
+      }
+    },
+    "No words were recognized in that file.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No words were recognized in that file."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er zijn geen woorden herkend in dat bestand."
           }
         }
       }
@@ -2701,6 +2781,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toon per appcategorie"
+          }
+        }
+      }
+    },
+    "Transcribe Audio File…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe Audio File…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audiobestand transcriberen…"
+          }
+        }
+      }
+    },
+    "Transcribed “%@” — saved to %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribed “%@” — saved to %@."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” getranscribeerd — opgeslagen als %@."
+          }
+        }
+      }
+    },
+    "Transcribing file…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing file…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestand transcriberen…"
           }
         }
       }

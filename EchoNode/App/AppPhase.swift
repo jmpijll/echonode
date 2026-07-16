@@ -12,6 +12,14 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// which implies audio was actually transcribed; a Transform runs
     /// directly on already-selected text.
     case generating
+    /// Transcribing an existing audio file (M17, file transcription) — its
+    /// own case rather than reusing `.transcribing`, since that one's
+    /// transition table deliberately only allows arriving from `.recording`
+    /// (skipping straight from `.idle` there would weaken a real invariant
+    /// for live dictation: you cannot transcribe audio that was never
+    /// captured). A file transcription never records or inserts anywhere —
+    /// it goes straight back to `.idle` once done.
+    case transcribingFile
 
     /// User-visible name for the menu bar status line and the HUD.
     var displayName: String {
@@ -21,6 +29,7 @@ nonisolated enum AppPhase: String, CaseIterable {
         case .transcribing: String(localized: "Transcribing…")
         case .inserting: String(localized: "Typing…")
         case .generating: String(localized: "Applying transform…")
+        case .transcribingFile: String(localized: "Transcribing file…")
         }
     }
 
@@ -30,7 +39,10 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// Recording and transcribing may also abort straight back to idle
     /// (cancelled hold, empty transcript, engine failure). A Transform
     /// (M16) takes the parallel idle → generating → inserting → idle path,
-    /// skipping recording/transcribing entirely since there's no audio.
+    /// skipping recording/transcribing entirely since there's no audio. A
+    /// file transcription (M17) takes the simplest path of all: idle →
+    /// transcribingFile → idle — no insertion step, since the result goes
+    /// to a sibling text file and the clipboard, never into any app.
     func canTransition(to next: AppPhase) -> Bool {
         switch (self, next) {
         case (.idle, .recording),
@@ -41,7 +53,9 @@ nonisolated enum AppPhase: String, CaseIterable {
              (.inserting, .idle),
              (.idle, .generating),
              (.generating, .inserting),
-             (.generating, .idle):
+             (.generating, .idle),
+             (.idle, .transcribingFile),
+             (.transcribingFile, .idle):
             true
         default:
             false

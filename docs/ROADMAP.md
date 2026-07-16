@@ -178,9 +178,11 @@ Implemented and verified (`make generate build test lint` green, 202 tests; the 
 
 - [x] User-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; field research confirmed this shape (Superwhisper's custom modes, Willow's AI Mode) is the most-praised power feature in the category, not just a Wispr gap.
 
-### M17 — File transcription, lite (`v1.5.0`)
+### M17 — File transcription, lite (`v1.5.0`) — done, 2026-07-16
 
-- [ ] *(field research, 2026-07-15)* Drag an audio file onto EchoNode (or a menu action) → transcript, reusing the engines and models already on disk. Deliberately *lite*: single file, plain text out. Batch folders, YouTube URLs, subtitle export, and diarization are MacWhisper's product, not ours — if this item ever wants to grow those, that's the signal it's out of scope.
+Implemented and verified (`make generate build test lint` green, 204 tests — 2 new `AppPhaseTests`). **Menu action, not drag-and-drop** — a real design fork settled with the owner before building: EchoNode has no Dock icon (`LSUIElement`) to drag a file onto, and a dedicated drop-target window was considered and explicitly declined in favor of a plain "Transcribe Audio File…" menu item. Output goes to a sibling `.txt` file plus the clipboard, also settled with the owner over a Scratchpad-insertion alternative. **Live-verified end to end against a real `say`-generated audio file** — transcript exact, sibling `.txt` written, clipboard set, History entry correct (real duration, correct engine) — not just code-reviewed. Not yet tagged. See `docs/HANDOFF.md`'s "Built in M17".
+
+- [x] *(field research, 2026-07-15)* Drag an audio file onto EchoNode (or a menu action) → transcript, reusing the engines and models already on disk. Deliberately *lite*: single file, plain text out. Batch folders, YouTube URLs, subtitle export, and diarization are MacWhisper's product, not ours — if this item ever wants to grow those, that's the signal it's out of scope.
 
 ### M18 — Local Insights (`v1.6.0`)
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M17, "File transcription (lite)" — transcribe an existing audio file from the menu bar, reusing whichever engine/language dictation is already configured to use. The third milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- "Transcribe Audio File…" (menu bar): pick an audio file (mp3, wav, m4a, aac, and other common formats), and EchoNode transcribes it with your default transcription engine — the exact same models used for dictation, no separate download. The result is written to a sibling `.txt` file next to the source (numbered to avoid overwriting an existing file with the same name), copied to the clipboard, and recorded to History with its real duration. Deliberately *lite*: one file at a time, plain text out — no batch folders, no subtitle export, no diarization.
+
 ## [1.4.0] - 2026-07-16
 
 M16, "Transforms" — saved, named rewrite instructions runnable from the menu bar without speaking them each time, extending the Command Mode plumbing from M7. The second milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

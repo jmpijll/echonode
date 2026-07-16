@@ -1,5 +1,7 @@
+import AppKit
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Content of the menu bar menu — the app's primary surface.
 struct MenuBarView: View {
@@ -34,6 +36,9 @@ struct MenuBarView: View {
         if dependencies.commandMode.lastOutcomeIsRecent, let outcome = dependencies.commandMode.lastOutcome {
             Text(outcome.statusDescription)
         }
+        if dependencies.fileTranscription.lastOutcomeIsRecent, let outcome = dependencies.fileTranscription.lastOutcome {
+            Text(outcome.statusDescription)
+        }
 
         Divider()
 
@@ -47,6 +52,11 @@ struct MenuBarView: View {
         languageMenu
 
         transformsMenu
+
+        Button("Transcribe Audio File…") {
+            presentAudioFilePicker()
+        }
+        .disabled(dependencies.appState.phase != .idle)
 
         Button("Open History") {
             dependencies.selectedSettingsTab = .history
@@ -185,6 +195,21 @@ struct MenuBarView: View {
             return true
         }
         return dependencies.appState.phase == .idle && dependencies.permissions.microphone.isGranted
+    }
+
+    /// File transcription (M17, "lite") — a plain file picker, not a drag
+    /// target: EchoNode has no Dock icon to drag onto (`LSUIElement`), and a
+    /// dedicated drop-target window was scoped out in favor of this simpler
+    /// surface, an explicit owner choice among the options offered.
+    private func presentAudioFilePicker() {
+        let panel = NSOpenPanel()
+        panel.title = String(localized: "Choose an Audio File")
+        panel.allowedContentTypes = [.audio]
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task { await dependencies.fileTranscription.transcribeFile(at: url) }
     }
 
     /// Standard about panel; see `WindowActivation` for why it needs help

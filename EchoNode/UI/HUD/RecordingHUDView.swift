@@ -33,10 +33,11 @@ struct RecordingHUDView: View {
                 Image(systemName: "mic.fill")
                     .foregroundStyle(.red)
                 waveform
-            case .idle, .transcribing, .inserting, .generating:
-                // `.generating` (M16, Transforms) never actually reaches this
-                // view in practice — the HUD panel is never shown for a
-                // Transform run — but the switch must stay exhaustive.
+            case .idle, .transcribing, .inserting, .generating, .transcribingFile:
+                // `.generating` (M16, Transforms) and `.transcribingFile`
+                // (M17, file transcription) never actually reach this view in
+                // practice — the HUD panel is never shown for either — but
+                // the switch must stay exhaustive.
                 ProgressView()
                     .controlSize(.small)
                 Text(appState.phase.displayName)
