@@ -7,7 +7,7 @@ import Foundation
 /// — a device's `AudioDeviceID` is only stable for the current hardware
 /// session and can change across reconnects/reboots, while its UID is a
 /// stable hardware identifier.
-nonisolated struct AudioInputDevice: Identifiable, Equatable, Sendable {
+nonisolated struct AudioInputDevice: Identifiable, Equatable {
     let id: AudioDeviceID
     let uid: String
     let name: String
