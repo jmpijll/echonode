@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.4.0` (M16).
+**Last updated:** 2026-07-16, through `v1.5.0` (M17).
 
 ## Before you start
 
@@ -93,6 +93,25 @@ This one is about testing a crash on purpose — safe to do, but read this first
 **Expected:** the rewrite happens quickly (a few seconds), replacing exactly the text you selected, in the same tone/language it was already in unless your instruction says otherwise.
 
 **Known limitations:** like Command Mode, this needs Apple Intelligence to be available on your Mac — if it isn't, you'll get a clear status message instead of a rewrite. Per-app "Command Mode disabled" overrides (Settings → Per-App Settings) also apply here.
+
+---
+
+## Since `v1.5.0` (M17) — File transcription, lite
+
+**Where:** menu bar → "Transcribe Audio File…"
+
+**How to test:**
+1. Click it and pick an existing audio file (a voice memo, a recording, anything in mp3/wav/m4a/aac or another common format).
+2. Wait for it to finish (the menu bar shows "Transcribing file…" while it works).
+3. Check the same folder as the source file — a new `.txt` file with the same name should appear next to it.
+4. Paste (Cmd+V) somewhere — the transcript should also be on your clipboard.
+5. Check Settings → History — the transcription should show up there too, with the correct duration and engine.
+6. Try it again on a file where a `.txt` of the same name already exists — it should create `filename (1).txt` instead of overwriting the existing one.
+7. Try it while a dictation or Command Mode session is active — it should tell you EchoNode is busy, not silently fail or run at the same time.
+
+**Expected:** an accurate, plainly-formatted transcript (not a stylistic AI rewrite) using whichever transcription engine and language you currently have set as default in Settings → Transcription/Dictation.
+
+**Known limitations:** this is deliberately "lite" — one file at a time, plain text out. No batch/folder processing, no subtitle export, no speaker separation, and no drag-and-drop (EchoNode has no Dock icon to drag onto) — it's menu-triggered only. Very long audio (think hours, not minutes) isn't the target use case and may be slow or memory-heavy.
 
 ---
 

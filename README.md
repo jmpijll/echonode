@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.4.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.5.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
@@ -18,6 +18,7 @@ Current as of `v1.4.0` (see the [roadmap](docs/ROADMAP.md) for milestone history
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
 - **Command Mode** — select text, speak an instruction ("make this more concise"), the selection is rewritten in place.
 - **Transforms** — save a named rewrite instruction once (Settings → Transforms), then apply it to any selection from the menu bar's Transforms submenu — no need to speak it every time.
+- **File transcription** — "Transcribe Audio File…" in the menu bar transcribes an existing audio file with your default engine, writing a sibling `.txt` file and copying the result to the clipboard.
 - **History & scratchpad** — searchable dictation history and a floating note window.
 - **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost.
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
@@ -88,8 +89,9 @@ Version, privacy statement, and links back to this repository.
 | v1.2.0 | Live (Beta) streaming transcription (opt-in) | ✅ Done — known Auto-detect rough edges, see CHANGELOG |
 | M15 / v1.3.0 | Capture control & reliability — microphone control, mouse button push-to-talk, crash recovery | ✅ Done |
 | M16 / v1.4.0 | Transforms — saved custom rewrite prompts, run from the menu bar | ✅ Done |
+| M17 / v1.5.0 | File transcription, lite — transcribe an existing audio file from the menu bar | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0` shipped the first two numbered post-restructure milestones (M15/M16) the day after that — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0` shipped the first three numbered post-restructure milestones (M15/M16/M17) the day after that — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 
@@ -145,6 +147,9 @@ The UI is English and Dutch, following your system language automatically. For t
 
 **Is the "Live (Beta)" transcription engine reliable?**
 It's opt-in, and still being tested against real speech. With Auto-detect selected specifically, the detected language can come out wrong, and the very first word(s) of a dictation can occasionally be missing from the final text (though not from what you saw live in the pill while speaking) — see the [CHANGELOG](CHANGELOG.md) for the current known-limitations detail. Parakeet, the default engine, is unaffected. If you hit this, noting whether Auto-detect or an explicit language was selected is the most useful detail to report.
+
+**What audio formats does "Transcribe Audio File…" support?**
+Anything AVFoundation can read — mp3, wav, m4a, aac, and most other common formats. It's a single-file, plain-text tool by design (see the [roadmap](docs/ROADMAP.md)): no batch folders, subtitle export, or speaker diarization. The transcript is written next to the source file (`recording.mp3` → `recording.txt`) and copied to the clipboard.
 
 **How do I know if a new version is out?**
 "Check for Updates…" in the menu bar opens the [Releases page](https://github.com/jmpijll/echonode/releases) in your browser — there's no automatic background check (see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why).

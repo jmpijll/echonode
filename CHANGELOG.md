@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-07-16
+
 M17, "File transcription (lite)" — transcribe an existing audio file from the menu bar, reusing whichever engine/language dictation is already configured to use. The third milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
 
 ### Added
