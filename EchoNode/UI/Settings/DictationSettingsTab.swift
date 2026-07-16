@@ -50,6 +50,34 @@ struct DictationSettingsTab: View {
             }
 
             Section {
+                Toggle("Use a spare mouse button", isOn: $settings.mouseButtonEnabled)
+                if settings.mouseButtonEnabled {
+                    Picker("Button", selection: $settings.mouseButtonNumber) {
+                        ForEach(Array(3 ... 8), id: \.self) { number in
+                            Text("Button \(String(number))").tag(number)
+                        }
+                    }
+                    if !dependencies.hotkeys.isMouseButtonMonitorActive {
+                        Label {
+                            Text("This also needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
+                        } icon: {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.yellow)
+                        }
+                        .font(.callout)
+                    }
+                }
+                Text(
+                    """
+                    Hold the button to record, just like the Fn key above — release to stop. Left, right, and \
+                    middle click stay reserved for their normal use; only extra side/back buttons are offered here.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
                 // The KeyboardShortcuts package's own unbound-state
                 // placeholder text truncates in Dutch translation — its
                 // recorder control has a hardcoded 130pt internal width

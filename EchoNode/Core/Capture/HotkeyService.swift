@@ -25,8 +25,12 @@ extension KeyboardShortcuts.Name {
     /// Whether the Fn event tap is currently installed — false when the user
     /// disabled the Fn key or Accessibility trust is missing.
     private(set) var isFnMonitorActive = false
+    /// Whether the mouse button event tap is currently installed (M15) —
+    /// false when the user disabled it or Accessibility trust is missing.
+    private(set) var isMouseButtonMonitorActive = false
 
     private let fnMonitor = FnKeyMonitor()
+    private let mouseMonitor = MouseButtonMonitor()
     private let settings: SettingsStore
 
     init(settings: SettingsStore) {
@@ -34,12 +38,15 @@ extension KeyboardShortcuts.Name {
     }
 
     /// Installs the shortcut listeners. Call once at app start, then
-    /// `refreshFnMonitor` whenever settings or permissions change.
+    /// `refreshFnMonitor`/`refreshMouseButtonMonitor` whenever settings or
+    /// permissions change.
     func activate(accessibilityGranted: Bool) {
         fnMonitor.onEdge = { [weak self] edge in self?.onEdge?(edge) }
+        mouseMonitor.onEdge = { [weak self] edge in self?.onEdge?(edge) }
         KeyboardShortcuts.onKeyDown(for: .dictation) { [weak self] in self?.onEdge?(.down) }
         KeyboardShortcuts.onKeyUp(for: .dictation) { [weak self] in self?.onEdge?(.up) }
         refreshFnMonitor(accessibilityGranted: accessibilityGranted)
+        refreshMouseButtonMonitor(accessibilityGranted: accessibilityGranted)
     }
 
     /// Starts or stops the Fn event tap to match the setting and permission state.
@@ -49,6 +56,18 @@ extension KeyboardShortcuts.Name {
         } else {
             fnMonitor.stop()
             isFnMonitorActive = false
+        }
+    }
+
+    /// Starts or stops the mouse button event tap to match the setting and
+    /// permission state (M15), and keeps the watched button number current.
+    func refreshMouseButtonMonitor(accessibilityGranted: Bool) {
+        mouseMonitor.buttonNumber = settings.mouseButtonNumber
+        if settings.mouseButtonEnabled, accessibilityGranted {
+            isMouseButtonMonitorActive = mouseMonitor.start()
+        } else {
+            mouseMonitor.stop()
+            isMouseButtonMonitorActive = false
         }
     }
 }

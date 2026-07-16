@@ -25,6 +25,10 @@ import Observation
         static let muteSystemAudioWhileDictating = "muteSystemAudioWhileDictating"
         static let hudOffsetX = "hudOffsetX"
         static let hudOffsetY = "hudOffsetY"
+        static let preferredInputDeviceUID = "preferredInputDeviceUID"
+        static let preferBuiltInMicrophone = "preferBuiltInMicrophone"
+        static let mouseButtonEnabled = "mouseButtonEnabled"
+        static let mouseButtonNumber = "mouseButtonNumber"
     }
 
     private let defaults: UserDefaults
@@ -102,6 +106,41 @@ import Observation
         didSet { defaults.set(hudOffsetY, forKey: Keys.hudOffsetY) }
     }
 
+    /// A specific input device's UID to force capture onto, or `nil` for
+    /// whatever macOS considers the system default (the existing, unchanged
+    /// behavior). Stored as a UID (stable across reconnects/reboots), not an
+    /// `AudioDeviceID` (only stable for the current hardware session) — see
+    /// `AudioInputDevice`'s doc comment.
+    var preferredInputDeviceUID: String? {
+        didSet { defaults.set(preferredInputDeviceUID, forKey: Keys.preferredInputDeviceUID) }
+    }
+
+    /// When on and no specific device is chosen above, actively selects the
+    /// Mac's built-in microphone instead of whatever the system default
+    /// happens to be — the fix for the most common field-research complaint
+    /// in this category (M15): a Bluetooth headset as the default input
+    /// silently drops macOS into low-bandwidth call-quality audio and
+    /// transcription accuracy collapses with no hint why.
+    var preferBuiltInMicrophone: Bool {
+        didSet { defaults.set(preferBuiltInMicrophone, forKey: Keys.preferBuiltInMicrophone) }
+    }
+
+    /// Whether a spare mouse button also starts/stops dictation (M15),
+    /// alongside the Fn key and the KeyboardShortcuts combo. Off by default —
+    /// unlike the Fn key, an accidental extra-button click during normal
+    /// mouse use is a more plausible false trigger.
+    var mouseButtonEnabled: Bool {
+        didSet { defaults.set(mouseButtonEnabled, forKey: Keys.mouseButtonEnabled) }
+    }
+
+    /// The `NSEvent.buttonNumber` to watch for (M15). 0/1/2 are
+    /// left/right/middle, which stay reserved for their normal system
+    /// meaning — only 3+ ("extra" side/back buttons) are offered. Defaults
+    /// to 3, the most common first extra button on multi-button mice.
+    var mouseButtonNumber: Int {
+        didSet { defaults.set(mouseButtonNumber, forKey: Keys.mouseButtonNumber) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -117,6 +156,10 @@ import Observation
         muteSystemAudioWhileDictating = defaults.bool(forKey: Keys.muteSystemAudioWhileDictating)
         hudOffsetX = defaults.double(forKey: Keys.hudOffsetX)
         hudOffsetY = defaults.double(forKey: Keys.hudOffsetY)
+        preferredInputDeviceUID = defaults.string(forKey: Keys.preferredInputDeviceUID)
+        preferBuiltInMicrophone = defaults.bool(forKey: Keys.preferBuiltInMicrophone)
+        mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
+        mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

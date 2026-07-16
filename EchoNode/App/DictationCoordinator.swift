@@ -2,8 +2,7 @@ import AppKit
 import Foundation
 import Observation
 
-/// Conducts the dictation loop: hotkey edges → phase transitions → audio
-/// capture → VAD trim. All phase changes go through `AppState.transition(to:)`.
+/// Conducts the dictation loop: hotkey edges → phase transitions → audio capture → VAD trim (all via `AppState.transition(to:)`).
 @MainActor @Observable final class DictationCoordinator {
     private let appState: AppState
     private let settings: SettingsStore
@@ -25,6 +24,8 @@ import Observation
     /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
     /// see its own doc comment for why it isn't just more of this class.
     private let streamingController: StreamingDictationController
+    /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
+    private let hotkeyMonitor: HotkeyMonitorController
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -96,14 +97,13 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
+        hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
     }
 
-    /// Call once at app start: wires hotkey edges in and keeps the Fn event
-    /// tap in sync with the Accessibility grant and the settings toggle.
+    /// Call once at app start: wires hotkey edges, activates `hotkeyMonitor`.
     func activate() {
         hotkeys.onEdge = { [weak self] edge in self?.handle(edge: edge) }
-        hotkeys.activate(accessibilityGranted: permissions.accessibility.isGranted)
-        observeFnMonitorInputs()
+        hotkeyMonitor.activate()
     }
 
     /// Called from the Quit menu item (M11) so a recording in progress never
@@ -304,6 +304,25 @@ import Observation
         )
     }
 
+    /// Transcribes a recording recovered via `RecordingRecovery` at launch
+    /// (M15) and files it straight to History — never `insertAndRecord`,
+    /// since there's no real "frontmost app" to target right after a fresh
+    /// launch. Reuses `transcribeOutcome` as-is with no target app context,
+    /// then surfaces `.recovered` (not `.transcribed`) via the normal menu
+    /// bar status line rather than a launch-time dialog.
+    func recoverPendingRecording(_ samples: [Float]) async {
+        let outcome = await transcribeOutcome(from: samples, bundleID: nil)
+        guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
+        history.record(
+            text: capture.transcript,
+            rawText: capture.rawTranscript,
+            targetAppBundleID: nil,
+            duration: capture.duration,
+            engine: capture.engine
+        )
+        setOutcome(.recovered(capture))
+    }
+
     private func transcribeOutcome(from samples: [Float], bundleID: String?) async -> CaptureOutcome {
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
@@ -377,21 +396,5 @@ import Observation
                 engine: engine
             )
         )
-    }
-
-    /// Re-arms observation of everything that determines whether the Fn tap
-    /// should run; fires whenever onboarding grants Accessibility or the
-    /// user flips the Fn setting.
-    private func observeFnMonitorInputs() {
-        withObservationTracking {
-            _ = permissions.accessibility
-            _ = settings.fnKeyEnabled
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                hotkeys.refreshFnMonitor(accessibilityGranted: permissions.accessibility.isGranted)
-                observeFnMonitorInputs()
-            }
-        }
     }
 }

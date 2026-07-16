@@ -6,9 +6,11 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.2.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.3.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
-- **System-wide hold-to-talk** — hold a key (Fn by default) in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
+- **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
+- **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
+- **Mid-dictation crash recovery** — if EchoNode crashes or is force-quit mid-recording, the next launch recovers and transcribes that audio automatically, filed straight to History.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled, and removable anytime to reclaim disk space.
 - **Live streaming transcription (opt-in, Beta)** — select "Live (Beta)" in Settings → Transcription (Nemotron 3.5 Multilingual) to see your words appear in the recording pill as you speak, instead of only after you release the key. Parakeet stays the default; see the [CHANGELOG](CHANGELOG.md)'s known limitations for Auto-detect's current rough edges.
 - **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English and Dutch each have their own verified cue words, not a translation of the other.
@@ -83,8 +85,9 @@ Version, privacy statement, and links back to this repository.
 | **v1.0.0** | **First stable release** | ✅ **Released** |
 | v1.1.0 | Recording length cap, repositionable pill, quick language switch, remove-download | ✅ Done |
 | v1.2.0 | Live (Beta) streaming transcription (opt-in) | ✅ Done — known Auto-detect rough edges, see CHANGELOG |
+| M15 / v1.3.0 | Capture control & reliability — microphone control, mouse button push-to-talk, crash recovery | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, and `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after — real user reports still jump the queue ahead of any numbered milestone.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0` shipped the first numbered post-restructure milestone (M15) the day after that — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 

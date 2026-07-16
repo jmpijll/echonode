@@ -25,6 +25,26 @@ struct GeneralSettingsTab: View {
             Text("Prevents background music or video from bleeding into the microphone recording.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+
+            Section("Microphone") {
+                Picker("Input device", selection: $settings.preferredInputDeviceUID) {
+                    Text("System Default").tag(String?.none)
+                    ForEach(AudioInputDeviceDirectory.availableInputDevices()) { device in
+                        Text(device.name).tag(Optional(device.uid))
+                    }
+                }
+                if settings.preferredInputDeviceUID == nil {
+                    Toggle("Prefer built-in microphone", isOn: $settings.preferBuiltInMicrophone)
+                    Text(
+                        """
+                        If a Bluetooth headset becomes your Mac's default input, this switches to the built-in \
+                        microphone instead — Bluetooth input often drops call quality and hurts transcription accuracy.
+                        """
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+            }
         }
         .formStyle(.grouped)
         .onAppear { dependencies.launchAtLogin.refresh() }

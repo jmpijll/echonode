@@ -114,4 +114,48 @@ struct SettingsStoreTests {
         let reloaded = SettingsStore(defaults: defaults)
         #expect(reloaded.muteSystemAudioWhileDictating)
     }
+
+    @Test func microphonePreferencesDefaultToSystemDefault() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.preferredInputDeviceUID == nil)
+        #expect(!store.preferBuiltInMicrophone)
+    }
+
+    @Test func preferredInputDeviceUIDPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.preferredInputDeviceUID = "BuiltInMicrophoneDevice"
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.preferredInputDeviceUID == "BuiltInMicrophoneDevice")
+    }
+
+    @Test func preferBuiltInMicrophoneEnablingPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.preferBuiltInMicrophone = true
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.preferBuiltInMicrophone)
+    }
+
+    @Test func mouseButtonDefaultsToDisabledWithButtonThree() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.mouseButtonEnabled)
+        #expect(store.mouseButtonNumber == 3)
+    }
+
+    @Test func mouseButtonSettingsPersist() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.mouseButtonEnabled = true
+        store.mouseButtonNumber = 5
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.mouseButtonEnabled)
+        #expect(reloaded.mouseButtonNumber == 5)
+    }
 }

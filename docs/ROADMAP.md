@@ -164,13 +164,13 @@ From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity 
 - [x] Live (Beta) transcription engine (Nemotron 3.5 Multilingual streaming), opt-in, Parakeet stays default
 - [ ] **Open, not a new M** — a fix pass on this already-shipped milestone, not part of the M15+ sequence below: the owner's own first real on-device pass (2026-07-16) found the detected language can be wrong and the first word(s) of a dictation can go missing, both scoped to Live (Beta) + Auto-detect. Diagnosis in progress in `docs/HANDOFF.md`'s "Next up"; picked up whenever the owner's beta-testing report comes back, ahead of M15+ regardless of where that sequence is at.
 
-### M15 — Capture control & reliability (`v1.3.0`)
+### M15 — Capture control & reliability (`v1.3.0`) — done, 2026-07-16
 
-Three independent capture-layer improvements, bundled the way M2 originally bundled hotkeys + audio capture + VAD + the recording pill into one milestone.
+Three independent capture-layer improvements, bundled the way M2 originally bundled hotkeys + audio capture + VAD + the recording pill into one milestone. Implemented and verified (`make generate build test lint` green, 200 tests — 5 new `SettingsStoreTests`; both new Settings sections live-verified via screenshot against the real running app, per `docs/HANDOFF.md`'s "Built in M15"). **Not yet tagged** — awaiting explicit owner go-ahead, per the standing rule.
 
-- [ ] **Microphone control** *(field research, 2026-07-15)* — an input-device picker plus a "prefer built-in microphone" option. The single most common hardware complaint across every app in this category: a Bluetooth headset (AirPods especially) as the input device drops macOS into low-bandwidth HFP call mode and transcription accuracy collapses, looking like the app "got dumb" with no hint why. EchoNode currently records from the system-default input with no control at all. Small to build, disproportionate goodwill.
-- [ ] **Mouse button push-to-talk** — bind spare mouse buttons (Wispr Flow "Mouse Flow", March 2026). Needs an `otherMouseDown/Up` event-tap path alongside the existing Fn/keyboard ones.
-- [ ] **Mid-dictation crash recovery** — spool the recording buffer to a temp file during capture so a crash/force-quit doesn't lose a long dictation; offer to transcribe the recovered audio on next launch.
+- [x] **Microphone control** *(field research, 2026-07-15)* — an input-device picker plus a "prefer built-in microphone" option. The single most common hardware complaint across every app in this category: a Bluetooth headset (AirPods especially) as the input device drops macOS into low-bandwidth HFP call mode and transcription accuracy collapses, looking like the app "got dumb" with no hint why. EchoNode currently records from the system-default input with no control at all. Small to build, disproportionate goodwill.
+- [x] **Mouse button push-to-talk** — bind spare mouse buttons (Wispr Flow "Mouse Flow", March 2026). Needs an `otherMouseDown/Up` event-tap path alongside the existing Fn/keyboard ones.
+- [x] **Mid-dictation crash recovery** — spool the recording buffer to a temp file during capture so a crash/force-quit doesn't lose a long dictation; offer to transcribe the recovered audio on next launch.
 
 ### M16 — Transforms: saved custom rewrite prompts (`v1.4.0`)
 

@@ -9,7 +9,7 @@ nonisolated enum SettingsTab: Hashable {
     /// see `SettingsView.body`'s comment for how these were derived.
     var settingsWindowHeight: CGFloat {
         switch self {
-        case .general: 320
+        case .general: 480 // 320 clipped M15's new Microphone section; re-measured live and bumped.
         case .dictation: 720
         case .models: 380
         case .aiPolish: 650

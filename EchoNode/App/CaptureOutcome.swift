@@ -28,6 +28,13 @@ nonisolated struct CapturedDictation {
 /// How the last dictation attempt ended, for user-visible status.
 nonisolated enum CaptureOutcome {
     case transcribed(CapturedDictation)
+    /// A recording orphaned by a crash/force-quit mid-dictation, recovered
+    /// and transcribed on the next launch (M15) — filed straight to History,
+    /// never inserted anywhere (there's no real "frontmost app" context left
+    /// for it after a fresh launch). Kept distinct from `.transcribed` so the
+    /// status line can say what actually happened instead of looking like an
+    /// ordinary dictation the user doesn't remember making.
+    case recovered(CapturedDictation)
     /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
     /// trimmed speech was too short for the ASR engine to process.
     case silence
@@ -51,6 +58,11 @@ nonisolated enum CaptureOutcome {
             // translated, only the surrounding wrapper text is looked up. Truncated
             // (M11) so a long dictation can't blow up the menu row.
             String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
+        case .recovered:
+            // Deliberately no transcript preview here — the full text is
+            // already safely in History (the whole point of recovering it),
+            // so the status line just needs to say what happened, not repeat it.
+            String(localized: "Recovered a dictation after a restart — saved to History.")
         case .silence:
             String(localized: "Last capture: no speech detected")
         case .disabled:

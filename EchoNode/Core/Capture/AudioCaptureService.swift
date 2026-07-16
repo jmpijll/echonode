@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import Observation
 
@@ -25,6 +26,16 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
 
     private var engine: AVAudioEngine?
     private var processor: AudioTapProcessor?
+    private let settings: SettingsStore
+    /// Crash-recovery spool (M15) — see `RecordingRecovery`'s doc comment.
+    /// Owned here (not injected) since it has no dependency beyond a fixed
+    /// file path, the same reasoning `AudioTapProcessor` is built fresh
+    /// per-session internally rather than injected.
+    private let recovery = RecordingRecovery()
+
+    init(settings: SettingsStore) {
+        self.settings = settings
+    }
 
     /// `onSamples`: live consumer for streaming transcription (v1.2) —
     /// invoked with each converted 16 kHz mono chunk as it arrives, in
@@ -34,12 +45,28 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         guard !isCapturing else { return }
 
         let engine = AVAudioEngine()
+        // Must happen before reading `inputFormat` below — switching devices
+        // can change the native sample rate/channel count, and the tap needs
+        // to convert from whatever device actually ends up capturing (M15).
+        if let deviceID = Self.resolvedInputDeviceID(settings: settings) {
+            Self.setInputDevice(deviceID, on: engine)
+        }
         let input = engine.inputNode
         let inputFormat = input.inputFormat(forBus: 0)
-        guard let processor = AudioTapProcessor(inputFormat: inputFormat, onSamples: onSamples) else {
+        // Every chunk also reaches the crash-recovery spool (M15), on top of
+        // whatever the caller itself wants (streaming) or doesn't (plain
+        // dictation/Command Mode) — purely additive, same pattern as the
+        // `onSamples` hook itself.
+        let recovery = recovery
+        let combinedOnSamples: @Sendable ([Float]) -> Void = { chunk in
+            onSamples?(chunk)
+            recovery.append(chunk)
+        }
+        guard let processor = AudioTapProcessor(inputFormat: inputFormat, onSamples: combinedOnSamples) else {
             Log.audio.error("No usable audio input (format: \(inputFormat, privacy: .public))")
             throw AudioCaptureError.inputUnavailable
         }
+        recovery.beginSpool()
 
         // `@Sendable` here is load-bearing, not decorative: this file sets
         // SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor project-wide, so a plain
@@ -61,7 +88,15 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
 
         engine.prepare()
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            // A failed start must not leave a stale spool file behind —
+            // otherwise the next launch would mistake it for a genuine
+            // crash-orphaned recording (M15) when nothing was ever captured.
+            recovery.endSpool()
+            throw error
+        }
         self.engine = engine
         self.processor = processor
         isCapturing = true
@@ -77,10 +112,54 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         self.processor = nil
         isCapturing = false
         level = 0
+        // A normal end (whatever the outcome) means the crash-recovery
+        // backup (M15) is no longer needed — it only matters if the process
+        // dies before ever reaching this line.
+        recovery.endSpool()
 
         let samples = processor.drain()
         let seconds = Double(samples.count) / AudioTapProcessor.targetSampleRate
         Log.audio.info("Capture stopped: \(seconds, format: .fixed(precision: 2), privacy: .public) s of 16 kHz audio")
         return samples
+    }
+
+    /// Resolves which device (if any) capture should be forced onto (M15).
+    /// `nil` means "leave it alone" — today's exact existing behavior, the
+    /// case for every user who hasn't touched either setting.
+    private static func resolvedInputDeviceID(settings: SettingsStore) -> AudioDeviceID? {
+        if let uid = settings.preferredInputDeviceUID {
+            // An explicit choice takes priority — but only while that device
+            // is actually still connected. A stale, no-longer-present UID
+            // falls back to the system default rather than guessing further,
+            // the same reasoning `WhisperKitTranscriptionEngine`'s persisted
+            // model directory uses elsewhere in this codebase.
+            return AudioInputDeviceDirectory.device(forUID: uid)?.id
+        }
+        guard settings.preferBuiltInMicrophone else { return nil }
+        return AudioInputDeviceDirectory.builtInDevice()?.id
+    }
+
+    /// Redirects an `AVAudioEngine`'s input away from the system default via
+    /// the input node's underlying `AudioUnit` — `AVAudioEngine` itself has
+    /// no higher-level API for this on macOS. Must run before `inputFormat`
+    /// is read and before `engine.prepare()`, since the newly selected
+    /// device's native format can differ from the previous default's.
+    private static func setInputDevice(_ deviceID: AudioDeviceID, on engine: AVAudioEngine) {
+        guard let audioUnit = engine.inputNode.audioUnit else {
+            Log.audio.error("Could not get the input node's AudioUnit to set a preferred device")
+            return
+        }
+        var mutableDeviceID = deviceID
+        let status = AudioUnitSetProperty(
+            audioUnit,
+            kAudioOutputUnitProperty_CurrentDevice,
+            kAudioUnitScope_Global,
+            0,
+            &mutableDeviceID,
+            UInt32(MemoryLayout<AudioDeviceID>.size)
+        )
+        if status != noErr {
+            Log.audio.error("Failed to set preferred input device: OSStatus \(status, privacy: .public)")
+        }
     }
 }

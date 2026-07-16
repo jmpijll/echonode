@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-07-16
+
+M15, "capture control & reliability" — the first milestone of the post-1.0 roadmap now that it's restructured into numbered milestones building toward `v2.0.0` (see `docs/ROADMAP.md`). Three independent capture-layer improvements, bundled the way M2 originally bundled several capture features into one milestone.
+
+### Added
+
+- Microphone control (Settings → General): pick a specific input device instead of always following whatever macOS considers the system default, or turn on "Prefer built-in microphone" to automatically avoid a Bluetooth headset — a Bluetooth mic as the default input is the single most common hardware complaint across this category, since macOS quietly drops to low-bandwidth call-quality audio and transcription accuracy collapses with no explanation.
+- Mouse button push-to-talk (Settings → Dictation): bind an extra mouse button (a multi-button mouse's side/back buttons — left, right, and middle click stay reserved for their normal use) to start/stop dictation, alongside the Fn key and the existing keyboard shortcut. Off by default; shares the same hold-to-talk/toggle behavior and Accessibility requirement as the Fn key.
+- Mid-dictation crash recovery: while a dictation is recording, its audio is also spooled to disk as a safety net, on top of (not instead of) the normal in-memory capture. If EchoNode crashes or is force-quit mid-recording, the next launch recovers that audio, transcribes it, and files it straight to History — never inserted anywhere, since there's no real "frontmost app" context left after a fresh launch — surfaced via the normal menu bar status line rather than a launch-time dialog.
+
+### Known limitation
+
+- Crash recovery always treats recovered audio as plain dictation, even if the crash happened during a Command Mode recording — Command Mode's real context (the original text selection at the time) isn't recoverable either way, so this is a deliberate simplification, not an oversight.
+
 ## [1.2.0] - 2026-07-16
 
 Live streaming transcription — the "Bigger bets" roadmap item, researched and built the previous day, tagged after a real on-device pass turned up two rough edges tracked below. See `docs/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).

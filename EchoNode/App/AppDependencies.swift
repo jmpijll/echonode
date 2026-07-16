@@ -19,7 +19,7 @@ private struct Stores {
     let settings = SettingsStore()
     let permissions = PermissionsService()
     let launchAtLogin = LaunchAtLoginService()
-    let audioCapture = AudioCaptureService()
+    let audioCapture: AudioCaptureService
     let hotkeys: HotkeyService
     let modelManager: ModelManager
     let modelContainer: ModelContainer
@@ -60,6 +60,7 @@ private struct Stores {
     var selectedSettingsTab: SettingsTab = .general
 
     init() {
+        audioCapture = AudioCaptureService(settings: settings)
         hotkeys = HotkeyService(settings: settings)
         // Shared with DictationCoordinator below — one instance, so
         // ModelManager's prepare/download/status/removeDownload machinery
@@ -121,6 +122,22 @@ private struct Stores {
             systemAudioMuter: systemAudioMuter
         )
         scratchpad = ScratchpadWindowController(settings: settings)
+
+        activateAndKickOffLaunchTasks()
+    }
+
+    /// Split out of `init()` purely to keep its body under SwiftLint's
+    /// length limit, the same reason `Stores` above exists — everything
+    /// here still only runs once, at the very end of app construction.
+    private func activateAndKickOffLaunchTasks() {
+        // M15 crash recovery: must claim (synchronously) before hotkey
+        // monitoring activates below — otherwise a hotkey pressed moments
+        // after launch could start a fresh recording (and its own
+        // `beginSpool()`) before this ever gets to read the very file it's
+        // trying to recover. See `RecordingRecovery.claimOrphanedRecording`'s
+        // doc comment.
+        let recoveredSamples = RecordingRecovery.claimOrphanedRecording()
+
         // The app has exactly one composition root, created at launch — this
         // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
         dictation.activate()
@@ -130,8 +147,17 @@ private struct Stores {
         // Download the selected engine's model proactively at launch rather
         // than waiting for the first dictation to trigger it lazily — a
         // fresh install's very first Fn press otherwise blocks on a
-        // multi-minute download with no warning it's coming.
-        Task { await modelManager.prepare(settings.transcriptionEngine) }
+        // multi-minute download with no warning it's coming. Recovery
+        // transcription (if any) is sequenced *after* this in the same Task,
+        // not fired concurrently — `ModelManager.prepare` isn't guarded
+        // against a second overlapping call for the same engine reaching its
+        // own `prepare()` before the first one finishes loading.
+        Task {
+            await modelManager.prepare(settings.transcriptionEngine)
+            if let recoveredSamples {
+                await dictation.recoverPendingRecording(recoveredSamples)
+            }
+        }
     }
 
     private static func makeStores(context: ModelContext) -> Stores {
