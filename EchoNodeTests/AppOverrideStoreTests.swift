@@ -5,7 +5,9 @@ import Testing
 @MainActor
 struct AppOverrideStoreTests {
     private func makeContainer() throws -> ModelContainer {
-        try ModelContainer(for: AppOverride.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        try ModelContainer(
+            for: AppOverride.self, URLOverride.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
     }
 
     @Test func unoverriddenBundleIDIsNotDisabled() throws {
@@ -104,5 +106,115 @@ struct AppOverrideStoreTests {
         store.update(bundleID: "   ") { $0.isDisabled = true }
 
         #expect(store.allOverrides().isEmpty)
+    }
+
+    // MARK: - Site rules (M19)
+
+    private func makeAppOverride(_ store: AppOverrideStore, bundleID: String) -> AppOverride {
+        store.update(bundleID: bundleID) { _ in }
+        return store.allOverrides().first { $0.bundleID == bundleID }!
+    }
+
+    @Test func siteRuleWinsOverTheAppsOwnOverride() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.update(bundleID: "com.apple.Safari") { $0.cleanupIntensity = CleanupIntensity.light.rawValue }
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.cleanupIntensity = CleanupIntensity.aggressive.rawValue }
+
+        let result = store.cleanupIntensity(forBundleID: "com.apple.Safari", url: "https://gmail.com/mail", fallback: .standard)
+
+        #expect(result == .aggressive)
+    }
+
+    @Test func nonMatchingURLFallsBackToTheAppsOwnOverride() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.update(bundleID: "com.apple.Safari") { $0.cleanupIntensity = CleanupIntensity.light.rawValue }
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.cleanupIntensity = CleanupIntensity.aggressive.rawValue }
+
+        let result = store.cleanupIntensity(forBundleID: "com.apple.Safari", url: "https://github.com", fallback: .standard)
+
+        #expect(result == .light, "github.com doesn't match the gmail.com rule, so the app-level override should apply")
+    }
+
+    @Test func subdomainMatchesAParentDomainPattern() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.updateURLOverride(on: safari, pattern: "google.com") { $0.isDisabled = true }
+
+        #expect(store.isDisabled(bundleID: "com.apple.Safari", url: "https://mail.google.com/inbox"))
+    }
+
+    @Test func parentDomainDoesNotMatchAMoreSpecificSubdomainPattern() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.updateURLOverride(on: safari, pattern: "mail.google.com") { $0.isDisabled = true }
+
+        #expect(!store.isDisabled(bundleID: "com.apple.Safari", url: "https://google.com/search"))
+    }
+
+    @Test func theMoreSpecificOfTwoMatchingPatternsWins() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.updateURLOverride(on: safari, pattern: "google.com") { $0.cleanupIntensity = CleanupIntensity.light.rawValue }
+        store.updateURLOverride(on: safari, pattern: "mail.google.com") { $0.cleanupIntensity = CleanupIntensity.aggressive.rawValue }
+
+        let result = store.cleanupIntensity(forBundleID: "com.apple.Safari", url: "https://mail.google.com/inbox", fallback: .standard)
+
+        #expect(result == .aggressive)
+    }
+
+    @Test func siteRuleFieldLeftUnsetInheritsFromTheAppOverrideNotTheGlobalFallback() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.update(bundleID: "com.apple.Safari") { $0.transcriptionEngine = TranscriptionEngineKind.whisper.rawValue }
+        // This rule only touches isDisabled — transcriptionEngine is left nil.
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.isDisabled = true }
+
+        let result = store.transcriptionEngine(forBundleID: "com.apple.Safari", url: "https://gmail.com", fallback: .parakeet)
+
+        #expect(result == .whisper, "an unset field on a matching rule should inherit the app override, not the global fallback")
+    }
+
+    @Test func malformedURLGracefullyFallsBackToTheAppOverride() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.update(bundleID: "com.apple.Safari") { $0.isDisabled = true }
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.isDisabled = false }
+
+        #expect(store.isDisabled(bundleID: "com.apple.Safari", url: "not a url"))
+    }
+
+    @Test func updatingASiteRuleIsCaseInsensitiveAndReusesTheSameRow() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+
+        store.updateURLOverride(on: safari, pattern: "Gmail.com") { $0.isDisabled = true }
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.cleanupIntensity = CleanupIntensity.aggressive.rawValue }
+
+        #expect(safari.urlOverrides.count == 1)
+        #expect(safari.urlOverrides.first?.isDisabled == true)
+        #expect(safari.urlOverrides.first?.cleanupIntensity == CleanupIntensity.aggressive.rawValue)
+    }
+
+    @Test func deletingASiteRuleRemovesItButNotTheAppOverride() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = makeAppOverride(store, bundleID: "com.apple.Safari")
+        store.updateURLOverride(on: safari, pattern: "gmail.com") { $0.isDisabled = true }
+        let rule = safari.urlOverrides[0]
+
+        store.deleteURLOverride(rule, from: safari)
+
+        #expect(safari.urlOverrides.isEmpty)
+        #expect(store.allOverrides().contains { $0.bundleID == "com.apple.Safari" })
     }
 }

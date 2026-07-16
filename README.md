@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.6.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.7.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
@@ -21,7 +21,7 @@ Current as of `v1.6.0` (see the [roadmap](docs/ROADMAP.md) for milestone history
 - **File transcription** — "Transcribe Audio File…" in the menu bar transcribes an existing audio file with your default engine, writing a sibling `.txt` file and copying the result to the clipboard.
 - **Local Insights** — a Settings tab showing words dictated, dictation time, estimated time saved vs. typing, and a per-app breakdown, computed entirely from your on-device history — no telemetry, nothing ever sent anywhere.
 - **History & scratchpad** — searchable dictation history and a floating note window.
-- **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost.
+- **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost. For Safari and Chromium-based browsers, these overrides can also be scoped to a specific site (e.g. always disable dictation on a banking site), with a "Detect Current URL" button so you never have to type the pattern by hand.
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
 - **English & Dutch interface** — the UI follows the macOS system language (English default, Dutch translation), with no in-app switcher needed.
 
@@ -93,8 +93,9 @@ Version, privacy statement, and links back to this repository.
 | M17 / v1.5.0 | File transcription, lite — transcribe an existing audio file from the menu bar | ✅ Done |
 | v1.5.1 | Dutch translation quality pass (not a milestone) | ✅ Done |
 | M18 / v1.6.0 | Local Insights — words dictated, dictation time, time saved, per-app breakdown | ✅ Done |
+| M19 / v1.7.0 | Per-URL browser overrides — site-specific rules for Safari and Chromium-based browsers | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0` shipped the first four numbered post-restructure milestones (M15/M16/M17/M18) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0` shipped the first five numbered post-restructure milestones (M15/M16/M17/M18/M19) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 
@@ -159,6 +160,9 @@ Only entries with a real recorded audio duration — live dictation and file tra
 
 **How do I know if a new version is out?**
 "Check for Updates…" in the menu bar opens the [Releases page](https://github.com/jmpijll/echonode/releases) in your browser — there's no automatic background check (see [ADR 0007](docs/decisions/0007-manual-update-check-not-automatic.md) for why).
+
+**Which browsers support per-site rules, and why does macOS ask for another permission?**
+Safari and Chromium-based browsers (Chrome, Brave, Edge, Vivaldi, Opera, Arc) — they each let other apps ask for their current tab's address. Firefox doesn't support this and isn't offered. The first time you use "Detect Current URL" (or dictate on a site with a rule set up) for a given browser, macOS shows a one-time "EchoNode wants to control [Browser]" prompt — that's the system's Automation permission, separate from Microphone/Accessibility, and only that one address is ever read; nothing is sent anywhere.
 
 **An app isn't in the app picker's list — what do I do?**
 Click "Browse for App…" at the bottom of the picker to select it directly via a Finder-style dialog; it's remembered afterward like any other app.

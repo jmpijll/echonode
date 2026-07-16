@@ -1,10 +1,11 @@
 import Foundation
 import SwiftData
 
-/// Thin wrapper around a `ModelContext` for per-app overrides (M8) —
-/// mirrors `AppCategoryStore`'s shape. Resolution methods take the global
-/// fallback value directly so call sites never need to know whether an
-/// override exists.
+/// Thin wrapper around a `ModelContext` for per-app overrides (M8), extended
+/// with per-URL site rules nested under a browser's override (M19).
+/// Resolution methods take the global fallback value directly so call sites
+/// never need to know whether an override exists at any level — resolution
+/// order is always **site rule → app override → global fallback**.
 @MainActor final class AppOverrideStore {
     private let context: ModelContext
 
@@ -12,23 +13,41 @@ import SwiftData
         self.context = context
     }
 
-    func isDisabled(bundleID: String?) -> Bool {
-        fetch(bundleID)?.isDisabled ?? false
+    func isDisabled(bundleID: String?, url: String? = nil) -> Bool {
+        guard let appOverride = fetch(bundleID) else { return false }
+        if let siteRule = matchingURLOverride(appOverride, url: url), let value = siteRule.isDisabled {
+            return value
+        }
+        return appOverride.isDisabled
     }
 
-    func cleanupIntensity(forBundleID bundleID: String?, fallback: CleanupIntensity) -> CleanupIntensity {
-        guard let raw = fetch(bundleID)?.cleanupIntensity else { return fallback }
+    func cleanupIntensity(forBundleID bundleID: String?, url: String? = nil, fallback: CleanupIntensity) -> CleanupIntensity {
+        guard let appOverride = fetch(bundleID) else { return fallback }
+        if let siteRule = matchingURLOverride(appOverride, url: url), let raw = siteRule.cleanupIntensity {
+            return CleanupIntensity(rawValue: raw) ?? fallback
+        }
+        guard let raw = appOverride.cleanupIntensity else { return fallback }
         return CleanupIntensity(rawValue: raw) ?? fallback
     }
 
-    func transcriptionEngine(forBundleID bundleID: String?, fallback: TranscriptionEngineKind) -> TranscriptionEngineKind {
-        guard let raw = fetch(bundleID)?.transcriptionEngine else { return fallback }
+    func transcriptionEngine(
+        forBundleID bundleID: String?, url: String? = nil, fallback: TranscriptionEngineKind
+    ) -> TranscriptionEngineKind {
+        guard let appOverride = fetch(bundleID) else { return fallback }
+        if let siteRule = matchingURLOverride(appOverride, url: url), let raw = siteRule.transcriptionEngine {
+            return TranscriptionEngineKind(rawValue: raw) ?? fallback
+        }
+        guard let raw = appOverride.transcriptionEngine else { return fallback }
         return TranscriptionEngineKind(rawValue: raw) ?? fallback
     }
 
-    func language(forBundleID bundleID: String?, fallback: DictationLanguage) -> DictationLanguage {
-        guard let override = fetch(bundleID), override.hasLanguageOverride else { return fallback }
-        return DictationLanguage(isoCode: override.languageISOCode)
+    func language(forBundleID bundleID: String?, url: String? = nil, fallback: DictationLanguage) -> DictationLanguage {
+        guard let appOverride = fetch(bundleID) else { return fallback }
+        if let siteRule = matchingURLOverride(appOverride, url: url), siteRule.hasLanguageOverride {
+            return DictationLanguage(isoCode: siteRule.languageISOCode)
+        }
+        guard appOverride.hasLanguageOverride else { return fallback }
+        return DictationLanguage(isoCode: appOverride.languageISOCode)
     }
 
     func allOverrides() -> [AppOverride] {
@@ -55,6 +74,41 @@ import SwiftData
     func delete(_ override: AppOverride) {
         context.delete(override)
         save()
+    }
+
+    /// Finds or creates a site rule for `pattern` under `appOverride` (case-
+    /// insensitively — `Gmail.com` and `gmail.com` are the same rule) and
+    /// applies `mutate` to it, mirroring `update(bundleID:_:)`'s shape one
+    /// layer down.
+    func updateURLOverride(on appOverride: AppOverride, pattern: String, _ mutate: (URLOverride) -> Void) {
+        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return }
+        let override = appOverride.urlOverrides.first { $0.urlPattern.lowercased() == trimmed } ?? {
+            let created = URLOverride(urlPattern: trimmed)
+            context.insert(created)
+            appOverride.urlOverrides.append(created)
+            return created
+        }()
+        mutate(override)
+        save()
+    }
+
+    func deleteURLOverride(_ override: URLOverride, from appOverride: AppOverride) {
+        appOverride.urlOverrides.removeAll { $0 === override }
+        context.delete(override)
+        save()
+    }
+
+    /// The most specific matching site rule for `url`'s host — an exact
+    /// host match, or `url`'s host being a subdomain of the rule's pattern
+    /// (`mail.google.com` matches a `google.com` rule, but a `google.com`
+    /// tab does not match a `mail.google.com` rule). When more than one
+    /// rule matches, the longer (more specific) pattern wins.
+    private func matchingURLOverride(_ appOverride: AppOverride, url: String?) -> URLOverride? {
+        guard let url, let host = URLComponents(string: url)?.host?.lowercased() else { return nil }
+        return appOverride.urlOverrides
+            .filter { host == $0.urlPattern || host.hasSuffix(".\($0.urlPattern)") }
+            .max { $0.urlPattern.count < $1.urlPattern.count }
     }
 
     private func fetch(_ bundleID: String?) -> AppOverride? {

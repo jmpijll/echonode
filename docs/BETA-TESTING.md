@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.6.0` (M18).
+**Last updated:** 2026-07-16, through `v1.7.0` (M19).
 
 ## Before you start
 
@@ -137,6 +137,23 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Expected:** numbers that plausibly match your real usage; nothing here is sent anywhere — it's computed from the History data already on your Mac.
 
 **Known limitations:** Command Mode instructions and Transforms don't count toward these stats — neither currently records a real audio duration, so including them would either undercount (using 0) or require guessing. If a lot of your usage is Command Mode/Transforms, expect the numbers here to look lower than your actual total usage.
+
+---
+
+## Since `v1.7.0` (M19) — Per-URL browser overrides
+
+**Where:** Settings → Per-App Settings, under Safari or a Chromium-based browser (Chrome, Brave, Edge, Vivaldi, Opera, Arc) — Firefox isn't supported (see Known limitations).
+
+**How to test:**
+1. Add an override for your browser (or open an existing one) in Per-App Settings.
+2. Navigate the browser to a site you want a rule for, come back to EchoNode's Settings, and click "Detect Current URL" — it should fill in that site automatically instead of you having to type it.
+3. Click "Add" to save the rule, then expand it and try each control (disable dictation for that site, or a specific cleanup level/transcription engine/language) — leaving a control on "Inherit" means it follows whatever the browser's own override says.
+4. Confirm the rule actually applies: e.g. disable dictation for a specific site, dictate while that site is open (should be blocked), then dictate on a different site in the same browser (should work normally).
+5. The first time you use "Detect Current URL" (or dictate with a site rule set up) for a given browser, macOS will show a one-time permission prompt ("EchoNode wants to control [Browser]") — this needs to be allowed for site rules to work at all for that browser.
+
+**Expected:** a site-specific rule wins over that browser's own override, which in turn wins over the global default; a rule for `google.com` also applies to `mail.google.com` and any other subdomain, but not the other way around.
+
+**Known limitations:** only Safari and Chromium-based browsers are supported — Firefox does not let other apps read its current tab this way, and there's no workaround planned. Detecting the current URL/dictating with a site rule adds a small delay (under a quarter second in testing) only while one of these browsers is the active app — everywhere else, nothing changes.
 
 ---
 

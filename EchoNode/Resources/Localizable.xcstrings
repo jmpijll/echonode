@@ -17,6 +17,22 @@
         }
       }
     },
+    "A rule for a specific site wins over this app's own settings above.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A rule for a specific site wins over this app's own settings above."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een regel voor een specifieke site gaat vóór de instellingen van deze app hierboven."
+          }
+        }
+      }
+    },
     "AI Polish": {
       "localizations": {
         "en": {
@@ -769,6 +785,22 @@
         }
       }
     },
+    "Couldn't detect a site — bring %@ to the front with a page open, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't detect a site — bring %@ to the front with a page open, then try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon geen site detecteren — zet %@ op de voorgrond met een pagina open, en probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Couldn't remove the downloaded files. Try again, or delete them manually from Finder.": {
       "localizations": {
         "en": {
@@ -813,6 +845,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas aan hoe EchoNode zich gedraagt in specifieke apps — transcribeer bijvoorbeeld altijd in het Duits voor een berichten-app, of schakel dictaat volledig uit in een game."
+          }
+        }
+      }
+    },
+    "Detect Current URL": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detect Current URL"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huidige site detecteren"
           }
         }
       }
@@ -925,6 +973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictaat uitschakelen voor deze app"
+          }
+        }
+      }
+    },
+    "Disable dictation for this site": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disable dictation for this site"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat uitschakelen voor deze site"
           }
         }
       }
@@ -1357,6 +1421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Als een Bluetooth-headset de standaardinvoer van je Mac wordt, schakelt dit over naar de ingebouwde microfoon — Bluetooth-invoer verlaagt vaak de audiokwaliteit en daarmee de transcriptienauwkeurigheid."
+          }
+        }
+      }
+    },
+    "Inherit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inherit"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overgenomen"
           }
         }
       }
@@ -2305,6 +2385,22 @@
         }
       }
     },
+    "Remove site rule": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove site rule"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siteregel verwijderen"
+          }
+        }
+      }
+    },
     "Remove the downloaded %@ model?": {
       "localizations": {
         "en": {
@@ -2605,6 +2701,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sneltoets voor tonen/verbergen"
+          }
+        }
+      }
+    },
+    "Site (e.g. “mail.google.com”)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site (e.g. “mail.google.com”)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site (bijv. “mail.google.com”)"
+          }
+        }
+      }
+    },
+    "Site Rules": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site Rules"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regels per site"
           }
         }
       }

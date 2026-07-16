@@ -190,9 +190,11 @@ Implemented and verified (`make generate build test lint` green, 212 tests — 8
 
 - [x] A stats view over the history store that already has the data: words dictated, dictation time, estimated time saved vs. typing, per-app breakdown. All local, no telemetry — a privacy-respecting answer to Wispr Flow's cloud dashboard (April 2026).
 
-### M19 — Per-URL browser overrides (`v1.7.0`)
+### M19 — Per-URL browser overrides (`v1.7.0`) — done, 2026-07-16
 
-- [ ] *(field research, 2026-07-15)* Extend Per-App Settings so a browser can carry site-level rules (Gmail vs. a random tab in the same browser), the way VoiceInk's Power Mode does. Needs AX research first: reading the frontmost browser's URL reliably (and across browsers) is the hard part, not the settings plumbing.
+Research came first, as flagged: reading the frontmost browser's URL turned out to need AppleScript/Apple Events (`tell application id "..." to get URL of current tab of front window`), not the Accessibility API — empirically verified live against real Safari/Chrome/Firefox windows before writing any Settings UI. Safari and the Chromium family (Chrome, Brave, Edge, Vivaldi, Opera, Arc) support it; Firefox genuinely does not (confirmed, not assumed). Implemented and verified (`make generate build test lint` green, 225 tests — 13 new). A real scope fork was settled with the owner before building: site rules nest under a browser's existing per-app override (not a separate global list), matching only entries that already have a tracked audio duration for consistency with M18. **Live-verified end to end against real running app + real browsers**: the macOS Automation permission prompt appeared correctly (showing the custom usage-description text), "Detect Current URL" correctly filled in a real Safari tab's host, the resulting site rule correctly took priority over the app-level override in a live dictation attempt (confirmed via the menu bar's "disabled" status), and deleting the parent app override correctly cascade-deleted the nested site rule. See `docs/HANDOFF.md`'s "Built in M19".
+
+- [x] *(field research, 2026-07-15)* Extend Per-App Settings so a browser can carry site-level rules (Gmail vs. a random tab in the same browser), the way VoiceInk's Power Mode does. Needs AX research first: reading the frontmost browser's URL reliably (and across browsers) is the hard part, not the settings plumbing.
 
 ### M20 — Whisper mode (`v1.8.0`)
 

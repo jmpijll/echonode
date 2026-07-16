@@ -22,6 +22,13 @@ final class AppOverride {
     /// ISO 639-1 code; `nil` (with `hasLanguageOverride == true`) means an
     /// explicit Auto-detect override for this app.
     var languageISOCode: String?
+    /// Site-level overrides nested one layer under this app override (M19)
+    /// — only meaningful when `bundleID` is a browser `BrowserURLReader`
+    /// recognizes; the Settings UI only offers adding these under a
+    /// recognized-browser row, but nothing here enforces that at the model
+    /// level (a stale row for an app that's no longer a recognized browser,
+    /// e.g. after a future rename, just never matches anything — harmless).
+    @Relationship(deleteRule: .cascade) var urlOverrides: [URLOverride] = []
 
     init(bundleID: String) {
         self.bundleID = bundleID

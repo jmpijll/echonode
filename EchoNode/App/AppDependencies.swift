@@ -90,6 +90,7 @@ private struct Stores {
         let insertion = InsertionService()
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
+        let enhancer = Self.makeEnhancer(stores: stores, settings: settings, polisher: foundationModelsPolisher)
 
         dictation = DictationCoordinator(
             appState: appState,
@@ -102,11 +103,8 @@ private struct Stores {
             modelManager: modelManager,
             insertion: insertion,
             history: stores.history,
-            dictionary: stores.dictionary,
-            snippets: stores.snippets,
-            appCategories: stores.appCategories,
             appOverrides: stores.appOverrides,
-            polisher: foundationModelsPolisher,
+            enhancer: enhancer,
             soundFeedback: soundFeedback,
             systemAudioMuter: systemAudioMuter,
             streamingController: streamingController
@@ -169,6 +167,16 @@ private struct Stores {
         }
     }
 
+    private static func makeEnhancer(stores: Stores, settings: SettingsStore, polisher: FoundationModelsPolisher) -> DictationEnhancer {
+        DictationEnhancer(
+            dictionary: stores.dictionary,
+            snippets: stores.snippets,
+            appCategories: stores.appCategories,
+            settings: settings,
+            polisher: polisher
+        )
+    }
+
     private static func makeStores(context: ModelContext) -> Stores {
         Stores(
             history: HistoryStore(context: context),
@@ -184,7 +192,7 @@ private struct Stores {
         do {
             return try ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, TransformPreset.self
+                AppOverride.self, URLOverride.self, TransformPreset.self
             )
         } catch {
             // A corrupt or inaccessible on-disk store must never keep
@@ -196,7 +204,7 @@ private struct Stores {
             // swiftlint:disable:next force_try
             return try! ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, TransformPreset.self,
+                AppOverride.self, URLOverride.self, TransformPreset.self,
                 configurations: inMemory
             )
         }

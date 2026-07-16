@@ -198,7 +198,8 @@ nonisolated enum CommandOutcome {
     private func beginCommand() {
         guard appState.phase == .idle else { return }
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        guard !appOverrides.isDisabled(bundleID: bundleID) else {
+        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
             setOutcome(.disabled)
             return
@@ -217,7 +218,7 @@ nonisolated enum CommandOutcome {
             setOutcome(.unavailable)
             return
         }
-        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
         switch modelManager.status[engine] ?? .notDownloaded {
         case .ready:
             break
@@ -267,9 +268,10 @@ nonisolated enum CommandOutcome {
         // transcription completes.
         let selection = FocusedAXElement.currentSelection()
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
 
         appState.transition(to: .transcribing)
-        let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID)
+        let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID, url: url)
         setOutcome(outcome)
 
         if case let .completed(result) = outcome {
@@ -284,14 +286,14 @@ nonisolated enum CommandOutcome {
         isRunning = false
     }
 
-    private func runCommand(from samples: [Float], selection: String?, bundleID: String?) async -> CommandOutcome {
+    private func runCommand(from samples: [Float], selection: String?, bundleID: String?, url: String?) async -> CommandOutcome {
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return .silence
         }
-        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, fallback: settings.transcriptionEngine)
-        let language = appOverrides.language(forBundleID: bundleID, fallback: settings.dictationLanguage)
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
+        let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
             let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
@@ -340,7 +342,8 @@ nonisolated enum CommandOutcome {
     func runTransform(_ preset: TransformPreset) async {
         guard appState.phase == .idle else { return }
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        guard !appOverrides.isDisabled(bundleID: bundleID) else {
+        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
             setOutcome(.disabled)
             return

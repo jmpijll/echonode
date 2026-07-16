@@ -30,7 +30,7 @@ settings:
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "Developer ID Application"
     DEVELOPMENT_TEAM: PAW49RLWAA
-    MARKETING_VERSION: "1.6.0"
+    MARKETING_VERSION: "1.7.0"
     CURRENT_PROJECT_VERSION: "1"
 
 packages:
@@ -69,6 +69,13 @@ targets:
         com.apple.security.app-sandbox: false
         # Required for microphone capture under the hardened runtime.
         com.apple.security.device.audio-input: true
+        # Required to send Apple Events (e.g. asking Safari/Chrome for their
+        # current tab's URL, M19) under the hardened runtime — App Sandbox
+        # being off doesn't exempt this; hardened runtime blocks outgoing
+        # Apple Events independently unless this entitlement is present.
+        # macOS still separately prompts the user for one-time Automation
+        # permission per target app the first time a real event is sent.
+        com.apple.security.automation.apple-events: true
     info:
       path: Support/Info.plist
       properties:
@@ -76,6 +83,7 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.productivity
         NSMicrophoneUsageDescription: EchoNode uses the microphone to transcribe your speech entirely on this Mac. Audio never leaves your device.
+        NSAppleEventsUsageDescription: EchoNode asks your browser for its current page's address to apply your site-specific dictation settings. Nothing is sent anywhere.
         CFBundleDisplayName: EchoNode
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
