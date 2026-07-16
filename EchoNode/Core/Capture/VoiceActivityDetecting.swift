@@ -2,8 +2,11 @@
 /// CoreML model and swappable if the VAD backend ever changes.
 nonisolated protocol VoiceActivityDetecting: Sendable {
     /// Ranges (in 16 kHz sample indices, ascending) that contain speech.
-    /// Empty means the recording is silence/noise only.
-    func speechRanges(in samples: [Float]) async throws -> [Range<Int>]
+    /// Empty means the recording is silence/noise only. `whisperMode` (M20)
+    /// swaps in a far more permissive detection threshold, tuned against a
+    /// real whispered recording — see `docs/RESEARCH.md`'s M20 entry for why
+    /// this needs a dedicated sensitivity mode rather than a lower global default.
+    func speechRanges(in samples: [Float], whisperMode: Bool) async throws -> [Range<Int>]
 }
 
 /// Pure trimming decisions applied to VAD output.

@@ -865,6 +865,22 @@
         }
       }
     },
+    "Detects quiet or whispered speech that would otherwise be missed entirely. Turn this on before dictating quietly in a shared space — leaving it on all the time may pick up more background noise as speech.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detects quiet or whispered speech that would otherwise be missed entirely. Turn this on before dictating quietly in a shared space — leaving it on all the time may pick up more background noise as speech."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detecteert zachte of gefluisterde spraak die anders helemaal gemist zou worden. Schakel dit in voordat je zachtjes dicteert in een gedeelde ruimte — als je dit altijd aan laat staan, wordt achtergrondgeluid mogelijk vaker als spraak herkend."
+          }
+        }
+      }
+    },
     "Dictate here, or use Command Mode — just like any other text field.": {
       "localizations": {
         "en": {
@@ -2301,6 +2317,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Klaar"
+          }
+        }
+      }
+    },
+    "Recognize whispered speech": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recognize whispered speech"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fluisterspraak herkennen"
           }
         }
       }

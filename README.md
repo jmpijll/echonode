@@ -6,9 +6,10 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.7.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.8.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
+- **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
 - **Mid-dictation crash recovery** — if EchoNode crashes or is force-quit mid-recording, the next launch recovers and transcribes that audio automatically, filed straight to History.
 - **On-device transcription** — NVIDIA Parakeet TDT 0.6B v3 (default, 25 European languages, runs on the Neural Engine) or Whisper large-v3-turbo (99+ languages) — both downloaded in-app, never bundled, and removable anytime to reclaim disk space.
@@ -94,8 +95,9 @@ Version, privacy statement, and links back to this repository.
 | v1.5.1 | Dutch translation quality pass (not a milestone) | ✅ Done |
 | M18 / v1.6.0 | Local Insights — words dictated, dictation time, time saved, per-app breakdown | ✅ Done |
 | M19 / v1.7.0 | Per-URL browser overrides — site-specific rules for Safari and Chromium-based browsers | ✅ Done |
+| M20 / v1.8.0 | Whisper mode — recognize quiet/whispered speech the default detection misses | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0` shipped the first five numbered post-restructure milestones (M15/M16/M17/M18/M19) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0` shipped the first six numbered post-restructure milestones (M15/M16/M17/M18/M19/M20) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 
@@ -163,6 +165,9 @@ Only entries with a real recorded audio duration — live dictation and file tra
 
 **Which browsers support per-site rules, and why does macOS ask for another permission?**
 Safari and Chromium-based browsers (Chrome, Brave, Edge, Vivaldi, Opera, Arc) — they each let other apps ask for their current tab's address. Firefox doesn't support this and isn't offered. The first time you use "Detect Current URL" (or dictate on a site with a rule set up) for a given browser, macOS shows a one-time "EchoNode wants to control [Browser]" prompt — that's the system's Automation permission, separate from Microphone/Accessibility, and only that one address is ever read; nothing is sent anywhere.
+
+**Why is "Recognize whispered speech" off by default instead of always on?**
+It works by making voice detection much more permissive, which also makes it more likely to pick up background noise (room tone, HVAC hum, a nearby conversation) as if it were speech. That trade-off is worth it when you actually need to dictate quietly, but not as a default for everyday use at a normal speaking volume.
 
 **An app isn't in the app picker's list — what do I do?**
 Click "Browse for App…" at the bottom of the picker to select it directly via a Finder-style dialog; it's remembered afterward like any other app.

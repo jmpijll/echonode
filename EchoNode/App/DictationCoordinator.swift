@@ -323,7 +323,7 @@ import Observation
     }
 
     private func transcribeOutcome(from samples: [Float], bundleID: String?, url: String?) async -> CaptureOutcome {
-        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
+        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return .silence

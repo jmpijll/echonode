@@ -2,6 +2,40 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-16 — M20 "Whisper mode" research: VAD is the whole problem, and lowering its threshold is the whole fix
+
+The roadmap flagged this as needing real investigation before any implementation: "how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle." Answered in two passes — the first with synthetic audio, ruled out the wrong hypothesis; the second with a real recording the owner provided, found the actual answer.
+
+### Pass 1 (synthetic): amplitude alone is not the bottleneck
+
+Built a throwaway test harness (temporary `EchoNodeTests` file, deleted after use — not committed) exercising the real pipeline: a `say`-generated sentence, converted to 16 kHz mono PCM, then copied at five gain levels (100%, 30%, 10%, 4%, 1.5% — the quietest peaking at 0.009/RMS 0.0014, roughly -57 dBFS peak) and run through the actual `SileroVoiceActivityDetector` (default 0.85 probability threshold, unchanged) and `ParakeetTranscriptionEngine` already installed on this machine.
+
+**Result: no degradation at any level.** VAD detected 100% of every clip as speech, and Parakeet transcribed all five essentially perfectly. A synthetic gain-boost recovery test (re-amplifying the quietest clips 10–50×) changed nothing, because there was nothing broken to recover. **This ruled out "just add a gain boost" as the fix** — both the VAD model and Parakeet handle a clean-but-quiet signal just fine, presumably because both operate on relative spectral features that are largely amplitude-invariant once the signal is well above quantization noise.
+
+This pass also surfaced why the synthetic test couldn't be trusted as the final answer: `say` cannot produce whispered speech, only quieter *normal* speech. Genuine whispering is acoustically different — no vocal fold vibration (no pitch/F0 at all), a breathier excitation source, shifted formants, a flatter spectral envelope — a real, literature-documented mismatch against what ASR models are usually trained on. Asked the owner for a real whispered recording rather than guess further (see `docs/HANDOFF.md`'s "Next up" for that exchange); they recorded one and shared it.
+
+### Pass 2 (real recording): confirms the bottleneck is VAD specifically, not the ASR model
+
+The owner's recording (`~/Desktop/jamie_whisper.m4a`, ~7s, whispered in a silent room, 1 meter from the MacBook mic, real RMS ≈ -56.8 dBFS — coincidentally almost the exact loudness of pass 1's quietest synthetic clip) gave a clean, decisive result:
+
+- **`SileroVoiceActivityDetector` at the app's actual default threshold (0.85) detects zero speech** — `speechRanges` returns an empty array, meaning `SpeechTrimming.trimmedSpeech` would return `nil` and the whole recording would be treated as silence. **This is the entire bug.** It is specifically a VAD problem, not a "the ASR model can't handle whispers" problem — confirmed by feeding the raw (untrimmed) recording directly to `ParakeetTranscriptionEngine`, which transcribed it correctly: *"Hallo, ik ben aan het fluisteren. Kan je mij horen? Dankjewel!"* (Parakeet handles real whisper acoustics with no help at all — no gain boost needed here either: boosting 20× actually clipped and lost the first word).
+- **Raw per-chunk VAD probabilities**, read directly off `VadManager.process(_:)` (bypassing the app's higher-level wrapper): `max 0.795, avg 0.316`, fluctuating between roughly 0.04 and 0.80 across 28 chunks. So Silero's model *does* respond to real whisper acoustics — just not strongly enough to cross the 0.85 bar tuned for normal speech.
+- **A threshold sweep against the real recording**, constructing `VadManager(config: VadConfig(defaultThreshold:))` at several values and running the app's own segmentation + Parakeet transcription on the result:
+
+  | Threshold | Segments found | Transcript |
+  | --- | --- | --- |
+  | 0.85 (current default) | 0 | *(nothing — silence)* |
+  | 0.6 / 0.5 | 2, fragmented | "Aan het fluisteren. Kan je mij horen? Dankjewel." (missing "Hallo, ik ben") |
+  | 0.4 | 2, fragmented | "Ik ben aan het fluisteren. Kan je mij horen? Dankjewel." (missing "Hallo,") |
+  | **0.3** | **1, whole utterance** | **"Hallo, ik ben aan het fluisteren. Kan je mij horen? Dankjewel!" — exact, complete** |
+  | 0.2 | 1, whole utterance | Same exact result as 0.3 |
+
+**Bottom line, definitive**: lowering `VadConfig.defaultThreshold` from 0.85 to somewhere in the 0.2–0.3 range fixes whispered-speech recognition completely, end to end, for this real sample — no gain boost, no ASR-model change, no new dependency. The fix is real and small. The open design question isn't *whether* to lower the threshold — it's *when*: a threshold that permissive, left on globally, would very likely pick up more false positives during normal dictation (room tone, HVAC hum, keyboard clicks) that the current conservative 0.85 default is deliberately guarding against. This is exactly why the roadmap's own third question ("whether this needs a dedicated toggle") is the right framing — **recommend a dedicated, explicit "Whisper mode" the user turns on for a quiet/shared-space session, not a change to the global default.**
+
+One real implementation detail for whoever builds this: `VadManager`'s threshold is fixed at construction time (`VadConfig`, passed to `init`), not adjustable per call — `segmentSpeech(_:config:)`'s `config:` parameter is a *different* type (`VadSegmentationConfig`, padding/duration behavior) and reads the threshold from `self.config` set at init. A toggleable "Whisper mode" needs either a second `VadManager` instance constructed with the lower threshold (the Silero model itself is tiny, ~2 MB, so this is cheap to hold in memory) or reconstructing the one instance when the setting flips — not a config value that can be swapped in on an existing manager.
+
+**One honest limitation of this research, worth flagging before implementation**: 0.3 was tuned and verified against exactly one real recording, one speaker, one room, one microphone distance. It worked perfectly here, but hasn't been cross-validated against a second voice/environment — the same class of "not yet verified against a second real-world case" caveat this codebase already applies elsewhere (e.g. M15's microphone-device switching). Treat 0.3 as a well-evidenced starting point, not a universally-proven constant.
+
 ## 2026-07-15 — v1.2 streaming-transcription research, part 3: Nemotron Multilingual empirical Dutch test
 
 Owner approved the one-time download to test the option part 2 flagged as most promising. Result: **decisive, positive.**

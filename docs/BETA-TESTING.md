@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.7.0` (M19).
+**Last updated:** 2026-07-16, through `v1.8.0` (M20).
 
 ## Before you start
 
@@ -154,6 +154,22 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Expected:** a site-specific rule wins over that browser's own override, which in turn wins over the global default; a rule for `google.com` also applies to `mail.google.com` and any other subdomain, but not the other way around.
 
 **Known limitations:** only Safari and Chromium-based browsers are supported — Firefox does not let other apps read its current tab this way, and there's no workaround planned. Detecting the current URL/dictating with a site rule adds a small delay (under a quarter second in testing) only while one of these browsers is the active app — everywhere else, nothing changes.
+
+---
+
+## Since `v1.8.0` (M20) — Whisper mode
+
+**Where:** Settings → Dictation → "Recognize whispered speech"
+
+**How to test:**
+1. Turn the toggle on.
+2. Dictate something at a genuinely whispered/very quiet volume — not just "a bit quieter than usual," an actual whisper with no vocal cord vibration.
+3. Turn the toggle back off and try whispering the same thing again — with real whispered speech, this should now capture nothing (silence) rather than a transcript.
+4. Turn it back on and dictate normally (regular speaking volume) to confirm normal dictation still works fine with the toggle on.
+
+**Expected:** with the toggle on, a real whisper is detected and transcribed; with it off, a real whisper is very likely to register as silence — that gap between on/off is the entire point of this feature, so it's worth actually confirming it on your own machine and voice, since only one real recording was tested during development.
+
+**Known limitations:** this is deliberately off by default and meant to be turned on only when you actually need it — the underlying change is a much more permissive voice-detection threshold, which is more likely to mistake background noise (talking nearby, HVAC hum, music) for speech. If you notice more false starts (the pill showing text you didn't say) with this on, that's the expected trade-off, not a bug — turn it off when you don't need it. Also: this was tuned against one real whispered recording (one voice, one room, one microphone distance) — if it doesn't work well for your voice/environment, that's genuinely useful to report, since the threshold may need adjusting for a wider range of real-world cases.
 
 ---
 

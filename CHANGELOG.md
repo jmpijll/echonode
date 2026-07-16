@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-07-16
+## [1.8.0] - 2026-07-16
+
+M20, "Whisper mode" — a new Settings → Dictation toggle recognizes quiet/whispered speech that the default voice detection would otherwise treat as pure silence. The sixth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- "Recognize whispered speech" (Settings → Dictation): when enabled, uses a far more permissive voice-detection threshold so genuinely whispered speech is captured at all, instead of being silently dropped. Off by default — turn it on before dictating quietly in a shared space; leaving it on all the time may pick up more background noise as speech. Verified against a real whispered recording: the default threshold missed it completely, this setting recovered the full transcript.
 
 M19, "Per-URL browser overrides" — Per-App Settings now supports site-specific rules for Safari and Chromium-based browsers, so a single browser can carry different dictation settings per site (e.g. always disable dictation on a banking site, or use a different tone on a work wiki than the rest of the browser). The fifth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
 

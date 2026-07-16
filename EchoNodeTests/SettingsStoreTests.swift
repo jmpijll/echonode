@@ -158,4 +158,19 @@ struct SettingsStoreTests {
         #expect(reloaded.mouseButtonEnabled)
         #expect(reloaded.mouseButtonNumber == 5)
     }
+
+    @Test func whisperModeDefaultsToDisabled() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.whisperModeEnabled)
+    }
+
+    @Test func whisperModeSettingPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.whisperModeEnabled = true
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.whisperModeEnabled)
+    }
 }

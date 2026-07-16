@@ -104,6 +104,19 @@ struct DictationSettingsTab: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                Toggle("Recognize whispered speech", isOn: $settings.whisperModeEnabled)
+                Text(
+                    """
+                    Detects quiet or whispered speech that would otherwise be missed entirely. Turn this on before \
+                    dictating quietly in a shared space — leaving it on all the time may pick up more background \
+                    noise as speech.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
             Section("Command Mode") {
                 KeyboardShortcuts.Recorder("Command Mode shortcut", name: .commandMode)
                 Text(

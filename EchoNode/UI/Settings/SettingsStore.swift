@@ -29,6 +29,7 @@ import Observation
         static let preferBuiltInMicrophone = "preferBuiltInMicrophone"
         static let mouseButtonEnabled = "mouseButtonEnabled"
         static let mouseButtonNumber = "mouseButtonNumber"
+        static let whisperModeEnabled = "whisperModeEnabled"
     }
 
     private let defaults: UserDefaults
@@ -141,6 +142,21 @@ import Observation
         didSet { defaults.set(mouseButtonNumber, forKey: Keys.mouseButtonNumber) }
     }
 
+    /// M20 — uses a far more permissive VAD speech-probability threshold
+    /// (`SileroVoiceActivityDetector`'s dedicated whisper-sensitivity
+    /// instance) so genuinely whispered speech, which real testing showed
+    /// never crosses the app's normal 0.85 threshold, is still detected as
+    /// speech at all. Named after the *milestone* ("Whisper mode," M20/
+    /// `docs/ROADMAP.md`) — unrelated to `TranscriptionEngineKind.whisper`
+    /// (the Whisper large-v3-turbo ASR engine); this setting affects VAD
+    /// detection regardless of which transcription engine is selected. Off
+    /// by default: left on permanently, the lower threshold would likely
+    /// pick up more false positives (room tone, HVAC hum) during normal
+    /// dictation — see `docs/RESEARCH.md`'s M20 entry.
+    var whisperModeEnabled: Bool {
+        didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -160,6 +176,7 @@ import Observation
         preferBuiltInMicrophone = defaults.bool(forKey: Keys.preferBuiltInMicrophone)
         mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
+        whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

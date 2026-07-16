@@ -287,7 +287,7 @@ nonisolated enum CommandOutcome {
     }
 
     private func runCommand(from samples: [Float], selection: String?, bundleID: String?, url: String?) async -> CommandOutcome {
-        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad),
+        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return .silence

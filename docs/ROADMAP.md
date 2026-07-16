@@ -196,9 +196,11 @@ Research came first, as flagged: reading the frontmost browser's URL turned out 
 
 - [x] *(field research, 2026-07-15)* Extend Per-App Settings so a browser can carry site-level rules (Gmail vs. a random tab in the same browser), the way VoiceInk's Power Mode does. Needs AX research first: reading the frontmost browser's URL reliably (and across browsers) is the hard part, not the settings plumbing.
 
-### M20 — Whisper mode (`v1.8.0`)
+### M20 — Whisper mode (`v1.8.0`) — done, 2026-07-16
 
-- [ ] Reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
+Research answered all three of the roadmap's own questions with real evidence, not guesswork: synthetic quiet audio ruled out amplitude/gain as the cause (VAD and Parakeet both handled it fine down to -57 dBFS); a real whispered recording the owner provided then found the actual bug — the app's default VAD threshold (0.85) detected zero speech in it at all, even though Parakeet transcribes the same audio perfectly once given the chance. A threshold sweep against the real recording found 0.3 recovers the whole utterance cleanly. Implemented as a dedicated opt-in Settings → Dictation toggle ("Recognize whispered speech"), not a global default change — a threshold that permissive left on all the time would likely raise false positives during normal dictation. Implemented and verified (`make generate build test lint` green, 227 tests — 2 new `SettingsStoreTests`). **Live-verified against the real recording through the actual shipped code path** (not just the research sweep): `whisperMode: false` reproduces the original bug exactly (silence), `whisperMode: true` recovers the exact correct transcript. See `docs/RESEARCH.md`'s M20 entry for the full investigation and `docs/HANDOFF.md`'s "Built in M20" for the implementation.
+
+- [x] Reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
 
 ### M21 — More cleanup-pipeline languages (`v1.9.0`)
 
