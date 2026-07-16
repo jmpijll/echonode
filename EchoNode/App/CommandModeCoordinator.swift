@@ -30,6 +30,13 @@ nonisolated enum CommandOutcome {
     /// upfront, before recording starts.
     case modelPreparing(progress: Double)
     case failed(String)
+    /// A saved Transform preset (M16) was applied to the current selection —
+    /// kept distinct from `.completed` since there's no spoken instruction
+    /// or transcription engine behind it, just a stored one.
+    case transformCompleted(presetName: String, text: String)
+    /// Running a Transform needs a selection — unlike spoken Command Mode,
+    /// there's no "generate inline" fallback for a preset instruction.
+    case nothingSelected
 
     var statusDescription: String {
         switch self {
@@ -51,6 +58,17 @@ nonisolated enum CommandOutcome {
             // `message` is a system/engine error description — not translated,
             // and truncated (M11) so a raw system error can't blow up the menu row.
             String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
+        case let .transformCompleted(presetName, _):
+            // Deliberately no result preview here — same reasoning as
+            // `CaptureOutcome.recovered`'s status message: the result is
+            // already inserted where the user can see it, so the status
+            // line only needs to confirm which transform ran. Single
+            // expression, deliberately — see M15's note on this same
+            // gotcha: the moment any one branch needs more than one
+            // statement, every branch here would need an explicit `return`.
+            String(localized: "Transform \u{201C}\(presetName)\u{201D} applied.")
+        case .nothingSelected:
+            String(localized: "Select some text first, then choose a transform.")
         }
     }
 }
@@ -97,6 +115,11 @@ nonisolated enum CommandOutcome {
     /// against a stuck key rather than a forgotten toggle, but the risk
     /// (an unbounded in-memory sample buffer) is identical.
     private var autoStopTask: Task<Void, Never>?
+    /// Separate from `isRunning` on purpose (M16): a Transform never
+    /// captures audio, so it should never make the menu bar's "Stop Command
+    /// Mode" button appear — `appState.phase` (not this flag) is what
+    /// actually keeps a Transform and a spoken command mutually exclusive.
+    private(set) var isRunningTransform = false
 
     init(
         appState: AppState,
@@ -304,7 +327,60 @@ nonisolated enum CommandOutcome {
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
         history.record(
-            text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine
+            text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine.rawValue
         )
+    }
+
+    /// Runs a saved Transform preset (M16) against the current selection —
+    /// the menu-triggered counterpart to `beginCommand`/`endCommand` above,
+    /// skipping straight past the recording/transcribing steps since the
+    /// instruction is already known and stored. Requires a non-empty
+    /// selection: unlike spoken Command Mode, there's no "generate inline"
+    /// fallback here — a Transform is specifically "rewrite what's selected."
+    func runTransform(_ preset: TransformPreset) async {
+        guard appState.phase == .idle else { return }
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        guard !appOverrides.isDisabled(bundleID: bundleID) else {
+            Log.app.info("Command Mode is disabled for the frontmost app")
+            setOutcome(.disabled)
+            return
+        }
+        guard commandSession.isAvailable else {
+            setOutcome(.unavailable)
+            return
+        }
+        guard let selection = FocusedAXElement.currentSelection(), !selection.isEmpty else {
+            setOutcome(.nothingSelected)
+            return
+        }
+        guard appState.transition(to: .generating) else { return }
+        isRunningTransform = true
+
+        let outcome: CommandOutcome =
+            if let result = await commandSession.run(instruction: preset.instruction, selectedText: selection) {
+                .transformCompleted(presetName: preset.name, text: result)
+            } else {
+                .unavailable
+            }
+        setOutcome(outcome)
+
+        if case let .transformCompleted(_, text) = outcome {
+            appState.transition(to: .inserting)
+            await insertAndRecordTransform(text, instruction: preset.instruction, targeting: bundleID)
+        }
+        appState.transition(to: .idle)
+        isRunningTransform = false
+    }
+
+    /// See `insertAndRecord`'s doc comment — the Transform counterpart.
+    /// Deliberately skips `CorrectionHeuristic`: that heuristic detects
+    /// "the user spoke the right word to fix a mishearing," which doesn't
+    /// apply to a deliberate preset rewrite.
+    private func insertAndRecordTransform(_ text: String, instruction: String, targeting bundleID: String?) async {
+        let method = await insertion.insert(text, targeting: bundleID)
+        if method == nil {
+            Log.insertion.warning("Could not insert Transform result into the focused app")
+        }
+        history.record(text: text, rawText: instruction, targetAppBundleID: bundleID, duration: 0, engine: "transform")
     }
 }

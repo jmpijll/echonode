@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-07-16
+
+M16, "Transforms" — saved, named rewrite instructions runnable from the menu bar without speaking them each time, extending the Command Mode plumbing from M7. The second milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- Transforms (Settings → Transforms, new tab): save a name and a rewrite instruction once (e.g. "Summarize" → "Summarize this in one sentence"), then apply it to any selected text from a new "Transforms" submenu in the menu bar — no need to speak the instruction the way Command Mode's own hotkey requires. Requires a selection; unlike spoken Command Mode, there's no "generate inline" fallback when nothing is selected. Respects the same Per-App Settings "Command Mode disabled for this app" override as spoken Command Mode.
+
 ## [1.3.0] - 2026-07-16
 
 M15, "capture control & reliability" — the first milestone of the post-1.0 roadmap now that it's restructured into numbered milestones building toward `v2.0.0` (see `docs/ROADMAP.md`). Three independent capture-layer improvements, bundled the way M2 originally bundled several capture features into one milestone.

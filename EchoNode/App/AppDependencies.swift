@@ -9,6 +9,7 @@ private struct Stores {
     let snippets: SnippetStore
     let appCategories: AppCategoryStore
     let appOverrides: AppOverrideStore
+    let transforms: TransformStore
 }
 
 /// Composition root: every service is constructed once here and handed to views
@@ -47,6 +48,10 @@ private struct Stores {
 
     var appOverrides: AppOverrideStore {
         stores.appOverrides
+    }
+
+    var transforms: TransformStore {
+        stores.transforms
     }
 
     let foundationModelsPolisher = FoundationModelsPolisher()
@@ -166,7 +171,8 @@ private struct Stores {
             dictionary: DictionaryStore(context: context),
             snippets: SnippetStore(context: context),
             appCategories: AppCategoryStore(context: context),
-            appOverrides: AppOverrideStore(context: context)
+            appOverrides: AppOverrideStore(context: context),
+            transforms: TransformStore(context: context)
         )
     }
 
@@ -174,7 +180,7 @@ private struct Stores {
         do {
             return try ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self
+                AppOverride.self, TransformPreset.self
             )
         } catch {
             // A corrupt or inaccessible on-disk store must never keep
@@ -186,7 +192,7 @@ private struct Stores {
             // swiftlint:disable:next force_try
             return try! ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self,
+                AppOverride.self, TransformPreset.self,
                 configurations: inMemory
             )
         }

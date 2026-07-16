@@ -3,7 +3,7 @@ import SwiftUI
 /// Identifies each settings tab so it can be selected programmatically
 /// (e.g. the menu bar's "Open History" jumps straight to `.history`).
 nonisolated enum SettingsTab: Hashable {
-    case general, dictation, models, aiPolish, dictionary, appOverrides, history, about
+    case general, dictation, models, aiPolish, dictionary, transforms, appOverrides, history, about
 
     /// The Settings window's height while this tab is showing (M13) —
     /// see `SettingsView.body`'s comment for how these were derived.
@@ -14,6 +14,7 @@ nonisolated enum SettingsTab: Hashable {
         case .models: 380
         case .aiPolish: 650
         case .dictionary: 480
+        case .transforms: 480 // M16 — same shape as Dictionary; re-measure if content grows meaningfully.
         case .appOverrides: 550
         case .history: 480
         case .about: 320
@@ -45,6 +46,9 @@ struct SettingsView: View {
             Tab("Dictionary", systemImage: "character.book.closed", value: SettingsTab.dictionary) {
                 DictionarySettingsTab()
             }
+            Tab("Transforms", systemImage: "wand.and.stars", value: SettingsTab.transforms) {
+                TransformsSettingsTab()
+            }
             Tab("Per-App Settings", systemImage: "app.badge", value: SettingsTab.appOverrides) {
                 AppOverridesSettingsTab()
             }
@@ -57,9 +61,12 @@ struct SettingsView: View {
         }
         // Tabs stay in the classic top icon toolbar (not the sidebar style —
         // tried once, reverted: it looked wrong for a small settings window).
-        // The previous 480pt width only fit ~5 of these 8 tabs before macOS
-        // tucked the rest behind a "more toolbar items" overflow chevron;
-        // widened until all 8 render directly with no overflow.
+        // The original 480pt width only fit ~5 tabs before macOS tucked the
+        // rest behind a "more toolbar items" overflow chevron; widened to
+        // 720pt until all 8 rendered directly with no overflow (M13). M16
+        // added a 9th tab (Transforms) at the same 720pt — re-verified live
+        // that it still fits with no overflow; widen further if a future
+        // tab doesn't.
         //
         // Height is fixed per tab, not auto-sized (M13; previously one
         // fixed 680pt height for all 8) — the Settings window does not

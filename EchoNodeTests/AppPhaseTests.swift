@@ -14,6 +14,19 @@ struct AppPhaseTests {
         #expect(AppPhase.transcribing.canTransition(to: .idle), "empty transcript / engine failure must return to idle")
     }
 
+    @Test func transformPathIsAllowed() {
+        #expect(AppPhase.idle.canTransition(to: .generating), "a Transform (M16) skips recording, starting straight from idle")
+        #expect(AppPhase.generating.canTransition(to: .inserting))
+        #expect(AppPhase.generating.canTransition(to: .idle), "nothing selected / model unavailable must return to idle")
+    }
+
+    @Test func transformPathNeverCrossesTheRecordingPath() {
+        #expect(!AppPhase.recording.canTransition(to: .generating))
+        #expect(!AppPhase.transcribing.canTransition(to: .generating))
+        #expect(!AppPhase.generating.canTransition(to: .recording))
+        #expect(!AppPhase.generating.canTransition(to: .transcribing))
+    }
+
     @Test(arguments: AppPhase.allCases)
     func selfTransitionsAreRejected(phase: AppPhase) {
         #expect(!phase.canTransition(to: phase))

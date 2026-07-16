@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.3.0` (M15).
+**Last updated:** 2026-07-16, through `v1.4.0` (M16).
 
 ## Before you start
 
@@ -75,6 +75,24 @@ This one is about testing a crash on purpose — safe to do, but read this first
 **Expected:** what you said before force-quitting shows up in History after relaunching, even though the app never got to finish that dictation normally. It won't be typed into any app automatically — recovered dictations only ever land in History, on purpose.
 
 **Known limitations:** if you force-quit *before* you'd actually started speaking (i.e. total silence recorded), there's nothing to recover — that's expected, not a bug.
+
+---
+
+## Since `v1.4.0` (M16) — Transforms
+
+**Where:** Settings → Transforms (new tab), plus a "Transforms" submenu in the menu bar.
+
+**How to test:**
+1. Open Settings → Transforms. Give it a name (e.g. "Summarize") and an instruction (e.g. "Summarize this in one sentence"), then click "Add Transform."
+2. Select some text in any app, then open the menu bar → Transforms → click your saved preset.
+3. Confirm the selected text gets rewritten in place according to your instruction.
+4. Try clicking a Transform with **nothing selected** — it should tell you to select something first, not silently do nothing or generate new text from scratch.
+5. Try adding a few different presets (e.g. "Make it a bullet list," "Translate to English") and confirm they all show up in the menu bar submenu, in the order you added them.
+6. Delete a preset from the Settings tab and confirm it disappears from the menu bar submenu too.
+
+**Expected:** the rewrite happens quickly (a few seconds), replacing exactly the text you selected, in the same tone/language it was already in unless your instruction says otherwise.
+
+**Known limitations:** like Command Mode, this needs Apple Intelligence to be available on your Mac — if it isn't, you'll get a clear status message instead of a rewrite. Per-app "Command Mode disabled" overrides (Settings → Per-App Settings) also apply here.
 
 ---
 

@@ -8,6 +8,9 @@ struct EchoNodeApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(dependencies)
+                // Needed for the Transforms submenu's `@Query` (M16) — every
+                // other SwiftData-backed list lived only in Settings before this.
+                .modelContainer(dependencies.modelContainer)
         } label: {
             MenuBarIcon(appState: dependencies.appState)
                 .accessibilityLabel("EchoNode")

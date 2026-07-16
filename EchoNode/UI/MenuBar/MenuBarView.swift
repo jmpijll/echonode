@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Content of the menu bar menu — the app's primary surface.
@@ -5,6 +6,10 @@ struct MenuBarView: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
+    /// M16 — needs `.modelContainer(...)` attached to the `MenuBarExtra`
+    /// scene (`EchoNodeApp.swift`); every other SwiftData-backed query in
+    /// this codebase lived only in the Settings scene before this.
+    @Query(sort: \TransformPreset.sortOrder) private var transforms: [TransformPreset]
 
     var body: some View {
         Text(dependencies.appState.phase.displayName)
@@ -40,6 +45,8 @@ struct MenuBarView: View {
             .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
         languageMenu
+
+        transformsMenu
 
         Button("Open History") {
             dependencies.selectedSettingsTab = .history
@@ -123,6 +130,32 @@ struct MenuBarView: View {
                         Text(language.displayName)
                     }
                 }
+            }
+        }
+    }
+
+    /// Saved custom rewrite prompts (M16) — apply one to the current
+    /// selection without speaking an instruction. Always shown (even with
+    /// no presets yet) so "Manage Transforms…" stays discoverable; disabled
+    /// the same way `dictationButton`/`commandModeButton` are while
+    /// anything else is already running.
+    private var transformsMenu: some View {
+        Menu("Transforms") {
+            if transforms.isEmpty {
+                Text("No transforms saved yet.")
+            } else {
+                ForEach(transforms) { preset in
+                    Button(preset.name) {
+                        Task { await dependencies.commandMode.runTransform(preset) }
+                    }
+                    .disabled(!canToggleCommandMode)
+                }
+                Divider()
+            }
+            Button("Manage Transforms…") {
+                dependencies.selectedSettingsTab = .transforms
+                openSettings()
+                WindowActivation.activateNewestWindow()
             }
         }
     }

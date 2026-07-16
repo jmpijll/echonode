@@ -11,9 +11,16 @@ import SwiftData
         self.context = context
     }
 
+    /// `engine` is a plain string, not `TranscriptionEngineKind` — most
+    /// callers pass `someEngine.rawValue`, but a Transform (M16) has no ASR
+    /// engine at all and passes its own marker instead. `HistorySettingsTab`
+    /// already only renders an engine badge when the stored value happens to
+    /// match a real `TranscriptionEngineKind` case, so an unrecognized
+    /// marker like that one simply shows no badge, which is the correct,
+    /// honest result rather than a fake engine name.
     @discardableResult
     func record(
-        text: String, rawText: String, targetAppBundleID: String?, duration: TimeInterval, engine: TranscriptionEngineKind
+        text: String, rawText: String, targetAppBundleID: String?, duration: TimeInterval, engine: String
     ) -> DictationHistoryEntry {
         let entry = DictationHistoryEntry(
             text: text,
@@ -21,7 +28,7 @@ import SwiftData
             timestamp: Date(),
             targetAppBundleID: targetAppBundleID,
             duration: duration,
-            engine: engine.rawValue
+            engine: engine
         )
         context.insert(entry)
         save()

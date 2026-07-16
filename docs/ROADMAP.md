@@ -166,15 +166,17 @@ From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity 
 
 ### M15 — Capture control & reliability (`v1.3.0`) — done, 2026-07-16
 
-Three independent capture-layer improvements, bundled the way M2 originally bundled hotkeys + audio capture + VAD + the recording pill into one milestone. Implemented and verified (`make generate build test lint` green, 200 tests — 5 new `SettingsStoreTests`; both new Settings sections live-verified via screenshot against the real running app, per `docs/HANDOFF.md`'s "Built in M15"). **Not yet tagged** — awaiting explicit owner go-ahead, per the standing rule.
+Three independent capture-layer improvements, bundled the way M2 originally bundled hotkeys + audio capture + VAD + the recording pill into one milestone. Implemented and verified (`make generate build test lint` green, 200 tests — 5 new `SettingsStoreTests`; both new Settings sections live-verified via screenshot against the real running app, per `docs/HANDOFF.md`'s "Built in M15"). Tagged `v1.3.0` and released the same session.
 
 - [x] **Microphone control** *(field research, 2026-07-15)* — an input-device picker plus a "prefer built-in microphone" option. The single most common hardware complaint across every app in this category: a Bluetooth headset (AirPods especially) as the input device drops macOS into low-bandwidth HFP call mode and transcription accuracy collapses, looking like the app "got dumb" with no hint why. EchoNode currently records from the system-default input with no control at all. Small to build, disproportionate goodwill.
 - [x] **Mouse button push-to-talk** — bind spare mouse buttons (Wispr Flow "Mouse Flow", March 2026). Needs an `otherMouseDown/Up` event-tap path alongside the existing Fn/keyboard ones.
 - [x] **Mid-dictation crash recovery** — spool the recording buffer to a temp file during capture so a crash/force-quit doesn't lose a long dictation; offer to transcribe the recovered audio on next launch.
 
-### M16 — Transforms: saved custom rewrite prompts (`v1.4.0`)
+### M16 — Transforms: saved custom rewrite prompts (`v1.4.0`) — done, 2026-07-16
 
-- [ ] User-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; field research confirmed this shape (Superwhisper's custom modes, Willow's AI Mode) is the most-praised power feature in the category, not just a Wispr gap.
+Implemented and verified (`make generate build test lint` green, 202 tests; the new Settings tab and menu bar submenu were live-verified against the real running app — add/list/menu-reactivity all confirmed working). Tagged `v1.4.0` and released the same session. One real gap: applying a saved transform to a live text selection (the actual Foundation Models call end-to-end) wasn't exercised — see `docs/HANDOFF.md`'s "Built in M16".
+
+- [x] User-named Command Mode presets ("Summarize", "Translate to English", "Make it a bullet list") runnable on a selection without speaking the instruction each time. Natural Foundation Models extension of the existing Command Mode plumbing; field research confirmed this shape (Superwhisper's custom modes, Willow's AI Mode) is the most-praised power feature in the category, not just a Wispr gap.
 
 ### M17 — File transcription, lite (`v1.5.0`)
 

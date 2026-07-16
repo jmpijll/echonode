@@ -129,6 +129,22 @@
         }
       }
     },
+    "Add Transform": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Transform"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformatie toevoegen"
+          }
+        }
+      }
+    },
     "Aggressive": {
       "localizations": {
         "en": {
@@ -237,6 +253,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Intelligence is momenteel niet beschikbaar, dus tekst wordt opgeschoond zonder AI-verfijning."
+          }
+        }
+      }
+    },
+    "Applying transform…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Applying transform…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformatie wordt toegepast…"
           }
         }
       }
@@ -1249,6 +1281,22 @@
         }
       }
     },
+    "Instruction (e.g. “Summarize this in one sentence”)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruction (e.g. “Summarize this in one sentence”)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instructie (bijv. “Vat dit samen in één zin”)"
+          }
+        }
+      }
+    },
     "Language": {
       "localizations": {
         "en": {
@@ -1441,6 +1489,22 @@
         }
       }
     },
+    "Manage Transforms…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage Transforms…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformaties beheren…"
+          }
+        }
+      }
+    },
     "Microphone": {
       "localizations": {
         "en": {
@@ -1553,6 +1617,22 @@
         }
       }
     },
+    "Name (e.g. “Summarize”)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name (e.g. “Summarize”)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naam (bijv. “Samenvatten”)"
+          }
+        }
+      }
+    },
     "Natural phrasing and flow while preserving your meaning.": {
       "localizations": {
         "en": {
@@ -1629,6 +1709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Er is geen microfoon beschikbaar. Controleer je audio-invoer en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "No transforms saved yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transforms saved yet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen transformaties opgeslagen."
           }
         }
       }
@@ -2081,6 +2177,38 @@
         }
       }
     },
+    "Save a rewrite instruction once, then apply it to any selected text from the menu bar's Transforms submenu — no need to speak it every time.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save a rewrite instruction once, then apply it to any selected text from the menu bar's Transforms submenu — no need to speak it every time."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sla een herschrijfinstructie eenmalig op en pas deze vervolgens toe op geselecteerde tekst via het Transformaties-submenu in de menubalk — je hoeft het niet elke keer opnieuw uit te spreken."
+          }
+        }
+      }
+    },
+    "Saved Transforms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved Transforms"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opgeslagen transformaties"
+          }
+        }
+      }
+    },
     "Say": {
       "localizations": {
         "en": {
@@ -2173,6 +2301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zie je woorden verschijnen terwijl je spreekt — Engels, Nederlands en meer."
+          }
+        }
+      }
+    },
+    "Select some text first, then choose a transform.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select some text first, then choose a transform."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecteer eerst wat tekst en kies dan een transformatie."
           }
         }
       }
@@ -2605,6 +2749,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcriptiemodus"
+          }
+        }
+      }
+    },
+    "Transform “%@” applied.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transform “%@” applied."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformatie “%@” toegepast."
+          }
+        }
+      }
+    },
+    "Transforms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transforms"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transformaties"
           }
         }
       }
