@@ -220,7 +220,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Intelligence is gereed"
+            "value": "Apple Intelligence is klaar"
           }
         }
       }
@@ -284,7 +284,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wijs apps toe aan een categorie zodat hun toon automatisch wordt toegepast. Niet-toegewezen apps gebruiken “Overig.”"
+            "value": "Ken apps een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
           }
         }
       }
@@ -348,7 +348,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Blader naar app…"
+            "value": "Blader naar een app…"
           }
         }
       }
@@ -412,7 +412,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Annuleer"
+            "value": "Annuleren"
           }
         }
       }
@@ -524,7 +524,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opschoonintensiteit"
+            "value": "Opschoonniveau"
           }
         }
       }
@@ -924,7 +924,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode downloadt wat nodig is bij de eerste keer, dus het allereerste dictaat kan iets langer duren."
+            "value": "EchoNode downloadt de eerste keer wat nodig is, dus het allereerste dictaat kan iets langer duren."
           }
         }
       }
@@ -972,7 +972,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode bevindt zich in de menubalk — door het bij inloggen te starten is dictaat altijd één toets verwijderd."
+            "value": "EchoNode bevindt zich in de menubalk — start het bij inloggen, dan hoef je maar één toets in te drukken om te gaan dicteren."
           }
         }
       }
@@ -1052,7 +1052,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wordt uitgebreid naar"
+            "value": "Volledige tekst"
           }
         }
       }
@@ -1100,7 +1100,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Installatie wordt afgerond…"
+            "value": "Bijna klaar…"
           }
         }
       }
@@ -1196,7 +1196,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verleend"
+            "value": "Toegestaan"
           }
         }
       }
@@ -1292,7 +1292,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gedrag van sneltoets"
+            "value": "Sneltoetsgedrag"
           }
         }
       }
@@ -1308,7 +1308,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als een Bluetooth-headset de standaardinvoer van je Mac wordt, schakelt dit over naar de ingebouwde microfoon — Bluetooth-invoer verlaagt vaak de gesprekskwaliteit en verslechtert de transcriptienauwkeurigheid."
+            "value": "Als een Bluetooth-headset de standaardinvoer van je Mac wordt, schakelt dit over naar de ingebouwde microfoon — Bluetooth-invoer verlaagt vaak de audiokwaliteit en daarmee de transcriptienauwkeurigheid."
           }
         }
       }
@@ -1340,7 +1340,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voeg in plaats daarvan in"
+            "value": "Correctie"
           }
         }
       }
@@ -1708,7 +1708,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Natuurlijke formulering en vloeiendheid, met behoud van je betekenis."
+            "value": "Natuurlijke formulering en een vloeiende tekst, zonder de betekenis te veranderen."
           }
         }
       }
@@ -1756,7 +1756,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geen overeenkomende apps"
+            "value": "Geen apps gevonden"
           }
         }
       }
@@ -1836,7 +1836,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niet verleend"
+            "value": "Niet toegestaan"
           }
         }
       }
@@ -2028,7 +2028,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speel een geluid af bij starten en stoppen van opname"
+            "value": "Speel een geluid af bij het starten en stoppen van de opname"
           }
         }
       }
@@ -2044,7 +2044,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voorkeur voor ingebouwde microfoon"
+            "value": "Liever ingebouwde microfoon gebruiken"
           }
         }
       }
@@ -2412,7 +2412,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecteer tekst en spreek een instructie in om deze te herschrijven — of spreek zonder selectie om tekst rechtstreeks te genereren. Altijd indrukken-en-spreken, en los van de dictaatsneltoets hierboven."
+            "value": "Selecteer tekst en spreek een instructie in om deze te herschrijven — of spreek zonder selectie om tekst rechtstreeks te genereren. Altijd door de toets ingedrukt te houden, en los van de dictaatsneltoets hierboven."
           }
         }
       }
@@ -2524,7 +2524,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spraakherkenning is nog niet gereed. Probeer het zo opnieuw."
+            "value": "Spraakherkenning is nog niet klaar. Probeer het zo opnieuw."
           }
         }
       }
@@ -3052,7 +3052,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spraaksnippets"
+            "value": "Spraakfragmenten"
           }
         }
       }

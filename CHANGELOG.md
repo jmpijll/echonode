@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-07-16
+
+A Dutch-localization quality pass, not a new milestone. Several `nl` strings across Settings, onboarding, and status messages read as too literal/calqued from the English source rather than natural Dutch — fixed roughly 20 of them (e.g. "Annuleer" → "Annuleren" to match the standard macOS button-label convention; "Cleanup intensity" → "Opschoonniveau" instead of a stiff compound; "Granted"/"Not granted" now use "Toegestaan"/"Niet toegestaan" for consistency with the rest of the permission UI; a few sentences with English idioms translated word-for-word, like "one key away," were reworded to a natural Dutch equivalent). No user-facing English text or app behavior changed.
+
 ## [1.5.0] - 2026-07-16
 
 M17, "File transcription (lite)" — transcribe an existing audio file from the menu bar, reusing whichever engine/language dictation is already configured to use. The third milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

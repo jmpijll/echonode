@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.5.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.5.1` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.

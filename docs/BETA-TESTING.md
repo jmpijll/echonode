@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.5.0` (M17).
+**Last updated:** 2026-07-16, through `v1.5.1` (a Dutch-localization fix pass, not a new milestone — see below).
 
 ## Before you start
 
@@ -112,6 +112,14 @@ This one is about testing a crash on purpose — safe to do, but read this first
 **Expected:** an accurate, plainly-formatted transcript (not a stylistic AI rewrite) using whichever transcription engine and language you currently have set as default in Settings → Transcription/Dictation.
 
 **Known limitations:** this is deliberately "lite" — one file at a time, plain text out. No batch/folder processing, no subtitle export, no speaker separation, and no drag-and-drop (EchoNode has no Dock icon to drag onto) — it's menu-triggered only. Very long audio (think hours, not minutes) isn't the target use case and may be slow or memory-heavy.
+
+---
+
+## `v1.5.1` — Dutch localization quality pass
+
+Not a new feature — if your Mac's system language is Dutch, about 20 strings across Settings, onboarding, and status messages were reworded because they read as stiff, literal translations rather than natural Dutch (e.g. a "Cancel" button that used the wrong verb form, an "Annuleer" instead of "Annuleren").
+
+**How to test:** if you run EchoNode with Dutch as your system language, look through Settings (all tabs), the onboarding flow, and the menu bar status messages, and flag anything that still reads as translated-from-English rather than something a Dutch app would actually say. Feature = "Dutch translation" in your report.
 
 ---
 
