@@ -157,6 +157,7 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, next steps, gotchas |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone history M0–M14, and the active M15–M25 roadmap toward `v2.0.0` |
+| [docs/BETA-TESTING.md](docs/BETA-TESTING.md) | Tester's guide to every feature since `v1.0.0`, with how-to-test steps and a bug-report template |
 | [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
 | [docs/REVIEW-2026-07-15-FINAL.md](docs/REVIEW-2026-07-15-FINAL.md) | Final pre-1.0 review: verification, Wispr Flow parity matrix, post-1.0 direction |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |

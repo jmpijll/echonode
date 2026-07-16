@@ -1,0 +1,70 @@
+name: Beta feedback
+description: Report something you found while beta testing EchoNode — a bug, something confusing, or a suggestion.
+title: "[Beta] "
+labels:
+  - beta-feedback
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing EchoNode! See [docs/BETA-TESTING.md](https://github.com/jmpijll/echonode/blob/main/docs/BETA-TESTING.md) for what to try and how each feature is supposed to behave. Fill in as much of this as you can — partial reports are still useful.
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Feature being tested
+      options:
+        - Microphone control
+        - Mouse button push-to-talk
+        - Mid-dictation crash recovery
+        - Live (Beta) streaming transcription
+        - Repositionable recording pill
+        - Quick language switch (menu bar)
+        - Remove Download
+        - Recording length safety cap
+        - General dictation (not tied to a specific new feature)
+        - Command Mode
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Describe what you saw or experienced.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: As exact as you can manage — what did you do right before this happened?
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Crash or lost work
+        - Doesn't work at all
+        - Works but wrong or confusing
+        - Minor annoyance
+        - Just a suggestion
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: macOS version and Mac chip
+      placeholder: "e.g. macOS 26.1, M2 Pro"
+  - type: input
+    id: language
+    attributes:
+      label: Language in use
+      placeholder: "English / Dutch / Auto-detect / other"
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else worth knowing

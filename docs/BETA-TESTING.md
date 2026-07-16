@@ -1,0 +1,125 @@
+# EchoNode beta testing guide
+
+A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
+
+**Last updated:** 2026-07-16, through `v1.3.0` (M15).
+
+## Before you start
+
+1. Get the latest build from the [Releases page](https://github.com/jmpijll/echonode/releases) — download the `.dmg`, open it, drag EchoNode to Applications.
+2. Launch it. First launch walks you through granting Microphone and Accessibility access — both are required for dictation to work at all.
+3. Check which version you're running: menu bar icon → About EchoNode. If it's older than the version you meant to test, redownload from the Releases page above.
+4. Nothing you do while testing ever leaves your Mac — see the [Privacy section](../README.md#privacy) if you want the details. That also means none of this testing sends us anything automatically; **the only way we find out what happened is if you tell us**, using the report format below.
+
+## How to report something you find
+
+Whenever something breaks, looks wrong, or just seems off — even something small — please report it. Two ways to do that:
+
+- **If you have access to this GitHub repo**: open a [new issue](https://github.com/jmpijll/echonode/issues/new/choose) and pick "Beta feedback" — it walks you through the same fields as the template below.
+- **If you don't** (or you'd rather not use GitHub): copy the template below into an email/message to the person who gave you this build, filled in.
+
+```
+Feature being tested: (e.g. "Mouse button push-to-talk", "Live (Beta) transcription", "General dictation")
+What happened:
+Steps to reproduce (as exact as you can manage):
+What you expected instead:
+Severity: (pick one) Crash or lost work / Doesn't work at all / Works but wrong or confusing / Minor annoyance / Just a suggestion
+macOS version and Mac chip: (menu  → About This Mac)
+Language in use: (English / Dutch / Auto-detect / other)
+Anything else worth knowing:
+```
+
+Don't worry about over-reporting — a report that turns out to be "working as intended" costs us a minute to read; a real bug that never gets reported can sit for months. If in doubt, report it.
+
+---
+
+## Since `v1.3.0` (M15) — Capture control & reliability
+
+### Microphone control
+
+**Where:** Settings → General → Microphone
+
+**How to test:**
+1. Open the "Input device" picker — it should list "System Default" plus every microphone macOS currently sees (built-in, any connected USB/Bluetooth mic, etc.).
+2. Pick a specific device, then dictate something (Fn key, hold, speak, release). Confirm it transcribes normally.
+3. Switch back to "System Default."
+4. If you have a Bluetooth headset or AirPods: connect them so macOS makes them the default input, then turn on "Prefer built-in microphone." Dictate again — audio should come from your Mac's built-in mic, not the Bluetooth device, even though Bluetooth is technically the system default.
+
+**Expected:** the device you pick is the one that actually captures your voice — a wrong pick should be obviously audible as "it didn't hear me" or a much quieter/distorted transcription than usual.
+
+**Known limitations:** none documented yet — this is a new feature and hasn't had real multi-device testing beyond a single machine. If device switching doesn't seem to take effect, that's exactly the kind of thing to report.
+
+### Mouse button push-to-talk
+
+**Where:** Settings → Dictation → "Use a spare mouse button"
+
+**How to test:**
+1. Turn the toggle on. If your mouse has extra buttons (side/back buttons on most multi-button mice), try each button-number option in the "Button" picker until you find the one that matches a real button on your mouse — macOS numbers them starting at 3 (0/1/2 are left/right/middle, which are never eligible here).
+2. Hold that button down, speak, release — same hold-to-talk behavior as the Fn key.
+3. Confirm left-click, right-click, and middle-click are completely unaffected everywhere else on your Mac.
+
+**Expected:** the chosen button starts/stops dictation exactly like Fn does, and nothing else about your mouse's normal behavior changes.
+
+**Known limitations:** if your mouse only has 2 buttons (no extra side buttons), there's nothing to bind — this feature needs a multi-button mouse.
+
+### Mid-dictation crash recovery
+
+This one is about testing a crash on purpose — safe to do, but read this first: it only affects the one dictation you deliberately interrupt below, nothing else on your Mac.
+
+**How to test:**
+1. Start a dictation (hold Fn, or your shortcut) and say a full sentence or two — keep holding/recording.
+2. While it's still actively recording, force-quit EchoNode: open Activity Monitor, find EchoNode, click the stop icon → Force Quit (or `killall EchoNode` in Terminal if you're comfortable with that).
+3. Relaunch EchoNode normally.
+4. Check the menu bar status line shortly after launch — it should show a message that an interrupted dictation was recovered, and the text you said should now be in Settings → History.
+
+**Expected:** what you said before force-quitting shows up in History after relaunching, even though the app never got to finish that dictation normally. It won't be typed into any app automatically — recovered dictations only ever land in History, on purpose.
+
+**Known limitations:** if you force-quit *before* you'd actually started speaking (i.e. total silence recorded), there's nothing to recover — that's expected, not a bug.
+
+---
+
+## Since `v1.2.0` — Live (Beta) streaming transcription
+
+**Where:** Settings → Transcription → "Live (Beta)"
+
+**How to test:**
+1. Select it (downloads a ~640 MB model the first time — needs internet once).
+2. Dictate with **Auto-detect** language selected. Watch the recording pill while you speak — words should appear live, before you release the key.
+3. Dictate again with an **explicit language** selected (English or Dutch) instead of Auto-detect.
+4. Try a very short dictation (under 2 seconds) as well as a longer one.
+5. Switch back to Parakeet (the default engine) afterward and confirm normal dictation still works exactly as before.
+
+**Known, actively-investigated issue — we specifically need more reports on this one:** with **Auto-detect** selected, the detected language can come out wrong, and the very first word(s) of a dictation can be missing from the final text even though they appeared correctly in the live pill while you were speaking. If you see either of these:
+- Note whether you had **Auto-detect or an explicit language** selected — that's the single most useful detail.
+- Note roughly how much was missing (just the first word, or more).
+- Report it using the template above, feature = "Live (Beta) transcription."
+
+---
+
+## Since `v1.1.0` — near-term polish
+
+### Recording length safety cap
+
+Dictation and Command Mode both auto-stop after 20 minutes of continuous recording, instead of recording forever. Hard to test directly without actually holding the key for 20 minutes — low priority to verify unless you have a natural reason to dictate that long.
+
+### Repositionable recording pill
+
+**How to test:** drag the floating recording pill anywhere on screen during a dictation. Double-click it to snap back to its default position.
+
+### Quick language switch in the menu bar
+
+**Where:** menu bar → Language submenu (next to Start Command Mode)
+
+**How to test:** switch languages from here instead of opening Settings — confirm the next dictation uses the newly selected language, and that the Settings → Dictation tab's own language picker reflects the change too.
+
+### Remove Download (reclaim disk space)
+
+**Where:** Settings → Transcription, on any engine that shows "Ready"
+
+**How to test:** click "Remove Download," confirm the dialog, confirm the engine goes back to "Not Downloaded." Switch to it again (or dictate with it) and confirm it re-downloads and works normally.
+
+---
+
+## Full technical changelog
+
+This guide covers what to *do*; [`CHANGELOG.md`](../CHANGELOG.md) has the full, precise, technical description of everything listed above (and everything before `v1.0.0`).
