@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-07-17
+
+M21, "More cleanup-pipeline languages" — the deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) now recognizes German, French, and Spanish cue words, not just English and Dutch (M12). The seventh milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- Conservative German/French/Spanish cue-word tables for all four cleanup-pipeline stages, built to the same false-positive-avoidance bar M12 set for Dutch — e.g. German "um" (a common preposition) is deliberately excluded from the German filler-word list, and Spanish "este" (a common demonstrative) is excluded from the Spanish one. **Not yet verified by a native speaker of any of the three languages** — flagged for correction from real-world beta-tester reports rather than blocking on a native-check precondition that wasn't available this session; see `docs/HANDOFF.md`'s M21 entry.
+- German, French, and Spanish were already selectable as transcription languages (Parakeet v3 supports all three, ADR 0002) — this milestone is the cleanup pipeline catching up to that existing ASR support, not a new language becoming dictatable for the first time.
+
 ## [1.8.0] - 2026-07-16
 
 M20, "Whisper mode" — a new Settings → Dictation toggle recognizes quiet/whispered speech that the default voice detection would otherwise treat as pure silence. The sixth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

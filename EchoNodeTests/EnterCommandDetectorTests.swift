@@ -62,12 +62,52 @@ struct EnterCommandDetectorTests {
         #expect(result.text == text)
     }
 
+    // MARK: - German (M21)
+
+    @Test func detectsAndStripsGermanPressEnterPhrase() {
+        let result = EnterCommandDetector.extract(from: "Liebes Team drücke enter", language: .german)
+        #expect(result.shouldPressEnter)
+        #expect(result.text == "Liebes Team")
+    }
+
+    @Test func germanBareEnterIsNotTreatedAsACommand() {
+        // No live-observed evidence for a bare-word pattern in German (M21,
+        // unlike Dutch's empirically-justified case) — only the full phrase
+        // counts.
+        let result = EnterCommandDetector.extract(from: "Bitte alles fertig. Enter.", language: .german)
+        #expect(!result.shouldPressEnter)
+    }
+
+    // MARK: - French (M21)
+
+    @Test func detectsAndStripsFrenchPressEnterPhrase() {
+        let result = EnterCommandDetector.extract(from: "Cher équipe appuie sur entrée", language: .french)
+        #expect(result.shouldPressEnter)
+        #expect(result.text == "Cher équipe")
+    }
+
+    // MARK: - Spanish (M21)
+
+    @Test func detectsAndStripsSpanishPressEnterPhrase() {
+        let result = EnterCommandDetector.extract(from: "Equipo querido presiona intro", language: .spanish)
+        #expect(result.shouldPressEnter)
+        #expect(result.text == "Equipo querido")
+    }
+
     // MARK: - Unknown / other (M12)
 
     @Test func unknownLanguageDetectsBareEnterToo() {
         let result = EnterCommandDetector.extract(from: "Klaar. Enter.", language: .unknown)
         #expect(result.shouldPressEnter)
         #expect(result.text == "Klaar")
+    }
+
+    @Test func unknownLanguageDoesNotDetectGermanPhrase() {
+        // .unknown deliberately stays English+Dutch only (M21).
+        let text = "Liebes Team drücke enter"
+        let result = EnterCommandDetector.extract(from: text, language: .unknown)
+        #expect(!result.shouldPressEnter)
+        #expect(result.text == text)
     }
 
     @Test func otherLanguageSkipsDetectionEntirely() {

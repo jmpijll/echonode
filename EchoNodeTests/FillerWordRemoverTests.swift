@@ -39,10 +39,66 @@ struct FillerWordRemoverTests {
         #expect(FillerWordRemover.remove(from: text, language: .dutch) == text)
     }
 
+    // MARK: - German (M21)
+
+    @Test func removesGermanFillers() {
+        let result = FillerWordRemover.remove(from: "äh ich denke dass wir ähm gehen sollten", language: .german)
+        #expect(result == "ich denke dass wir gehen sollten")
+    }
+
+    @Test func germanFillersAreNotRemovedUnderEnglish() {
+        let text = "äh ich denke dass wir ähm gehen sollten"
+        #expect(FillerWordRemover.remove(from: text, language: .english) == text)
+    }
+
+    @Test func doesNotRemoveGermanPrepositionUm() {
+        // "um" is a common German preposition ("um die Ecke") — the canonical
+        // false-positive M21's roadmap entry flagged; must not be stripped
+        // even when German is the resolved language.
+        let text = "um die Ecke ist ein Geschäft"
+        #expect(FillerWordRemover.remove(from: text, language: .german) == text)
+    }
+
+    // MARK: - French (M21)
+
+    @Test func removesFrenchFillers() {
+        let result = FillerWordRemover.remove(from: "euh je pense que nous hum devrions y aller", language: .french)
+        #expect(result == "je pense que nous devrions y aller")
+    }
+
+    @Test func frenchFillersAreNotRemovedUnderEnglish() {
+        let text = "euh je pense que nous hum devrions y aller"
+        #expect(FillerWordRemover.remove(from: text, language: .english) == text)
+    }
+
+    // MARK: - Spanish (M21)
+
+    @Test func removesSpanishFillers() {
+        #expect(FillerWordRemover.remove(from: "eh creo que em deberíamos ir", language: .spanish) == "creo que deberíamos ir")
+    }
+
+    @Test func doesNotRemoveSpanishDemonstrativeEste() {
+        // "este" ("this") is a common demonstrative, colloquially also used
+        // as a filler — the same ambiguity class as German "um"; must not be
+        // stripped.
+        let text = "este libro es muy interesante"
+        #expect(FillerWordRemover.remove(from: text, language: .spanish) == text)
+    }
+
     // MARK: - Unknown / other (M12)
 
     @Test func unknownLanguageMatchesBothEnglishAndDutchFillers() {
         #expect(FillerWordRemover.remove(from: "um so eh let's go", language: .unknown) == "so let's go")
+    }
+
+    @Test func unknownLanguageDoesNotMatchGermanFrenchOrSpanishFillers() {
+        // .unknown deliberately stays English+Dutch only (M21) — widening the
+        // guess pool for a "no signal at all" state raises false-positive
+        // risk. "ähm"/"hum"/"em" are chosen because they don't overlap with
+        // any word already in the English or Dutch lists (unlike "eh"/"euh",
+        // which are Dutch fillers too).
+        let text = "ähm hum em let's go"
+        #expect(FillerWordRemover.remove(from: text, language: .unknown) == text)
     }
 
     @Test func otherLanguageSkipsFillerRemovalEntirely() {

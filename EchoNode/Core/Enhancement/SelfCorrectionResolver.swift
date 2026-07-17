@@ -1,9 +1,9 @@
 import Foundation
 
 /// Resolves spoken self-corrections ("no wait, I mean…") by keeping only
-/// what follows the last correction cue phrase. Language-aware (M12): Dutch
-/// has its own natural correction cues, not literal translations of the
-/// English ones.
+/// what follows the last correction cue phrase. Language-aware (M12,
+/// extended M21): each language has its own natural correction cues, not
+/// literal translations of the English ones.
 ///
 /// Deliberately excludes ambiguous discourse words like "actually"/"eigenlijk"
 /// that frequently appear mid-sentence without signaling a correction — a
@@ -15,9 +15,21 @@ nonisolated enum SelfCorrectionResolver {
     private static let dutchCuePhrases = [
         "nee wacht", "ik bedoel", "of eigenlijk", "beter gezegd", "sorry ik bedoel", "anders gezegd"
     ]
+    private static let germanCuePhrases = [
+        "nein warte", "ich meine", "oder eigentlich", "besser gesagt", "entschuldigung ich meine", "anders gesagt"
+    ]
+    private static let frenchCuePhrases = [
+        "non attends", "je veux dire", "ou plutôt", "pardon je veux dire", "autrement dit"
+    ]
+    private static let spanishCuePhrases = [
+        "no espera", "quiero decir", "o mejor dicho", "perdón quiero decir", "dicho de otro modo"
+    ]
 
     private static let englishRegex = makeRegex(englishCuePhrases)
     private static let dutchRegex = makeRegex(dutchCuePhrases)
+    private static let germanRegex = makeRegex(germanCuePhrases)
+    private static let frenchRegex = makeRegex(frenchCuePhrases)
+    private static let spanishRegex = makeRegex(spanishCuePhrases)
     private static let combinedRegex = makeRegex(englishCuePhrases + dutchCuePhrases)
 
     static func resolve(_ text: String, language: EnhancementLanguage) -> String {
@@ -41,6 +53,9 @@ nonisolated enum SelfCorrectionResolver {
         switch language {
         case .english: englishRegex
         case .dutch: dutchRegex
+        case .german: germanRegex
+        case .french: frenchRegex
+        case .spanish: spanishRegex
         case .unknown: combinedRegex
         case .other: nil
         }

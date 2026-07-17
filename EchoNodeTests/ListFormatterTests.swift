@@ -66,11 +66,45 @@ struct ListFormatterTests {
         #expect(ListFormatter.format(text, language: .dutch) == text)
     }
 
+    // MARK: - German ordinal words (M21)
+
+    @Test func formatsGermanOrdinalWords() {
+        let result = ListFormatter.format("erstens, Milch kaufen, zweitens, Eier kaufen, drittens, Miete zahlen", language: .german)
+        #expect(result == "1. Milch kaufen\n2. Eier kaufen\n3. Miete zahlen")
+    }
+
+    @Test func germanOrdinalsAreNotRecognizedUnderFrench() {
+        let text = "erstens, Milch kaufen, zweitens, Eier kaufen"
+        #expect(ListFormatter.format(text, language: .french) == text)
+    }
+
+    // MARK: - French ordinal words (M21)
+
+    @Test func formatsFrenchOrdinalWords() {
+        let result = ListFormatter.format(
+            "premièrement, acheter du lait, deuxièmement, acheter des œufs, troisièmement, payer le loyer", language: .french
+        )
+        #expect(result == "1. Acheter du lait\n2. Acheter des œufs\n3. Payer le loyer")
+    }
+
+    // MARK: - Spanish ordinal words (M21)
+
+    @Test func formatsSpanishOrdinalWords() {
+        let result = ListFormatter.format("primero, comprar leche, segundo, comprar huevos, tercero, pagar el alquiler", language: .spanish)
+        #expect(result == "1. Comprar leche\n2. Comprar huevos\n3. Pagar el alquiler")
+    }
+
     // MARK: - Unknown / other (M12)
 
     @Test func unknownLanguageRecognizesEitherOrdinalSet() {
         let result = ListFormatter.format("first, buy milk, tweede, koop eieren", language: .unknown)
         #expect(result == "1. Buy milk\n2. Koop eieren")
+    }
+
+    @Test func unknownLanguageDoesNotRecognizeGermanOrdinals() {
+        // .unknown deliberately stays English+Dutch only (M21).
+        let text = "erstens, Milch kaufen, zweitens, Eier kaufen"
+        #expect(ListFormatter.format(text, language: .unknown) == text)
     }
 
     @Test func otherLanguageSkipsListFormattingEntirely() {

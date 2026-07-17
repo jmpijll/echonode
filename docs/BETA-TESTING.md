@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-16, through `v1.8.0` (M20).
+**Last updated:** 2026-07-17, through `v1.9.0` (M21).
 
 ## Before you start
 
@@ -170,6 +170,25 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Expected:** with the toggle on, a real whisper is detected and transcribed; with it off, a real whisper is very likely to register as silence — that gap between on/off is the entire point of this feature, so it's worth actually confirming it on your own machine and voice, since only one real recording was tested during development.
 
 **Known limitations:** this is deliberately off by default and meant to be turned on only when you actually need it — the underlying change is a much more permissive voice-detection threshold, which is more likely to mistake background noise (talking nearby, HVAC hum, music) for speech. If you notice more false starts (the pill showing text you didn't say) with this on, that's the expected trade-off, not a bug — turn it off when you don't need it. Also: this was tuned against one real whispered recording (one voice, one room, one microphone distance) — if it doesn't work well for your voice/environment, that's genuinely useful to report, since the threshold may need adjusting for a wider range of real-world cases.
+
+---
+
+## Since `v1.9.0` (M21) — German, French, and Spanish dictation cleanup
+
+**Where:** Settings → Dictation → Language (or the menu bar's quick language switch) — select German, French, or Spanish instead of English/Dutch/Auto-detect.
+
+**This is the one that most needs your help**, because it's the first cleanup-pipeline feature shipped without a native speaker checking it first — see the note below.
+
+**How to test:**
+1. Set your dictation language to German, French, or Spanish (or leave it on Auto-detect and speak one of the three — auto-detect should pick it up).
+2. Dictate a sentence with a natural filler word in it (e.g. German "äh"/"ähm", French "euh"/"hum", Spanish "eh"/"em") and confirm it gets cleanly stripped, the same way "um"/"uh" already get stripped from English.
+3. Dictate a self-correction ("no wait, I mean…" in that language — e.g. German "nein warte, ich meine…", French "non, attends, je veux dire…", Spanish "no, espera, quiero decir…") and confirm only the corrected part survives.
+4. Dictate a short spoken list using that language's ordinal words (e.g. German "erstens… zweitens… drittens…", French "premièrement… deuxièmement…", Spanish "primero… segundo…") and confirm it reformats into a numbered list.
+5. Say "press enter" in that language (German "drücke enter"/"drücke die Eingabetaste", French "appuie sur entrée", Spanish "presiona intro"/"presiona enter") and confirm a line break happens instead of the phrase itself being typed.
+
+**Expected:** each of the four behaviors above should work the same way it already does for English/Dutch — but this is the part we genuinely don't know yet.
+
+**Known limitation, please report on this specifically:** the German/French/Spanish word lists were built without a native speaker checking them (none was available when this shipped) — they're deliberately conservative and based on general language knowledge, not verified real usage the way English and Dutch were. Two failure modes are both worth reporting: **a real filler/correction/list/enter phrase that didn't get caught** (the list is too narrow), or **an ordinary word that got wrongly stripped or misread as a command** (the list is too aggressive — this is the more serious one, since it can silently corrupt real text). If you're a native or fluent speaker of any of these three, this feature would especially benefit from your eyes.
 
 ---
 

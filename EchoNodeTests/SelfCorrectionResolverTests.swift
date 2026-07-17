@@ -47,10 +47,52 @@ struct SelfCorrectionResolverTests {
         #expect(SelfCorrectionResolver.resolve(text, language: .dutch) == text)
     }
 
+    // MARK: - German (M21)
+
+    @Test func keepsOnlyWhatFollowsAGermanCue() {
+        let result = SelfCorrectionResolver.resolve("Plane ein Meeting für morgen nein warte ich meine Freitag", language: .german)
+        #expect(result == "Freitag")
+    }
+
+    @Test func germanCueWithNothingMeaningfulAfterItIsLeftUnchanged() {
+        let text = "Ich habe es schon gesagt, nein warte"
+        #expect(SelfCorrectionResolver.resolve(text, language: .german) == text)
+    }
+
+    // MARK: - French (M21)
+
+    @Test func keepsOnlyWhatFollowsAFrenchCue() {
+        let result = SelfCorrectionResolver.resolve("Réserve une réunion pour demain non attends je veux dire vendredi", language: .french)
+        #expect(result == "vendredi")
+    }
+
+    @Test func frenchCueWithNothingMeaningfulAfterItIsLeftUnchanged() {
+        let text = "Je l'ai déjà dit, non attends"
+        #expect(SelfCorrectionResolver.resolve(text, language: .french) == text)
+    }
+
+    // MARK: - Spanish (M21)
+
+    @Test func keepsOnlyWhatFollowsASpanishCue() {
+        let result = SelfCorrectionResolver.resolve("Programa una reunión para mañana no espera quiero decir viernes", language: .spanish)
+        #expect(result == "viernes")
+    }
+
+    @Test func spanishCueWithNothingMeaningfulAfterItIsLeftUnchanged() {
+        let text = "Ya lo dije, no espera"
+        #expect(SelfCorrectionResolver.resolve(text, language: .spanish) == text)
+    }
+
     // MARK: - Unknown / other (M12)
 
     @Test func unknownLanguageMatchesEitherEnglishOrDutchCues() {
         #expect(SelfCorrectionResolver.resolve("Call John no wait ik bedoel Emma", language: .unknown) == "Emma")
+    }
+
+    @Test func unknownLanguageDoesNotMatchGermanFrenchOrSpanishCues() {
+        // .unknown deliberately stays English+Dutch only (M21).
+        let text = "Rufen Sie John an, nein warte, ich meine Emma"
+        #expect(SelfCorrectionResolver.resolve(text, language: .unknown) == text)
     }
 
     @Test func otherLanguageSkipsResolutionEntirely() {

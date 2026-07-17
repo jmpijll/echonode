@@ -202,9 +202,11 @@ Research answered all three of the roadmap's own questions with real evidence, n
 
 - [x] Reliable recognition of whispered/quiet speech for shared spaces. Needs a real investigation first: how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle.
 
-### M21 — More cleanup-pipeline languages (`v1.9.0`)
+### M21 — More cleanup-pipeline languages (`v1.9.0`) — done, 2026-07-17
 
-- [ ] German, French, Spanish cue-word tables at the same verified, conservative bar as Dutch (M12 established the per-language pattern; German "um" is the canonical false-positive to avoid). Best done per-language with a native-speaker check.
+The owner had no native speaker available to check the cue lists before finalizing them (asked directly; a real, useful precedent — see `docs/HANDOFF.md`'s "Working style"), so this shipped as a deliberate departure from M12's "native-speaker check first" bar: conservative, research-backed cue tables for all four cleanup-pipeline stages (filler words, self-correction, "press enter", list ordinals), built to avoid the known false-positive classes on general linguistic knowledge alone (German "um" excluded as a preposition; Spanish "este" excluded as a demonstrative — the same exclusion class, applied proactively rather than found by mistake). **Not yet verified by a native speaker of any of the three** — explicitly flagged for correction from real-world beta-tester reports instead, mirroring the `v1.2.0` precedent of shipping a known-unverified surface for broader signal. Implemented and verified (`make generate build test lint` green, 261 tests — 34 new, including a new `EnhancementLanguageTests.swift` covering `EnhancementLanguage.resolve` directly for the first time). German/French/Spanish were already selectable as transcription languages before this milestone (Parakeet v3, ADR 0002) — no Settings/menu-bar UI changes were needed, since the language picker already iterates every `DictationLanguage.selectable` entry. See `docs/HANDOFF.md`'s "Built in M21" for the exact cue lists and the reasoning behind each exclusion.
+
+- [x] German, French, Spanish cue-word tables at the same verified, conservative bar as Dutch (M12 established the per-language pattern; German "um" is the canonical false-positive to avoid). Best done per-language with a native-speaker check — no native speaker was available this session; shipped conservative instead, flagged for tester verification (see above).
 
 ### M22 — ASR-level custom vocabulary (`v1.10.0`)
 

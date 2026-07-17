@@ -19,9 +19,15 @@ nonisolated struct EnterCommandExtraction: Equatable {
 nonisolated enum EnterCommandDetector {
     private static let englishPhrases = ["press enter", "press return"]
     private static let dutchPhrases = ["druk op enter", "druk op return"]
+    private static let germanPhrases = ["drücke enter", "drücke die eingabetaste"]
+    private static let frenchPhrases = ["appuie sur entrée", "appuie sur enter"]
+    private static let spanishPhrases = ["presiona intro", "presiona enter"]
 
     private static let englishRegex = makeRegex(englishPhrases)
     private static let dutchRegex = makeRegex(dutchPhrases)
+    private static let germanRegex = makeRegex(germanPhrases)
+    private static let frenchRegex = makeRegex(frenchPhrases)
+    private static let spanishRegex = makeRegex(spanishPhrases)
     private static let combinedRegex = makeRegex(englishPhrases + dutchPhrases)
 
     static func extract(from text: String, language: EnhancementLanguage) -> EnterCommandExtraction {
@@ -49,7 +55,10 @@ nonisolated enum EnterCommandDetector {
     /// Dutch verb the way "enter"/"return" are common English verbs, so
     /// there's far less ambiguity to guard against — live-observed in real
     /// Dutch dictation history using a bare "Enter" between sentences as
-    /// the actual spoken command.
+    /// the actual spoken command. Deliberately not extended to German/
+    /// French/Spanish (M21): this pattern was justified by a real,
+    /// live-observed usage case for Dutch specifically, not by general
+    /// principle — there's no equivalent evidence yet for the other three.
     private static func strippingBareEnterClauses(from text: String, language: EnhancementLanguage) -> (text: String, matched: Bool) {
         guard language == .dutch || language == .unknown else { return (text, false) }
         let clauses = text.components(separatedBy: CharacterSet(charactersIn: ".!?"))
@@ -70,6 +79,9 @@ nonisolated enum EnterCommandDetector {
         switch language {
         case .english: englishRegex
         case .dutch: dutchRegex
+        case .german: germanRegex
+        case .french: frenchRegex
+        case .spanish: spanishRegex
         case .unknown: combinedRegex
         case .other: nil
         }

@@ -17,9 +17,22 @@ nonisolated enum ListFormatter {
     private static let dutchOrdinalWords = [
         "eerst", "tweede", "derde", "vierde", "vijfde", "zesde", "vervolgens", "tenslotte", "als laatste"
     ]
+    private static let germanOrdinalWords = [
+        "erstens", "zweitens", "drittens", "viertens", "fünftens", "sechstens", "dann", "schließlich", "zuletzt"
+    ]
+    private static let frenchOrdinalWords = [
+        "premièrement", "deuxièmement", "troisièmement", "quatrièmement", "cinquièmement", "sixièmement",
+        "ensuite", "enfin", "pour finir"
+    ]
+    private static let spanishOrdinalWords = [
+        "primero", "segundo", "tercero", "cuarto", "quinto", "sexto", "luego", "finalmente", "por último"
+    ]
 
     private static let englishOrdinalRegex = makeOrdinalRegex(englishOrdinalWords)
     private static let dutchOrdinalRegex = makeOrdinalRegex(dutchOrdinalWords)
+    private static let germanOrdinalRegex = makeOrdinalRegex(germanOrdinalWords)
+    private static let frenchOrdinalRegex = makeOrdinalRegex(frenchOrdinalWords)
+    private static let spanishOrdinalRegex = makeOrdinalRegex(spanishOrdinalWords)
     private static let combinedOrdinalRegex = makeOrdinalRegex(englishOrdinalWords + dutchOrdinalWords)
 
     /// Dutch speakers commonly introduce a list item as "Op 1 staat …" /
@@ -97,6 +110,9 @@ nonisolated enum ListFormatter {
         switch language {
         case .english: englishOrdinalRegex
         case .dutch: dutchOrdinalRegex
+        case .german: germanOrdinalRegex
+        case .french: frenchOrdinalRegex
+        case .spanish: spanishOrdinalRegex
         case .unknown: combinedOrdinalRegex
         case .other: nil
         }
