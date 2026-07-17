@@ -2,6 +2,39 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-17 — M22 research, part 2: coverage across all three engines, not just Parakeet batch
+
+The owner pushed back on the first pass's framing with a real, correct point: the Live (Beta) Nemotron streaming engine is the one expected to become the default after beta testing finishes, so it's the most important target, not a nice-to-have — and asked whether coverage across all current engines is achievable at all. It is, but via two genuinely different mechanisms depending on the engine family, not one.
+
+### Nemotron streaming: the FluidAudio CTC pipeline from part 1 applies here too — as a post-hoc pass, not a live one
+
+FluidAudio's own docs (part 1) say vocabulary rescoring in *their* streaming mode has real limitations (no cross-chunk detection, reduced accuracy) and recommend "post-processing the streaming transcript with vocabulary boosting on the complete audio" instead. That recommendation turns out to fit EchoNode's own architecture almost exactly:
+
+- **`StreamingNemotronMultilingualAsrManager` already exposes `finishWithTokenTimings() -> (text: String, timings: [TokenTiming])`** — the *exact* `TokenTiming` type `VocabularyRescorer.ctcTokenRescore(...)` needs, once a session ends. Checked directly in the vendored source (`ASR/Parakeet/Streaming/Nemotron/StreamingNemotronMultilingualAsrManager.swift`).
+- **EchoNode's own `AudioTapProcessor` already accumulates the complete raw audio for every dictation, streaming or not** — `AudioCaptureService.stop()` always calls `processor.drain()` and returns the full `[Float]` sample array regardless of which engine transcribed it. The "complete audio" a post-hoc CTC rescoring pass needs is already flowing through the code, not something new to capture.
+- **`DictationCoordinator`'s two outcome paths already converge on one call**: `transcribeOutcome` (Parakeet/Whisper batch) and `streamingOutcome` (Nemotron) both end by calling `enhancer.enhanceAndPolish(transcript, resolution:, duration:, engine:)` — the same function, for every engine. This is the one natural point where a new vocabulary-rescoring stage could run uniformly, right before the existing deterministic cleanup pipeline, using whatever engine actually produced the transcript. (`streamingOutcome` doesn't currently receive the raw sample array as a parameter the way `transcribeOutcome` does — a small, mechanical signature addition, not a structural change.)
+
+**Bottom line**: the CTC rescoring subsystem identified in part 1 (second CTC model, keyword spotter, rescorer) would need to be built *once* and would then cover **both** Parakeet batch and Nemotron streaming — not as a live streaming feature (which FluidAudio itself advises against), but as one more post-processing stage after the dictation ends and before cleanup/polish, which is architecturally exactly where EchoNode's own pipeline already does its other post-hoc text work.
+
+### Whisper: a completely different, much cheaper native mechanism already exists
+
+WhisperKit (vendored as `argmax-oss-swift`, not FluidAudio — a separate library entirely) has its own long-standing vocabulary-hinting feature that has nothing to do with CTC rescoring: `DecodingOptions.promptTokens: [Int]?`, real decode-time conditioning — the token IDs are prepended to the decoder's context before it starts generating, nudging the model's own attention toward continuing in that vocabulary (confirmed in `TextDecoder.swift`: `options.promptTokens` gets trimmed to the model's max prompt length and injected directly into the decode loop). This is architecturally closer to what the roadmap's original "biasing recognition itself" framing described than the FluidAudio CTC approach is.
+
+- **No new model download** — reuses the already-downloaded Whisper large-v3-turbo model.
+- **No new subsystem** — `WhisperKitTranscriptionEngine.transcribe(_:language:)` already constructs a `DecodingOptions` value at the exact call site; adding `promptTokens` is one more property on an object already being built there.
+- **Tokenization is already available** — `WhisperKit.tokenizer: WhisperTokenizer?` is a public property once the model is loaded, so vocabulary text can be encoded with `pipe.tokenizer?.encode(text:)` directly, no separate tokenizer model needed (unlike the FluidAudio path's separate `CtcTokenizer`).
+- **Softer guarantee, worth being honest about**: this is a hint to the decoder, not a hard biasing/rescoring mechanism with a numeric matching score — it nudges probability, doesn't guarantee the term appears. Same "probabilistic, not guaranteed" caveat this codebase already applies to on-device instruction-following elsewhere (`PolishPromptBuilder`'s doc comments).
+
+### Revised picture
+
+| Engine | Mechanism | New model download | New subsystem | Where it runs |
+|---|---|---|---|---|
+| Parakeet (default, batch) | FluidAudio CTC rescoring (Approach 2, part 1) | ~97.5 MB CTC encoder | Yes — keyword spotter + rescorer, hand-assembled | Post-hoc, after transcription |
+| Nemotron (Live Beta streaming) | **Same** FluidAudio CTC rescoring, run post-hoc | Same ~97.5 MB (shared with Parakeet's) | **Shared with Parakeet's** — same code, different caller | Post-hoc, after `streamingController.finish()`, not live |
+| Whisper | WhisperKit's native `promptTokens` | None | Minimal — a few lines in the existing `transcribe()` call | Decode-time, inside the existing call |
+
+Coverage across all three is genuinely achievable, and the two FluidAudio-based engines (Parakeet + Nemotron, the one the owner expects to matter most) share a single implementation rather than needing separate work — the earlier "only helps the default batch engine" framing undersold this. The vocabulary-term-source design fork from part 1 (dedicated new list vs. reusing the Personal Dictionary) is unaffected by this and still needs an owner decision before implementation.
+
 ## 2026-07-17 — M22 "ASR-level custom vocabulary" research: feasible on v3, but a real subsystem, not a flag flip
 
 The roadmap flagged one open question up front: FluidAudio's custom-vocabulary support was flagged for a different Parakeet variant (`tdtCtc110m`) than the v3 model this app ships (ADR 0002) — feasibility on v3 was unconfirmed. Read FluidAudio's vendored source directly (pinned `v0.15.5`, `project.yml`) rather than relying on its README, since a beta feature's docs can drift from what's actually wired up in a specific pinned version — which turned out to matter here.
