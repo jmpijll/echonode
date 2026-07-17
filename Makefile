@@ -1,4 +1,4 @@
-.PHONY: generate build test lint format
+.PHONY: generate build test lint format release-local
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 
@@ -22,3 +22,11 @@ lint:
 
 format:
 	swiftformat .
+
+# Builds, signs, (optionally) notarizes, packages, and publishes a release
+# DMG locally — for use while .github/workflows/release.yml is paused (see
+# docs/HANDOFF.md). Requires the vX.Y.Z tag to already exist and be pushed.
+#   make release-local VERSION=1.9.0
+#   NOTARY_PROFILE=<profile> make release-local VERSION=1.9.0   # notarized
+release-local:
+	scripts/release-local.sh $(VERSION)

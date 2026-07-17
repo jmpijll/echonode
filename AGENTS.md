@@ -28,6 +28,7 @@ make lint      # swiftlint --strict + swiftformat --lint
 
 - **Push only at the end of a work phase**, not per commit — private-repo macOS CI minutes bill at 10x, and every push triggers CI.
 - After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits.
+- **CI/Release GitHub Actions are currently paused** (`gh workflow disable`, both workflows — since 2026-07-17, low Actions minutes; see `docs/HANDOFF.md`'s "GitHub Actions paused" note for exactly when/how to re-enable). While paused: `make generate build test lint` is the *only* verification a push gets — run it locally every time, since nothing will catch a regression afterward. Releases use `make release-local VERSION=X.Y.Z` (`scripts/release-local.sh`) instead of a tag-triggered workflow — same steps, run on this machine. Tagging/pushing tags still works exactly as before; only the automatic CI/DMG-build/publish steps are what's paused.
 
 ## Hard rules
 

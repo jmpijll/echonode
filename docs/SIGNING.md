@@ -14,9 +14,48 @@
 
 Local builds were ad-hoc signed from the project's start through `v1.1.0` (ADR 0005) because no Apple Developer membership existed yet. The consequence — TCC grants dropped on every rebuild — shaped several docs and workflows (onboarding's re-run support, the re-grant FAQ). Those remain useful for anyone building from source without the certificate, since that path is still ad-hoc.
 
+## Local release builds (while GitHub Actions is paused)
+
+`.github/workflows/release.yml` is currently disabled (`gh workflow disable`, since 2026-07-17 — low Actions minutes; see `docs/HANDOFF.md`). `scripts/release-local.sh` (`make release-local VERSION=X.Y.Z`) runs the same archive/sign/package/publish steps on this machine instead. Signing works automatically — it reuses the same Developer ID certificate local `make build` already uses (ADR 0008, above). **Notarization is a separate, optional step** that needs its own one-time local setup, distinct from the GitHub Secrets walkthrough below — that guide uploads credentials *to GitHub* for the CI runner to use; it does not configure anything on this machine.
+
+### Setting up a local notarytool credential profile
+
+**Do this entirely in your own terminal — an agent should not run `store-credentials` for you, since it means typing/pasting a password or key into a command it constructs.** Two ways, matching the two notarization-credential kinds Apple supports:
+
+**Option A — reuse the App Store Connect API key from the GitHub Secrets setup**, if you still have the `.p8` file (step 4 below) saved somewhere secure (a password manager, not `~/Downloads`):
+
+```bash
+xcrun notarytool store-credentials "echonode-notary" \
+  --key /path/to/AuthKey_XXXXXXXXXX.p8 \
+  --key-id <NOTARY_KEY_ID> \
+  --issuer <NOTARY_ISSUER_ID>
+```
+
+**Option B — Apple ID + app-specific password**, if the `.p8` was already deleted (the guide below tells you to delete it once it's in GitHub Secrets) and generating a new API key feels like overkill for local-only use:
+
+```bash
+xcrun notarytool store-credentials "echonode-notary" \
+  --apple-id <your Apple ID email> \
+  --team-id PAW49RLWAA
+# prompts for an app-specific password — generate one at appleid.apple.com →
+# Sign-In and Security → App-Specific Passwords
+```
+
+Either way, this stores the credential in your login keychain under the profile name `echonode-notary` (or whatever name you pick) — `notarytool` reads it by name from then on; the credential itself never appears in a command an agent runs or a file an agent reads.
+
+Once set, pass the profile name to the local release script:
+
+```bash
+NOTARY_PROFILE=echonode-notary make release-local VERSION=1.10.0
+```
+
+Without `NOTARY_PROFILE` set, `scripts/release-local.sh` still produces a real Developer-ID-signed DMG (not ad-hoc/unsigned — local builds are Developer-ID-signed by default per ADR 0008, a strictly better starting point than CI's own ad-hoc fallback), just not notarized — Gatekeeper will show an "unidentified developer" warning on first launch, and the script adds the same caveat to the release notes `release.yml`'s own ad-hoc path already used.
+
 ## Release builds: Developer ID + notarization (env-gated)
 
-`.github/workflows/release.yml` (M9) builds on every `v*` tag push. It signs, hardens, notarizes, and staples automatically whenever the six secrets below exist on the repo — no workflow changes needed to turn this on or off, just the presence of the secrets. They're already set on `jmpijll/echonode` as of 2026-07-11 (see `docs/HANDOFF.md`), so tags **do** produce a real Developer-ID-signed, notarized build starting with `v0.9`. If the secrets are ever removed, the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body rather than failing.
+**Currently paused** (`gh workflow disable`, since 2026-07-17 — see the section above and `docs/HANDOFF.md`): a tag push does *not* trigger this right now; `scripts/release-local.sh` replaces it until Actions is re-enabled. The rest of this section describes the workflow as it runs when active — still accurate for when it comes back, and the secrets themselves remain configured on the repo in the meantime.
+
+`.github/workflows/release.yml` (M9) builds on every `v*` tag push, when enabled. It signs, hardens, notarizes, and staples automatically whenever the six secrets below exist on the repo — no workflow changes needed to turn this on or off, just the presence of the secrets. They're already set on `jmpijll/echonode` as of 2026-07-11 (see `docs/HANDOFF.md`), so tags **do** produce a real Developer-ID-signed, notarized build starting with `v0.9`, whenever the workflow itself is active. If the secrets are ever removed, the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body rather than failing.
 
 The steps below are the concrete walkthrough for setting these secrets up from scratch, kept for reference (e.g. if the certificate needs renewing). **Do this entirely on your own machine, in your own terminal** — an agent should never see or handle your certificate password, private key, or notarization credentials (see "What to hand an agent" below).
 

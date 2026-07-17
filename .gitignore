@@ -18,6 +18,11 @@ build/
 *.dSYM.zip
 *.dSYM
 
+# Local release script output (scripts/release-local.sh) — the DMG is
+# uploaded to a GitHub Release, never committed to the repo
+/EchoNode-*.dmg
+release_notes.md
+
 # Swift Package Manager
 .swiftpm/
 .build/

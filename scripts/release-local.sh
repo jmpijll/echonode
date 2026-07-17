@@ -1,0 +1,102 @@
+#!/bin/bash
+# Build, sign, (optionally) notarize, package, and publish a release DMG
+# locally — the same steps .github/workflows/release.yml runs on a tag
+# push, for use while that workflow is paused (docs/HANDOFF.md tracks why
+# and how to re-enable it; `gh workflow enable Release` flips it back).
+#
+# Usage: scripts/release-local.sh <version>   e.g. scripts/release-local.sh 1.9.0
+#
+# Requires the vX.Y.Z tag to already exist and be pushed:
+#   git tag -a vX.Y.Z -m '...' && git push origin vX.Y.Z
+# This script does not create or push tags — tagging is a release decision,
+# not a packaging step.
+#
+# Notarization is optional and env-gated, exactly like release.yml's own
+# signing-mode detection: set NOTARY_PROFILE to a `xcrun notarytool
+# store-credentials` keychain-profile name to notarize+staple. Without it,
+# the DMG is still Developer-ID-signed (ADR 0008's project.yml default) but
+# not notarized, and the release notes get the same Gatekeeper caveat
+# release.yml's own ad-hoc fallback path already used. See docs/SIGNING.md
+# ("Local release notarization") for how to create a profile — that's a
+# one-time step you run yourself, never something to hand an agent.
+set -euo pipefail
+
+REPO="jmpijll/echonode"
+
+VERSION="${1:?Usage: scripts/release-local.sh <version, e.g. 1.9.0>}"
+VERSION="${VERSION#v}"
+TAG="v$VERSION"
+
+cd "$(dirname "$0")/.."
+
+if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+  echo "error: tag $TAG does not exist locally. Create and push it first:" >&2
+  echo "  git tag -a $TAG -m '...' && git push origin $TAG" >&2
+  exit 1
+fi
+
+echo "==> Generating Xcode project"
+xcodegen generate
+
+echo "==> Building archive (Release configuration, Developer ID signing)"
+rm -rf build
+xcodebuild archive \
+  -project EchoNode.xcodeproj -scheme EchoNode -configuration Release \
+  -archivePath build/EchoNode.xcarchive \
+  -destination 'platform=macOS,arch=arm64' \
+  -quiet
+
+echo "==> Exporting app from archive"
+mkdir -p build/export
+cp -R build/EchoNode.xcarchive/Products/Applications/EchoNode.app build/export/
+
+NOTARIZED=false
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  echo "==> Notarizing and stapling (keychain profile: $NOTARY_PROFILE)"
+  ditto -c -k --keepParent build/export/EchoNode.app build/export/EchoNode.zip
+  xcrun notarytool submit build/export/EchoNode.zip --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple build/export/EchoNode.app
+  rm build/export/EchoNode.zip
+  NOTARIZED=true
+else
+  echo "==> Skipping notarization (NOTARY_PROFILE not set — see docs/SIGNING.md)"
+fi
+
+echo "==> Creating DMG"
+DMG="EchoNode-$VERSION.dmg"
+rm -f "$DMG"
+create-dmg \
+  --volname "EchoNode $VERSION" \
+  --window-size 500 320 \
+  --icon-size 100 \
+  --icon "EchoNode.app" 140 150 \
+  --app-drop-link 360 150 \
+  "$DMG" \
+  "build/export" || true
+# create-dmg can exit non-zero on a benign Finder AppleScript race even
+# after writing the DMG successfully — the file's existence is the real
+# check (same note as release.yml).
+test -f "$DMG"
+
+echo "==> Extracting release notes from CHANGELOG.md"
+NOTES=$(awk -v ver="## [$VERSION]" '
+  $0 ~ /^## \[/ { if (found) exit; if (index($0, ver) == 1) { found=1; next } }
+  found { print }
+' CHANGELOG.md)
+if [ -z "$NOTES" ]; then
+  NOTES="See [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md) for details."
+fi
+if [ "$NOTARIZED" != "true" ]; then
+  GATEKEEPER_NOTE='⚠️ **This build is not notarized** (built locally without a notarytool profile). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`.'
+  NOTES=$(printf '%s\n\n%s' "$NOTES" "$GATEKEEPER_NOTE")
+fi
+echo "$NOTES" > release_notes.md
+
+echo "==> Publishing GitHub Release"
+gh release create "$TAG" "$DMG" \
+  --repo "$REPO" \
+  --title "EchoNode $VERSION" \
+  --notes-file release_notes.md
+
+rm -f release_notes.md
+echo "==> Done: $TAG released with $DMG (notarized: $NOTARIZED)"
