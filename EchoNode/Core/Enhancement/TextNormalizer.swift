@@ -17,13 +17,21 @@ nonisolated enum TextNormalizer {
     private static let leadingPunctuationRegex = try! NSRegularExpression(pattern: "^[\\p{P}\\s]+")
     // swiftlint:enable force_try
 
-    static func normalize(_ text: String) -> String {
+    /// `applySentenceCasing` gates capitalizing the first letter and adding
+    /// terminal punctuation (M24) — the two rules that turn dictated prose
+    /// into a proper sentence also actively corrupt dictated code/identifiers
+    /// ("user name" meant to become `userName` should not arrive as
+    /// "User name."). Whitespace/stray-punctuation cleanup still always
+    /// applies regardless, since that's never desirable in either context.
+    static func normalize(_ text: String, applySentenceCasing: Bool = true) -> String {
         var result = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !result.isEmpty else { return result }
 
         result = replacing(collapseWhitespaceRegex, in: result, template: " ")
         result = replacing(spaceBeforePunctuationRegex, in: result, template: "$1")
         result = strippingLeadingPunctuation(result)
+
+        guard applySentenceCasing else { return result }
 
         // A dictation that was *entirely* a snippet cue (e.g. just "my
         // email") expands to a bare address/URL by this point — sentence

@@ -71,7 +71,7 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
-├── App/                   @main entry, AppState (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), both coordinators, StreamingDictationController (v1.2), CaptureOutcome, WindowActivation, AppInfo, StatusMessageFormatting
+├── App/                   @main entry, AppState (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), both coordinators, StreamingDictationController (v1.2), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/
@@ -87,7 +87,7 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── Transcription/     TranscriptionEngine protocol, Parakeet v3 + WhisperKit + Nemotron streaming (v1.2) backends, ModelManager
 │   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection, FocusedAXElement
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore
-│   ├── Enhancement/       EnhancementPipeline + rule stages, FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
+│   ├── Enhancement/       EnhancementPipeline + rule stages, CasingConverter (M24), FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
 │   ├── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7)
 │   ├── AppOverrides/      SwiftData AppOverride model + AppOverrideStore — per-app disable/engine/language/intensity (M8)
 │   └── Apps/              InstalledApplicationDirectory — scans /Applications for the bundle-ID picker + history app names (M13)

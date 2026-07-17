@@ -80,4 +80,31 @@ struct EnhancementPipelineTests {
         )
         #expect(result.text == "1. Koop melk\n2. Koop eieren")
     }
+
+    // MARK: - isCodeContext (M24)
+
+    @Test func codeContextSkipsAutoCapitalizeAndTerminalPunctuation() {
+        let result = EnhancementPipeline.process(
+            "user name", dictionary: [], snippets: [], language: .english, isCodeContext: true
+        )
+        #expect(result.text == "user name")
+    }
+
+    @Test func codeContextDefaultsToOffForExistingCallers() {
+        let result = EnhancementPipeline.process(
+            "user name", dictionary: [], snippets: [], language: .english
+        )
+        #expect(result.text == "User name.")
+    }
+
+    @Test func codeContextStillRemovesFillersAndAppliesDictionaryReplacements() {
+        let result = EnhancementPipeline.process(
+            "um get jimmy name",
+            dictionary: [PhraseReplacement(phrase: "jimmy", replacement: "user")],
+            snippets: [],
+            language: .english,
+            isCodeContext: true
+        )
+        #expect(result.text == "get user name")
+    }
 }

@@ -15,8 +15,16 @@ nonisolated struct EnhancementResult: Equatable {
 /// (`EnhancementLanguage.resolve(selected:detectedCode:)`) and threaded
 /// through every language-aware stage.
 nonisolated enum EnhancementPipeline {
+    /// `isCodeContext` (M24) is resolved by the caller from the frontmost
+    /// app's `AppCategory` — when true, `TextNormalizer` skips
+    /// auto-capitalizing the first letter and adding a trailing period,
+    /// since both corrupt dictated identifiers/code.
     static func process(
-        _ rawTranscript: String, dictionary: [PhraseReplacement], snippets: [PhraseReplacement], language: EnhancementLanguage
+        _ rawTranscript: String,
+        dictionary: [PhraseReplacement],
+        snippets: [PhraseReplacement],
+        language: EnhancementLanguage,
+        isCodeContext: Bool = false
     ) -> EnhancementResult {
         var text = rawTranscript
         text = SelfCorrectionResolver.resolve(text, language: language)
@@ -27,7 +35,7 @@ nonisolated enum EnhancementPipeline {
 
         text = PhraseReplacer.apply(dictionary, to: text)
         text = PhraseReplacer.apply(snippets, to: text)
-        text = TextNormalizer.normalize(text)
+        text = TextNormalizer.normalize(text, applySentenceCasing: !isCodeContext)
         text = ListFormatter.format(text, language: language)
 
         return EnhancementResult(text: text, shouldPressEnter: enterExtraction.shouldPressEnter)

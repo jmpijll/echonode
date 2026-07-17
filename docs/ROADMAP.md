@@ -220,9 +220,11 @@ Research corrected the roadmap's own framing on two fronts, both found by readin
 
 - [x] Built into macOS 26, zero download: a "works instantly, no setup" tier below Parakeet, and a fallback while models download. Flagged as a candidate in the original research. **"Zero download" confirmed conditional on the locale already being provisioned by the system, not a universal guarantee — see above.**
 
-### M24 — Code-aware dictation (`v1.12.0`)
+### M24 — Code-aware dictation (`v1.12.0`) — done, 2026-07-17
 
-- [ ] A "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
+Two real design forks settled with the owner before building (see `docs/HANDOFF.md`'s M24 entry): (1) casing conversion is **both** deterministic built-in Transforms **and** already works via free-form Command Mode instructions, rather than picking one; (2) the new Code category **does** change the deterministic pipeline, not just AI-polish tone — auto-capitalize-first-letter and auto-add-trailing-period are skipped for it, since both corrupt a dictated identifier. Implemented and verified (`make generate build test lint` green, 289 tests — 17 new). **Live-verified end to end against the real running app**: the Code category and its default "Literal" tone render correctly in Settings → AI Polish (Dutch UI), and a real selection in TextEdit ("user account name") was converted to `user_account_name` via the menu bar's new Casing → snake_case action — confirmed in TextEdit's actual text, not just the status line. See `docs/HANDOFF.md`'s "Built in M24" for the exact cases handled/not handled.
+
+- [x] A "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
 
 ### M25 — v2.0 readiness (`v2.0.0`)
 

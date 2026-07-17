@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-07-17
+
+M24, "Code-aware dictation" — a "Code" app category that dictates identifiers/code more faithfully, plus a Casing menu for reliable camelCase/snake_case/PascalCase/kebab-case conversion. The tenth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- New "Code" app category (Settings → AI Polish → App Categories), alongside Personal/Work/Email/Other — assign an editor/terminal/IDE to it the same way as any other category.
+- New "Literal" tone, the default for the Code category: AI polish preserves exact wording, casing, and technical terms instead of rewording them.
+- Dictating into an app assigned to the Code category skips the deterministic pipeline's auto-capitalize-first-letter and auto-add-trailing-period — both actively corrupt a dictated identifier ("user name" no longer becomes "User name.").
+- New menu bar "Casing" submenu: convert the current text selection to camelCase, snake_case, PascalCase, or kebab-case. Fully deterministic — no AI model involved, so it works even without Apple Intelligence, unlike a saved Transform or Command Mode.
+
 ## [1.11.0] - 2026-07-17
 
 M23, "Apple SpeechAnalyzer as a third engine" — a new "Instant" transcription mode using Apple's on-device `DictationTranscriber` (macOS 26), with no download at all for languages already provisioned by the system. The ninth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

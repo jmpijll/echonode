@@ -53,6 +53,8 @@ struct MenuBarView: View {
 
         transformsMenu
 
+        casingMenu
+
         Button("Transcribe Audio File…") {
             presentAudioFilePicker()
         }
@@ -168,6 +170,23 @@ struct MenuBarView: View {
                 WindowActivation.activateNewestWindow()
             }
         }
+    }
+
+    /// Deterministic casing conversion (M24) applied to the current
+    /// selection — no AI model needed, unlike `transformsMenu` above, so
+    /// gating on `canToggleCommandMode` here is purely "is anything else
+    /// running," not an availability check (`CommandModeCoordinator.runCasing`
+    /// has none). Mirrors `transformsMenu`'s always-shown shape.
+    private var casingMenu: some View {
+        Menu("Casing") {
+            ForEach(CasingStyle.allCases) { style in
+                Button(style.displayName) {
+                    Task { await dependencies.commandMode.runCasing(style) }
+                }
+                .disabled(!canToggleCommandMode)
+            }
+        }
+        .help("Convert the current selection's casing — camelCase, snake_case, and more.")
     }
 
     @ViewBuilder

@@ -3,76 +3,6 @@ import Foundation
 import KeyboardShortcuts
 import Observation
 
-/// A completed Command Mode result, plus the instruction that produced it —
-/// the instruction is kept for history (`rawText`) and for the auto-learn
-/// heuristic, neither of which the final `text` alone can supply.
-nonisolated struct CommandResult {
-    let instruction: String
-    let text: String
-    /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
-    /// if the frontmost app has an M8 per-app engine override.
-    let engine: TranscriptionEngineKind
-}
-
-/// Result of one Command Mode attempt, for user-visible status.
-nonisolated enum CommandOutcome {
-    case completed(CommandResult)
-    /// VAD found nothing but silence, or the trimmed speech was too short
-    /// to transcribe meaningfully.
-    case silence
-    /// Foundation Models is unavailable — Command Mode has no rule-based
-    /// fallback for open-ended rewrite/generation (ADR 0006).
-    case unavailable
-    /// The frontmost app is disabled for Command Mode (Settings → Per-App
-    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
-    case disabled
-    /// The transcription model isn't downloaded/loaded yet — surfaced
-    /// upfront, before recording starts.
-    case modelPreparing(progress: Double)
-    case failed(String)
-    /// A saved Transform preset (M16) was applied to the current selection —
-    /// kept distinct from `.completed` since there's no spoken instruction
-    /// or transcription engine behind it, just a stored one.
-    case transformCompleted(presetName: String, text: String)
-    /// Running a Transform needs a selection — unlike spoken Command Mode,
-    /// there's no "generate inline" fallback for a preset instruction.
-    case nothingSelected
-
-    var statusDescription: String {
-        switch self {
-        case let .completed(result):
-            // `result.text` is the AI-rewritten/generated content in whatever
-            // language the user was working in — never translated, only the
-            // surrounding wrapper text is looked up. Truncated (M11) so a long
-            // result can't blow up the menu row.
-            String(localized: "Last command: \u{201C}\(StatusMessageFormatting.truncatedPreview(result.text))\u{201D}")
-        case .silence:
-            String(localized: "Last command: no instruction heard")
-        case .unavailable:
-            String(localized: "Command Mode needs Apple Intelligence, which is unavailable right now.")
-        case .disabled:
-            String(localized: "Command Mode is turned off for this app (Settings → Per-App Settings).")
-        case let .modelPreparing(progress):
-            ModelPreparingStatus.message(progress: progress)
-        case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and truncated (M11) so a raw system error can't blow up the menu row.
-            String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
-        case let .transformCompleted(presetName, _):
-            // Deliberately no result preview here — same reasoning as
-            // `CaptureOutcome.recovered`'s status message: the result is
-            // already inserted where the user can see it, so the status
-            // line only needs to confirm which transform ran. Single
-            // expression, deliberately — see M15's note on this same
-            // gotcha: the moment any one branch needs more than one
-            // statement, every branch here would need an explicit `return`.
-            String(localized: "Transform \u{201C}\(presetName)\u{201D} applied.")
-        case .nothingSelected:
-            String(localized: "Select some text first, then choose a transform.")
-        }
-    }
-}
-
 /// Conducts the Command Mode loop (ADR 0006): a dedicated hold-to-talk
 /// hotkey → capture → transcribe the spoken instruction → rewrite the
 /// current selection (or generate inline if nothing is selected) via
@@ -93,6 +23,7 @@ nonisolated enum CommandOutcome {
     private let commandSession: CommandModelSession
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
+    private let transformRunner: TransformRunner
 
     private(set) var lastOutcome: CommandOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
@@ -135,7 +66,8 @@ nonisolated enum CommandOutcome {
         appOverrides: AppOverrideStore,
         commandSession: CommandModelSession,
         soundFeedback: SoundFeedback,
-        systemAudioMuter: SystemAudioMuter
+        systemAudioMuter: SystemAudioMuter,
+        transformRunner: TransformRunner
     ) {
         self.appState = appState
         self.settings = settings
@@ -151,6 +83,7 @@ nonisolated enum CommandOutcome {
         self.commandSession = commandSession
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
+        self.transformRunner = transformRunner
     }
 
     /// Call once at app start. Hold-to-talk only (ADR 0006) — no toggle mode.
@@ -195,15 +128,25 @@ nonisolated enum CommandOutcome {
         lastOutcomeSetAt = Date()
     }
 
-    private func beginCommand() {
-        guard appState.phase == .idle else { return }
+    /// Reads the frontmost app's bundle ID (and browser URL, if any) and
+    /// checks the per-app "disable" override — identical setup shared by
+    /// `beginCommand`, `runTransform` (M16), and `runCasing` (M24), each of
+    /// which needs this exact check before doing anything else. `nil` means
+    /// the caller already has its outcome set (`.disabled`) and should
+    /// return immediately.
+    private func resolvedFrontmostTarget() -> (bundleID: String?, url: String?)? {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = BrowserURLReader.currentURL(forBundleID: bundleID)
         guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
             setOutcome(.disabled)
-            return
+            return nil
         }
+        return (bundleID, url)
+    }
+
+    private func beginCommand() {
+        guard appState.phase == .idle, let (bundleID, url) = resolvedFrontmostTarget() else { return }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Command Mode requested without microphone permission")
@@ -340,14 +283,7 @@ nonisolated enum CommandOutcome {
     /// selection: unlike spoken Command Mode, there's no "generate inline"
     /// fallback here — a Transform is specifically "rewrite what's selected."
     func runTransform(_ preset: TransformPreset) async {
-        guard appState.phase == .idle else { return }
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
-        guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
-            Log.app.info("Command Mode is disabled for the frontmost app")
-            setOutcome(.disabled)
-            return
-        }
+        guard appState.phase == .idle, let (bundleID, _) = resolvedFrontmostTarget() else { return }
         guard commandSession.isAvailable else {
             setOutcome(.unavailable)
             return
@@ -359,31 +295,40 @@ nonisolated enum CommandOutcome {
         guard appState.transition(to: .generating) else { return }
         isRunningTransform = true
 
-        let outcome: CommandOutcome =
-            if let result = await commandSession.run(instruction: preset.instruction, selectedText: selection) {
-                .transformCompleted(presetName: preset.name, text: result)
-            } else {
-                .unavailable
-            }
+        let outcome = await transformRunner.presetOutcome(preset, selection: selection, commandSession: commandSession)
         setOutcome(outcome)
 
         if case let .transformCompleted(_, text) = outcome {
             appState.transition(to: .inserting)
-            await insertAndRecordTransform(text, instruction: preset.instruction, targeting: bundleID)
+            await transformRunner.insertAndRecord(text, rawText: preset.instruction, targeting: bundleID, engineTag: "transform")
         }
         appState.transition(to: .idle)
         isRunningTransform = false
     }
 
-    /// See `insertAndRecord`'s doc comment — the Transform counterpart.
-    /// Deliberately skips `CorrectionHeuristic`: that heuristic detects
-    /// "the user spoke the right word to fix a mishearing," which doesn't
-    /// apply to a deliberate preset rewrite.
-    private func insertAndRecordTransform(_ text: String, instruction: String, targeting bundleID: String?) async {
-        let method = await insertion.insert(text, targeting: bundleID)
-        if method == nil {
-            Log.insertion.warning("Could not insert Transform result into the focused app")
+    /// Deterministic casing conversion (M24), the menu-triggered counterpart
+    /// to `runTransform` — but unlike a saved Transform (or spoken Command
+    /// Mode), this needs no Foundation Models call at all: camelCase/
+    /// snake_case/PascalCase/kebab-case each have exactly one correct
+    /// answer per input, computed directly by `CasingConverter`. Works even
+    /// when Apple Intelligence is unavailable, which is why there's no
+    /// `commandSession.isAvailable` guard here unlike every other method in
+    /// this coordinator.
+    func runCasing(_ style: CasingStyle) async {
+        guard appState.phase == .idle, let (bundleID, _) = resolvedFrontmostTarget() else { return }
+        guard let selection = FocusedAXElement.currentSelection(), !selection.isEmpty else {
+            setOutcome(.nothingSelected)
+            return
         }
-        history.record(text: text, rawText: instruction, targetAppBundleID: bundleID, duration: 0, engine: "transform")
+        guard appState.transition(to: .generating) else { return }
+        isRunningTransform = true
+
+        let text = CasingConverter.convert(selection, to: style)
+        setOutcome(.transformCompleted(presetName: style.displayName, text: text))
+        appState.transition(to: .inserting)
+        await transformRunner.insertAndRecord(text, rawText: "casing:\(style.rawValue)", targeting: bundleID, engineTag: "casing")
+
+        appState.transition(to: .idle)
+        isRunningTransform = false
     }
 }

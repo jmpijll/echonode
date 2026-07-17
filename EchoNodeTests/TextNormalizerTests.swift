@@ -62,4 +62,23 @@ struct TextNormalizerTests {
     @Test func anEmailEmbeddedInALongerSentenceIsStillNormalizedNormally() {
         #expect(TextNormalizer.normalize("reach me at jamie@example.com") == "Reach me at jamie@example.com.")
     }
+
+    // MARK: - applySentenceCasing (M24)
+
+    /// Auto-capitalizing and adding a trailing period corrupts dictated
+    /// identifiers/code — `applySentenceCasing: false` skips both while
+    /// still collapsing whitespace and stripping stray leading punctuation.
+    @Test func sentenceCasingCanBeDisabled() {
+        #expect(TextNormalizer.normalize("user name", applySentenceCasing: false) == "user name")
+        #expect(TextNormalizer.normalize("getUserName", applySentenceCasing: false) == "getUserName")
+    }
+
+    @Test func disablingSentenceCasingStillCollapsesWhitespaceAndStripsLeadingPunctuation() {
+        #expect(TextNormalizer.normalize("  user   name  ", applySentenceCasing: false) == "user name")
+        #expect(TextNormalizer.normalize(". user name", applySentenceCasing: false) == "user name")
+    }
+
+    @Test func sentenceCasingDefaultsToOnForExistingCallers() {
+        #expect(TextNormalizer.normalize("hello") == "Hello.")
+    }
 }

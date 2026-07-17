@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.11.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.12.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
@@ -26,6 +26,7 @@ Current as of `v1.11.0` (see the [roadmap](docs/ROADMAP.md) for milestone histor
 - **Per-app overrides** — disable dictation entirely for a given app, or force a specific transcription engine, language, or cleanup intensity while it's frontmost. For Safari and Chromium-based browsers, these overrides can also be scoped to a specific site (e.g. always disable dictation on a banking site), with a "Detect Current URL" button so you never have to type the pattern by hand.
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
 - **English & Dutch interface** — the UI follows the macOS system language (English default, Dutch translation), with no in-app switcher needed.
+- **Code-aware dictation** — assign an editor/terminal to the new "Code" app category so dictated identifiers arrive without an unwanted capital letter or trailing period; the menu bar's "Casing" submenu deterministically converts any selection to camelCase, snake_case, PascalCase, or kebab-case.
 
 ## Screenshots
 
@@ -100,8 +101,9 @@ Version, privacy statement, and links back to this repository.
 | M21 / v1.9.0 | More cleanup-pipeline languages — German, French, Spanish cue-word tables | ✅ Done — conservative, not yet native-speaker verified, see CHANGELOG |
 | M22 / v1.10.0 | ASR-level custom vocabulary — acoustic rescoring (Parakeet/Live Beta) + a decode-time hint (Whisper) | ✅ Done |
 | M23 / v1.11.0 | Apple SpeechAnalyzer as a third engine — an "Instant" mode with no EchoNode-managed download | ✅ Done |
+| M24 / v1.12.0 | Code-aware dictation — a "Code" app category plus a deterministic camelCase/snake_case/PascalCase/kebab-case Casing menu | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0`/`v1.9.0`/`v1.10.0`/`v1.11.0` shipped the first nine numbered post-restructure milestones (M15/M16/M17/M18/M19/M20/M21/M22/M23) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0`/`v1.9.0`/`v1.10.0`/`v1.11.0`/`v1.12.0` shipped the first ten numbered post-restructure milestones (M15/M16/M17/M18/M19/M20/M21/M22/M23/M24) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 

@@ -224,6 +224,25 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v1.12.0` (M24) — Code-aware dictation
+
+**Where:** Settings → AI Polish → App Categories (new "Code" category); menu bar → Casing.
+
+**How to test the Code category:**
+1. Assign a code editor or terminal app (VS Code, Terminal, Xcode, etc.) to the "Code" category in Settings → AI Polish → App Categories.
+2. Dictate an identifier into that app, e.g. say "user account name."
+3. Compare against dictating the same phrase into an app assigned to any other category (or left unassigned).
+
+**Expected:** in the Code app, the text should arrive exactly as spoken — no forced capital letter at the start, no period added at the end ("user account name", not "User account name."). In every other app, normal sentence formatting still applies. AI polish's default tone for Code is "Literal" — it should preserve your exact wording rather than rephrasing it; you can pick a different tone for Code in the same section if you'd rather.
+
+**How to test Casing:**
+1. Select some text in any app — either plain dictated words ("user account name") or an existing identifier in another casing ("userAccountName", "user_account_name").
+2. Open the menu bar's "Casing" submenu and pick camelCase, snake_case, PascalCase, or kebab-case.
+
+**Expected:** the selection is replaced with the converted text (`userAccountName`, `user_account_name`, `UserAccountName`, or `user-account-name`). This works even with Apple Intelligence turned off or unavailable — unlike Command Mode and Transforms, it needs no AI model at all. Please report anything that looks wrong, especially around acronyms (e.g. "HTTPServer") or mixed-casing input — the conversion is deterministic but the word-boundary detection is a "light version first" heuristic, not exhaustive.
+
+---
+
 ## Since `v1.2.0` — Live (Beta) streaming transcription
 
 **Where:** Settings → Transcription → "Live (Beta)"

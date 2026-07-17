@@ -35,19 +35,21 @@ final class DictationEnhancer {
         engine: TranscriptionEngineKind
     ) async -> CaptureOutcome {
         let language = resolution.language
+        let category = appCategories.category(forBundleID: resolution.bundleID)
         let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
         let enhanced = EnhancementPipeline.process(
             transcript.text,
             dictionary: dictionary.allReplacements(),
             snippets: snippets.allReplacements(),
-            language: enhancementLanguage
+            language: enhancementLanguage,
+            isCodeContext: category == .code
         )
         let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
         let polished = await polisher.polish(
             enhanced.text,
             context: resolution.fieldContext,
             intensity: resolution.intensity,
-            tone: settings.tone(for: appCategories.category(forBundleID: resolution.bundleID)),
+            tone: settings.tone(for: category),
             languageHint: languageHint
         )
         return .transcribed(

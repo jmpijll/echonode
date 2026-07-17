@@ -136,7 +136,8 @@ private struct Stores {
             appOverrides: stores.appOverrides,
             commandSession: commandSession,
             soundFeedback: soundFeedback,
-            systemAudioMuter: systemAudioMuter
+            systemAudioMuter: systemAudioMuter,
+            transformRunner: TransformRunner(insertion: insertion, history: stores.history)
         )
         fileTranscription = FileTranscriptionCoordinator(
             appState: appState, settings: settings, modelManager: modelManager, history: stores.history

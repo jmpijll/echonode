@@ -195,7 +195,12 @@ import Observation
     }
 
     func tone(for category: AppCategory) -> ToneStyle {
-        toneByCategory[category.rawValue].flatMap(ToneStyle.init) ?? .casual
+        if let saved = toneByCategory[category.rawValue].flatMap(ToneStyle.init) {
+            return saved
+        }
+        // Code (M24) defaults to Literal, not Casual — every other tone
+        // implies rewording, which corrupts dictated identifiers.
+        return category == .code ? .literal : .casual
     }
 
     func setTone(_ tone: ToneStyle, for category: AppCategory) {

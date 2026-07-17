@@ -4,6 +4,7 @@ nonisolated enum AppCategory: String, CaseIterable {
     case personal
     case work
     case email
+    case code
     case other
 
     var displayName: String {
@@ -11,6 +12,7 @@ nonisolated enum AppCategory: String, CaseIterable {
         case .personal: String(localized: "Personal")
         case .work: String(localized: "Work")
         case .email: String(localized: "Email")
+        case .code: String(localized: "Code")
         case .other: String(localized: "Other")
         }
     }
