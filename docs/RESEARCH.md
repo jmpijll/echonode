@@ -2,6 +2,37 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-17 — M25 Wispr Flow / category parity re-check
+
+Part 2 of the M25 "v2.0 readiness" milestone (part 1 was the full-code review, `docs/REVIEW-2026-07-17.md`): a fresh live web check of Wispr Flow's own changelog and the wider category (Superwhisper, VoiceInk, MacWhisper), two days after the 2026-07-15 pre-1.0 parity check this extends. Full parity table and conclusion in `docs/REVIEW-2026-07-17.md` §7 — this entry is the underlying findings.
+
+### Wispr Flow's own changes since 2026-07-15
+
+Checked `wisprflow.ai/whats-new` and their Featurebase changelog directly, not just search snippets:
+
+- **July 9, 2026**: a repositionable Flow Bar (left/right screen edges only), a Canadian English locale variant, and "accuracy improvements addressing aggressive Auto Cleanup settings" (i.e. a bug fix on their side, not a new capability). EchoNode's own recording pill (M11-era "Repositionable recording pill") already drags to *any* position, not just two edges — ahead here, not behind.
+- **June 10, 2026**: "automatic microphone selection and clamshell-mode support" on desktop — the clamshell part doesn't apply to a menu-bar app with no dedicated open/closed-lid concept; the automatic-selection part sounds close to EchoNode's M15 "prefer built-in microphone," though Wispr's own description doesn't specify whether it's the same Bluetooth-avoidance behavior or something broader (e.g. following whatever the *system* just switched to).
+- **June 4, 2026**: "transparency on recent reliability issues, infrastructure improvements and redundancy" — a direct acknowledgment of the outage pattern noted below, not a feature.
+- Nothing found dated between 2026-07-09 and this check (2026-07-17) — no new desktop capability to react to.
+
+### The one real capability gap, confirmed with real detail this time: Variable Recognition
+
+The 2026-07-15 review already flagged "developer integrations (Cursor/VS Code file tagging, code-aware casing)" as a gap and scoped M24 as the deliberately light response. This pass looked at what Wispr's actual mechanism does, via their own help-center docs: **Variable Recognition reads live code context out of the user's IDE editor** (Cursor, Windsurf, VS Code — via an Accessibility-based "Screen Reader Mode" the user enables per-IDE) to bias transcription toward the function/class/variable names actually in the open file, for eight languages (JavaScript, TypeScript, Python, Java, Swift, C++, C, Rust, Go). Cursor/Windsurf additionally get voice-triggered file tagging in chat; VS Code doesn't.
+
+This is a materially deeper integration than M24's shape — it reads the *editor's live buffer*, not just "which app is frontmost," and biases recognition per-symbol rather than reformatting after the fact. Confirms the roadmap's own framing was correct to call this out as intentionally out of scope for "light version first": building the EchoNode equivalent would mean AX-reading a specific IDE's editor content (a new, per-IDE research problem, not a generalization of anything already built) and feeding it into the ASR layer as a live vocabulary hint — closer in shape to M22's vocabulary boosting than to M24's category+casing approach. **Not a gap worth closing now** — EchoNode has no signal that its user base skews toward professional software engineers using Cursor/Windsurf specifically, which is the roadmap's own stated trigger for revisiting this.
+
+### Wispr Flow's trust/reliability picture: unchanged in kind, one new data point
+
+- **Trustpilot still 2.7/5** (unchanged since the 2026-07-15 entry) against a 4.8/5 iOS App Store rating — the same platform-rating divergence already documented.
+- **New since the 2026-07-15 entry: a "Delve Audit Scandal."** In March 2026, an independent investigator alleged that Delve — the compliance-automation vendor that helped produce Wispr Flow's SOC 2 Type II certification — generated near-identical, seemingly pre-populated audit reports across hundreds of customers (99.8% boilerplate-identical across 494 reports, per the investigation). TechCrunch covered it; Delve was subsequently dropped from Y Combinator's community. Wispr Flow's response was to engage a new auditor (A-LIGN) and a new compliance platform (Drata), with a fresh SOC 2 report expected within weeks of the story breaking. This doesn't change any of EchoNode's own feature decisions — it's a data point reinforcing the existing "local-only, no compliance-audit-trust-chain to reason about at all" positioning, not something to build toward.
+- **A quantified outage figure, not present in the 2026-07-15 entry**: an independent uptime monitor recorded 75+ outages for Wispr Flow since December 2025 (about six months), Dictation itself the most-affected component — consistent with, and more concrete than, the "reliability degrading after trial conversion" complaint pattern already documented.
+
+### Competitor landscape (Superwhisper, VoiceInk, MacWhisper): no material change
+
+A fresh check found the same three-way split already documented in the 2026-07-15 entry, confirmed rather than revised: Superwhisper's custom-modes-plus-file-transcription-plus-meeting-recording breadth, VoiceInk's price/simplicity position ($25 one-time vs. Superwhisper's $249.99 lifetime), and MacWhisper's file-transcription-studio focus (batch import, speaker labels, subtitle export) as a different product category entirely. Nothing here changes any EchoNode roadmap decision.
+
+Sources: [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new), [Wispr Flow Featurebase changelog](https://wisprflow.featurebase.app/changelog), [Wispr Flow Variable Recognition docs](https://docs.wisprflow.ai/articles/8554805225-variable-recognition), [Wispr Flow IDE docs](https://docs.wisprflow.ai/articles/6434410694-use-flow-with-cursor-vs-code-and-other-ides), [Trustpilot — Wispr Flow](https://www.trustpilot.com/review/wisprflow.ai), [Voibe — Is Wispr Flow Safe? (Delve audit scandal)](https://www.getvoibe.com/resources/is-wispr-flow-safe/), [Voibe — Is Wispr Flow Reliable?](https://www.getvoibe.com/resources/is-wispr-flow-reliable/), [Voibe — Superwhisper vs VoiceInk](https://www.getvoibe.com/resources/superwhisper-vs-voiceink/), [Voibe — MacWhisper vs Superwhisper](https://www.getvoibe.com/resources/macwhisper-vs-superwhisper/).
+
 ## 2026-07-17 — M23 "Apple SpeechAnalyzer as a third engine" research: the roadmap named the wrong class, and "zero download" is conditional
 
 The roadmap's framing was "built into macOS 26, zero download... a fallback while models download." Both halves turned out to need real correction — found by reading the actual macOS 26 SDK's `Speech.swiftinterface` directly (this machine runs macOS 26.5.2, Xcode's SDK has the real API) and then running real, throwaway Swift scripts against it (`swift <file>.swift`, no Xcode project needed) rather than trusting web-sourced summaries — one of which turned out to be wrong (see below). Same discipline M22 established: verify against the installed API, not documentation or public chatter.

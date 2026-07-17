@@ -23,10 +23,11 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | Target | What it does |
 | --- | --- |
 | `make generate` | Regenerate `EchoNode.xcodeproj` from `project.yml` |
-| `make build` | Generate + `xcodebuild build` (ad-hoc, arm64) |
+| `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if present, ADR 0008 — otherwise pass `CODE_SIGNING_ALLOWED=NO` for an ad-hoc build, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make lint` | `swiftlint --strict` + `swiftformat --lint .` |
 | `make format` | Apply SwiftFormat to the whole repo |
+| `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). Used while `.github/workflows/release.yml` is paused (see `docs/HANDOFF.md`). |
 
 ## Commit conventions
 
@@ -45,7 +46,7 @@ make test       # unit tests must pass
 make lint       # swiftlint --strict and swiftformat --lint must be clean
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner, using `build-for-testing` + `test-without-building` so the app and tests share one build.
+CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner, using `build-for-testing` + `test-without-building` so the app and tests share one build — **currently paused** (private-repo macOS minutes; see `docs/HANDOFF.md`'s "GitHub Actions paused" note), so the commands above are the only verification a push gets until it's re-enabled.
 
 ## Running the app
 

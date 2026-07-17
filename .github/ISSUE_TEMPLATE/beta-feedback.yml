@@ -21,6 +21,15 @@ body:
         - Quick language switch (menu bar)
         - Remove Download
         - Recording length safety cap
+        - Transforms (saved rewrite presets)
+        - File transcription (Transcribe Audio File…)
+        - Local Insights
+        - Per-URL browser overrides
+        - Whisper mode (quiet/whispered speech)
+        - German, French, or Spanish dictation cleanup
+        - ASR-level custom vocabulary
+        - Instant transcription (Apple, on-device)
+        - Code-aware dictation / Casing menu
         - General dictation (not tied to a specific new feature)
         - Command Mode
         - Something else

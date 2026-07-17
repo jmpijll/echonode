@@ -1,5 +1,9 @@
 # EchoNode
 
+![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-blue)
+![Swift](https://img.shields.io/badge/Swift-6-orange)
+![License](https://img.shields.io/badge/license-MIT-green)
+
 **Fully local AI dictation for macOS — hold a key, speak, and clean, formatted text appears in whatever app you're in.**
 
 EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai), with one hard rule: **nothing ever leaves your Mac**. Audio capture, speech recognition, and AI text enhancement all run on-device.
@@ -188,8 +192,9 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 | [docs/BETA-TESTING.md](docs/BETA-TESTING.md) | Tester's guide to every feature since `v1.0.0`, with how-to-test steps and a bug-report template |
 | [docs/REVIEW-2026-07-15.md](docs/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
 | [docs/REVIEW-2026-07-15-FINAL.md](docs/REVIEW-2026-07-15-FINAL.md) | Final pre-1.0 review: verification, Wispr Flow parity matrix, post-1.0 direction |
+| [docs/REVIEW-2026-07-17.md](docs/REVIEW-2026-07-17.md) | M25 full-code review at v1.12.0: five confirmed bugs across M15–M24, plus a fresh Wispr Flow parity check |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
-| [docs/SIGNING.md](docs/SIGNING.md) | Ad-hoc signing today, Developer ID + notarization later |
+| [docs/SIGNING.md](docs/SIGNING.md) | Developer ID signing for local builds (ADR 0008) and releases, notarization setup |
 | [docs/RESEARCH.md](docs/RESEARCH.md) | Research log: Wispr Flow feature analysis, ASR landscape, on-device AI |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog format |
