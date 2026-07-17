@@ -145,6 +145,22 @@
         }
       }
     },
+    "Add Term": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Term"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term toevoegen"
+          }
+        }
+      }
+    },
     "Add Transform": {
       "localizations": {
         "en": {
@@ -161,6 +177,22 @@
         }
       }
     },
+    "Add a term for a name or word the transcript often gets wrong, with any common mishearings as aliases.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a term for a name or word the transcript often gets wrong, with any common mishearings as aliases."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een term toe voor een naam of woord dat de transcriptie vaak verkeerd oppakt, met eventuele veelvoorkomende foutieve varianten als aliassen."
+          }
+        }
+      }
+    },
     "Aggressive": {
       "localizations": {
         "en": {
@@ -173,6 +205,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grondig"
+          }
+        }
+      }
+    },
+    "Aliases, comma-separated (optional, e.g. “in video, envidia”)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aliases, comma-separated (optional, e.g. “in video, envidia”)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aliassen, gescheiden door komma’s (optioneel, bijv. “in video, envidia”)"
           }
         }
       }
@@ -737,6 +785,22 @@
         }
       }
     },
+    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper uses it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper uses it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en de Live (Beta)-engine hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper gebruikt het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
+          }
+        }
+      }
+    },
     "Could not read this as an audio file. Check that it's a supported format and try again.": {
       "localizations": {
         "en": {
@@ -977,6 +1041,22 @@
         }
       }
     },
+    "Downloading…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig met downloaden…"
+          }
+        }
+      }
+    },
     "Disable dictation for this app": {
       "localizations": {
         "en": {
@@ -1149,6 +1229,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schakel EchoNode in onder Privacy en beveiliging → Microfoon, en kom dan terug — de status hierboven wordt automatisch bijgewerkt."
+          }
+        }
+      }
+    },
+    "Enable vocabulary boosting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable vocabulary boosting"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocabulaire-boost inschakelen"
           }
         }
       }
@@ -1985,6 +2081,22 @@
         }
       }
     },
+    "No vocabulary terms saved yet.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No vocabulary terms saved yet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen vocabulairetermen opgeslagen."
+          }
+        }
+      }
+    },
     "No words were recognized in that file.": {
       "localizations": {
         "en": {
@@ -2497,6 +2609,22 @@
         }
       }
     },
+    "Saved Terms": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved Terms"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opgeslagen termen"
+          }
+        }
+      }
+    },
     "Saved Transforms": {
       "localizations": {
         "en": {
@@ -2893,6 +3021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Systeemstandaard"
+          }
+        }
+      }
+    },
+    "Term (e.g. “NVIDIA”)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term (e.g. “NVIDIA”)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Term (bijv. “NVIDIA”)"
           }
         }
       }
@@ -3325,6 +3469,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Heel informeel"
+          }
+        }
+      }
+    },
+    "Vocabulary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocabulary"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocabulaire"
+          }
+        }
+      }
+    },
+    "vocabulary-boosting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vocabulary-boosting"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vocabulaire-boost"
           }
         }
       }

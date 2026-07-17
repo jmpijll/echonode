@@ -104,8 +104,12 @@ nonisolated enum ModelStatus: Equatable {
 
     /// Prepares `kind` if needed, then transcribes. Throws `TranscriptionError.notReady`
     /// only if preparation itself fails after this call already reported it via `status`.
-    func transcribe(_ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind) async throws -> Transcript {
+    /// `terms` (M22) is only consumed by the Whisper engine's implementation
+    /// — see `TranscriptionEngine.transcribe(_:language:terms:)`'s doc comment.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind, terms: [VocabularyBoostTerm] = []
+    ) async throws -> Transcript {
         guard await prepare(kind), let engine = engines[kind] else { throw TranscriptionError.notReady }
-        return try await engine.transcribe(samples, language: language)
+        return try await engine.transcribe(samples, language: language, terms: terms)
     }
 }

@@ -30,6 +30,7 @@ import Observation
         static let mouseButtonEnabled = "mouseButtonEnabled"
         static let mouseButtonNumber = "mouseButtonNumber"
         static let whisperModeEnabled = "whisperModeEnabled"
+        static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
     }
 
     private let defaults: UserDefaults
@@ -157,6 +158,17 @@ import Observation
         didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
     }
 
+    /// M22 — when on, vocabulary terms (Settings → Vocabulary) are used to
+    /// correct commonly-misheard names/jargon: acoustic CTC rescoring for
+    /// Parakeet/Nemotron (a second ~97.5 MB model, downloaded on first
+    /// enable), a decode-time prompt hint for Whisper (no extra download).
+    /// Off by default — real cost (a download, an extra inference pass for
+    /// two of the three engines) for a feature most dictation doesn't need;
+    /// see `docs/RESEARCH.md`'s M22 entries.
+    var vocabularyBoostingEnabled: Bool {
+        didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -177,6 +189,7 @@ import Observation
         mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
+        vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

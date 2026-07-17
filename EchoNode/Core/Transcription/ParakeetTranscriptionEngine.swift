@@ -28,12 +28,16 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         decoderState = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
     }
 
-    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
+    /// `terms` is ignored here — Parakeet's own vocabulary boosting (M22)
+    /// runs post-hoc via `VocabularyBooster`, outside this call, using the
+    /// `tokenTimings` this method already returns. See `TranscriptionEngine
+    /// .transcribe(_:language:terms:)`'s doc comment for why.
+    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
         guard let manager, var state = decoderState else { throw TranscriptionError.notReady }
         let hint = language.isoCode.flatMap { Language(rawValue: $0) }
         let result = try await manager.transcribe(samples, decoderState: &state, language: hint)
         decoderState = state
-        return Transcript(text: result.text)
+        return Transcript(text: result.text, tokenTimings: result.tokenTimings)
     }
 
     /// Always knowable — computed purely from public FluidAudio API, no

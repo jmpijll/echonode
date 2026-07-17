@@ -1,7 +1,7 @@
 import Observation
 import SwiftData
 
-/// The five SwiftData-backed stores, grouped so `AppDependencies.init` can
+/// The SwiftData-backed stores, grouped so `AppDependencies.init` can
 /// assign them in one line (see `AppDependencies.stores`'s doc comment).
 private struct Stores {
     let history: HistoryStore
@@ -10,6 +10,7 @@ private struct Stores {
     let appCategories: AppCategoryStore
     let appOverrides: AppOverrideStore
     let transforms: TransformStore
+    let vocabulary: VocabularyStore
 }
 
 /// Composition root: every service is constructed once here and handed to views
@@ -23,6 +24,11 @@ private struct Stores {
     let audioCapture: AudioCaptureService
     let hotkeys: HotkeyService
     let modelManager: ModelManager
+    /// M22 — the auxiliary CTC model's own download/load lifecycle,
+    /// separate from `modelManager` since it isn't a selectable
+    /// transcription engine. Shared between `dictation` and the Vocabulary
+    /// settings tab so both see the same download state.
+    let vocabularyBoosting = VocabularyBoostingModel()
     let modelContainer: ModelContainer
     /// Grouped into one struct (rather than 5 separate stored properties
     /// each assigned in `init`) purely to keep `init`'s body under
@@ -52,6 +58,10 @@ private struct Stores {
 
     var transforms: TransformStore {
         stores.transforms
+    }
+
+    var vocabulary: VocabularyStore {
+        stores.vocabulary
     }
 
     let foundationModelsPolisher = FoundationModelsPolisher()
@@ -107,7 +117,9 @@ private struct Stores {
             enhancer: enhancer,
             soundFeedback: soundFeedback,
             systemAudioMuter: systemAudioMuter,
-            streamingController: streamingController
+            streamingController: streamingController,
+            vocabulary: stores.vocabulary,
+            vocabularyBoosting: vocabularyBoosting
         )
         commandMode = CommandModeCoordinator(
             appState: appState,
@@ -184,7 +196,8 @@ private struct Stores {
             snippets: SnippetStore(context: context),
             appCategories: AppCategoryStore(context: context),
             appOverrides: AppOverrideStore(context: context),
-            transforms: TransformStore(context: context)
+            transforms: TransformStore(context: context),
+            vocabulary: VocabularyStore(context: context)
         )
     }
 
@@ -192,7 +205,7 @@ private struct Stores {
         do {
             return try ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, URLOverride.self, TransformPreset.self
+                AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self
             )
         } catch {
             // A corrupt or inaccessible on-disk store must never keep
@@ -204,7 +217,7 @@ private struct Stores {
             // swiftlint:disable:next force_try
             return try! ModelContainer(
                 for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, URLOverride.self, TransformPreset.self,
+                AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self,
                 configurations: inMemory
             )
         }

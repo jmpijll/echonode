@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 
 /// A finished transcript from an ASR backend.
@@ -11,6 +12,23 @@ nonisolated struct Transcript {
     /// language itself" is measurably less reliable, especially for
     /// non-English questions.
     var detectedLanguageCode: String?
+    /// Per-token timing from the ASR backend, when it reports it — Parakeet
+    /// and Nemotron both do; WhisperKit's own vocabulary mechanism doesn't
+    /// need it (M22, see `docs/RESEARCH.md`). `nil` when the engine doesn't
+    /// supply it or vocabulary boosting isn't in play. Only ever consumed by
+    /// `VocabularyBooster`'s post-hoc CTC rescoring — never by the
+    /// deterministic cleanup pipeline or AI polish.
+    var tokenTimings: [TokenTiming]?
+}
+
+/// A plain, `Sendable` snapshot of a `VocabularyTerm` (M22) for crossing
+/// into the actor-isolated transcription engines — `VocabularyTerm` itself
+/// is a SwiftData `@Model` (MainActor-bound, not `Sendable`), the same
+/// reason `PhraseReplacement` exists as `DictionaryEntry`/`VoiceSnippet`'s
+/// plain counterpart. `VocabularyStore.allTerms()` does the conversion.
+nonisolated struct VocabularyBoostTerm: Sendable {
+    let text: String
+    let aliases: [String]
 }
 
 nonisolated enum TranscriptionError: Error, LocalizedError {
@@ -42,8 +60,17 @@ protocol TranscriptionEngine: Sendable {
     var isReady: Bool { get async }
 
     /// Transcribes 16 kHz mono Float32 samples. `language` of `.auto` lets
-    /// the backend auto-detect.
-    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript
+    /// the backend auto-detect. `terms` (M22, "ASR-level custom vocabulary")
+    /// is used differently per backend, or not at all: WhisperKit encodes
+    /// it into `DecodingOptions.promptTokens` as a decode-time hint (this is
+    /// the *only* engine that consumes it here); Parakeet and Nemotron
+    /// ignore it completely, since their own vocabulary mechanism (CTC
+    /// acoustic rescoring, `VocabularyBooster`) runs post-hoc, outside this
+    /// call, once the caller also has the complete audio and token timings
+    /// — see `docs/RESEARCH.md`'s M22 entries for why. No vocabulary terms
+    /// is the common case, handled by the no-`terms` convenience overload
+    /// below (protocol requirements can't carry default argument values).
+    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript
 
     /// The real on-disk directory the downloaded model's files live in, if
     /// currently known — distinct from wherever `prepare()` was *told* to
@@ -61,4 +88,13 @@ protocol TranscriptionEngine: Sendable {
     /// derive their own real path ignore it; implementations that can't
     /// fall back to it, and no-op (never guess) if it's also `nil`.
     func removeDownload(knownDirectory: URL?) async throws
+}
+
+extension TranscriptionEngine {
+    /// Convenience overload for the common case of no vocabulary terms —
+    /// keeps every pre-M22 call site (tests, `FileTranscriptionCoordinator`)
+    /// compiling unchanged.
+    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
+        try await transcribe(samples, language: language, terms: [])
+    }
 }

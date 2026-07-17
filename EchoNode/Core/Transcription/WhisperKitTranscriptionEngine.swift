@@ -43,9 +43,23 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         ))
     }
 
-    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
+    /// `terms` (M22, "ASR-level custom vocabulary") becomes
+    /// `DecodingOptions.promptTokens` — WhisperKit's native decode-time
+    /// vocabulary hint, unrelated to the CTC-based acoustic rescoring the
+    /// other two engines use post-hoc (see `docs/RESEARCH.md`'s M22
+    /// entries for why this engine gets a different, cheaper mechanism: no
+    /// second model, no separate pass, reuses the tokenizer already loaded
+    /// alongside the model). A soft hint, not a hard match — the same
+    /// "probabilistic, not guaranteed" caveat this codebase already applies
+    /// to on-device instruction-following elsewhere.
+    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
         guard let pipe else { throw TranscriptionError.notReady }
-        let options = DecodingOptions(language: language.isoCode, detectLanguage: language.isoCode == nil)
+        var options = DecodingOptions(language: language.isoCode, detectLanguage: language.isoCode == nil)
+        if !terms.isEmpty, let tokenizer = pipe.tokenizer {
+            let promptText = terms.map(\.text).joined(separator: ", ")
+            options.promptTokens = tokenizer.encode(text: " " + promptText)
+                .filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+        }
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
         let text = results.map(\.text).joined(separator: " ")
         // Only meaningful when auto-detecting — when a language was already

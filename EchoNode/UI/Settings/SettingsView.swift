@@ -3,7 +3,7 @@ import SwiftUI
 /// Identifies each settings tab so it can be selected programmatically
 /// (e.g. the menu bar's "Open History" jumps straight to `.history`).
 nonisolated enum SettingsTab: Hashable {
-    case general, dictation, models, aiPolish, dictionary, transforms, appOverrides, history, insights, about
+    case general, dictation, models, aiPolish, dictionary, transforms, vocabulary, appOverrides, history, insights, about
 
     /// The Settings window's height while this tab is showing (M13) —
     /// see `SettingsView.body`'s comment for how these were derived.
@@ -15,6 +15,7 @@ nonisolated enum SettingsTab: Hashable {
         case .aiPolish: 650
         case .dictionary: 480
         case .transforms: 480 // M16 — same shape as Dictionary; re-measure if content grows meaningfully.
+        case .vocabulary: 550 // M22 — Dictionary's shape plus a toggle + download-status row.
         case .appOverrides: 550
         case .history: 480
         case .insights: 480 // M18 — same shape as History; re-measure if content grows meaningfully.
@@ -50,17 +51,29 @@ struct SettingsView: View {
             Tab("Transforms", systemImage: "wand.and.stars", value: SettingsTab.transforms) {
                 TransformsSettingsTab()
             }
-            Tab("Per-App Settings", systemImage: "app.badge", value: SettingsTab.appOverrides) {
-                AppOverridesSettingsTab()
-            }
-            Tab("History", systemImage: "clock.arrow.circlepath", value: SettingsTab.history) {
-                HistorySettingsTab()
-            }
-            Tab("Insights", systemImage: "chart.bar.xaxis", value: SettingsTab.insights) {
-                InsightsSettingsTab()
-            }
-            Tab("About", systemImage: "info.circle", value: SettingsTab.about) {
-                AboutSettingsTab()
+            // Grouped from here on: SwiftUI's ViewBuilder caps a single
+            // result-builder block at 10 direct children (buildBlock's
+            // overloads only go up to 10 arguments) — M22 added an 11th
+            // tab, tripping it. `Group` combines its contents into one
+            // child from the enclosing builder's point of view; it has no
+            // effect on `TabView`'s rendering (each `Tab` inside is still
+            // its own toolbar icon).
+            Group {
+                Tab("Vocabulary", systemImage: "textformat.abc", value: SettingsTab.vocabulary) {
+                    VocabularySettingsTab()
+                }
+                Tab("Per-App Settings", systemImage: "app.badge", value: SettingsTab.appOverrides) {
+                    AppOverridesSettingsTab()
+                }
+                Tab("History", systemImage: "clock.arrow.circlepath", value: SettingsTab.history) {
+                    HistorySettingsTab()
+                }
+                Tab("Insights", systemImage: "chart.bar.xaxis", value: SettingsTab.insights) {
+                    InsightsSettingsTab()
+                }
+                Tab("About", systemImage: "info.circle", value: SettingsTab.about) {
+                    AboutSettingsTab()
+                }
             }
         }
         // Tabs stay in the classic top icon toolbar (not the sidebar style —
@@ -68,8 +81,9 @@ struct SettingsView: View {
         // The original 480pt width only fit ~5 tabs before macOS tucked the
         // rest behind a "more toolbar items" overflow chevron; widened to
         // 720pt until all 8 rendered directly with no overflow (M13). M16
-        // added a 9th tab (Transforms) at the same 720pt, and M18 added a
-        // 10th (Insights) — re-verified live each time that it still fits
+        // added a 9th tab (Transforms) at the same 720pt, M18 added a
+        // 10th (Insights) and widened to 800pt, and M22 added an 11th
+        // (Vocabulary) — re-verified live each time that it still fits
         // with no overflow; widen further if a future tab doesn't.
         //
         // Height is fixed per tab, not auto-sized (M13; previously one
@@ -86,7 +100,7 @@ struct SettingsView: View {
         // count, and About's content is short and centered, not naturally
         // tall — giving either a large fixed height would just relocate
         // dead space rather than removing it.
-        .frame(width: 800, height: dependencies.selectedSettingsTab.settingsWindowHeight)
+        .frame(width: 880, height: dependencies.selectedSettingsTab.settingsWindowHeight)
         .animation(.easeInOut(duration: 0.18), value: dependencies.selectedSettingsTab)
         .scenePadding()
     }

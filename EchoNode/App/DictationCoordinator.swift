@@ -26,6 +26,11 @@ import Observation
     private let streamingController: StreamingDictationController
     /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
     private let hotkeyMonitor: HotkeyMonitorController
+    /// M22 — the saved term list and the CTC model's download/load state.
+    /// Scoped to plain dictation only in this first pass, not Command Mode
+    /// or file transcription — see `docs/RESEARCH.md`'s M22 entries.
+    private let vocabulary: VocabularyStore
+    private let vocabularyBoosting: VocabularyBoostingModel
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -74,7 +79,9 @@ import Observation
         enhancer: DictationEnhancer,
         soundFeedback: SoundFeedback,
         systemAudioMuter: SystemAudioMuter,
-        streamingController: StreamingDictationController
+        streamingController: StreamingDictationController,
+        vocabulary: VocabularyStore,
+        vocabularyBoosting: VocabularyBoostingModel
     ) {
         self.appState = appState
         self.settings = settings
@@ -91,6 +98,8 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
+        self.vocabulary = vocabulary
+        self.vocabularyBoosting = vocabularyBoosting
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
     }
 
@@ -261,7 +270,7 @@ import Observation
 
         appState.transition(to: .transcribing)
         let outcome: CaptureOutcome = if let language = activeStreamingLanguage {
-            await streamingOutcome(recordedSampleCount: samples.count, language: language, bundleID: bundleID, url: url)
+            await streamingOutcome(samples: samples, language: language, bundleID: bundleID, url: url)
         } else {
             await transcribeOutcome(from: samples, bundleID: bundleID, url: url)
         }
@@ -334,7 +343,9 @@ import Observation
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
-            let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
+            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            var transcript = try await modelManager.transcribe(trimmed, language: language, using: engine, terms: terms)
+            transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
             return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
         } catch {
@@ -348,19 +359,39 @@ import Observation
     /// closes the session. No VAD trim needed: an all-silence recording
     /// simply comes back as empty text, falling into the same "no words
     /// recognized" status the non-streaming path already has for that case.
+    /// Takes the complete raw `samples` (not just a count, pre-M22) so
+    /// vocabulary boosting has the same full audio the batch path uses.
     private func streamingOutcome(
-        recordedSampleCount: Int, language: DictationLanguage, bundleID: String?, url: String?
+        samples: [Float], language: DictationLanguage, bundleID: String?, url: String?
     ) async -> CaptureOutcome {
-        let duration = Double(recordedSampleCount) / AudioTapProcessor.targetSampleRate
+        let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
         let fieldContext = FocusedAXElement.currentFieldText()
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
-            let transcript = try await streamingController.finish()
+            var transcript = try await streamingController.finish()
+            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            transcript = await boosted(transcript, terms: terms, audioSamples: samples)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
             return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
         } catch {
             Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// M22: post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the
+    /// complete audio and this transcript's own token timings —
+    /// `VocabularyBooster.rescore` already no-ops (returns `transcript.text`
+    /// unchanged) when `terms` is empty or `tokenTimings` is `nil` (always
+    /// true for Whisper, which applied its own decode-time hint instead, if
+    /// any — see `docs/RESEARCH.md`'s M22 entries), so this is always safe
+    /// to call, whichever engine actually ran.
+    private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
+        guard !terms.isEmpty else { return transcript }
+        let text = await VocabularyBooster.rescore(
+            transcript: transcript.text, tokenTimings: transcript.tokenTimings,
+            audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
+        )
+        return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
     }
 }

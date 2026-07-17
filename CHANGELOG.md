@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-07-17
+
+M22, "ASR-level custom vocabulary" — a new Settings → Vocabulary tab lets you save names or jargon the transcript often gets wrong, corrected using real acoustic evidence (Parakeet, Live (Beta)) or a decode-time hint (Whisper) rather than the after-the-fact text find/replace the Personal Dictionary already offered. The eighth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- Settings → Vocabulary (new 11th tab): an opt-in "Enable vocabulary boosting" toggle plus a saved-term list (each with optional aliases for common mishearings). Off by default — turning it on downloads a one-time ~97.5 MB auxiliary model for Parakeet/Live (Beta); Whisper uses its own already-loaded tokenizer immediately, no extra download.
+- For Parakeet (default engine) and Live (Beta) streaming: acoustic CTC-based rescoring, run once a dictation finishes (on the complete audio and the transcript's own token timings) — catches a misheard name however it got mangled, not just a specific wrong spelling you'd have to already know to list in the Dictionary.
+- For Whisper: your saved terms become a decode-time prompt hint (no second model, no extra pass) — a softer nudge than the acoustic path, but immediate and free.
+
+### Fixed
+
+- `project.yml`'s `MARKETING_VERSION` was left at `1.8.0` after the M21/`v1.9.0` tag (every prior release had bumped it) — corrected, and the built app's own reported version was verified against the fix.
+
 ## [1.9.0] - 2026-07-17
 
 M21, "More cleanup-pipeline languages" — the deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) now recognizes German, French, and Spanish cue words, not just English and Dutch (M12). The seventh milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

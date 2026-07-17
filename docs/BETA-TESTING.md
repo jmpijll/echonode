@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-17, through `v1.9.0` (M21).
+**Last updated:** 2026-07-17, through `v1.10.0` (M22).
 
 ## Before you start
 
@@ -189,6 +189,22 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Expected:** each of the four behaviors above should work the same way it already does for English/Dutch — but this is the part we genuinely don't know yet.
 
 **Known limitation, please report on this specifically:** the German/French/Spanish word lists were built without a native speaker checking them (none was available when this shipped) — they're deliberately conservative and based on general language knowledge, not verified real usage the way English and Dutch were. Two failure modes are both worth reporting: **a real filler/correction/list/enter phrase that didn't get caught** (the list is too narrow), or **an ordinary word that got wrongly stripped or misread as a command** (the list is too aggressive — this is the more serious one, since it can silently corrupt real text). If you're a native or fluent speaker of any of these three, this feature would especially benefit from your eyes.
+
+---
+
+## Since `v1.10.0` (M22) — ASR-level custom vocabulary
+
+**Where:** Settings → Vocabulary (new tab, "Abc" icon)
+
+**How to test:**
+1. Add a term you know your dictation often gets wrong — a name, a product, a piece of jargon (e.g. "NVIDIA", or your own name if EchoNode tends to mishear it). Optionally add common mishearings as aliases (comma-separated) — e.g. term "NVIDIA", aliases "in video, envidia".
+2. Turn on "Enable vocabulary boosting". If you're using Parakeet (the default engine) or Live (Beta), this downloads a one-time ~97.5 MB auxiliary model — watch for "Downloading…" then "Ready" in the tab itself.
+3. Dictate a sentence containing the term, in whichever engine you're using. Compare the result with the toggle on vs. off (turn it off, dictate the same sentence again) to see the actual effect.
+4. If you use more than one engine (Settings → Transcription), try the same term with each — the mechanism is different per engine (see below), so results may differ.
+
+**Expected:** with the toggle on, the term you saved is more likely to appear correctly in the transcript than with it off — though this is a *correction*, not a guarantee: it needs the audio to be at least acoustically close to the term (for Parakeet/Live Beta) or the model to pick up on the hint (for Whisper), not a 100%-of-the-time fix.
+
+**Known limitation, please report on this specifically:** this is a genuinely new mechanism (not just a bigger dictionary), so both failure directions matter — **a term you saved that still doesn't get corrected** (the acoustic match or prompt hint wasn't strong enough), and, more seriously, **an unrelated word getting wrongly replaced by one of your saved terms** (a false positive — this would silently corrupt real dictated text, the most important thing to catch here). Also worth knowing: for Parakeet and Live (Beta), the correction happens *after* the dictation finishes (not while you're still speaking), so don't expect the live pill during Live (Beta) dictation to reflect it — only the final inserted text will.
 
 ---
 

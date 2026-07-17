@@ -6,7 +6,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.9.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v1.10.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
@@ -17,6 +17,7 @@ Current as of `v1.9.0` (see the [roadmap](docs/ROADMAP.md) for milestone history
 - **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English, Dutch, German, French, and Spanish each have their own cue words, not a translation of the others (German/French/Spanish added in M21, built conservative and not yet native-speaker verified — see the [CHANGELOG](CHANGELOG.md)).
 - **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback.
 - **Personal dictionary & snippets** — custom terms and spoken cues that expand into full text.
+- **Vocabulary boosting (opt-in)** — Settings → Vocabulary: save names or jargon the transcript often gets wrong. Corrected using real acoustic evidence for Parakeet and Live (Beta) (a one-time ~97.5 MB download), or a decode-time hint for Whisper (no extra download) — a step beyond the Dictionary's after-the-fact text find/replace, since it catches a misheard name however it got mangled, not just one specific wrong spelling.
 - **Command Mode** — select text, speak an instruction ("make this more concise"), the selection is rewritten in place.
 - **Transforms** — save a named rewrite instruction once (Settings → Transforms), then apply it to any selection from the menu bar's Transforms submenu — no need to speak it every time.
 - **File transcription** — "Transcribe Audio File…" in the menu bar transcribes an existing audio file with your default engine, writing a sibling `.txt` file and copying the result to the clipboard.
@@ -97,8 +98,9 @@ Version, privacy statement, and links back to this repository.
 | M19 / v1.7.0 | Per-URL browser overrides — site-specific rules for Safari and Chromium-based browsers | ✅ Done |
 | M20 / v1.8.0 | Whisper mode — recognize quiet/whispered speech the default detection misses | ✅ Done |
 | M21 / v1.9.0 | More cleanup-pipeline languages — German, French, Spanish cue-word tables | ✅ Done — conservative, not yet native-speaker verified, see CHANGELOG |
+| M22 / v1.10.0 | ASR-level custom vocabulary — acoustic rescoring (Parakeet/Live Beta) + a decode-time hint (Whisper) | ✅ Done |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0`/`v1.9.0` shipped the first seven numbered post-restructure milestones (M15/M16/M17/M18/M19/M20/M21) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0`/`v1.9.0`/`v1.10.0` shipped the first eight numbered post-restructure milestones (M15/M16/M17/M18/M19/M20/M21/M22) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 

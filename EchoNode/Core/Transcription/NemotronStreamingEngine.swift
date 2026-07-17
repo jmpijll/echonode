@@ -74,12 +74,16 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     /// Ends the session and returns the final transcript, including the
     /// language Nemotron itself detected — this is what closes the
     /// long-standing "Parakeet + Auto-detect gives AI polish no language
-    /// signal" gap, independent of anything else in this file.
+    /// signal" gap, independent of anything else in this file. Also captures
+    /// token timings (M22) via `finishWithTokenTimings()` rather than the
+    /// plain `finish()` this used before — needed for post-hoc vocabulary
+    /// rescoring; harmless to always fetch since it's the same call, just a
+    /// richer return type.
     func finishSession() async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
-        let text = try await manager.finish()
+        let (text, timings) = try await manager.finishWithTokenTimings()
         let detected = await manager.detectedLanguage()
-        return Transcript(text: text, detectedLanguageCode: detected)
+        return Transcript(text: text, detectedLanguageCode: detected, tokenTimings: timings)
     }
 
     /// Registers a callback for live partial-text updates during an active
@@ -93,8 +97,11 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     /// — exists only so `ModelManager`'s generic engine dictionary works
     /// uniformly; `DictationCoordinator`'s real (live) dictation path never
     /// calls this, it drives `beginSession`/`appendSamples`/`finishSession`
-    /// directly instead.
-    func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
+    /// directly instead. `terms` is ignored — same reasoning as
+    /// `ParakeetTranscriptionEngine`'s conformance: Nemotron's own
+    /// vocabulary boosting (M22) runs post-hoc via `VocabularyBooster`,
+    /// outside this call.
+    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
         try await beginSession(language: language)
         try await appendSamples(samples)
         return try await finishSession()
