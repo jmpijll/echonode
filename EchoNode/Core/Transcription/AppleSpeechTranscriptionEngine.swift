@@ -1,0 +1,123 @@
+import AVFoundation
+import Speech
+
+/// Apple's on-device `DictationTranscriber` (macOS 26, M23) — a third,
+/// zero-setup engine tier, built into the OS rather than downloaded and
+/// managed by EchoNode the way Parakeet/Whisper/Nemotron are.
+///
+/// **Not `SpeechTranscriber`, on purpose.** Apple's `Speech` framework ships
+/// two ASR modules; `SpeechTranscriber` is the one every public source
+/// (Apple's own WWDC talk, third-party benchmarks) discusses, but it has no
+/// Dutch support at all — confirmed empirically against the real macOS 26.5.2
+/// SDK, not assumed from docs (a web search claiming otherwise was wrong).
+/// `DictationTranscriber` supports 54 locales including `nl_NL`/`nl_BE`, and
+/// its presets/content hints (`.shortDictation`, `.farField`) are tuned for
+/// exactly this app's use case. See `docs/RESEARCH.md`'s M23 entry.
+///
+/// **A real architectural difference from the other three engines**: Parakeet/
+/// Whisper/Nemotron each load ONE model that covers many languages via a
+/// per-call language hint. `DictationTranscriber` is bound to a single
+/// `Locale` at construction — there is no auto-detect and no "one instance,
+/// many languages." So unlike the others, `prepare()` here does *not* try to
+/// warm up a specific language (it would have to guess which one, since this
+/// type has no access to `SettingsStore`) — `isReady` is simply always
+/// `true`, matching the roadmap's own "works instantly, no setup" framing.
+/// The real per-locale asset check/download happens lazily inside
+/// `transcribe(_:language:terms:)`, the first time that specific locale is
+/// actually requested — the same "first dictation may take a little longer"
+/// trade-off the Models tab's footer text already tells users about.
+actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
+    /// No engine-wide load state — see the type's doc comment.
+    var isReady: Bool {
+        true
+    }
+
+    func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        progress(1.0)
+    }
+
+    /// `terms` is ignored — Apple's own vocabulary-hinting mechanism
+    /// (`AnalysisContext.contextualStrings`) is a real API but wasn't
+    /// evaluated for M23 (see `docs/RESEARCH.md`); a future milestone could
+    /// wire it up specifically for this engine.
+    ///
+    /// Audio is written to a temporary file and fed via `SpeechAnalyzer
+    /// (inputAudioFile:...)`, not the raw-buffer `inputSequence:`
+    /// initializer — a real spike (see `docs/RESEARCH.md`'s M23 entry)
+    /// confirmed the file-based path reliably drains and finishes on its
+    /// own (`finishAfterFile: true`); the buffer-sequence path was never
+    /// verified to terminate the same way and risks the results task
+    /// hanging forever.
+    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+        // No auto-detect exists in this framework at all (a real API gap,
+        // not an oversight) — `.auto` falls back to the system locale, the
+        // same "resolve to something sensible, never guess wrong" instinct
+        // `VocabularyBooster` uses elsewhere.
+        let locale = language.isoCode.map { Locale(identifier: $0) } ?? Locale.current
+        let transcriber = DictationTranscriber(locale: locale, preset: .shortDictation)
+
+        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        try Self.writeCAFFile(samples: samples, to: fileURL)
+        let audioFile = try AVAudioFile(forReading: fileURL)
+
+        // Mirrors the real, empirically-found gotcha (docs/RESEARCH.md's
+        // M23 entry): results never report `isFinal` for this preset, and
+        // each streamed update is the *whole* current best-guess text, not
+        // a delta — so the last update before the stream ends is the
+        // answer, not an accumulation of `isFinal` chunks.
+        let resultsTask = Task {
+            var lastText = ""
+            for try await result in transcriber.results {
+                lastText = String(result.text.characters)
+            }
+            return lastText
+        }
+        _ = try await SpeechAnalyzer(inputAudioFile: audioFile, modules: [transcriber], finishAfterFile: true)
+        let text = try await resultsTask.value
+        return Transcript(text: text)
+    }
+
+    /// Always `nil` — there is no directory EchoNode itself manages; the
+    /// model is an OS-level shared asset (`AssetInventory`), not a file
+    /// this app downloaded. Distinct from the other engines' "`nil` when
+    /// not yet known" — here it's "not applicable," full stop.
+    var modelDirectory: URL? {
+        nil
+    }
+
+    /// A documented no-op, not a shortcut: unlike Parakeet/Whisper/Nemotron,
+    /// there is no EchoNode-owned directory to delete, and the `Speech`
+    /// framework exposes no "uninstall this locale" API — only
+    /// `AssetInventory.release(reservedLocale:)`, which releases a
+    /// *reservation* (a cheap, resumable hint), not the underlying asset,
+    /// and this engine never reserves one in the first place (see the type's
+    /// doc comment on why `prepare()` stays a no-op). Deleting a macOS-
+    /// managed model out from under the system's own dictation/Siri would
+    /// be actively wrong, not just unimplemented.
+    func removeDownload(knownDirectory: URL?) async throws {}
+
+    /// Writes 16 kHz mono Float32 samples (every engine's shared input
+    /// format, ADR 0002) to a temporary CAF file `AVAudioFile` can both
+    /// write and immediately read back — the proven-working input path for
+    /// `SpeechAnalyzer` (see this type's doc comment).
+    private nonisolated static func writeCAFFile(samples: [Float], to url: URL) throws {
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
+        ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+        let channel = buffer.floatChannelData?[0]
+        else {
+            throw TranscriptionError.notReady
+        }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        for (index, sample) in samples.enumerated() {
+            channel[index] = sample
+        }
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        try file.write(from: buffer)
+    }
+}

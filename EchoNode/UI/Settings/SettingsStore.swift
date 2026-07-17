@@ -15,9 +15,11 @@ import Observation
         static let parakeetModelReady = "parakeetModelReady"
         static let whisperModelReady = "whisperModelReady"
         static let nemotronStreamingModelReady = "nemotronStreamingModelReady"
+        static let appleSpeechModelReady = "appleSpeechModelReady"
         static let parakeetModelDirectoryPath = "parakeetModelDirectoryPath"
         static let whisperModelDirectoryPath = "whisperModelDirectoryPath"
         static let nemotronStreamingModelDirectoryPath = "nemotronStreamingModelDirectoryPath"
+        static let appleSpeechModelDirectoryPath = "appleSpeechModelDirectoryPath"
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
@@ -217,6 +219,7 @@ import Observation
         case .parakeet: Keys.parakeetModelReady
         case .whisper: Keys.whisperModelReady
         case .nemotronStreaming: Keys.nemotronStreamingModelReady
+        case .appleSpeech: Keys.appleSpeechModelReady
         }
     }
 
@@ -237,6 +240,7 @@ import Observation
         case .parakeet: Keys.parakeetModelDirectoryPath
         case .whisper: Keys.whisperModelDirectoryPath
         case .nemotronStreaming: Keys.nemotronStreamingModelDirectoryPath
+        case .appleSpeech: Keys.appleSpeechModelDirectoryPath
         }
     }
 }

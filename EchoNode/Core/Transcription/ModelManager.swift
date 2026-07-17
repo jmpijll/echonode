@@ -15,7 +15,10 @@ nonisolated enum ModelStatus: Equatable {
     private(set) var status: [TranscriptionEngineKind: ModelStatus] = [
         .parakeet: .notDownloaded,
         .whisper: .notDownloaded,
-        .nemotronStreaming: .notDownloaded
+        .nemotronStreaming: .notDownloaded,
+        // Always ready from the start — no engine-wide download exists to
+        // wait for; see AppleSpeechTranscriptionEngine's doc comment.
+        .appleSpeech: .ready
     ]
 
     private let settings: SettingsStore
@@ -25,10 +28,13 @@ nonisolated enum ModelStatus: Equatable {
         settings: SettingsStore,
         parakeet: any TranscriptionEngine,
         whisper: any TranscriptionEngine,
-        nemotronStreaming: any TranscriptionEngine
+        nemotronStreaming: any TranscriptionEngine,
+        appleSpeech: any TranscriptionEngine
     ) {
         self.settings = settings
-        engines = [.parakeet: parakeet, .whisper: whisper, .nemotronStreaming: nemotronStreaming]
+        engines = [
+            .parakeet: parakeet, .whisper: whisper, .nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeech
+        ]
         for kind in TranscriptionEngineKind.allCases where settings.isModelReady(for: kind) {
             status[kind] = .ready
         }

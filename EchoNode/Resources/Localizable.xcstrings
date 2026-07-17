@@ -433,6 +433,38 @@
         }
       }
     },
+    "Built into macOS — nothing to download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into macOS — nothing to download"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingebouwd in macOS — niets om te downloaden"
+          }
+        }
+      }
+    },
+    "Built into macOS, ready to use right away — no download.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into macOS, ready to use right away — no download."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingebouwd in macOS, meteen klaar voor gebruik — geen download nodig."
+          }
+        }
+      }
+    },
     "Button": {
       "localizations": {
         "en": {
@@ -1597,6 +1629,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inzichten"
+          }
+        }
+      }
+    },
+    "Instant": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct"
           }
         }
       }

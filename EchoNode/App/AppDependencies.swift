@@ -86,7 +86,8 @@ private struct Stores {
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine(),
-            nemotronStreaming: streamingEngine
+            nemotronStreaming: streamingEngine,
+            appleSpeech: AppleSpeechTranscriptionEngine()
         )
         let streamingController = StreamingDictationController(streamingEngine: streamingEngine, appState: appState)
         modelContainer = Self.makeModelContainer()

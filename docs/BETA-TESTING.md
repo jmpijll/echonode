@@ -2,7 +2,7 @@
 
 A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
 
-**Last updated:** 2026-07-17, through `v1.10.0` (M22).
+**Last updated:** 2026-07-17, through `v1.11.0` (M23).
 
 ## Before you start
 
@@ -205,6 +205,22 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Expected:** with the toggle on, the term you saved is more likely to appear correctly in the transcript than with it off — though this is a *correction*, not a guarantee: it needs the audio to be at least acoustically close to the term (for Parakeet/Live Beta) or the model to pick up on the hint (for Whisper), not a 100%-of-the-time fix.
 
 **Known limitation, please report on this specifically:** this is a genuinely new mechanism (not just a bigger dictionary), so both failure directions matter — **a term you saved that still doesn't get corrected** (the acoustic match or prompt hint wasn't strong enough), and, more seriously, **an unrelated word getting wrongly replaced by one of your saved terms** (a false positive — this would silently corrupt real dictated text, the most important thing to catch here). Also worth knowing: for Parakeet and Live (Beta), the correction happens *after* the dictation finishes (not while you're still speaking), so don't expect the live pill during Live (Beta) dictation to reflect it — only the final inserted text will.
+
+---
+
+## Since `v1.11.0` (M23) — Instant transcription (Apple, on-device)
+
+**Where:** Settings → Transcription → "Instant"
+
+**How to test:**
+1. Select "Instant" as your transcription mode.
+2. Dictate something normally. The first dictation in a language you haven't used with this mode before may take a moment longer (a real download, if that language isn't already provisioned on your Mac) — everything after that should feel immediate.
+3. Try it in both English and Dutch if you use both.
+4. Compare quality against "Fast (Recommended)" (Parakeet) — dictate the same sentence with each and see how they differ.
+
+**Expected:** transcription quality should feel competitive with the other engines for everyday dictation. Punctuation and capitalization should be correct. Names, brands, and made-up words (like "EchoNode" itself) are the most likely place to see mistakes — that's expected, not a sign of something broken.
+
+**Known limitation, please report on this specifically:** this engine has only been tested with short, clearly-spoken synthetic audio so far — not real voices, accents, background noise, or long-form dictation. If you notice a consistent quality gap vs. the other engines (not just an occasional miss), that's genuinely useful to report. Also worth knowing: unlike the other two downloadable engines, there's no "Remove Download" option for this one — it's a shared, Apple-managed model, not a file EchoNode controls, so there's nothing for EchoNode to delete.
 
 ---
 

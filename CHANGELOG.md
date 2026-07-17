@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-07-17
+
+M23, "Apple SpeechAnalyzer as a third engine" — a new "Instant" transcription mode using Apple's on-device `DictationTranscriber` (macOS 26), with no download at all for languages already provisioned by the system. The ninth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+
+### Added
+
+- "Instant" transcription mode (Settings → Transcription): built into macOS, ready to use immediately for languages the system already has installed (English and Dutch, on a typical Mac already used for dictation) — a real download only kicks in the first time a genuinely new language is used with it.
+
 ## [1.10.0] - 2026-07-17
 
 M22, "ASR-level custom vocabulary" — a new Settings → Vocabulary tab lets you save names or jargon the transcript often gets wrong, corrected using real acoustic evidence (Parakeet, Live (Beta)) or a decode-time hint (Whisper) rather than the after-the-fact text find/replace the Personal Dictionary already offered. The eighth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
