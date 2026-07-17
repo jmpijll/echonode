@@ -2,6 +2,52 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-17 — M22 "ASR-level custom vocabulary" research: feasible on v3, but a real subsystem, not a flag flip
+
+The roadmap flagged one open question up front: FluidAudio's custom-vocabulary support was flagged for a different Parakeet variant (`tdtCtc110m`) than the v3 model this app ships (ADR 0002) — feasibility on v3 was unconfirmed. Read FluidAudio's vendored source directly (pinned `v0.15.5`, `project.yml`) rather than relying on its README, since a beta feature's docs can drift from what's actually wired up in a specific pinned version — which turned out to matter here.
+
+### Feasibility on v3: yes, and via the *stable* path, not the beta one
+
+FluidAudio's own `Documentation/ASR/CustomVocabulary.md` documents two architectures:
+
+- **Approach 1 (standalone CTC head, Beta)**: reuses a hybrid model's built-in CTC projection. **Only works with `tdtCtc110m`** — the exact limitation the roadmap flagged. Not usable for this app's shipped model.
+- **Approach 2 (separate CTC encoder, Stable)**: loads an independent ~97.5 MB Parakeet CTC 110M encoder alongside the existing TDT model, runs it over the same audio in parallel, and uses its output to rescore the TDT transcript. **Works with any TDT model, including Parakeet TDT 0.6B v2/v3** — confirmed compatible with what this app already ships. Rated "Stable," not "Beta," in FluidAudio's own docs — the compatible path is the more mature one, a pleasant surprise relative to the roadmap's "beta" framing.
+
+So the roadmap's literal question has a clear answer: **yes, feasible on v3**, at a real cost (below).
+
+### What it actually is: acoustic rescoring, not decode-time biasing
+
+The roadmap's framing (via the Aqua Voice comparison) was "biasing recognition itself would get it right the first time." That's not quite what Approach 2 does. It's a **three-pass post-hoc rescoring algorithm** (`VocabularyRescorer`, implementing arXiv:2406.07096's "CTC-based Word Spotter"): the TDT decoder transcribes normally and completely unaffected; separately, the auxiliary CTC encoder produces per-frame log-probabilities; a dynamic-programming keyword spotter scores how well each vocabulary term's tokens match those log-probs at each point in time; wherever a vocabulary term's acoustic evidence beats the TDT transcript's own words (by both string similarity and CTC score), the word(s) get replaced.
+
+The meaningful difference from EchoNode's existing dictionary (`DictionaryStore`/`PhraseReplacer`, plain text find-and-replace) isn't "biasing vs. not" — it's that this uses **acoustic evidence aligned to the audio itself**, not just a known wrong-text pattern. The existing dictionary requires already knowing what the wrong output looks like ("Jimmy" → "Jamie"); CTC rescoring can catch a *different* mangling of the same spoken word each time, as long as it's phonetically close, without enumerating every wrong variant by hand. That's a real capability the dictionary structurally can't offer — but it comes from a second model doing real acoustic work, not a lightweight text pass.
+
+### The real cost: not a flag, a subsystem EchoNode would have to build
+
+This is the finding that changes M22's shape versus how the roadmap described it. There is **no single convenience call** on `AsrManager` (the class `ParakeetTranscriptionEngine` already uses) that takes a `customVocabulary:` parameter — `AsrManager.swift`'s actual `transcribe(...)` overloads (checked all four) have no such parameter in the pinned `v0.15.5`. The library's own "Usage Example" in `CustomVocabulary.md` (`asrManager.transcribe(audioSamples, customVocabulary: vocabulary)`) does not match the installed API — it appears to describe an unreleased/aspirational surface, not what's actually callable today. **Always verify a beta library feature against the vendored source, not just its docs — confirmed by this doc/code mismatch, not assumed.**
+
+The real integration, reverse-engineered from FluidAudioCLI's own working `TranscribeCommand.swift` (the only place in the vendored package that actually exercises Approach 2 end-to-end), is manual, multi-step, and would need to be assembled inside EchoNode itself:
+
+1. Transcribe normally via the existing `AsrManager.transcribe(url, decoderState:, language:)` call (already exactly what `ParakeetTranscriptionEngine` does) — unchanged, still needs its `ASRResult.tokenTimings`.
+2. Separately download and load a **second model**: Parakeet CTC 110M (`CtcModelVariant.ctc110m`, ~97.5 MB) — a new model-management surface (download, storage, removal) alongside the existing Parakeet/Whisper ones `ModelManager` already handles.
+3. Run `CtcKeywordSpotter.spotKeywordsWithLogProbs(audioSamples:customVocabulary:minScore:)` — a second, separate inference pass over the same raw audio.
+4. Feed both results into `VocabularyRescorer.ctcTokenRescore(transcript:tokenTimings:logProbs:...)` to produce the corrected text, tuning `minSimilarity`/`cbw`/the opt-in short-term-over-fire guards along the way (the doc documents real precision/recall tuning data per vocabulary size — the same "conservative bar" discipline M12/M21 already established for cue-word lists would need to apply here too, since a wrong replacement silently corrupts real dictated text, same failure class as a bad filler-word strip).
+
+Peak memory for the two-encoder configuration is ~130 MB (FluidAudio's own measurement), vs. ~66 MB for the TDT encoder alone — not prohibitive, but not free either.
+
+### Scope is also narrower than "custom vocabulary" might suggest
+
+- **Batch/file-based transcription only.** FluidAudio's own docs are explicit: streaming mode has "limitations" (cross-chunk keyword detection isn't supported, multi-word compounds are limited, rescoring accuracy is "reduced") and recommend file-based transcription for accuracy. EchoNode's default engine (`ParakeetTranscriptionEngine`, used for plain dictation and Command Mode) is exactly the batch case this is built for — good fit. The "Live (Beta)" streaming engine (`NemotronStreamingEngine`/`StreamingNemotronMultilingualAsrManager`) is an entirely separate FluidAudio manager class this custom-vocabulary system isn't wired into at all (confirmed: `CustomVocabularyContext` only appears under `ASR/Parakeet/SlidingWindow/`, never referenced anywhere near the Nemotron streaming code) — this would not extend to streaming even if desired.
+- **Parakeet only, not Whisper.** `WhisperKitTranscriptionEngine` is a completely different library (WhisperKit, not FluidAudio) with no relationship to this feature at all.
+
+### Open design question for the owner, not yet decided
+
+Given a new model download + a hand-assembled rescoring pipeline is the real cost (not a flag), there's a real fork worth deciding before writing any code: **where do the vocabulary terms come from?** Two options, both structurally straightforward once the pipeline above exists:
+
+1. **A new, dedicated Settings surface** — the user explicitly maintains a list of names/terms to boost, separate from anything else.
+2. **Reuse the existing Personal Dictionary** (`DictionaryStore`/`DictionaryEntry`, `phrase`/`correction` pairs already used for post-hoc text replacement) as the source of vocabulary terms — e.g. treating each entry's `correction` as the canonical term and `phrase` as a learned alias. This avoids asking the owner to fill out a second, overlapping list, but the two features model different things (Dictionary is exact-text find/replace; vocabulary terms are canonical-term-plus-free-form-aliases matched acoustically) and a 1:1 mapping between them may not always make sense (e.g. a Dictionary entry correcting grammar or expanding an abbreviation has no acoustic "term" to speak of).
+
+Not resolved yet — flagged for the owner rather than guessed, the same way M17–M21's own design forks were settled before implementation began.
+
 ## 2026-07-16 — M20 "Whisper mode" research: VAD is the whole problem, and lowering its threshold is the whole fix
 
 The roadmap flagged this as needing real investigation before any implementation: "how Parakeet/Whisper accuracy degrades on low-energy input, whether an input-gain boost or a VAD sensitivity profile is enough, or whether this needs a dedicated toggle." Answered in two passes — the first with synthetic audio, ruled out the wrong hypothesis; the second with a real recording the owner provided, found the actual answer.
