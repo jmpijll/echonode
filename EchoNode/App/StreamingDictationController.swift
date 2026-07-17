@@ -11,6 +11,16 @@ import Foundation
 @MainActor final class StreamingDictationController {
     private let streamingEngine: NemotronStreamingEngine
     private let appState: AppState
+    /// The live session's chunk feed (M25 review fix): captured chunks are
+    /// yielded into this stream by the tap callback and consumed by exactly
+    /// one task, so they reach `appendSamples` strictly in arrival order.
+    /// The previous shape — an unstructured `Task { appendSamples(...) }`
+    /// per chunk — had no ordering guarantee at all (unstructured tasks
+    /// aren't FIFO by contract, only usually in practice), and a chunk task
+    /// still queued when `finish()` ran could silently miss the session
+    /// entirely; `finish()` now drains this stream deterministically first.
+    private var feedContinuation: AsyncStream<[Float]>.Continuation?
+    private var feedTask: Task<Void, Never>?
 
     init(streamingEngine: NemotronStreamingEngine, appState: AppState) {
         self.streamingEngine = streamingEngine
@@ -26,9 +36,11 @@ import Foundation
         await streamingEngine.setPartialCallback { [weak appState] text in
             Task { @MainActor in appState?.liveTranscript = text }
         }
+        let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
+        feedContinuation = continuation
         let engine = streamingEngine
-        return { samples in
-            Task {
+        feedTask = Task {
+            for await samples in stream {
                 do {
                     try await engine.appendSamples(samples)
                 } catch {
@@ -36,12 +48,20 @@ import Foundation
                 }
             }
         }
+        return { samples in continuation.yield(samples) }
     }
 
     /// Closes the session and returns the final transcript. Always clears
-    /// the live-text HUD line, even on failure.
+    /// the live-text HUD line, even on failure. Ends the chunk feed and
+    /// waits for every already-captured chunk to reach the engine *before*
+    /// finishing the session — audio the tap delivered can no longer be
+    /// lost to a still-queued append racing the finish.
     func finish() async throws -> Transcript {
         defer { appState.liveTranscript = "" }
+        feedContinuation?.finish()
+        feedContinuation = nil
+        await feedTask?.value
+        feedTask = nil
         return try await streamingEngine.finishSession()
     }
 }

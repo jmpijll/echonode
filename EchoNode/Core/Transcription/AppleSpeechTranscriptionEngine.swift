@@ -114,8 +114,12 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
             throw TranscriptionError.notReady
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        for (index, sample) in samples.enumerated() {
-            channel[index] = sample
+        // Bulk copy (M25 review fix) — the previous per-sample loop walked
+        // every sample individually (19.2M iterations for a 20-minute
+        // recording) for what is a single contiguous Float32 copy.
+        samples.withUnsafeBufferPointer { source in
+            guard let base = source.baseAddress else { return }
+            channel.update(from: base, count: source.count)
         }
         let file = try AVAudioFile(forWriting: url, settings: format.settings)
         try file.write(from: buffer)

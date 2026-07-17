@@ -16,6 +16,16 @@ import Observation
     private(set) var status: ModelStatus = .notDownloaded
     private(set) var ctcModels: CtcModels?
     private(set) var spotter: CtcKeywordSpotter?
+    /// Loaded once alongside the spotter (M25 review fix) — the tokenizer is
+    /// immutable and depends only on the model directory, but
+    /// `VocabularyBooster` previously re-loaded and re-parsed
+    /// `tokenizer.json` from disk on every single boosted dictation.
+    private(set) var tokenizer: CtcTokenizer?
+    /// In-flight prepare (M25 review fix) — the launch-time restore and a
+    /// Vocabulary-tab visit can otherwise overlap and start two concurrent
+    /// downloads of the same files; same dedup shape as
+    /// `ModelManager.inFlightPrepares`.
+    private var inFlightPrepare: Task<Void, Never>?
 
     var isReady: Bool {
         ctcModels != nil
@@ -27,13 +37,31 @@ import Observation
     /// download APIs — so `status` only ever reports `.downloading(progress: 0)`
     /// while in flight; the Vocabulary settings tab shows an indeterminate
     /// spinner rather than a percentage for this one model.
+    ///
+    /// Called from three places since the M25 review: the enable toggle
+    /// (the original M22 wiring), `AppDependencies`' launch task when the
+    /// setting is already on (a relaunch previously left this model
+    /// unloaded — and rescoring silently inert — until the user toggled
+    /// the setting off and on again), and the Vocabulary tab's `.task`
+    /// (self-heal, so the tab's status row is also a retry point).
     func prepare() async {
+        if let inFlightPrepare {
+            return await inFlightPrepare.value
+        }
         guard ctcModels == nil else { return }
+        let task = Task { await runPrepare() }
+        inFlightPrepare = task
+        await task.value
+        inFlightPrepare = nil
+    }
+
+    private func runPrepare() async {
         status = .downloading(progress: 0)
         do {
             let models = try await CtcModels.downloadAndLoad(to: Self.modelDirectory)
             ctcModels = models
             spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
+            tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: models.variant))
             status = .ready
         } catch {
             Log.asr.error("Failed to prepare vocabulary-boosting CTC model: \(error.localizedDescription, privacy: .public)")
@@ -48,8 +76,10 @@ import Observation
         if case .downloading = status {
             return
         }
+        guard inFlightPrepare == nil else { return }
         ctcModels = nil
         spotter = nil
+        tokenizer = nil
         status = .notDownloaded
         guard FileManager.default.fileExists(atPath: Self.modelDirectory.path) else { return }
         do {

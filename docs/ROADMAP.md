@@ -226,11 +226,11 @@ Two real design forks settled with the owner before building (see `docs/HANDOFF.
 
 - [x] A "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
 
-### M25 — v2.0 readiness (`v2.0.0`)
+### M25 — v2.0 readiness (`v2.0.0`) — in progress
 
 Mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone, not a new feature, closing out the M15–M24 arc before the major-version tag.
 
-- [ ] Full review pass across everything shipped in M15–M24, same discipline as `docs/REVIEW-2026-07-15.md`
+- [x] Full review pass across everything shipped in M15–M24, same discipline as `docs/REVIEW-2026-07-15.md` — **done 2026-07-17** ([`docs/REVIEW-2026-07-17.md`](REVIEW-2026-07-17.md)): every source file read in full; five confirmed bugs fixed (a streaming begin/end race that could leak a running microphone, vocabulary boosting silently dead after every relaunch, a synchronous browser Apple Event on every dictation begin/end, Parakeet decoder state carried across unrelated dictations, unguarded concurrent model downloads), plus latent-ordering hardening, two efficiency fixes, and a documented list of residual risks and declined simplifications. 295 tests green (6 new, including `ModelManager`'s first-ever unit tests).
 - [ ] A fresh Wispr Flow / category parity check, the same way the pre-1.0 final review did
 - [ ] README/docs pass reflecting the full post-1.0 feature set
 - [ ] `v2.0.0` tagged — only on the owner's explicit go-ahead in that session, same standing rule as every release before it

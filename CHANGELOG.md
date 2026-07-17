@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M25 review, part 1 — a full read of every source file shipped through M15–M24, hunting correctness, efficiency, and simplification issues in how ten milestones of new functionality integrate with the base app. Full findings in `docs/REVIEW-2026-07-17.md`.
+
+### Fixed
+
+- A very quick press-and-release with the Live (Beta) engine selected could leave the microphone running (with the recording pill stuck on screen and system audio still muted, if that option is on) with no way to stop it short of quitting — the begin and end of a streaming dictation could race each other.
+- Vocabulary boosting (Settings → Vocabulary) silently stopped working after every app restart: its model was only ever loaded by the enable toggle itself, so a relaunch left it inert until the setting was toggled off and on again. It now reloads at launch like the transcription engines do.
+- Starting or ending a dictation while a browser was the frontmost app paid a needless synchronous round trip into that browser (and could stall if the browser was busy) even when no site rules exist — now the browser is only consulted when there are actually site rules to match.
+- Each dictation transcribed with the default (Fast/Parakeet) engine was subtly influenced by the previous dictation's ending — decoder state meant for continuing one audio stream was being carried across unrelated dictations. Every dictation now starts from a clean slate, matching the ASR library's own usage.
+- Two simultaneous triggers of the same model download (e.g. the automatic launch download racing a Download click in Settings) could start duplicate downloads of the same files — they now share one.
+- Live (Beta) audio chunks are now fed to the streaming recognizer with a guaranteed ordering, and the recording's final moments can no longer be lost to a race when a dictation ends.
+
+### Changed
+
+- Vocabulary boosting no longer re-reads its tokenizer from disk on every dictation, and the "Instant" engine prepares its audio measurably faster for long recordings.
+
 ## [1.12.0] - 2026-07-17
 
 M24, "Code-aware dictation" — a "Code" app category that dictates identifiers/code more faithfully, plus a Casing menu for reliable camelCase/snake_case/PascalCase/kebab-case conversion. The tenth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).

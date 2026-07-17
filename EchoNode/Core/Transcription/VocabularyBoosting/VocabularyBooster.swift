@@ -33,13 +33,15 @@ enum VocabularyBooster {
         model: VocabularyBoostingModel
     ) async -> String {
         guard !terms.isEmpty, let tokenTimings, !tokenTimings.isEmpty,
-              let ctcModels = model.ctcModels, let spotter = model.spotter
+              let ctcModels = model.ctcModels, let spotter = model.spotter,
+              // Cached at load time (M25 review fix) — previously re-read and
+              // re-parsed tokenizer.json from disk on every boosted dictation.
+              let tokenizer = model.tokenizer
         else {
             return transcript
         }
 
         do {
-            let tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: ctcModels.variant))
             let vocabularyTerms = terms.compactMap { term -> CustomVocabularyTerm? in
                 let tokenIds = tokenizer.encode(term.text)
                 guard !tokenIds.isEmpty else { return nil }

@@ -103,40 +103,22 @@ private struct Stores {
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(stores: stores, settings: settings, polisher: foundationModelsPolisher)
 
+        let transcriber = DictationOutcomeBuilder(
+            settings: settings, vad: vad, modelManager: modelManager, appOverrides: stores.appOverrides,
+            enhancer: enhancer, streamingController: streamingController,
+            vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
+        )
         dictation = DictationCoordinator(
-            appState: appState,
-            settings: settings,
-            permissions: permissions,
-            hotkeys: hotkeys,
-            audio: audioCapture,
-            hud: hud,
-            vad: vad,
-            modelManager: modelManager,
-            insertion: insertion,
-            history: stores.history,
-            appOverrides: stores.appOverrides,
-            enhancer: enhancer,
-            soundFeedback: soundFeedback,
-            systemAudioMuter: systemAudioMuter,
-            streamingController: streamingController,
-            vocabulary: stores.vocabulary,
-            vocabularyBoosting: vocabularyBoosting
+            appState: appState, settings: settings, permissions: permissions, hotkeys: hotkeys,
+            audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
+            history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
+            soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController
         )
         commandMode = CommandModeCoordinator(
-            appState: appState,
-            settings: settings,
-            permissions: permissions,
-            audio: audioCapture,
-            hud: hud,
-            vad: vad,
-            modelManager: modelManager,
-            insertion: insertion,
-            history: stores.history,
-            dictionary: stores.dictionary,
-            appOverrides: stores.appOverrides,
-            commandSession: commandSession,
-            soundFeedback: soundFeedback,
-            systemAudioMuter: systemAudioMuter,
+            appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
+            hud: hud, vad: vad, modelManager: modelManager, insertion: insertion,
+            history: stores.history, dictionary: stores.dictionary, appOverrides: stores.appOverrides,
+            commandSession: commandSession, soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter,
             transformRunner: TransformRunner(insertion: insertion, history: stores.history)
         )
         fileTranscription = FileTranscriptionCoordinator(
@@ -175,6 +157,14 @@ private struct Stores {
         // own `prepare()` before the first one finishes loading.
         Task {
             await modelManager.prepare(settings.transcriptionEngine)
+            // M25 review fix: with vocabulary boosting (M22) enabled, the
+            // CTC model must reload every launch too — it was previously
+            // only ever loaded by the enable toggle itself, so a relaunch
+            // left it inert (rescoring silently no-ops when the model isn't
+            // loaded) until the user toggled the setting off and on again.
+            if settings.vocabularyBoostingEnabled {
+                await vocabularyBoosting.prepare()
+            }
             if let recoveredSamples {
                 await dictation.recoverPendingRecording(recoveredSamples)
             }

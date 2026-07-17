@@ -23,6 +23,14 @@ nonisolated enum ModelStatus: Equatable {
 
     private let settings: SettingsStore
     private let engines: [TranscriptionEngineKind: any TranscriptionEngine]
+    /// In-flight `prepare` per engine (M25 review fix) — a second caller
+    /// while one is already running (e.g. the launch-time proactive prepare
+    /// racing a Settings "Download" click, or a dictation whose per-app
+    /// override resolves to a not-yet-ready engine) now joins the existing
+    /// download instead of starting a second concurrent `engine.prepare()`
+    /// on the same actor, which could interleave two downloads of the same
+    /// files. Cleared when the prepare finishes, either way.
+    private var inFlightPrepares: [TranscriptionEngineKind: Task<Bool, Never>] = [:]
 
     init(
         settings: SettingsStore,
@@ -51,6 +59,19 @@ nonisolated enum ModelStatus: Equatable {
     /// entirely and every transcription failed with `.notReady`.
     @discardableResult
     func prepare(_ kind: TranscriptionEngineKind) async -> Bool {
+        if let inFlight = inFlightPrepares[kind] {
+            return await inFlight.value
+        }
+        let task = Task { await runPrepare(kind) }
+        inFlightPrepares[kind] = task
+        let result = await task.value
+        inFlightPrepares[kind] = nil
+        return result
+    }
+
+    /// The actual prepare body — only ever running once per engine at a
+    /// time, via `prepare`'s in-flight dedup above.
+    private func runPrepare(_ kind: TranscriptionEngineKind) async -> Bool {
         guard let engine = engines[kind] else { return false }
         if await engine.isReady {
             status[kind] = .ready
@@ -82,9 +103,12 @@ nonisolated enum ModelStatus: Equatable {
     @discardableResult
     func removeDownload(_ kind: TranscriptionEngineKind) async -> Bool {
         guard let engine = engines[kind] else { return false }
+        // Covers both the visible downloading state and the brief window
+        // where a prepare is in flight but hasn't set `.downloading` yet.
         if case .downloading = status[kind] ?? .notDownloaded {
             return false
         }
+        guard inFlightPrepares[kind] == nil else { return false }
         do {
             try await engine.removeDownload(knownDirectory: settings.modelDirectory(for: kind))
             status[kind] = .notDownloaded

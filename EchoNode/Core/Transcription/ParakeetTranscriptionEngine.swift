@@ -8,7 +8,6 @@ import Foundation
 /// `ModelStorage.appSupportDirectory/Models`, alongside the Silero VAD model.
 actor ParakeetTranscriptionEngine: TranscriptionEngine {
     private var manager: AsrManager?
-    private var decoderState: TdtDecoderState?
 
     var isReady: Bool {
         manager != nil
@@ -23,20 +22,28 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         ) { downloadProgress in
             progress(downloadProgress.fractionCompleted)
         }
-        let manager = AsrManager(config: .default, models: models)
-        self.manager = manager
-        decoderState = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
+        manager = AsrManager(config: .default, models: models)
     }
 
     /// `terms` is ignored here — Parakeet's own vocabulary boosting (M22)
     /// runs post-hoc via `VocabularyBooster`, outside this call, using the
     /// `tokenTimings` this method already returns. See `TranscriptionEngine
     /// .transcribe(_:language:terms:)`'s doc comment for why.
+    ///
+    /// A **fresh** `TdtDecoderState` per call (M25 review fix): the state
+    /// carries the RNN-T predictor's LSTM hidden/cell state and last token —
+    /// continuity meant for consecutive windows of *one* audio stream, which
+    /// FluidAudio's own CLI accordingly re-creates per independent
+    /// transcription (every `TdtDecoderState.make` call site there sits
+    /// immediately before its one `transcribe` call). This engine previously
+    /// created it once in `prepare()` and carried it across dictations,
+    /// silently conditioning each dictation's first tokens on the *previous*
+    /// dictation's final linguistic context.
     func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
-        guard let manager, var state = decoderState else { throw TranscriptionError.notReady }
+        guard let manager else { throw TranscriptionError.notReady }
+        var state = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
         let hint = language.isoCode.flatMap { Language(rawValue: $0) }
         let result = try await manager.transcribe(samples, decoderState: &state, language: hint)
-        decoderState = state
         return Transcript(text: result.text, tokenTimings: result.tokenTimings)
     }
 
@@ -54,7 +61,6 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// never `downloadDirectoryPlaceholder` or `knownDirectory`.
     func removeDownload(knownDirectory _: URL?) async throws {
         manager = nil
-        decoderState = nil
         let directory = Self.actualModelDirectory
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)

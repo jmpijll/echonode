@@ -136,7 +136,7 @@ import Observation
     /// return immediately.
     private func resolvedFrontmostTarget() -> (bundleID: String?, url: String?)? {
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        let url = appOverrides.resolutionURL(forBundleID: bundleID)
         guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
             setOutcome(.disabled)
@@ -211,7 +211,7 @@ import Observation
         // transcription completes.
         let selection = FocusedAXElement.currentSelection()
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        let url = appOverrides.resolutionURL(forBundleID: bundleID)
 
         appState.transition(to: .transcribing)
         let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID, url: url)

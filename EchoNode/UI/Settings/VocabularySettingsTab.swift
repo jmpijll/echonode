@@ -69,6 +69,15 @@ struct VocabularySettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        // Self-heal (M25 review fix): if boosting is enabled but the CTC
+        // model isn't loaded (fresh launch before the launch task finished,
+        // or a previously failed download), visiting this tab retries —
+        // `prepare()` no-ops when already loaded or already in flight.
+        .task {
+            if settings.vocabularyBoostingEnabled, !dependencies.vocabularyBoosting.isReady {
+                await dependencies.vocabularyBoosting.prepare()
+            }
+        }
     }
 
     private var downloadStatusRow: some View {

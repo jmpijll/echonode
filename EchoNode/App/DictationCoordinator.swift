@@ -10,15 +10,16 @@ import Observation
     private let hotkeys: HotkeyService
     private let audio: AudioCaptureService
     private let hud: HUDPanelController
-    private let vad: any VoiceActivityDetecting
     private let modelManager: ModelManager
     private let insertion: InsertionService
     private let history: HistoryStore
     private let appOverrides: AppOverrideStore
-    /// Cleanup pipeline + AI polish — extracted out of this class (M19) to
-    /// stay under SwiftLint's file/type-length limits; see its own doc
-    /// comment.
-    private let enhancer: DictationEnhancer
+    /// The "captured samples → outcome" stage (VAD trim, override
+    /// resolution, transcription, M22 boosting, enhancement) — extracted
+    /// out of this class (M25 review), the same file-length reasoning that
+    /// previously extracted `StreamingDictationController` (v1.2) and
+    /// `DictationEnhancer` (M19); see its own doc comment.
+    private let transcriber: DictationOutcomeBuilder
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
     /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
@@ -26,11 +27,6 @@ import Observation
     private let streamingController: StreamingDictationController
     /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
     private let hotkeyMonitor: HotkeyMonitorController
-    /// M22 — the saved term list and the CTC model's download/load state.
-    /// Scoped to plain dictation only in this first pass, not Command Mode
-    /// or file transcription — see `docs/RESEARCH.md`'s M22 entries.
-    private let vocabulary: VocabularyStore
-    private let vocabularyBoosting: VocabularyBoostingModel
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -63,6 +59,15 @@ import Observation
     /// this instead of re-resolving from a possibly-different frontmost app,
     /// since a session's language can't change once audio is flowing.
     private var activeStreamingLanguage: DictationLanguage?
+    /// The in-flight streaming begin work (M25 review fix): starting a
+    /// streaming dictation awaits `streamingController.begin` in its own
+    /// task, and `endDictation()` must wait for that task before tearing
+    /// anything down — a sub-second press-and-release could otherwise run
+    /// the entire end path *during* the begin await, after which the begin
+    /// task's `audio.start(...)` would light up the microphone (plus HUD,
+    /// start chime, and system-audio mute) for a dictation that had already
+    /// ended, with nothing left to ever stop it.
+    private var streamingBeginTask: Task<Void, Never>?
 
     init(
         appState: AppState,
@@ -71,17 +76,14 @@ import Observation
         hotkeys: HotkeyService,
         audio: AudioCaptureService,
         hud: HUDPanelController,
-        vad: any VoiceActivityDetecting,
         modelManager: ModelManager,
         insertion: InsertionService,
         history: HistoryStore,
         appOverrides: AppOverrideStore,
-        enhancer: DictationEnhancer,
+        transcriber: DictationOutcomeBuilder,
         soundFeedback: SoundFeedback,
         systemAudioMuter: SystemAudioMuter,
-        streamingController: StreamingDictationController,
-        vocabulary: VocabularyStore,
-        vocabularyBoosting: VocabularyBoostingModel
+        streamingController: StreamingDictationController
     ) {
         self.appState = appState
         self.settings = settings
@@ -89,17 +91,14 @@ import Observation
         self.hotkeys = hotkeys
         self.audio = audio
         self.hud = hud
-        self.vad = vad
         self.modelManager = modelManager
         self.insertion = insertion
         self.history = history
         self.appOverrides = appOverrides
-        self.enhancer = enhancer
+        self.transcriber = transcriber
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
-        self.vocabulary = vocabulary
-        self.vocabularyBoosting = vocabularyBoosting
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
     }
 
@@ -120,6 +119,11 @@ import Observation
         guard isDictating else { return }
         autoStopTask?.cancel()
         autoStopTask = nil
+        // Synchronous by necessity (called from Quit) — can't await
+        // `streamingBeginTask` the way `endDictation` does, so the begin
+        // task itself re-checks `isDictating` after its await and backs out
+        // (closing its session, never starting the mic) once this has run.
+        streamingBeginTask = nil
         _ = audio.stop()
         systemAudioMuter.unmute()
         activeStreamingLanguage = nil
@@ -160,7 +164,7 @@ import Observation
     private func beginDictation() {
         guard appState.phase == .idle else { return }
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        let url = appOverrides.resolutionURL(forBundleID: bundleID)
         guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Dictation is disabled for the frontmost app")
             setOutcome(.disabled)
@@ -215,10 +219,19 @@ import Observation
     /// otherwise land against — a small (sub-10ms; in-memory only) extra
     /// delay versus the non-streaming path.
     private func beginStreamingCapture(language: DictationLanguage) {
-        Task { [weak self] in
+        streamingBeginTask = Task { [weak self] in
             guard let self else { return }
             do {
                 let onSamples = try await streamingController.begin(language: language)
+                // Re-check after the await (M25 review fix): `endDictation`
+                // itself waits for this task, but `abortIfActive` (the Quit
+                // path) is synchronous and can't — if the dictation is no
+                // longer live, close the just-begun session instead of
+                // starting a microphone nothing will ever stop.
+                guard isDictating, appState.phase == .recording else {
+                    _ = try? await streamingController.finish()
+                    return
+                }
                 try audio.start(onSamples: onSamples)
                 hud.show(expanded: true)
                 soundFeedback.playStart()
@@ -236,6 +249,7 @@ import Observation
         appState.transition(to: .idle)
         isDictating = false
         activeStreamingLanguage = nil
+        streamingBeginTask = nil
         setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
     }
 
@@ -251,6 +265,20 @@ import Observation
 
     private func endDictation() async {
         guard isDictating, appState.phase == .recording else { return }
+        // A streaming dictation's begin work runs in its own task — wait
+        // for it to fully complete (mic started, HUD shown, mute applied)
+        // before tearing any of that down, so a sub-second press-and-release
+        // still goes through one clean begin→end cycle instead of the end
+        // path racing the begin path (M25 review fix; see
+        // `streamingBeginTask`'s doc comment for the failure this caused).
+        if let beginTask = streamingBeginTask {
+            await beginTask.value
+            streamingBeginTask = nil
+            // Begin may have failed while this waited — in that case
+            // `handleBeginCaptureFailure` already reset everything and
+            // there's nothing to end.
+            guard isDictating, appState.phase == .recording else { return }
+        }
         autoStopTask?.cancel()
         autoStopTask = nil
         let samples = audio.stop()
@@ -266,13 +294,13 @@ import Observation
         // it separately later could resolve against a page the user has
         // since navigated away from.
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = BrowserURLReader.currentURL(forBundleID: bundleID)
+        let url = appOverrides.resolutionURL(forBundleID: bundleID)
 
         appState.transition(to: .transcribing)
         let outcome: CaptureOutcome = if let language = activeStreamingLanguage {
-            await streamingOutcome(samples: samples, language: language, bundleID: bundleID, url: url)
+            await transcriber.streamingOutcome(samples: samples, language: language, bundleID: bundleID, url: url)
         } else {
-            await transcribeOutcome(from: samples, bundleID: bundleID, url: url)
+            await transcriber.transcribeOutcome(from: samples, bundleID: bundleID, url: url)
         }
         activeStreamingLanguage = nil
         setOutcome(outcome)
@@ -319,7 +347,7 @@ import Observation
     /// then surfaces `.recovered` (not `.transcribed`) via the normal menu
     /// bar status line rather than a launch-time dialog.
     func recoverPendingRecording(_ samples: [Float]) async {
-        let outcome = await transcribeOutcome(from: samples, bundleID: nil, url: nil)
+        let outcome = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
         history.record(
             text: capture.transcript,
@@ -329,69 +357,5 @@ import Observation
             engine: capture.engine.rawValue
         )
         setOutcome(.recovered(capture))
-    }
-
-    private func transcribeOutcome(from samples: [Float], bundleID: String?, url: String?) async -> CaptureOutcome {
-        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
-              trimmed.count >= SpeechTrimming.minimumTranscribableSamples
-        else {
-            return .silence
-        }
-        let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
-        let fieldContext = FocusedAXElement.currentFieldText()
-        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
-        let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
-        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
-        do {
-            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
-            var transcript = try await modelManager.transcribe(trimmed, language: language, using: engine, terms: terms)
-            transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
-            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
-            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
-        } catch {
-            Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
-            return .failed(error.localizedDescription)
-        }
-    }
-
-    /// The streaming (v1.2) counterpart to `transcribeOutcome` — the ASR
-    /// already ran live during recording via `appendSamples`; this just
-    /// closes the session. No VAD trim needed: an all-silence recording
-    /// simply comes back as empty text, falling into the same "no words
-    /// recognized" status the non-streaming path already has for that case.
-    /// Takes the complete raw `samples` (not just a count, pre-M22) so
-    /// vocabulary boosting has the same full audio the batch path uses.
-    private func streamingOutcome(
-        samples: [Float], language: DictationLanguage, bundleID: String?, url: String?
-    ) async -> CaptureOutcome {
-        let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
-        let fieldContext = FocusedAXElement.currentFieldText()
-        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
-        do {
-            var transcript = try await streamingController.finish()
-            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
-            transcript = await boosted(transcript, terms: terms, audioSamples: samples)
-            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
-            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
-        } catch {
-            Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
-            return .failed(error.localizedDescription)
-        }
-    }
-
-    /// M22: post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the
-    /// complete audio and this transcript's own token timings —
-    /// `VocabularyBooster.rescore` already no-ops (returns `transcript.text`
-    /// unchanged) when `terms` is empty or `tokenTimings` is `nil` (always
-    /// true for Whisper, which applied its own decode-time hint instead, if
-    /// any — see `docs/RESEARCH.md`'s M22 entries), so this is always safe
-    /// to call, whichever engine actually ran.
-    private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
-        guard !terms.isEmpty else { return transcript }
-        let text = await VocabularyBooster.rescore(
-            transcript: transcript.text, tokenTimings: transcript.tokenTimings,
-            audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
-        )
-        return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
     }
 }

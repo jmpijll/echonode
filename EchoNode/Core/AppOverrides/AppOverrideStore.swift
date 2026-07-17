@@ -54,6 +54,22 @@ import SwiftData
         (try? context.fetch(FetchDescriptor<AppOverride>(sortBy: [SortDescriptor(\.bundleID)]))) ?? []
     }
 
+    /// The frontmost browser tab's URL for override resolution — but only
+    /// when this app's override actually has site rules to match against
+    /// (M25 review fix). Reading the URL costs a synchronous Apple Event
+    /// round trip into the browser (`BrowserURLReader`, main thread, no
+    /// timeout) and, on first use, triggers the macOS Automation permission
+    /// prompt — a real price both coordinators were previously paying on
+    /// *every* begin and end whenever any known browser was frontmost, even
+    /// for the overwhelmingly common case of no site rules existing at all.
+    /// Behavior-preserving: when no rules exist, `matchingURLOverride`
+    /// could never match anything, so resolution with a `nil` URL is
+    /// identical.
+    func resolutionURL(forBundleID bundleID: String?) -> String? {
+        guard let appOverride = fetch(bundleID), !appOverride.urlOverrides.isEmpty else { return nil }
+        return BrowserURLReader.currentURL(forBundleID: bundleID)
+    }
+
     /// Finds or creates the override record for `bundleID` and applies
     /// `mutate` to it. Unlike `DictionaryStore`'s entries, an override with
     /// every field back at its default is left in place rather than

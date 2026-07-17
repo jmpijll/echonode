@@ -1,0 +1,109 @@
+import Foundation
+
+/// The "captured samples → `CaptureOutcome`" stage of a dictation: VAD trim
+/// (batch path), per-app override resolution, transcription, M22 vocabulary
+/// boosting, and the `DictationEnhancer` hand-off — everything between
+/// `audio.stop()` and having a finished outcome in hand.
+///
+/// Extracted out of `DictationCoordinator` (M25 review) purely to stay under
+/// SwiftLint's file-length limit, exactly as that file's own gotcha note
+/// predicted would be needed on its third brush with the ceiling — the same
+/// reasoning that previously extracted `StreamingDictationController` (v1.2)
+/// and `DictationEnhancer` (M19). `DictationCoordinator` still owns the
+/// begin/end lifecycle, insertion, and history; this type is stateless
+/// between calls.
+@MainActor
+final class DictationOutcomeBuilder {
+    private let settings: SettingsStore
+    private let vad: any VoiceActivityDetecting
+    private let modelManager: ModelManager
+    private let appOverrides: AppOverrideStore
+    private let enhancer: DictationEnhancer
+    private let streamingController: StreamingDictationController
+    private let vocabulary: VocabularyStore
+    private let vocabularyBoosting: VocabularyBoostingModel
+
+    init(
+        settings: SettingsStore,
+        vad: any VoiceActivityDetecting,
+        modelManager: ModelManager,
+        appOverrides: AppOverrideStore,
+        enhancer: DictationEnhancer,
+        streamingController: StreamingDictationController,
+        vocabulary: VocabularyStore,
+        vocabularyBoosting: VocabularyBoostingModel
+    ) {
+        self.settings = settings
+        self.vad = vad
+        self.modelManager = modelManager
+        self.appOverrides = appOverrides
+        self.enhancer = enhancer
+        self.streamingController = streamingController
+        self.vocabulary = vocabulary
+        self.vocabularyBoosting = vocabularyBoosting
+    }
+
+    func transcribeOutcome(from samples: [Float], bundleID: String?, url: String?) async -> CaptureOutcome {
+        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
+              trimmed.count >= SpeechTrimming.minimumTranscribableSamples
+        else {
+            return .silence
+        }
+        let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
+        let fieldContext = FocusedAXElement.currentFieldText()
+        let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
+        let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
+        do {
+            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            var transcript = try await modelManager.transcribe(trimmed, language: language, using: engine, terms: terms)
+            transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
+            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+        } catch {
+            Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// The streaming (v1.2) counterpart to `transcribeOutcome` — the ASR
+    /// already ran live during recording via `appendSamples`; this just
+    /// closes the session. No VAD trim needed: an all-silence recording
+    /// simply comes back as empty text, falling into the same "no words
+    /// recognized" status the non-streaming path already has for that case.
+    /// Takes the complete raw `samples` (not just a count, pre-M22) so
+    /// vocabulary boosting has the same full audio the batch path uses.
+    func streamingOutcome(
+        samples: [Float], language: DictationLanguage, bundleID: String?, url: String?
+    ) async -> CaptureOutcome {
+        let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
+        let fieldContext = FocusedAXElement.currentFieldText()
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
+        do {
+            var transcript = try await streamingController.finish()
+            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            transcript = await boosted(transcript, terms: terms, audioSamples: samples)
+            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
+        } catch {
+            Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// M22: post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the
+    /// complete audio and this transcript's own token timings —
+    /// `VocabularyBooster.rescore` already no-ops (returns `transcript.text`
+    /// unchanged) when `terms` is empty or `tokenTimings` is `nil` (always
+    /// true for Whisper, which applied its own decode-time hint instead, if
+    /// any — see `docs/RESEARCH.md`'s M22 entries), so this is always safe
+    /// to call, whichever engine actually ran.
+    private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
+        guard !terms.isEmpty else { return transcript }
+        let text = await VocabularyBooster.rescore(
+            transcript: transcript.text, tokenTimings: transcript.tokenTimings,
+            audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
+        )
+        return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
+    }
+}

@@ -217,4 +217,39 @@ struct AppOverrideStoreTests {
         #expect(safari.urlOverrides.isEmpty)
         #expect(store.allOverrides().contains { $0.bundleID == "com.apple.Safari" })
     }
+
+    // MARK: - resolutionURL (M25 review fix)
+
+    /// The URL read costs a synchronous Apple Event into the browser — it
+    /// must be skipped entirely (nil, no AppleScript) unless the app's
+    /// override actually has site rules to match against. The
+    /// rules-do-exist branch can't be exercised here (it would send a real
+    /// Apple Event); a non-browser bundle ID keeps it safe below.
+    @Test func resolutionURLIsNilWithoutAnyOverride() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+
+        #expect(store.resolutionURL(forBundleID: "com.apple.Safari") == nil)
+        #expect(store.resolutionURL(forBundleID: nil) == nil)
+    }
+
+    @Test func resolutionURLIsNilWhenTheOverrideHasNoSiteRules() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        store.update(bundleID: "com.apple.Safari") { $0.isDisabled = true }
+
+        #expect(store.resolutionURL(forBundleID: "com.apple.Safari") == nil)
+    }
+
+    @Test func resolutionURLWithRulesOnANonBrowserFallsThroughToNil() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let fake = makeAppOverride(store, bundleID: "com.example.notabrowser")
+        store.updateURLOverride(on: fake, pattern: "example.com") { $0.isDisabled = true }
+
+        // Rules exist, so the gate opens — but BrowserURLReader doesn't
+        // recognize the bundle ID, so no Apple Event is sent and the
+        // result is still nil.
+        #expect(store.resolutionURL(forBundleID: "com.example.notabrowser") == nil)
+    }
 }
