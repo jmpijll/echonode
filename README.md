@@ -108,7 +108,7 @@ Version, privacy statement, and links back to this repository.
 | M24 / v1.12.0 | Code-aware dictation — a "Code" app category plus a deterministic camelCase/snake_case/PascalCase/kebab-case Casing menu | ✅ Done |
 | M25 | v2.0 readiness — full code review (5 bugs fixed), Wispr Flow parity re-check, docs pass | ✅ Done |
 | **v2.0.0** | **Second stable release** | ✅ **Released** |
-| M26 / v2.1.0 | Live (Beta) fix & finish — the parked Auto-detect bug, plus real-mic verification of the M25 review fixes | ⏳ Not started |
+| M26 / v2.1.0 | Live (Beta) fix & finish — a silence-priming fix for chunk-boundary word loss, plus a softened AI-polish language hint | ✅ Done — real-mic verification still pending, see CHANGELOG |
 | M27 / v2.2.0 | Insertion & capture bulletproofing — latency and capture-edge trimming, benchmarked first | ⏳ Not started |
 | M28 / v2.3.0 | Mute-audio robustness — audit against the category's documented failure modes | ⏳ Not started |
 | M29 / v2.4.0 | Standing instructions — a persistent user-authored rule applied to every AI polish call | ⏳ Not started |

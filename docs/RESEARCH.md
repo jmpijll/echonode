@@ -2,6 +2,48 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-19 — M26 "Live (Beta) fix & finish" research: the parked bug's real mechanism is chunk-boundary decode instability, not the language-hint assertion
+
+The parked v1.2.0 Live (Beta) + Auto-detect bug (`docs/HANDOFF.md`'s "Next up") had a leading hypothesis, never confirmed: that `PolishPromptBuilder.languageHint` asserting a *detected* language to the AI-polish model as if it were certain was silently corrupting output when detection was wrong. The owner's own real-world usage since then found the reported symptom ("first word missing") hasn't occurred much in practice, and asked for scripted `say`-based verification before touching any code — the same discipline M20/M22/M23 established (real spike first, implementation only once the mechanism is confirmed).
+
+### Method: the real production code path, fed synthetic audio, against the real downloaded model
+
+A throwaway Swift Package Manager executable (not committed — `swift-tools-version: 6.0`, one dependency: `FluidAudio` pinned to the exact `0.15.5`/`19600a4` revision `Package.resolved` already locks) drove `StreamingNemotronMultilingualAsrManager` directly — the same class `NemotronStreamingEngine` wraps — via `loadModels(from:)` pointed at this machine's real, already-downloaded model directory (`~/Library/Application Support/EchoNode/Models/nemotron-multilingual/multilingual/1120ms`, populated by the owner's own prior real-mic use of the app), so no network download was needed and no synthetic/mocked model behavior was involved. `say -v <voice> --data-format=LEI16@16000` generated 16 kHz mono test utterances in English, Dutch, French, and German (`Samantha`, `Xander`, `Thomas`, `Anna`), fed through `process(samples:)` in ~85ms chunks matching `AudioCaptureService`'s real tap-buffer granularity after resample — exactly `NemotronStreamingEngine.beginSession` → `appendSamples` → `finishSession`'s real call sequence, `reset()` between every case.
+
+### Finding 1: auto-detect very often returns no language tag at all — not a wrong guess, an absent one
+
+Across 9 auto-detect trials (English/Dutch/French/German, short and longer sentences), `detectedLanguage()` returned a real tag in only 2 — both correct (`en-US`, `de-DE`). The other 7, including every Dutch case, returned `nil`. Reading `NemotronMultilingualTokenizer.decode` confirms why: `detectedLanguage` is the *first* language-tag token found anywhere in the accumulated token stream, and for short dictation-length utterances the model frequently never emits one at all.
+
+This matters because `PolishPromptBuilder.languageHint(selected:detectedCode:)` already degrades gracefully when `detectedCode` is `nil` — it returns `nil`, and `instructions(...)` falls through to the pre-existing, always-hedged "silently identify what language..." branch, never the assertive "confirm" wording. **The dangerous case (a wrong language confidently asserted as fact) requires detection to both fire *and* be wrong — 0 of 9 trials here.** Small sample, but it meaningfully downgrades this from "the" mechanism to a real-but-apparently-rare contributor — consistent with the owner's own low-incidence report.
+
+### Finding 2 (the real, reproducible mechanism): word loss at session boundaries, driven by how much silence precedes/follows real speech — and not simply "more padding is safer"
+
+Feeding real speech starting at sample 0 of a session (no lead-in) reliably dropped the leading word: `en_normal.wav` ("Hey can you send the invoice to Marcus before Friday, thanks.") came back as "**Can you** send the invoice..." — "Hey" gone. A silence-lead-in sweep (0–400ms, 50ms steps) on three utterances found:
+
+| lead-in | `en_normal` | `nl_normal` | `nl_short` |
+| --- | --- | --- | --- |
+| 0ms | drops "Hey" | drops "Hé", trailing "beda" truncated | trailing "mor" truncated |
+| 50ms | clean | **drops ~80% of the sentence** | trailing "mor" truncated |
+| 100ms | clean | clean | trailing "mo" truncated (worse) |
+| 150ms | clean | **drops ~80% of the sentence** | trailing "mo" truncated |
+| 200–300ms | clean | drops only "Hé"/"Hey" | clean |
+| **350ms** | **clean** | **clean** | **clean** |
+| 400ms | clean | clean | **new corruption**: "Stuur het" → "Stewart" |
+
+This is not a monotonic "more silence is always safer" relationship — for `nl_normal`, 50ms and 150ms of lead-in each destroyed far more of the sentence than *no* padding at all, and for `nl_short`, 400ms introduced a corruption that 0ms didn't have. A separate trailing-silence sweep (holding lead-in at 0) found the same class of effect on the *end* of an utterance: `nl_short`'s truncated "mor"/"mo" only resolved cleanly at ≥300ms of trailing silence. Both symptoms — a dropped leading word and a truncated trailing word — match the originally reported bug class exactly, but the mechanism lives inside FluidAudio's chunked Nemotron decode itself (how real speech lands relative to the encoder's causal receptive field and the `finish()`-time zero-padding), not in anything EchoNode's own capture/wiring code does differently.
+
+**350ms was the one value clean across all three test cases** — the empirical sweet spot, found the same way M20's VAD threshold was: by sweeping until the data converged, not by picking a round number. Given the non-monotonic evidence, this is documented as an evidence-backed mitigation for a defect whose root cause is upstream, not a proof that the defect is fully understood or eliminated for every utterance length/language.
+
+### Why this plausibly explains the owner's own "hasn't occurred much" report
+
+Real hold-to-talk usage has a natural human reaction-time gap between pressing the hotkey and actually starting to speak — informally in the same range as the sweep's effective safe zone. That gap most likely already protects most real dictations "by accident," which lines up with the low real-world incidence reported despite this being a cleanly reproducible defect in a controlled test. Priming every session with a fixed 350ms silence buffer (implemented this session — see `docs/HANDOFF.md`'s M26 entry) makes that protection unconditional instead of a side effect of how fast a given person starts talking after pressing the key.
+
+### What shipped this session vs. what's still open
+
+**Shipped**: `NemotronStreamingEngine.beginSession` now feeds 350ms of silence through `process(samples:)` immediately after `reset()`, before any real audio can arrive — well under one `chunkMs` (1120ms), so it adds no extra encode/decode chunk. Separately, `PolishPromptBuilder`'s language-hint wording was softened for a *detected* (not user-selected) language — instead of "silently confirm the input is in X," the model is told X is "most likely" correct based on detection "that is not always correct," and to defer to the actual words if they disagree. This is a defensive precision fix given Finding 1 downgraded (but didn't zero out) the original hypothesis, not a response to reproduced corruption — no test case here exercised the wrong-detected-language path, since detection was either absent or correct in every trial.
+
+**Still open**: this is all synthetic TTS audio, not a real voice, accent, background noise, or actual hotkey-press timing — per `docs/HANDOFF.md`'s standing note, no session here has a real microphone. The 350ms constant is evidenced against three utterances in two languages, not exhaustively; the non-monotonic Dutch behavior between 0–300ms means a different utterance shape could plausibly still find a bad spot even with priming in place. Real beta-tester reports on Live (Beta) after this fix ships are the next real signal, per the standing "real user reports jump the queue" rule.
+
 ## 2026-07-19 — Post-v2.0.0 field research: the next roadmap arc's candidate list
 
 Owner-requested deep research pass, two days after `v2.0.0`, to seed what comes after the M15–M25 arc — the same role the 2026-07-15 post-v1.1 pass played for that arc. Method note for honesty's sake: the automated multi-source sweep (5 search angles, 21 sources, 101 extracted claims) completed, but its per-claim adversarial verification phase failed on a session budget limit, so **most claims below carry direct quotes from their sources but were not independently re-verified**. Two load-bearing claims were spot-verified by hand afterwards: VoiceInk 2.0's release (confirmed against the GitHub releases page directly) and FluidAudio's language-hint API (confirmed against the SDK checkout on disk). Treat the rest as well-sourced leads, and re-verify any specific claim before building a milestone on it alone.

@@ -23,7 +23,7 @@ actor FoundationModelsPolisher {
         context: String?,
         intensity: CleanupIntensity,
         tone: ToneStyle,
-        languageHint: String?
+        languageHint: PolishPromptBuilder.LanguageHint?
     ) async -> String {
         guard PolishPromptBuilder.shouldAttempt(isAvailable: isAvailable, intensity: intensity, text: text) else {
             return text

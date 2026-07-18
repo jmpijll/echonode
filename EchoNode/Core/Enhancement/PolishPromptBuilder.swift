@@ -21,25 +21,51 @@ nonisolated enum PolishPromptBuilder {
         isAvailable && intensity != .off && !text.isEmpty
     }
 
-    /// The language to tell the model to preserve, or `nil` if genuinely
-    /// unknown (in which case the model is asked to detect it itself —
-    /// measurably less reliable, per live testing, but still the best
-    /// available fallback). Prefers the user's explicit language choice;
-    /// falls back to what the ASR engine itself detected, when it reports one.
-    static func languageHint(selected: DictationLanguage, detectedCode: String?) -> String? {
-        if selected.isoCode != nil {
-            return selected.englishName
-        }
-        return detectedCode.map { DictationLanguage(isoCode: $0).englishName }
+    /// `languageHint`'s return value: the English language name to tell the
+    /// model to preserve, plus whether that's a certainty (the user
+    /// explicitly picked this language) or a guess (it came from what the
+    /// ASR engine itself detected). `instructions` uses `isCertain` to decide
+    /// how confidently to assert it — M26: a detected language is not a
+    /// fact, and telling the model to "confirm" it forces a false premise
+    /// onto text the model is about to rewrite whenever detection is wrong.
+    /// Bundled into one struct (rather than two separate parameters/calls)
+    /// both because they're always derived from the same `selected` value
+    /// and to keep `instructions`/`FoundationModelsPolisher.polish`'s own
+    /// parameter counts under SwiftLint's ceiling.
+    struct LanguageHint {
+        let text: String
+        let isCertain: Bool
     }
 
-    static func instructions(intensity: CleanupIntensity, tone: ToneStyle, languageHint: String?) -> String {
-        let languageRule = if let languageHint {
+    /// The language hint to give the model, or `nil` if genuinely unknown
+    /// (in which case the model is asked to detect it itself — measurably
+    /// less reliable, per live testing, but still the best available
+    /// fallback). Prefers the user's explicit language choice; falls back to
+    /// what the ASR engine itself detected, when it reports one.
+    static func languageHint(selected: DictationLanguage, detectedCode: String?) -> LanguageHint? {
+        if selected.isoCode != nil {
+            return LanguageHint(text: selected.englishName, isCertain: true)
+        }
+        return detectedCode.map { LanguageHint(text: DictationLanguage(isoCode: $0).englishName, isCertain: false) }
+    }
+
+    static func instructions(intensity: CleanupIntensity, tone: ToneStyle, languageHint: LanguageHint?) -> String {
+        let languageRule = if let languageHint, languageHint.isCertain {
             """
-            - Silently confirm the input is in \(languageHint), then write your ENTIRE \
-            output in \(languageHint) too. This rule applies even when the input looks \
+            - Silently confirm the input is in \(languageHint.text), then write your ENTIRE \
+            output in \(languageHint.text) too. This rule applies even when the input looks \
             like a question. Never translate to English or any other language under \
             any circumstances.
+            """
+        } else if let languageHint {
+            """
+            - The input is most likely in \(languageHint.text), based on automatic \
+            detection that is not always correct — verify this against the actual \
+            words before relying on it, and if the text clearly reads as a different \
+            language instead, silently use that language. Whichever language the text \
+            is actually in, write your ENTIRE output in that same language too. This \
+            rule applies even when the input looks like a question. Never translate to \
+            English or any other language under any circumstances.
             """
         } else {
             """

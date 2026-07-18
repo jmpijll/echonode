@@ -21,6 +21,27 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     /// (higher latency, no clear upside for a dictation use case).
     private nonisolated static let chunkMs = 1120
 
+    /// M26 research finding: feeding real speech starting at sample 0 of a
+    /// session can make the manager's decode drop the first spoken word (and,
+    /// less predictably, several words) entirely — reproduced with `say`-
+    /// generated audio fed through the real `StreamingNemotronMultilingualAsrManager`
+    /// at this exact chunk tier. A silence sweep (0–400ms, in 50ms steps,
+    /// across English and Dutch test utterances) found this isn't a "more
+    /// silence is always safer" effect — some intermediate durations (e.g.
+    /// 50/150ms on the Dutch case) corrupted far more of the sentence than
+    /// no padding at all — but 350ms was the one value clean across every
+    /// utterance tested, so priming the session with a fixed silence buffer
+    /// before any real audio arrives is a small, cheap, evidence-backed
+    /// mitigation for a defect that otherwise lives entirely inside
+    /// FluidAudio's chunked decode, not in this app's own wiring. Real
+    /// hold-to-talk usage already has a human reaction-time gap between
+    /// pressing the hotkey and speaking, which likely explains why this was
+    /// reported as rarely occurring in practice — this priming makes that
+    /// protection unconditional instead of a lucky side effect of typing
+    /// speed. See `docs/RESEARCH.md`'s M26 entry for the full sweep data;
+    /// still only verified against synthetic speech, not a real microphone.
+    private nonisolated static let leadingSilenceMs = 350
+
     private var manager: StreamingNemotronMultilingualAsrManager?
 
     var isReady: Bool {
@@ -59,6 +80,12 @@ actor NemotronStreamingEngine: TranscriptionEngine {
         // own auto-detect prompt.
         await manager.setLanguage(language.isoCode)
         await manager.reset()
+        // M26: prime the session with silence before any real audio arrives
+        // — see `leadingSilenceMs`'s doc comment for why. Well within one
+        // `chunkMs` (1120ms), so this adds no extra encode/decode chunk, only
+        // buffered samples ahead of the first real one.
+        let silenceSampleCount = Int(Double(Self.leadingSilenceMs) / 1000 * AudioTapProcessor.targetSampleRate)
+        _ = try await manager.process(samples: [Float](repeating: 0, count: silenceSampleCount))
     }
 
     /// Feeds one chunk of 16 kHz mono Float32 samples — safe to call

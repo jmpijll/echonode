@@ -22,14 +22,16 @@ struct PolishPromptBuilderTests {
 
     // MARK: - languageHint
 
-    @Test func languageHintUsesTheExplicitlySelectedLanguage() {
+    @Test func languageHintUsesTheExplicitlySelectedLanguageAndIsCertain() {
         let hint = PolishPromptBuilder.languageHint(selected: DictationLanguage(isoCode: "nl"), detectedCode: nil)
-        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.text == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.isCertain == true)
     }
 
-    @Test func languageHintFallsBackToTheDetectedLanguageWhenAuto() {
+    @Test func languageHintFallsBackToTheDetectedLanguageWhenAutoAndIsNotCertain() {
         let hint = PolishPromptBuilder.languageHint(selected: .auto, detectedCode: "nl")
-        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.text == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.isCertain == false)
     }
 
     @Test func languageHintIsNilWhenAutoAndNothingWasDetected() {
@@ -41,7 +43,8 @@ struct PolishPromptBuilderTests {
         // straight to the ASR engine, so it wouldn't also report a detected
         // code), but the explicit choice should win if it ever did.
         let hint = PolishPromptBuilder.languageHint(selected: DictationLanguage(isoCode: "nl"), detectedCode: "en")
-        #expect(hint == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.text == DictationLanguage(isoCode: "nl").englishName)
+        #expect(hint?.isCertain == true)
     }
 
     // MARK: - instructions
@@ -75,8 +78,27 @@ struct PolishPromptBuilderTests {
     }
 
     @Test func instructionsEmbedTheLanguageHintWhenProvided() {
-        let instructions = PolishPromptBuilder.instructions(intensity: .standard, tone: .casual, languageHint: "Dutch")
+        let hint = PolishPromptBuilder.LanguageHint(text: "Dutch", isCertain: true)
+        let instructions = PolishPromptBuilder.instructions(intensity: .standard, tone: .casual, languageHint: hint)
         #expect(instructions.contains("Dutch"))
+    }
+
+    @Test func instructionsAssertTheHintConfidentlyWhenCertain() {
+        // Explicit user selection — the "confirm"/no-hedging wording.
+        let hint = PolishPromptBuilder.LanguageHint(text: "Dutch", isCertain: true)
+        let instructions = PolishPromptBuilder.instructions(intensity: .standard, tone: .casual, languageHint: hint)
+        #expect(instructions.contains("Silently confirm the input is in Dutch"))
+    }
+
+    @Test func instructionsHedgeTheHintWhenUncertain() {
+        // M26: a *detected*, not user-selected, language is a guess, not a
+        // fact — the wording must let the model override it when the actual
+        // words disagree, instead of asserting a possibly-false premise.
+        let hint = PolishPromptBuilder.LanguageHint(text: "Dutch", isCertain: false)
+        let instructions = PolishPromptBuilder.instructions(intensity: .standard, tone: .casual, languageHint: hint)
+        #expect(!instructions.contains("Silently confirm the input is in Dutch"))
+        #expect(instructions.contains("Dutch"))
+        #expect(instructions.localizedCaseInsensitiveContains("not always correct"))
     }
 
     // MARK: - prompt

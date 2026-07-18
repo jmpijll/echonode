@@ -254,10 +254,22 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 4. Try a very short dictation (under 2 seconds) as well as a longer one.
 5. Switch back to Parakeet (the default engine) afterward and confirm normal dictation still works exactly as before.
 
-**Known, actively-investigated issue — we specifically need more reports on this one:** with **Auto-detect** selected, the detected language can come out wrong, and the very first word(s) of a dictation can be missing from the final text even though they appeared correctly in the live pill while you were speaking. If you see either of these:
-- Note whether you had **Auto-detect or an explicit language** selected — that's the single most useful detail.
-- Note roughly how much was missing (just the first word, or more).
-- Report it using the template above, feature = "Live (Beta) transcription."
+**Previously known issue, now mitigated (see `v2.1.0` (M26) below):** with Auto-detect, the first word could go missing, or the detected language come out wrong. A fix shipped in M26 — see below for what to specifically check now.
+
+---
+
+## Since `v2.1.0` (M26) — Live (Beta) fix & finish
+
+**Where:** Settings → Transcription → "Live (Beta)", same feature as the `v1.2.0` entry above.
+
+**What changed:** research (`docs/RESEARCH.md`) found the missing-first-word symptom was caused by speech starting the instant a session begins, with no silence beforehand — every Live (Beta) session now gets a short silence buffer before real audio can arrive, and the AI-polish language hint no longer asserts a detected language as confidently as an explicitly-selected one.
+
+**How to test — this is the one that matters most:**
+1. Use Live (Beta) with **Auto-detect** exactly as before, but this time try to start speaking as fast as humanly possible right after pressing/releasing the hotkey (the failure case that was easiest to reproduce) — do this several times, in both English and Dutch if you use both.
+2. Confirm the very first word you spoke is always present in the final text.
+3. Also do a few completely normal-paced dictations, to confirm nothing about ordinary usage got worse.
+
+**Please report:** any dropped first word, any wrong detected language, or (new possibility, low but non-zero risk per the research) any dictation where noticeably *more* than the first word is missing — the research found silence duration has a non-monotonic effect in at least one tested case, so this fix is evidence-based but not proven exhaustive. Include whether you spoke immediately or with a natural pause, and roughly how fast.
 
 ---
 
