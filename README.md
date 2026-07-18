@@ -109,7 +109,7 @@ Version, privacy statement, and links back to this repository.
 | M25 | v2.0 readiness — full code review (5 bugs fixed), Wispr Flow parity re-check, docs pass | ✅ Done |
 | **v2.0.0** | **Second stable release** | ✅ **Released** |
 | M26 / v2.1.0 | Live (Beta) fix & finish — a silence-priming fix for chunk-boundary word loss, plus a softened AI-polish language hint | ✅ Done — real-mic verification still pending, see CHANGELOG |
-| M27 / v2.2.0 | Insertion & capture bulletproofing — latency and capture-edge trimming, benchmarked first | ⏳ Not started |
+| M27 / v2.2.0 | Insertion & capture bulletproofing — insertion now targets the element focused at record-start | ✅ Done — capture-edge trimming and insertion latency measured, no defect found |
 | M28 / v2.3.0 | Mute-audio robustness — audit against the category's documented failure modes | ⏳ Not started |
 | M29 / v2.4.0 | Standing instructions — a persistent user-authored rule applied to every AI polish call | ⏳ Not started |
 | M30 / v2.5.0 | Scriptability lite — start/stop dictation or transcribe a file from outside the app | ⏳ Not started |

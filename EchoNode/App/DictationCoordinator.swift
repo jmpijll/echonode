@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import Observation
 
@@ -292,9 +293,16 @@ import Observation
         // is chosen, matching CommandModeCoordinator's pattern. `url` is
         // read alongside `bundleID` for the same reason (M19) — re-reading
         // it separately later could resolve against a page the user has
-        // since navigated away from.
+        // since navigated away from. `focusedElement` (M27) closes the same
+        // gap one layer deeper: even with `bundleID` locked, the actual AX
+        // element insertion targets was still being re-read fresh at
+        // insertion time — pinning it here means a slow AI-polish call can
+        // no longer cause insertion to land in a different field/app than
+        // the one the user was actually dictating into. See
+        // `InsertionService.insert(_:targeting:element:)`'s doc comment.
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
+        let focusedElement = FocusedAXElement.current()
 
         appState.transition(to: .transcribing)
         let outcome: CaptureOutcome = if let language = activeStreamingLanguage {
@@ -307,7 +315,7 @@ import Observation
 
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             appState.transition(to: .inserting)
-            await insertAndRecord(capture, targeting: bundleID)
+            await insertAndRecord(capture, targeting: bundleID, element: focusedElement)
         }
 
         // Hide before the phase transition (M13) — see the same note on
@@ -320,9 +328,9 @@ import Observation
     /// Inserts the transcript into the frontmost app and records a history
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
-    private func insertAndRecord(_ capture: CapturedDictation, targeting bundleID: String?) async {
+    private func insertAndRecord(_ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?) async {
         if !capture.transcript.isEmpty {
-            let method = await insertion.insert(capture.transcript, targeting: bundleID)
+            let method = await insertion.insert(capture.transcript, targeting: bundleID, element: element)
             if method == nil {
                 Log.insertion.warning("Could not insert dictated text into the focused app")
             }

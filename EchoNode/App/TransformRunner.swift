@@ -1,3 +1,4 @@
+import ApplicationServices
 import Foundation
 
 /// The selection-rewrite tail of `CommandModeCoordinator`'s `runTransform`
@@ -40,8 +41,8 @@ final class TransformRunner {
     /// `TranscriptionEngineKind`, so `HistorySettingsTab`'s
     /// `TranscriptionEngineKind(rawValue:)` lookup already handles either
     /// gracefully (no badge shown).
-    func insertAndRecord(_ text: String, rawText: String, targeting bundleID: String?, engineTag: String) async {
-        let method = await insertion.insert(text, targeting: bundleID)
+    func insertAndRecord(_ text: String, rawText: String, targeting bundleID: String?, element: AXUIElement?, engineTag: String) async {
+        let method = await insertion.insert(text, targeting: bundleID, element: element)
         if method == nil {
             Log.insertion.warning("Could not insert Transform result into the focused app")
         }

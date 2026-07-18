@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import KeyboardShortcuts
 import Observation
@@ -208,8 +209,12 @@ import Observation
         soundFeedback.playStop()
         // Read before transcription so it reflects what was selected when
         // the user finished speaking, not whatever is selected by the time
-        // transcription completes.
+        // transcription completes. `element` (M27) pins the same focused
+        // element for insertion, closing the gap where the AI rewrite call
+        // gives the user time to switch windows/fields before the result is
+        // actually inserted — see `InsertionService.insert(_:targeting:element:)`.
         let selection = FocusedAXElement.currentSelection()
+        let element = FocusedAXElement.current()
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
 
@@ -219,7 +224,7 @@ import Observation
 
         if case let .completed(result) = outcome {
             appState.transition(to: .inserting)
-            await insertAndRecord(result, selection: selection, targeting: bundleID)
+            await insertAndRecord(result, selection: selection, targeting: bundleID, element: element)
         }
 
         // Hide before the phase transition (M13) — see the note on
@@ -260,8 +265,8 @@ import Observation
     /// both via the same mechanism, ADR 0006), auto-learns a personal
     /// dictionary correction when the rewrite looks like one, and records
     /// the result to history.
-    private func insertAndRecord(_ result: CommandResult, selection: String?, targeting bundleID: String?) async {
-        let method = await insertion.insert(result.text, targeting: bundleID)
+    private func insertAndRecord(_ result: CommandResult, selection: String?, targeting bundleID: String?, element: AXUIElement?) async {
+        let method = await insertion.insert(result.text, targeting: bundleID, element: element)
         if method == nil {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
         }
@@ -292,6 +297,10 @@ import Observation
             setOutcome(.nothingSelected)
             return
         }
+        // Pinned alongside `selection` (M27) — the AI rewrite call below can
+        // take a moment, and insertion should still land in the field the
+        // selection came from even if focus has since moved on.
+        let element = FocusedAXElement.current()
         guard appState.transition(to: .generating) else { return }
         isRunningTransform = true
 
@@ -300,7 +309,9 @@ import Observation
 
         if case let .transformCompleted(_, text) = outcome {
             appState.transition(to: .inserting)
-            await transformRunner.insertAndRecord(text, rawText: preset.instruction, targeting: bundleID, engineTag: "transform")
+            await transformRunner.insertAndRecord(
+                text, rawText: preset.instruction, targeting: bundleID, element: element, engineTag: "transform"
+            )
         }
         appState.transition(to: .idle)
         isRunningTransform = false
@@ -320,13 +331,19 @@ import Observation
             setOutcome(.nothingSelected)
             return
         }
+        // Pinned alongside `selection` (M27) — same reasoning as `runTransform`,
+        // even though `CasingConverter` itself is synchronous/instant: keeps
+        // both menu-triggered rewrite paths consistent.
+        let element = FocusedAXElement.current()
         guard appState.transition(to: .generating) else { return }
         isRunningTransform = true
 
         let text = CasingConverter.convert(selection, to: style)
         setOutcome(.transformCompleted(presetName: style.displayName, text: text))
         appState.transition(to: .inserting)
-        await transformRunner.insertAndRecord(text, rawText: "casing:\(style.rawValue)", targeting: bundleID, engineTag: "casing")
+        await transformRunner.insertAndRecord(
+            text, rawText: "casing:\(style.rawValue)", targeting: bundleID, element: element, engineTag: "casing"
+        )
 
         appState.transition(to: .idle)
         isRunningTransform = false

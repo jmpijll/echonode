@@ -18,15 +18,38 @@ import ApplicationServices
         postKeyPress(Self.returnKeyCode)
     }
 
+    /// `element` — the focused UI element as of when the dictation/rewrite
+    /// *started* (captured once by the caller, the same "read once, thread
+    /// through" pattern already used for `bundleID`), not re-read fresh
+    /// here. M27 research: an `AXUIElement` reference stays writable even
+    /// after focus and the frontmost app have moved on — live-verified via
+    /// a real TextEdit window, switching to Finder, then writing to the
+    /// still-held reference (`docs/RESEARCH.md`'s M27 entry) — so pinning it
+    /// closes the gap where a slow AI-polish/rewrite call gives the user
+    /// time to switch windows before insertion actually happens, the same
+    /// failure class VoiceInk's users have requested a fix for and Handy
+    /// documents as a real bug (wrong-app paste on a window switch).
     @discardableResult
-    func insert(_ text: String, targeting bundleID: String?) async -> InsertionMethod? {
+    func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
             switch strategy {
             case .accessibility:
-                if insertViaAccessibility(text) {
+                if insertViaAccessibility(text, into: element) {
                     return .accessibility
                 }
             case .clipboardPaste:
+                // Unlike the AX strategy above, a synthesized ⌘V has no way
+                // to target a specific element — it always lands wherever
+                // OS-level keyboard focus actually is right now. If the
+                // frontmost app has changed since `bundleID` was captured,
+                // that's no longer trustworthy: pasting would deliver the
+                // transcript into an app/context the user never dictated
+                // into. Skip rather than risk it — the text still reaches
+                // History either way (see callers' doc comments).
+                guard frontmostAppStillMatches(bundleID) else {
+                    Log.insertion.warning("Skipping clipboard paste — the frontmost app changed since this text was captured")
+                    continue
+                }
                 if await insertViaClipboardPaste(text) {
                     return .clipboardPaste
                 }
@@ -35,12 +58,16 @@ import ApplicationServices
         return nil
     }
 
-    /// Replaces the system's focused element's selection with `text` —
-    /// inserts at the caret when the selection is collapsed. Simpler and
-    /// more broadly supported across app frameworks than manipulating the
-    /// full field value plus a selection range.
-    private func insertViaAccessibility(_ text: String) -> Bool {
-        guard let element = FocusedAXElement.current() else { return false }
+    /// Replaces `element`'s selection with `text` — inserts at the caret
+    /// when the selection is collapsed. Simpler and more broadly supported
+    /// across app frameworks than manipulating the full field value plus a
+    /// selection range. `element` is the caller's pinned reference (see
+    /// `insert(_:targeting:element:)`'s doc comment) — `nil` means the
+    /// caller never had one to pin (e.g. nothing was focused at capture
+    /// time), in which case this strategy has nothing to target and is
+    /// skipped, falling through to the paste strategy.
+    private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> Bool {
+        guard let element else { return false }
 
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) == .success,
@@ -49,6 +76,14 @@ import ApplicationServices
             return false
         }
         return AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
+    }
+
+    /// `nil` `bundleID` (no app was ever captured to compare against) is
+    /// treated as still matching — nothing to detect drift against, same as
+    /// today's unconditional-paste behavior for that edge case.
+    private func frontmostAppStillMatches(_ bundleID: String?) -> Bool {
+        guard let bundleID else { return true }
+        return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
     }
 
     /// Saves the pasteboard's string contents, places the transcript, sends

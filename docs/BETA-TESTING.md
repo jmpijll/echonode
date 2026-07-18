@@ -273,6 +273,25 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.2.0` (M27) — Insertion & capture bulletproofing
+
+**Where:** anywhere text gets inserted — dictation, Command Mode, Transforms, and the Casing menu.
+
+**What changed:** insertion now targets the exact field/app that was focused when you finished speaking or triggered the action, not whatever happens to be focused once EchoNode finishes processing. Previously, if you switched to a different window or app while a dictation was still transcribing/AI-polishing (or a Command Mode/Transform rewrite was still generating), the result could land in the wrong place once it was ready.
+
+**How to test — this is the one that matters most:**
+1. Start a dictation (or Command Mode, or a Transform on a selection), and *immediately* switch to a different app or a different text field before EchoNode finishes processing — the window between finishing speaking and the text actually appearing.
+2. Confirm the text still lands back in the *original* field you were dictating into, not the one you switched to.
+3. Also do a few completely normal dictations (no window-switching) to confirm nothing about ordinary usage changed.
+
+**A related, deliberate change to watch for:** if the AX-direct method can't be used *and* you've switched to a different app since finishing, EchoNode now skips the clipboard-paste fallback entirely (rather than risk pasting into the wrong app) — the text still lands in History, just not auto-inserted. If you hit this, check Settings → History for the text and report which app you'd switched to.
+
+**Please report:** text landing in the wrong app/field despite this fix, or a dictation that silently didn't insert anywhere and isn't in History either.
+
+*(Also researched this milestone, not user-visible: capture-edge audio trimming and insertion latency were both measured and found to already be fine — no change to test there.)*
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap
