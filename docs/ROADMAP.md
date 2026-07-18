@@ -236,6 +236,41 @@ Mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone, not a new f
 - [x] `v2.0.0` tagged — **done 2026-07-17**, on the owner's explicit go-ahead in this session, after refreshed README screenshots (see below).
 - [x] README screenshots refreshed — **done 2026-07-17**: the four existing screenshots (menu bar, Dictation/AI Polish/About settings tabs) were stale from roughly M13, missing everything shipped since (Transforms/Vocabulary/Insights tabs, mouse-button/whisper-mode options, the Code category). Recaptured live against a fresh build, process-scoped to English (`-AppleLanguages "(en)"`, doesn't touch the machine's real Dutch system locale) via `screencapture -l <CGWindowID>` (window-level capture avoids the desktop-bleed-through a plain region capture showed through the menu's vibrancy material) — same technique M14 originally used.
 
+## Post-2.0 roadmap: toward the next major arc (M26+)
+
+Seeded by the 2026-07-19 post-`v2.0.0` field-research pass (`docs/RESEARCH.md`'s newest entry) — the same role the 2026-07-15 field research played in seeding M15–M25, and structured into numbered milestones the same way. **Proposals, not commitments**: the owner approved turning the researched candidate list into these seven milestones on 2026-07-19, but each one starts with its own dedicated research step before any implementation choice is locked in — the same "research came first" precedent M19/M20/M22/M23 established, applied deliberately to every milestone this time rather than case by case. Real user/beta reports still jump this queue ahead of whatever M-number is in progress, per the standing rule in `docs/HANDOFF.md`.
+
+### M26 — Live (Beta) fix & finish (`v2.1.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* Diagnose and fix the parked v1.2.0 Live (Beta) + Auto-detect bug (detected language can be wrong; leading word(s) can go missing). Research-first: empirically confirm the leading hypothesis before writing a fix — `PolishPromptBuilder.languageHint` (`EchoNode/Core/Enhancement/PolishPromptBuilder.swift`) asserts a *detected* language to the AI-polish model with the same wording used for an explicit user selection; the cheap test proposed in `docs/HANDOFF.md`'s "Next up" (Cleanup Intensity → Off, repeat the same dictation) isolates whether AI polish is the mechanism before any code changes. Local streaming stopped being a differentiator in 2026 (Superwhisper since January, VoiceInk since April) — it can't stay "Beta" with a known bug once it's just table stakes.
+- [ ] Real-microphone verification of the M25 review's streaming begin/end race fix and Parakeet fresh-decoder-state fix — shipped in `v2.0.0` without ever being exercised by real dictation, per `docs/HANDOFF.md`'s standing flag.
+
+### M27 — Insertion & capture bulletproofing (`v2.2.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* Research-first: benchmark EchoNode's own text-insertion latency and start/end capture-edge trimming against the category-wide pain points the 2026-07-19 research found in real bug trackers — VoiceInk's open, maintainer-assigned issue on intermittent first/last-word clipping at hotkey-capture boundaries, persisting across releases and engines (local Parakeet *and* a cloud engine, ruling out a model-specific cause); Superwhisper's July 2026 300ms paste-latency cut, marketed as a headline feature. Measure before changing anything.
+- [ ] Candidate fix, pending the research above: pin the insertion target to the field/window focused at *record start* rather than whatever has focus when insertion actually happens (a VoiceInk feature request; Handy documents the un-pinned version — wrong-app paste on a window switch mid-processing — as a real failure mode).
+
+### M28 — Mute-audio robustness (`v2.3.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* Research-first: audit EchoNode's M8 "mute system audio while dictating" feature against the two root causes identified across VoiceInk's 8+ open issues on the same feature class (#27, #59, #214, #277, #356, #442, #459, #539) — a mute-tracking flag that resets even when the unmute call itself failed (a cascading state-corruption bug), and USB DAC drivers that zero volume instead of toggling a discrete mute state (so a later unmute has no prior volume to restore). Evaluate the macOS 14+ `AVAudioVoiceProcessingOtherAudioDuckingConfiguration` ducking API, suggested by a VoiceInk reporter as a more robust replacement for direct CoreAudio mute manipulation, before deciding whether to keep the current mechanism or replace it.
+
+### M29 — Standing instructions (`v2.4.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* A persistent, user-authored free-text instruction applied to every AI-polish call — Aqua Voice's most user-praised differentiator, and a small, local-friendly idea (unlike Willow's rejected "style memory," this is explicit and user-authored, not inferred from watching edits). Research-first: confirm the intended UX shape (one global instruction? per-app-category, alongside the existing tone/intensity settings?) and how it composes with `PolishPromptBuilder`'s existing rules without a "which instruction wins" conflict — same discipline M16's Transforms scoping used before writing any Settings UI.
+
+### M30 — Scriptability lite (`v2.5.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* Some automation surface for starting/stopping dictation or transcribing a file from outside the app — Superwhisper shipped deep links for exactly this on 2026-07-10; VoiceInk has an open "CLI command, scriptable/agent-callable" request. Research-first: EchoNode is an `LSUIElement` menu-bar app with no Dock icon — survey what a URL scheme vs. macOS 26 App Intents (Shortcuts) actually each require and expose for that app shape before picking a mechanism, the same way M19 needed AX/AppleScript research before any Settings UI got built.
+
+### M31 — Whisper hallucination guard (`v2.6.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* A VoiceInk user reported fully fabricated, deterministically-reproducible output from Whisper large-v3-turbo (the same engine family EchoNode ships) with AI enhancement off — implicating the raw transcription path, not polish. Research-first: attempt to reproduce or characterize the failure mode using the same synthetic-plus-real-audio discipline M20 used, before picking a mitigation (an output-length-vs-audio-duration sanity check, a fabrication/repetition heuristic, or a retry-with-fallback-engine path).
+
+### M32 — Hotkey ergonomics & engine guidance (`v2.7.0`) — not started
+
+- [ ] *(field research, 2026-07-19)* Hybrid hotkey activation — tap to toggle, hold for push-to-talk, per shortcut — a VoiceInk v1.72 feature users praise for combining both existing EchoNode modes instead of forcing a global choice between them.
+- [ ] *(field research, 2026-07-19)* Some answer to engine-choice paralysis across EchoNode's four engines (Parakeet, Whisper, Instant, Live). Research-first: decide between VoiceInk users' request for in-app per-engine speed/accuracy guidance and Dictato's content-aware auto-routing ("Auto" mode picks the engine per situation) before building either — they're different UX bets, not two parts of the same feature.
+
 ### Not scheduled (blocked on a precondition)
 
 - [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); not part of the M15–M25 sequence since that precondition doesn't exist yet. Revisit alongside any repo-visibility decision.

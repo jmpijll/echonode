@@ -96,19 +96,19 @@ make generate build test lint                    # must all pass locally
 7. [`docs/ORIGINAL_PLAN.md`](ORIGINAL_PLAN.md) — the kickoff plan, frozen for historical rationale; not kept current.
 8. [`docs/BETA-TESTING.md`](BETA-TESTING.md) — the tester-facing guide to every feature since `v1.0.0` (2026-07-16 onward). **Update this in the same phase as any milestone that ships a user-visible feature** — add a new "Since `vX.Y.0`" section with how-to-test steps, mirroring the existing ones, before considering that milestone's docs work done. Keep it current through `v2.0.0`, the same standing instruction as `docs/HANDOFF.md` itself.
 
-## Next up: candidate list proposed (2026-07-19 research pass), owner decision pending
+## Next up: M26 — Live (Beta) fix & finish (`v2.1.0`)
 
-**Nothing is queued yet, but the field-research pass has now happened** (2026-07-19, see "Last updated" above and `docs/RESEARCH.md`'s newest entry). The proposed candidates, in the priority order presented to the owner — none committed until the owner picks:
+**The 2026-07-19 candidate list is now committed to `docs/ROADMAP.md` as M26–M32** (owner approval: "Lets add all these options to the roadmap as independent milestones, where we do another deep research step per milestone at first and make choices after that"). Each milestone starts with its own dedicated research step — same "research came first" precedent M19/M20/M22/M23 established — before any implementation choice is locked in; nothing beyond that structure is pre-decided. Full scope and reasoning for each is in `docs/ROADMAP.md`'s new "Post-2.0 roadmap" section; summary:
 
-1. **Fix + finish Live (Beta)** — the parked v1.2.0 Auto-detect bug (wrong language / missing leading words; mechanism located in `PolishPromptBuilder.languageHint` — a *detected* language is asserted to the polisher as fact, identical to a user-selected one) plus real-mic verification of the M25 review fixes. Local streaming is table stakes across the category now (Superwhisper since Jan 2026, VoiceInk since Apr 2026); ours can't stay "Beta" with a known bug.
-2. **Insertion & capture bulletproofing** — pin the insertion target at record-start (focus-drift guard), audit capture-edge trimming (the category-wide first/last-word clipping class), measure/tune insertion latency (Superwhisper just cut 300ms and markets it).
-3. **Mute-audio robustness audit** — check EchoNode's mute-restore state machine against the two root causes documented across 8+ VoiceInk issues (flag reset on failed unmute; USB DACs zeroing volume instead of muting); consider the macOS ducking API.
-4. **Standing instructions** — a persistent free-text instruction appended to every AI-polish call (Aqua Voice's most-praised feature, local-friendly, small).
-5. **Scriptability lite** — a URL scheme + Shortcuts actions (start/stop dictation, transcribe file). Superwhisper shipped deep links July 10; VoiceInk has an open CLI request.
-6. **Whisper hallucination guard** — sanity checks on large-v3-turbo output (deterministic fabrication reported on the same model family in VoiceInk).
-7. **Hybrid hotkey activation** (tap = toggle, hold = push-to-talk, per VoiceInk v1.72) and **engine guidance/auto-selection** (Dictato's Auto mode; VoiceInk users asked for in-app engine ratings) — smaller ergonomic candidates.
+1. **M26 / v2.1.0 — Live (Beta) fix & finish** — the parked v1.2.0 Auto-detect bug (wrong language / missing leading words; leading hypothesis: `PolishPromptBuilder.languageHint` asserting a *detected* language to the polisher as fact, identical to a user-selected one) plus real-mic verification of the M25 review fixes. **Start here** — local streaming is table stakes across the category now (Superwhisper since Jan 2026, VoiceInk since Apr 2026); ours can't stay "Beta" with a known bug.
+2. **M27 / v2.2.0 — Insertion & capture bulletproofing** — benchmark first, then pin the insertion target at record-start (focus-drift guard) and address capture-edge trimming (the category-wide first/last-word clipping class) and insertion latency.
+3. **M28 / v2.3.0 — Mute-audio robustness** — audit against the two root causes documented across 8+ VoiceInk issues (flag reset on failed unmute; USB DACs zeroing volume instead of muting); consider the macOS ducking API.
+4. **M29 / v2.4.0 — Standing instructions** — a persistent free-text instruction appended to every AI-polish call (Aqua Voice's most-praised feature, local-friendly, small).
+5. **M30 / v2.5.0 — Scriptability lite** — start/stop dictation or transcribe a file from outside the app; survey URL scheme vs. App Intents/Shortcuts first (no Dock icon to hang a share-sheet target on).
+6. **M31 / v2.6.0 — Whisper hallucination guard** — reproduce/characterize first, then mitigate (deterministic fabrication reported on the same large-v3-turbo family EchoNode ships).
+7. **M32 / v2.7.0 — Hotkey ergonomics & engine guidance** — Hybrid hotkey activation (tap = toggle, hold = push-to-talk) plus an answer to four-engine choice paralysis (in-app guidance vs. Dictato-style auto-routing — a real fork to settle via research, not both).
 
-Real user/beta reports still jump this queue, per the standing rule below.
+Work M26 first, in order, unless a real user/beta report jumps the queue — per the standing rule below.
 
 **One real follow-up worth flagging first**: the M25 code review's fixes (streaming begin/end race, Parakeet fresh-decoder-state, the others in `docs/REVIEW-2026-07-17.md`) shipped in `v2.0.0` without ever being exercised by real-microphone dictation — no session has a mic. The streaming race fix and the Parakeet fresh-state fix in particular deserve a few real dictations from the owner (normal + Live (Beta) + one deliberately instant tap in Live mode) at their convenience; nothing indicates a problem, this is just the one category of verification this project's whole workflow structurally can't self-serve.
 
