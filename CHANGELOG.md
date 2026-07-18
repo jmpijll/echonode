@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-M25 review, part 1 — a full read of every source file shipped through M15–M24, hunting correctness, efficiency, and simplification issues in how ten milestones of new functionality integrate with the base app. Full findings in `docs/REVIEW-2026-07-17.md`.
+## [2.0.0] - 2026-07-17
+
+M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/REVIEW-2026-07-17.md`](docs/REVIEW-2026-07-17.md) for the full review, [`docs/RESEARCH.md`](docs/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
 
 ### Fixed
 

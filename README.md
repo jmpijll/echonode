@@ -10,7 +10,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v1.12.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v2.0.0` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
@@ -39,17 +39,17 @@ Current as of `v1.12.0` (see the [roadmap](docs/ROADMAP.md) for milestone histor
 <td width="50%">
 
 **Menu bar**
-Start dictation, open Command Mode, jump to History or the scratchpad — everything is one click from the menu bar icon.
+Start dictation, open Command Mode, run a Transform or the deterministic Casing menu, jump to History or the scratchpad — everything is one click from the menu bar icon.
 
-<img src="docs/images/menu-bar.png" alt="EchoNode menu bar dropdown showing Start Dictation, Start Command Mode, Open History, Show Scratchpad, Settings, Setup & Permissions, Check for Updates, and About" width="100%">
+<img src="docs/images/menu-bar.png" alt="EchoNode menu bar dropdown showing Start Dictation, Start Command Mode, Language, Transforms, Casing, Transcribe Audio File, Open History, Show Scratchpad, Settings, Setup & Permissions, Check for Updates, and About" width="100%">
 
 </td>
 <td width="50%">
 
 **Dictation settings**
-Pick a transcription engine and language, tune the hotkey, and control auto-edit behavior.
+Hotkey behavior, the Fn key or a spare mouse button, a custom shortcut, language, and "Recognize whispered speech" — all in one tab, alongside Command Mode and Scratchpad shortcuts.
 
-<img src="docs/images/settings-dictation.png" alt="EchoNode Dictation settings tab" width="100%">
+<img src="docs/images/settings-dictation.png" alt="EchoNode Dictation settings tab, showing hotkey behavior, Fn key, mouse button, custom shortcut, language, and whisper mode options" width="100%">
 
 </td>
 </tr>
@@ -57,9 +57,9 @@ Pick a transcription engine and language, tune the hotkey, and control auto-edit
 <td width="50%">
 
 **AI Polish settings**
-Cleanup level and tone per app category, with a native app picker — search by name, or browse via Finder for anything not auto-detected.
+Cleanup level and tone per app category — including "Code," which defaults to a Literal tone — with a native app picker: search by name, or browse via Finder for anything not auto-detected.
 
-<img src="docs/images/settings-ai-polish.png" alt="EchoNode AI Polish settings tab, showing the app picker" width="100%">
+<img src="docs/images/settings-ai-polish.png" alt="EchoNode AI Polish settings tab, showing cleanup intensity, tone by app category including the Code category set to Literal, and the app picker" width="100%">
 
 </td>
 <td width="50%">
@@ -106,8 +106,10 @@ Version, privacy statement, and links back to this repository.
 | M22 / v1.10.0 | ASR-level custom vocabulary — acoustic rescoring (Parakeet/Live Beta) + a decode-time hint (Whisper) | ✅ Done |
 | M23 / v1.11.0 | Apple SpeechAnalyzer as a third engine — an "Instant" mode with no EchoNode-managed download | ✅ Done |
 | M24 / v1.12.0 | Code-aware dictation — a "Code" app category plus a deterministic camelCase/snake_case/PascalCase/kebab-case Casing menu | ✅ Done |
+| M25 | v2.0 readiness — full code review (5 bugs fixed), Wispr Flow parity re-check, docs pass | ✅ Done |
+| **v2.0.0** | **Second stable release** | ✅ **Released** |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0`/`v1.4.0`/`v1.5.0`/`v1.6.0`/`v1.7.0`/`v1.8.0`/`v1.9.0`/`v1.10.0`/`v1.11.0`/`v1.12.0` shipped the first ten numbered post-restructure milestones (M15/M16/M17/M18/M19/M20/M21/M22/M23/M24) the following days — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0` through `v1.12.0` shipped the ten numbered post-restructure milestones (M15–M24) over the following days. M25 closed out that arc with a full code review across every file touched since M15 ([`docs/REVIEW-2026-07-17.md`](docs/REVIEW-2026-07-17.md) — five confirmed bugs fixed) and a fresh Wispr Flow parity re-check before `v2.0.0` was tagged — real user reports still jump the queue ahead of any numbered milestone. See [docs/BETA-TESTING.md](docs/BETA-TESTING.md) for a tester's guide to every feature shipped since `v1.0.0`.
 
 ## Requirements
 

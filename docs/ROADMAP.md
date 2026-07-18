@@ -146,9 +146,9 @@ Feature-complete since `v0.9.0`. M11–M14 (the full 2026-07-15 review's finding
 
 ---
 
-## Post-1.0 roadmap: working toward v2.0.0
+## Post-1.0 roadmap: v2.0.0 shipped
 
-From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity check plus carried-over items, **updated 2026-07-15 after a post-v1.1 field-research pass** (user complaints across the category, competitor differentiators — see `RESEARCH.md`'s "Post-v1.1 field research" entry for the findings and sources), **restructured 2026-07-16 into numbered milestones** the same way the pre-1.0 roadmap used M0–M14 to build up to `v1.0.0`. `M15` onward below builds up the same way toward a **`v2.0.0`** release. **Proposals, not commitments** — real user/beta reports always jump this queue ahead of anything below, and a milestone's scope can change when it's actually picked up, same as pre-1.0 milestones sometimes did. Pick one up by name (e.g. "let's do M17"). Sequenced by expected value, with research-dependent items placed after whatever they depend on.
+From the [final pre-1.0 review](REVIEW-2026-07-15-FINAL.md)'s Wispr Flow parity check plus carried-over items, **updated 2026-07-15 after a post-v1.1 field-research pass** (user complaints across the category, competitor differentiators — see `RESEARCH.md`'s "Post-v1.1 field research" entry for the findings and sources), **restructured 2026-07-16 into numbered milestones** the same way the pre-1.0 roadmap used M0–M14 to build up to `v1.0.0`. `M15` through `M25` built up the same way to a **`v2.0.0`** release, tagged 2026-07-17 — the second major release, closing out this arc the same way M0–M14 closed out the road to `v1.0.0`. **Proposals, not commitments, applied throughout** — real user/beta reports always jumped this queue ahead of whatever was next, and a milestone's scope changed when it was actually picked up more than once (see `docs/HANDOFF.md`'s "Working style" for the specific examples). What's next beyond `v2.0.0` isn't proposed yet — real user/beta reports and the owner's own priorities will drive it, the same way this list itself started.
 
 ### Already shipped
 
@@ -226,14 +226,15 @@ Two real design forks settled with the owner before building (see `docs/HANDOFF.
 
 - [x] A "Code" app category with casing rules (camelCase/snake_case on request, identifier-friendly formatting) as the local answer to Wispr Flow's Cursor/VS Code integrations. Light version first; deep editor integration only if the user base ever skews technical.
 
-### M25 — v2.0 readiness (`v2.0.0`) — in progress
+### M25 — v2.0 readiness (`v2.0.0`) — done, 2026-07-17
 
 Mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone, not a new feature, closing out the M15–M24 arc before the major-version tag.
 
 - [x] Full review pass across everything shipped in M15–M24, same discipline as `docs/REVIEW-2026-07-15.md` — **done 2026-07-17** ([`docs/REVIEW-2026-07-17.md`](REVIEW-2026-07-17.md)): every source file read in full; five confirmed bugs fixed (a streaming begin/end race that could leak a running microphone, vocabulary boosting silently dead after every relaunch, a synchronous browser Apple Event on every dictation begin/end, Parakeet decoder state carried across unrelated dictations, unguarded concurrent model downloads), plus latent-ordering hardening, two efficiency fixes, and a documented list of residual risks and declined simplifications. 295 tests green (6 new, including `ModelManager`'s first-ever unit tests).
 - [x] A fresh Wispr Flow / category parity check, the same way the pre-1.0 final review did — **done 2026-07-17** (`docs/REVIEW-2026-07-17.md` §7, findings in `docs/RESEARCH.md`): every gap the 2026-07-15 parity table listed as a post-1.0 candidate has since shipped in M15–M24; the one confirmed remaining gap (Wispr's live IDE-editor "Variable Recognition" for Cursor/Windsurf/VS Code) is deeper than M24's deliberately light scope and correctly not being pursued yet, per the roadmap's own stated trigger (real signal the user base skews toward professional developers in those specific IDEs).
 - [x] README/docs pass reflecting the full post-1.0 feature set — **done 2026-07-17**: `docs/ARCHITECTURE.md`'s pipeline/UI/storage sections (frozen at their M6-era description) brought current through M24; stale references fixed across `docs/DEVELOPMENT.md`, the README's documentation table, and the beta-feedback issue template (missing every M16–M24 feature from its dropdown). See `docs/HANDOFF.md`'s M25 entry for the full list.
-- [ ] `v2.0.0` tagged — only on the owner's explicit go-ahead in that session, same standing rule as every release before it
+- [x] `v2.0.0` tagged — **done 2026-07-17**, on the owner's explicit go-ahead in this session, after refreshed README screenshots (see below).
+- [x] README screenshots refreshed — **done 2026-07-17**: the four existing screenshots (menu bar, Dictation/AI Polish/About settings tabs) were stale from roughly M13, missing everything shipped since (Transforms/Vocabulary/Insights tabs, mouse-button/whisper-mode options, the Code category). Recaptured live against a fresh build, process-scoped to English (`-AppleLanguages "(en)"`, doesn't touch the machine's real Dutch system locale) via `screencapture -l <CGWindowID>` (window-level capture avoids the desktop-bleed-through a plain region capture showed through the menu's vibrancy material) — same technique M14 originally used.
 
 ### Not scheduled (blocked on a precondition)
 
