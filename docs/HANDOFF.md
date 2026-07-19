@@ -2,7 +2,9 @@
 
 Read this first if you are picking up development. It captures the current state, knowledge from previous work phases that is not obvious from the code, and exactly what to do next.
 
-**Last updated:** 2026-07-19, after **M27, "Insertion & capture bulletproofing," was researched and implemented** (see "Built in M27" below and `docs/RESEARCH.md`'s newest entry) — the second milestone of the post-v2.0.0 arc, done the same session it was scheduled, immediately after M26. `make generate build test lint` green, 297 tests (unchanged — `InsertionService` has no unit tests, verified live instead). **Not yet tagged/released** — M26 and M27 are both sitting in `CHANGELOG.md`'s `[Unreleased]` section; the owner hasn't been asked whether to tag them together (`v2.1.0` covering both) or separately (`v2.1.0`/`v2.2.0`) yet — per item 9 below, confirm before tagging either way.
+**Last updated:** 2026-07-19, after **M26 (`v2.0.1`) and M27 (`v2.0.2`) were tagged and released**, on the owner's explicit go-ahead, as two separate patch releases (each a fix, not a new feature — see the versioning correction below and `docs/ROADMAP.md`'s note). Both built via `scripts/release-local.sh` (GitHub Actions still paused) and the locally-running EchoNode rebuilt and relaunched afterward, the standing post-tag instruction.
+
+**Versioning correction, same session**: M26/M27 were originally scoped in `docs/ROADMAP.md`/`docs/HANDOFF.md` as `v2.1.0`/`v2.2.0` (one minor version per milestone, matching the M15–M25 arc's own pattern). The owner corrected this: "tagged minor version only with new features, and the last number is for fixes or revisions" — the project's own established convention already (`v0.9.1`/`v0.9.2`/`v0.10.1`/`v1.5.1` are all real patch-level fix-pass precedents). Since neither M26 nor M27 added a new capability, both are patch bumps off `v2.0.0`: `v2.0.1` and `v2.0.2`. Every doc reference to the old `v2.1.0`/`v2.2.0` numbers was corrected in the same pass. M28 (next up) is also a fix/audit, provisionally `v2.0.3`; M29 onward get their real version decided at implementation time, once it's clear whether that milestone's research produced a new feature (minor) or a fix (patch).
 
 Immediately before that: **M26, "Live (Beta) fix & finish," was researched and implemented** (see "Built in M26" below) — the first milestone of the post-v2.0.0 arc.
 
@@ -100,17 +102,17 @@ make generate build test lint                    # must all pass locally
 7. [`docs/ORIGINAL_PLAN.md`](ORIGINAL_PLAN.md) — the kickoff plan, frozen for historical rationale; not kept current.
 8. [`docs/BETA-TESTING.md`](BETA-TESTING.md) — the tester-facing guide to every feature since `v1.0.0` (2026-07-16 onward). **Update this in the same phase as any milestone that ships a user-visible feature** — add a new "Since `vX.Y.0`" section with how-to-test steps, mirroring the existing ones, before considering that milestone's docs work done. Keep it current through `v2.0.0`, the same standing instruction as `docs/HANDOFF.md` itself.
 
-## Next up: M28 — Mute-audio robustness (`v2.3.0`)
+## Next up: M28 — Mute-audio robustness (provisionally `v2.0.3` — a fix, not a new feature)
 
-M26 and M27 are both done (this session) — see "Built in M26"/"Built in M27" below. Neither is tagged; ask the owner before tagging, per item 9 below (and see the "Last updated" note above on whether to bundle both into one `v2.1.0` or tag `v2.1.0`/`v2.2.0` separately).
+M26 (`v2.0.1`) and M27 (`v2.0.2`) are both done and released — see "Built in M26"/"Built in M27" below.
 
-Remaining milestones, same order as `docs/ROADMAP.md`'s "Post-2.0 roadmap":
+Remaining milestones, same order as `docs/ROADMAP.md`'s "Post-2.0 roadmap" (version numbers per the versioning correction above — TBD for M29+ until implementation makes the feature-vs-fix call):
 
-3. **M28 / v2.3.0 — Mute-audio robustness** — audit against the two root causes documented across 8+ VoiceInk issues (flag reset on failed unmute; USB DACs zeroing volume instead of muting); consider the macOS ducking API.
-4. **M29 / v2.4.0 — Standing instructions** — a persistent free-text instruction appended to every AI-polish call (Aqua Voice's most-praised feature, local-friendly, small).
-5. **M30 / v2.5.0 — Scriptability lite** — start/stop dictation or transcribe a file from outside the app; survey URL scheme vs. App Intents/Shortcuts first (no Dock icon to hang a share-sheet target on).
-6. **M31 / v2.6.0 — Whisper hallucination guard** — reproduce/characterize first, then mitigate (deterministic fabrication reported on the same large-v3-turbo family EchoNode ships).
-7. **M32 / v2.7.0 — Hotkey ergonomics & engine guidance** — Hybrid hotkey activation (tap = toggle, hold = push-to-talk) plus an answer to four-engine choice paralysis (in-app guidance vs. Dictato-style auto-routing — a real fork to settle via research, not both).
+3. **M28 (patch) — Mute-audio robustness** — audit against the two root causes documented across 8+ VoiceInk issues (flag reset on failed unmute; USB DACs zeroing volume instead of muting); consider the macOS ducking API.
+4. **M29 (likely minor — new feature) — Standing instructions** — a persistent free-text instruction appended to every AI-polish call (Aqua Voice's most-praised feature, local-friendly, small).
+5. **M30 (likely minor — new feature) — Scriptability lite** — start/stop dictation or transcribe a file from outside the app; survey URL scheme vs. App Intents/Shortcuts first (no Dock icon to hang a share-sheet target on).
+6. **M31 (likely patch — fix) — Whisper hallucination guard** — reproduce/characterize first, then mitigate (deterministic fabrication reported on the same large-v3-turbo family EchoNode ships).
+7. **M32 (likely minor — new feature) — Hotkey ergonomics & engine guidance** — Hybrid hotkey activation (tap = toggle, hold = push-to-talk) plus an answer to four-engine choice paralysis (in-app guidance vs. Dictato-style auto-routing — a real fork to settle via research, not both).
 
 Work M28 next, in order, unless a real user/beta report jumps the queue — per the standing rule below.
 

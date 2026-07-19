@@ -7,14 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The first two milestones of the post-v2.0.0 roadmap (see `docs/ROADMAP.md`), each research-first per `docs/RESEARCH.md`'s newest two entries:
+## [2.0.2] - 2026-07-19
 
-- **M26, "Live (Beta) fix & finish"** — a research spike (real `say`-generated audio through the real `StreamingNemotronMultilingualAsrManager` and this machine's already-downloaded model) found the parked v1.2.0 Auto-detect bug's real, reproducible mechanism: word loss at the very start or end of a streaming session, not the AI-polish language-hint assertion originally suspected.
-- **M27, "Insertion & capture bulletproofing"** — found one real, confirmed gap (insertion-target drift, fixed below) and measured two other suspects (capture-edge trimming, insertion latency) that turned out not to be problems — verified rather than assumed, no fix applied to either.
+M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/ROADMAP.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/RESEARCH.md`'s newest entry.
 
 ### Fixed
 
 - Dictated text, a Command Mode rewrite, or a Transform/Casing result could land in the wrong app or field if you switched windows while EchoNode was still processing (transcribing, AI-polishing, or rewriting) — insertion now targets the exact field that was focused when you finished speaking or triggered the action, not whatever happens to be focused once processing completes. The clipboard-paste fallback now also declines to paste if the frontmost app changed in the meantime, rather than risk delivering text into an unrelated app.
+
+## [2.0.1] - 2026-07-19
+
+M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A research spike (real `say`-generated audio through the real `StreamingNemotronMultilingualAsrManager` and this machine's already-downloaded model) found the parked v1.2.0 Auto-detect bug's real, reproducible mechanism: word loss at the very start or end of a streaming session, not the AI-polish language-hint assertion originally suspected. See `docs/RESEARCH.md`'s newest entry for the full sweep data.
+
+### Fixed
+
 - Live (Beta) dictation could lose its first spoken word (and occasionally more) when speech began the instant a session started, with no silence beforehand — every streaming session is now primed with a short silence buffer first.
 
 ### Changed
