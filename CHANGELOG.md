@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-07-19
+
+M37, "Fix Nemotron's leaked `<unk>` token" — patch release: a fix, not a new capability.
+
+### Fixed
+
+- Live (Beta) dictation could occasionally leak a literal `<unk>` token into the transcript between sentences — a real artifact from the model's own vocabulary that wasn't being filtered out, unlike the language tags it already strips. Fixed.
+
 ## [2.6.0] - 2026-07-19
 
 M36, "Universal language auto-detect" — minor release: a genuine new capability. Every transcription engine now gets a real detected-language signal, not just the two that already had one.

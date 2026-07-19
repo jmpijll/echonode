@@ -105,12 +105,17 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     /// token timings (M22) via `finishWithTokenTimings()` rather than the
     /// plain `finish()` this used before — needed for post-hoc vocabulary
     /// rescoring; harmless to always fetch since it's the same call, just a
-    /// richer return type.
+    /// richer return type. `text` is passed through `NemotronArtifactFilter`
+    /// (M37) first — a real, reproduced leaked `<unk>` token FluidAudio's own
+    /// tokenizer doesn't strip, unlike the `<xx-XX>` language tags it does.
     func finishSession() async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
         let (text, timings) = try await manager.finishWithTokenTimings()
         let detected = await manager.detectedLanguage()
-        return Transcript(text: text, detectedLanguageCode: detected, tokenTimings: timings)
+        return Transcript(
+            text: NemotronArtifactFilter.stripLeakedTokens(text),
+            detectedLanguageCode: detected, tokenTimings: timings
+        )
     }
 
     /// Registers a callback for live partial-text updates during an active
