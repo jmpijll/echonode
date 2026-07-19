@@ -304,6 +304,25 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.1.0` (M29) — Standing instructions
+
+**Where:** Settings → AI Polish → "Standing Instruction" (a new field, above Tone by App Category).
+
+**What changed:** an always-on style preference applied to every AI polish, on top of your tone and cleanup-intensity choices — e.g. "Never use em dashes" or "Always write numbers as digits." Leave it blank for no preference (the default).
+
+**How to test:**
+1. Type a short, clear style preference into the field, e.g. "Always sign off with the word regards" or "Never use the word please."
+2. Dictate a few sentences (with Cleanup Intensity above "Off" and Apple Intelligence available) and check whether the preference shows up in the polished text.
+3. Try a few different kinds of preferences — some are more reliably followed than others (a phrasing/tone nudge tends to work better than a strict formatting rule like "always write numbers as digits," which real testing found the on-device model sometimes ignores entirely).
+
+**A real limitation, tested and documented, not just assumed:** the on-device model doesn't always follow this instruction, the same "not guaranteed" ceiling that already applies to tone and cleanup intensity — it's a best-effort style nudge, not an ironclad rule. It's also *supposed* to always stay secondary to EchoNode's core behavior (never translating your dictation, never answering a dictated question instead of rewording it) — but real testing found an instruction that directly fights those rules can occasionally win. Since this field is only ever edited by you, that's a "don't write instructions that fight the basics" caveat, not a security concern — but if you notice your dictation getting translated, answered, or otherwise mishandled while a standing instruction is set, that's exactly the failure mode to report.
+
+**Please report:** a standing instruction that never seems to take effect at all, or — more importantly — one that appears to make EchoNode translate your dictation, answer a question instead of rewording it, or otherwise misbehave in a way it wouldn't without the instruction set.
+
+**Also fixed this milestone, worth testing separately:** the "Excited" tone (Settings → AI Polish → Tone by App Category) previously leaked a "Sure! Here's the rewritten text:"-style preamble directly into dictated text — a bug unrelated to Standing Instructions, live since `v0.6.0`. If you use the Excited tone, a few dictations to confirm you no longer see any stray "Sure!"/"Here's the rewritten text" wrapper text would help confirm the fix in the wild.
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap

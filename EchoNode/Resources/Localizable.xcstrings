@@ -257,6 +257,22 @@
         }
       }
     },
+    "An always-on style preference applied to every AI polish, on top of tone and intensity — e.g. “Never use em dashes” or “Always write numbers as digits.” Leave blank for none.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An always-on style preference applied to every AI polish, on top of tone and intensity — e.g. “Never use em dashes” or “Always write numbers as digits.” Leave blank for none."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een vaste stijlvoorkeur die bij elke AI-polish wordt toegepast, naast toon en opschoonniveau — bijvoorbeeld “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Laat leeg voor geen voorkeur."
+          }
+        }
+      }
+    },
     "App Categories": {
       "localizations": {
         "en": {
@@ -2973,6 +2989,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Standaard"
+          }
+        }
+      }
+    },
+    "Standing Instruction": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standing Instruction"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaste instructie"
           }
         }
       }

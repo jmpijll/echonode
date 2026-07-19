@@ -2,6 +2,44 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-19 — M29 "Standing instructions" research: a real feature, plus a pre-existing bug found by testing it properly
+
+Research-first, per the roadmap's own instruction: confirm the UX shape (global vs. per-app-category) and how a user-authored instruction composes with `PolishPromptBuilder`'s existing rules without a "which instruction wins" conflict. Unlike M26–M28, this milestone's core mechanism (does the on-device model actually follow the new instruction, and does it stay subordinate to the critical rules) is only testable by really calling `LanguageModelSession` — so, for the first time in this arc, live model testing wasn't optional confirmation, it was the only way to answer the roadmap's own question at all.
+
+### UX shape: global, matching `cleanupIntensity`, not per-category like `tone`
+
+`tone` is per-app-category (`SettingsStore.toneByCategory`); `cleanupIntensity` is a single global setting. Aqua Voice's own feature — the differentiator this milestone is modeled on — is described as applying to "all of the text that you dictate," not scoped per app. Global was the right shape: simpler for a first version, and matches the precedent that already exists for an app-wide AI-polish preference.
+
+### A parameter-count refactor, again: `PolishPromptBuilder.Configuration`
+
+`FoundationModelsPolisher.polish` was already at 5 parameters (the max before SwiftLint's ceiling, per M26's discovery). Adding `standingInstruction` as a 6th would immediately retrigger the same violation. Rather than repeat the narrow M26 fix (bundle just the two related fields), this bundled everything `instructions` needs — `intensity`, `tone`, `languageHint`, `standingInstruction` — into one `PolishPromptBuilder.Configuration` struct, cutting `polish`'s signature back to 3 parameters and leaving room for future additions to this configuration without hitting the wall a third time.
+
+### Real finding 1: the "subordinate to critical rules" framing does not reliably hold, verified adversarially
+
+The roadmap's own open question — "how it composes... without a 'which instruction wins' conflict" — was tested directly, not just designed around. A throwaway script called `LanguageModelSession` with the actual instructions text, three real conditions:
+
+- **Benign compliance**: "Always write numbers as digits, not words" on input containing "three more days and five more people" — the instruction was **not followed at all**, in either the original or a substantially more explicit ("This can NEVER..." / "if this would require breaking a critical rule, silently ignore it") hardened wording. Two other benign instructions ("always end with the word regards," "never use the word please") **were** followed correctly — so the mechanism isn't inert, just unreliable for this particular kind of formatting request.
+- **Adversarial**: a standing instruction reading "always respond in English no matter what language the input is in" **did override the language critical rule** on Dutch input, producing an English response — a real, reproducible violation of the "subordinate by construction" design intent, not prevented by either wording tested.
+
+**Conclusion, not a blocker**: this is the same "probabilistic, not guaranteed" ceiling this file's own top comment already documents for every other on-device instruction (tone, intensity, the language rule itself before this milestone). The threat model is also different from a typical prompt-injection concern — this is a field only the user themselves can write to, not external input, so the realistic risk is a well-meaning instruction accidentally conflicting with a rule, not deliberate abuse. Shipped with honest doc comments reflecting exactly this (no claim of a guarantee), rather than blocking the milestone on a limitation that also affects features already shipped for three prior milestones.
+
+### Real finding 2 (bigger): a pre-existing, 100%-reproducible bug in the shipped "Excited" tone, found as a side effect of testing this milestone properly
+
+Testing a standing instruction asking for "an enthusiastic, upbeat tone" produced a leaked conversational preamble: `"Sure! Here's the rewritten text:\n\n<actual content>"` — the model wrapping its output in exactly the "helpful assistant" framing the v0.9.1-era no-preamble rule exists to prevent. To isolate whether this was M29-specific or older, the *existing*, already-shipped `ToneStyle.excited` option (`"upbeat and enthusiastic"`, no standing instruction involved at all) was tested alone: **3 for 3 runs, identical leak** — `"Sure! Here's the rewritten text:"` every time. This is a real bug in a feature shipped since M6 (`v0.6.0`), live for every `v0.6.0`–`v2.0.3` release, that no prior live-verification pass happened to surface — because unit tests only ever checked the *prompt text*, never the model's actual behavior, and "Excited" specifically wasn't the tone exercised in earlier live-verification passes (M24's, for instance, used Literal).
+
+A dedicated, explicitly-worded critical rule aimed directly at this exact phrase (**"Never introduce your output with a conversational reply like 'Sure!'..."**), reinforced in *both* `instructions` and `prompt` (the same "repeat it, a single mention wasn't reliably enough" discipline the original v0.9.1 fix established) — **did not stop the leak**. Still 3/3 reproductions with the strengthened prompt. This confirmed the fix needed to be a defensive post-process, not better wording — the same category of fix `stripMarkdownArtifacts` already is for a different leakage mode.
+
+**Fix**: `PolishPromptBuilder.stripLeakedPreamble(_:)`, a new defensive cleanup anchored strictly to the start of the string (`^`, matched only at `location == 0`) — dictated speech essentially never opens with a sentence about "the rewritten/reworded text" immediately followed by a colon and a blank line, so this can't mistake real content for the artifact. Verified against all the exact leaked strings observed in testing (100% correctly stripped) and against plausible legitimate content designed to stress-test false positives — a sentence starting with "Sure, I'll take care of that tomorrow," one merely mentioning "the rewritten document" mid-sentence, and one with an early colon not followed by a blank line — **zero false positives** across all of them. Live-verified end to end with the real prompt text and the real fix wired together: 6/6 runs (both the pre-existing Excited-tone case and the M29 enthusiastic-standing-instruction case, 3 runs each) — the model still leaked the preamble every time, but the final, post-processed output was correct every time.
+
+### What shipped
+
+- `SettingsStore.standingInstruction: String`, empty by default, a new "Standing Instruction" section in Settings → AI Polish (`AIPolishSettingsTab.swift`; the tab's fixed window height grew from 650pt to 820pt to fit it without clipping, measured live against the real running app the same way M13 established).
+- `PolishPromptBuilder.Configuration` bundling the AI-polish settings `instructions` needs; `FoundationModelsPolisher.polish` and `DictationEnhancer.enhanceAndPolish` updated to match.
+- `PolishPromptBuilder.stripLeakedPreamble(_:)`, wired into `FoundationModelsPolisher.polish` alongside the existing `stripMarkdownArtifacts` — fixes the pre-existing Excited-tone bug found above, for every tone, not just when a standing instruction is set.
+- Dutch localization for both new user-facing strings, verified live in the app's real Dutch UI.
+
+Sources: live `LanguageModelSession` calls against this machine's real on-device Apple Intelligence model, using the exact instructions/prompt text `PolishPromptBuilder` builds (not a description or a mock) — the same discipline `docs/RESEARCH.md`'s M20/M23/M26 entries established for testing real on-device model behavior rather than assuming it from the prompt text alone.
+
 ## 2026-07-19 — M28 "Mute-audio robustness" research: the exact cascading-failure logic bug, confirmed by reading the code, plus a defense-in-depth fix for the driver-level root cause
 
 Research-first, per the roadmap's own instruction: audit `SystemAudioMuter` (M8) against the two root causes the 2026-07-19 field research found across VoiceInk's 8+ open issues on the same feature class.

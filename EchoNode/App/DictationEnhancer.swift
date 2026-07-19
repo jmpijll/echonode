@@ -45,13 +45,13 @@ final class DictationEnhancer {
             isCodeContext: category == .code
         )
         let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
-        let polished = await polisher.polish(
-            enhanced.text,
-            context: resolution.fieldContext,
+        let configuration = PolishPromptBuilder.Configuration(
             intensity: resolution.intensity,
             tone: settings.tone(for: category),
-            languageHint: languageHint
+            languageHint: languageHint,
+            standingInstruction: settings.standingInstruction
         )
+        let polished = await polisher.polish(enhanced.text, context: resolution.fieldContext, configuration: configuration)
         return .transcribed(
             CapturedDictation(
                 transcript: polished,

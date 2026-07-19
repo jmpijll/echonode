@@ -12,7 +12,7 @@ nonisolated enum SettingsTab: Hashable {
         case .general: 480 // 320 clipped M15's new Microphone section; re-measured live and bumped.
         case .dictation: 720
         case .models: 380
-        case .aiPolish: 650
+        case .aiPolish: 820 // M29 added a "Standing Instruction" section; re-measure if content grows further.
         case .dictionary: 480
         case .transforms: 480 // M16 — same shape as Dictionary; re-measure if content grows meaningfully.
         case .vocabulary: 550 // M22 — Dictionary's shape plus a toggle + download-status row.

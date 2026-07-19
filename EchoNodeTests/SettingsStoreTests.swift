@@ -85,6 +85,21 @@ struct SettingsStoreTests {
         #expect(reloaded.scratchpadText == "call mom at 5")
     }
 
+    @Test func standingInstructionDefaultsToEmpty() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.standingInstruction.isEmpty)
+    }
+
+    @Test func standingInstructionPersists() {
+        let defaults = makeDefaults()
+
+        let store = SettingsStore(defaults: defaults)
+        store.standingInstruction = "never use em dashes"
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.standingInstruction == "never use em dashes")
+    }
+
     @Test func soundFeedbackDefaultsToEnabled() {
         let store = SettingsStore(defaults: makeDefaults())
         #expect(store.soundFeedbackEnabled)

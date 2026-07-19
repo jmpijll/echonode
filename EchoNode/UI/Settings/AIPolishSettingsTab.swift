@@ -29,6 +29,27 @@ struct AIPolishSettingsTab: View {
                 availabilityStatus
             }
 
+            Section("Standing Instruction") {
+                // A single literal (a multi-line string, not concatenated)
+                // so the String Catalog extracts it as one translatable unit.
+                Text(
+                    """
+                    An always-on style preference applied to every AI polish, on top of tone and intensity — \
+                    e.g. \u{201C}Never use em dashes\u{201D} or \u{201C}Always write numbers as digits.\u{201D} \
+                    Leave blank for none.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                TextEditor(text: $settings.standingInstruction)
+                    .frame(minHeight: 60, maxHeight: 100)
+                    .font(.body)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .stroke(.separator, lineWidth: 1)
+                    )
+            }
+
             Section("Tone by App Category") {
                 ForEach(AppCategory.allCases, id: \.self) { category in
                     Picker(category.displayName, selection: toneBinding(for: category)) {

@@ -33,6 +33,7 @@ import Observation
         static let mouseButtonNumber = "mouseButtonNumber"
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
+        static let standingInstruction = "standingInstruction"
     }
 
     private let defaults: UserDefaults
@@ -171,6 +172,19 @@ import Observation
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
 
+    /// M29 — a persistent, user-authored style preference appended to every
+    /// AI-polish call, e.g. "never use em dashes" or "always write numbers
+    /// as digits" (Aqua Voice's most user-praised differentiator). Empty by
+    /// default. Global, not per-app-category, matching `cleanupIntensity`'s
+    /// own scope rather than `toneByCategory`'s — this is a style rule the
+    /// user wants everywhere, not one that varies by app. Subordinate to
+    /// `PolishPromptBuilder`'s critical rules by construction (see that
+    /// type's `Configuration` doc comment), so a careless or contradictory
+    /// instruction can't override the hard-won v0.9.1 guardrails.
+    var standingInstruction: String {
+        didSet { defaults.set(standingInstruction, forKey: Keys.standingInstruction) }
+    }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
@@ -192,6 +206,7 @@ import Observation
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
+        standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

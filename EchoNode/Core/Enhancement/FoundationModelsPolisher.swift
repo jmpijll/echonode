@@ -15,28 +15,25 @@ actor FoundationModelsPolisher {
         SystemLanguageModel.default.availability == .available
     }
 
-    /// `languageHint` — see `PolishPromptBuilder.languageHint(selected:detectedCode:)`
-    /// — is resolved by the caller rather than taking the raw language +
-    /// detected-code pair here, to keep this parameter list short.
+    /// `configuration` — see `PolishPromptBuilder.Configuration` — is
+    /// resolved by the caller rather than taking each field as its own
+    /// parameter here, to keep this parameter list short.
     func polish(
         _ text: String,
         context: String?,
-        intensity: CleanupIntensity,
-        tone: ToneStyle,
-        languageHint: PolishPromptBuilder.LanguageHint?
+        configuration: PolishPromptBuilder.Configuration
     ) async -> String {
-        guard PolishPromptBuilder.shouldAttempt(isAvailable: isAvailable, intensity: intensity, text: text) else {
+        guard PolishPromptBuilder.shouldAttempt(isAvailable: isAvailable, intensity: configuration.intensity, text: text) else {
             return text
         }
         do {
             let session = LanguageModelSession(
-                instructions: PolishPromptBuilder.instructions(intensity: intensity, tone: tone, languageHint: languageHint)
+                instructions: PolishPromptBuilder.instructions(configuration: configuration)
             )
             let prompt = PolishPromptBuilder.prompt(text: text, context: context)
             let response = try await session.respond(to: prompt)
-            let polished = PolishPromptBuilder.stripMarkdownArtifacts(
-                response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            )
+            let trimmed = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let polished = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
             return polished.isEmpty ? text : polished
         } catch {
             Log.ai.warning("Foundation Models polish failed, using rule-pipeline output: \(error.localizedDescription, privacy: .public)")

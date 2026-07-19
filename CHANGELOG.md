@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-07-19
+
+M29, "Standing instructions" — minor release: a genuine new feature (unlike M26–M28's patches), plus a bundled fix for a pre-existing bug found while testing it against the real on-device model. See `docs/RESEARCH.md`'s newest entry.
+
+### Added
+
+- A "Standing Instruction" field in Settings → AI Polish: an always-on style preference (e.g. "never use em dashes," "always write numbers as digits") applied to every AI polish, on top of tone and cleanup intensity.
+
+### Fixed
+
+- The "Excited" tone option (Settings → AI Polish → Tone by App Category) could leak a "Sure! Here's the rewritten text:"-style preamble directly into your dictated text — a pre-existing bug, live since `v0.6.0`, unrelated to the new Standing Instruction feature. Found and fixed as part of this milestone's own testing.
+
 ## [2.0.3] - 2026-07-19
 
 M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Research confirmed one real bug by direct code reading and defended against a second, driver-level one that isn't reproducible on this machine's own hardware. See `docs/RESEARCH.md`'s newest entry.
