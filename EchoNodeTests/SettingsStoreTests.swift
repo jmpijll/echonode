@@ -38,18 +38,33 @@ struct SettingsStoreTests {
 
     @Test func hotkeyDefaultsAreHoldToTalkWithFnEnabled() {
         let store = SettingsStore(defaults: makeDefaults())
-        #expect(store.hotkeyMode == .pushToTalk)
+        #expect(store.fnKeyMode == .pushToTalk)
+        #expect(store.keyboardShortcutMode == .pushToTalk)
+        #expect(store.mouseButtonMode == .pushToTalk)
         #expect(store.fnKeyEnabled)
     }
 
-    @Test func hotkeyModePersists() {
+    @Test func hotkeyModePersistsPerSource() {
         let defaults = makeDefaults()
 
         let store = SettingsStore(defaults: defaults)
-        store.hotkeyMode = .toggle
+        store.fnKeyMode = .toggle
+        store.keyboardShortcutMode = .hybrid
+        // mouseButtonMode deliberately left at its default, to confirm the
+        // three sources persist independently rather than sharing one value.
 
         let reloaded = SettingsStore(defaults: defaults)
-        #expect(reloaded.hotkeyMode == .toggle)
+        #expect(reloaded.fnKeyMode == .toggle)
+        #expect(reloaded.keyboardShortcutMode == .hybrid)
+        #expect(reloaded.mouseButtonMode == .pushToTalk)
+    }
+
+    @Test func hotkeyModeUsesSourceHelper() {
+        let store = SettingsStore(defaults: makeDefaults())
+        store.mouseButtonMode = .hybrid
+
+        #expect(store.hotkeyMode(for: .fnKey) == .pushToTalk)
+        #expect(store.hotkeyMode(for: .mouseButton) == .hybrid)
     }
 
     @Test func fnKeyDisablingPersists() {
@@ -64,10 +79,42 @@ struct SettingsStoreTests {
 
     @Test func unknownHotkeyModeFallsBackToHoldToTalk() {
         let defaults = makeDefaults()
-        defaults.set("hyperdrive", forKey: SettingsStore.Keys.hotkeyMode)
+        defaults.set("hyperdrive", forKey: SettingsStore.Keys.fnKeyMode)
 
         let store = SettingsStore(defaults: defaults)
-        #expect(store.hotkeyMode == .pushToTalk)
+        #expect(store.fnKeyMode == .pushToTalk)
+    }
+
+    // MARK: - M32 migration: legacy single `hotkeyMode` → per-source
+
+    @Test func legacyGlobalHotkeyModeMigratesToAllThreeSources() {
+        let defaults = makeDefaults()
+        // Simulates a pre-M32 install where only the single global key was
+        // ever written.
+        defaults.set(HotkeyMode.toggle.rawValue, forKey: SettingsStore.Keys.hotkeyMode)
+
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.fnKeyMode == .toggle)
+        #expect(store.keyboardShortcutMode == .toggle)
+        #expect(store.mouseButtonMode == .toggle)
+    }
+
+    @Test func perSourceValueTakesPriorityOverLegacyGlobal() {
+        let defaults = makeDefaults()
+        defaults.set(HotkeyMode.toggle.rawValue, forKey: SettingsStore.Keys.hotkeyMode)
+        defaults.set(HotkeyMode.hybrid.rawValue, forKey: SettingsStore.Keys.fnKeyMode)
+
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.fnKeyMode == .hybrid)
+        // Sources with no per-source value yet still fall back to the legacy one.
+        #expect(store.keyboardShortcutMode == .toggle)
+    }
+
+    @Test func noLegacyOrPerSourceValueDefaultsToHoldToTalk() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(store.fnKeyMode == .pushToTalk)
+        #expect(store.keyboardShortcutMode == .pushToTalk)
+        #expect(store.mouseButtonMode == .pushToTalk)
     }
 
     @Test func scratchpadTextDefaultsToEmpty() {

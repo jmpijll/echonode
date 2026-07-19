@@ -1521,22 +1521,6 @@
         }
       }
     },
-    "Hold the button to record, just like the Fn key above — release to stop. Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold the button to record, just like the Fn key above — release to stop. Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Houd de knop ingedrukt om op te nemen, net als de Fn-toets hierboven — laat los om te stoppen. Links-, rechts- en middelklikken blijven gereserveerd voor hun normale gebruik; alleen extra zij-/terugknoppen worden hier aangeboden."
-          }
-        }
-      }
-    },
     "Hold to talk": {
       "localizations": {
         "en": {
@@ -3805,6 +3789,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zet de hoofdlettering van de huidige selectie om — camelCase, snake_case en meer."
+          }
+        }
+      }
+    },
+    "Hybrid": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hybrid"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hybride"
+          }
+        }
+      }
+    },
+    "Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links-, rechts- en middelklikken blijven gereserveerd voor hun normale gebruik; alleen extra zij-/terugknoppen worden hier aangeboden."
+          }
+        }
+      }
+    },
+    "A quick tap toggles recording on and off, like Toggle. Hold the key down instead and it stops the moment you release, like Hold to talk.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A quick tap toggles recording on and off, like Toggle. Hold the key down instead and it stops the moment you release, like Hold to talk."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een korte tik schakelt de opname in en uit, net als Schakelen. Houd de toets in plaats daarvan ingedrukt: de opname stopt zodra je loslaat, net als Ingedrukt houden."
+          }
+        }
+      }
+    },
+    "Choose a Transcription Engine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Transcription Engine"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een transcriptie-engine"
+          }
+        }
+      }
+    },
+    "EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode bevat vier engines die allemaal op het apparaat werken, elk met eigen voor- en nadelen. Kies een standaard — je kunt dit later altijd aanpassen in Instellingen, of per app."
           }
         }
       }

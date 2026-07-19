@@ -8,7 +8,13 @@ import Observation
 @MainActor @Observable final class SettingsStore {
     nonisolated enum Keys {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
+        /// Legacy single global setting, replaced by the three below (M32).
+        /// Kept read-only, for migrating an upgrading user's prior choice
+        /// forward — never written to again.
         static let hotkeyMode = "hotkeyMode"
+        static let fnKeyMode = "fnKeyMode"
+        static let keyboardShortcutMode = "keyboardShortcutMode"
+        static let mouseButtonMode = "mouseButtonMode"
         static let fnKeyEnabled = "fnKeyEnabled"
         static let transcriptionEngine = "transcriptionEngine"
         static let dictationLanguageCode = "dictationLanguageCode"
@@ -44,9 +50,20 @@ import Observation
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
     }
 
-    /// Hold-to-talk vs. toggle behavior of the dictation hotkeys.
-    var hotkeyMode: HotkeyMode {
-        didSet { defaults.set(hotkeyMode.rawValue, forKey: Keys.hotkeyMode) }
+    /// Hold-to-talk/toggle/hybrid behavior of the Fn key (M32 — independent
+    /// per source; see `hotkeyMode(for:)`).
+    var fnKeyMode: HotkeyMode {
+        didSet { defaults.set(fnKeyMode.rawValue, forKey: Keys.fnKeyMode) }
+    }
+
+    /// Same as `fnKeyMode`, for the custom keyboard shortcut (M32).
+    var keyboardShortcutMode: HotkeyMode {
+        didSet { defaults.set(keyboardShortcutMode.rawValue, forKey: Keys.keyboardShortcutMode) }
+    }
+
+    /// Same as `fnKeyMode`, for the spare mouse button (M32).
+    var mouseButtonMode: HotkeyMode {
+        didSet { defaults.set(mouseButtonMode.rawValue, forKey: Keys.mouseButtonMode) }
     }
 
     /// Whether the Fn (Globe) key starts dictation (on by default, Wispr-style).
@@ -188,7 +205,18 @@ import Observation
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
-        hotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init) ?? .pushToTalk
+        // M32: hotkey mode became per-source, replacing one global setting.
+        // An upgrading user's prior single choice carries forward to all
+        // three sources rather than silently resetting to the default —
+        // `docs/RESEARCH.md`'s post-v2.0.0 pass flagged "settings lost on
+        // upgrade" as a real category-wide failure mode worth guarding
+        // against pre-emptively.
+        let legacyHotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init)
+        fnKeyMode = defaults.string(forKey: Keys.fnKeyMode).flatMap(HotkeyMode.init) ?? legacyHotkeyMode ?? .pushToTalk
+        keyboardShortcutMode = defaults.string(forKey: Keys.keyboardShortcutMode).flatMap(HotkeyMode.init)
+            ?? legacyHotkeyMode ?? .pushToTalk
+        mouseButtonMode = defaults.string(forKey: Keys.mouseButtonMode).flatMap(HotkeyMode.init)
+            ?? legacyHotkeyMode ?? .pushToTalk
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
         transcriptionEngine = defaults.string(forKey: Keys.transcriptionEngine)
             .flatMap(TranscriptionEngineKind.init) ?? .parakeet
@@ -207,6 +235,15 @@ import Observation
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
+    }
+
+    /// Which behavior a given hotkey source should use (M32 per-source modes).
+    func hotkeyMode(for source: HotkeySource) -> HotkeyMode {
+        switch source {
+        case .fnKey: fnKeyMode
+        case .keyboardShortcut: keyboardShortcutMode
+        case .mouseButton: mouseButtonMode
+        }
     }
 
     func tone(for category: AppCategory) -> ToneStyle {

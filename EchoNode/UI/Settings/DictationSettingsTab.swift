@@ -11,25 +11,10 @@ struct DictationSettingsTab: View {
 
         Form {
             Section {
-                Picker("Hotkey behavior", selection: $settings.hotkeyMode) {
-                    ForEach(HotkeyMode.allCases, id: \.self) { mode in
-                        Text(mode.displayName).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                if settings.hotkeyMode == .pushToTalk {
-                    Text("Recording runs while the key is held down and stops when you release it.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Press once to start recording, press again to stop.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            Section {
                 Toggle("Use the Fn (Globe) key", isOn: $settings.fnKeyEnabled)
+                if settings.fnKeyEnabled {
+                    hotkeyModePicker(mode: $settings.fnKeyMode)
+                }
                 if settings.fnKeyEnabled, !dependencies.hotkeys.isFnMonitorActive {
                     Label {
                         Text("The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
@@ -57,6 +42,7 @@ struct DictationSettingsTab: View {
                             Text("Button \(String(number))").tag(number)
                         }
                     }
+                    hotkeyModePicker(mode: $settings.mouseButtonMode)
                     if !dependencies.hotkeys.isMouseButtonMonitorActive {
                         Label {
                             Text("This also needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
@@ -67,14 +53,9 @@ struct DictationSettingsTab: View {
                         .font(.callout)
                     }
                 }
-                Text(
-                    """
-                    Hold the button to record, just like the Fn key above — release to stop. Left, right, and \
-                    middle click stay reserved for their normal use; only extra side/back buttons are offered here.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                Text("Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -88,6 +69,7 @@ struct DictationSettingsTab: View {
                 // dependency — tracked as a known limitation, not silently
                 // dropped.
                 KeyboardShortcuts.Recorder("Custom shortcut", name: .dictation)
+                hotkeyModePicker(mode: $settings.keyboardShortcutMode)
                 Text("An additional shortcut that works even without the Fn key or Accessibility access.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -145,5 +127,21 @@ struct DictationSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// Shared per-source hold/toggle/hybrid picker (M32) — identical for
+    /// the Fn key, mouse button, and custom shortcut, just bound to a
+    /// different `SettingsStore` property each time.
+    @ViewBuilder
+    private func hotkeyModePicker(mode: Binding<HotkeyMode>) -> some View {
+        Picker("Hotkey behavior", selection: mode) {
+            ForEach(HotkeyMode.allCases, id: \.self) { value in
+                Text(value.displayName).tag(value)
+            }
+        }
+        .pickerStyle(.segmented)
+        Text(mode.wrappedValue.explanation)
+            .font(.callout)
+            .foregroundStyle(.secondary)
     }
 }

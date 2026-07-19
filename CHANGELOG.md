@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M32, "Hotkey ergonomics & engine guidance". Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+
+### Added
+
+- **Hybrid** hotkey behavior: a quick tap toggles recording on and off, while holding the key down for at least half a second behaves like Hold to talk, stopping the moment you release.
+- Hotkey behavior (Hold to talk / Toggle / Hybrid) is now set independently for the Fn key, the custom keyboard shortcut, and the spare mouse button, instead of one setting applying to all three. Anyone upgrading keeps their prior choice on all three sources.
+- Settings → Transcription now shows every engine's tradeoff summary side-by-side, instead of only the currently-selected engine's — a real comparison instead of one you only see after picking.
+- A new onboarding step lets you compare and pick your default transcription engine during first-time setup, instead of silently landing on Parakeet without ever seeing the alternatives.
+
 ## [2.2.1] - 2026-07-19
 
 M31, "Whisper hallucination guard" — patch release: a fix, not a new feature. Reproduced live against the real Whisper large-v3-turbo model before fixing. See `docs/RESEARCH.md`'s newest entry.

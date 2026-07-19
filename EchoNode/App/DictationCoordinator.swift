@@ -28,6 +28,8 @@ import Observation
     private let streamingController: StreamingDictationController
     /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
     private let hotkeyMonitor: HotkeyMonitorController
+    /// M32 — how long each hotkey source has been held, for `.hybrid` mode.
+    private let pressTracker = HotkeyPressTracker()
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -105,7 +107,7 @@ import Observation
 
     /// Call once at app start: wires hotkey edges, activates `hotkeyMonitor`.
     func activate() {
-        hotkeys.onEdge = { [weak self] edge in self?.handle(edge: edge) }
+        hotkeys.onEdge = { [weak self] source, edge in self?.handle(source: source, edge: edge) }
         hotkeyMonitor.activate()
     }
 
@@ -172,8 +174,10 @@ import Observation
         lastOutcomeSetAt = Date()
     }
 
-    private func handle(edge: HotkeyEdge) {
-        switch HotkeyIntentMapper.intent(for: edge, mode: settings.hotkeyMode, isDictating: isDictating) {
+    private func handle(source: HotkeySource, edge: HotkeyEdge) {
+        let mode = settings.hotkeyMode(for: source)
+        let heldDuration = pressTracker.heldDuration(for: source, edge: edge)
+        switch HotkeyIntentMapper.intent(for: edge, mode: mode, isDictating: isDictating, heldDuration: heldDuration) {
         case .begin: beginDictation()
         case .end: Task { await endDictation() }
         case nil: break

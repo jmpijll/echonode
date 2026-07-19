@@ -127,6 +127,79 @@ struct AccessibilityStepView: View {
     }
 }
 
+/// M32 — lets a first-time user compare and pick a transcription engine
+/// before finishing setup. Purely a convenience: it just sets
+/// `settings.transcriptionEngine`, the same property Settings → Transcription
+/// exposes, so nothing here is a one-time or irreversible choice.
+struct EngineStepView: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    var body: some View {
+        @Bindable var settings = dependencies.settings
+
+        VStack(spacing: 10) {
+            Image(systemName: "waveform.badge.mic")
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(.tint)
+            Text("Choose a Transcription Engine")
+                .font(.title2.bold())
+            Text(
+                """
+                EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can \
+                change this anytime in Settings, or per app.
+                """
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 420)
+
+            // A `ScrollView`, not a plain `VStack`, so all four rows' full
+            // text stays readable (not truncated) regardless of how much
+            // vertical room the fixed-size onboarding window leaves this
+            // step — the header text above already varies in length per
+            // step, so this row list is the one part of the window most
+            // likely to need more room than it's given.
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
+                        EngineChoiceRow(kind: kind, isSelected: settings.transcriptionEngine == kind) {
+                            settings.transcriptionEngine = kind
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: 440)
+        }
+    }
+}
+
+private struct EngineChoiceRow: View {
+    let kind: TranscriptionEngineKind
+    let isSelected: Bool
+    let select: () -> Void
+
+    var body: some View {
+        Button(action: select) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kind.displayName)
+                        .fontWeight(.semibold)
+                    Text(kind.summary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer()
+            }
+            .padding(10)
+            .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct DoneStepView: View {
     @Environment(AppDependencies.self) private var dependencies
 

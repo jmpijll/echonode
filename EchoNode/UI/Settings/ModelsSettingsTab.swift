@@ -15,11 +15,11 @@ struct ModelsSettingsTab: View {
                     }
                 }
                 .pickerStyle(.radioGroup)
-                Text(settings.transcriptionEngine.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
 
+            // M32: each row now also shows its own `summary`, not just the
+            // currently-selected engine's — so this doubles as a side-by-side
+            // comparison instead of only explaining the choice after the fact.
             Section {
                 ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
                     EngineStatusRow(kind: kind)
@@ -50,6 +50,9 @@ private struct EngineStatusRow: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
+                Text(kind.summary)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
                 statusDetail(status)
                     .font(.callout)
                     .foregroundStyle(.secondary)

@@ -5,6 +5,10 @@ nonisolated enum OnboardingStep: Int, CaseIterable {
     case welcome
     case microphone
     case accessibility
+    /// M32 — lets a first-time user see the engine tradeoffs and pick a
+    /// default before finishing setup, instead of silently defaulting to
+    /// Parakeet and only discovering the choice exists in Settings later.
+    case engine
     case done
 
     var next: OnboardingStep? {
@@ -16,7 +20,7 @@ nonisolated enum OnboardingStep: Int, CaseIterable {
     }
 }
 
-/// Multi-step onboarding window: welcome → microphone → accessibility → done.
+/// Multi-step onboarding window: welcome → microphone → accessibility → engine → done.
 ///
 /// Shown automatically on first launch and re-openable from the menu bar —
 /// local source builds are ad-hoc signed and lose TCC grants on every
@@ -34,6 +38,7 @@ struct OnboardingView: View {
                 case .welcome: WelcomeStepView()
                 case .microphone: MicrophoneStepView()
                 case .accessibility: AccessibilityStepView()
+                case .engine: EngineStepView()
                 case .done: DoneStepView()
                 }
             }
@@ -44,7 +49,11 @@ struct OnboardingView: View {
             navigationBar
                 .padding(16)
         }
-        .frame(width: 520, height: 420)
+        // Height grew from 420 to 500 for the M32 engine step's four rows —
+        // `EngineStepView`'s own `ScrollView` is the real safety net against
+        // truncation, but the extra height means most of it is visible
+        // without scrolling on a normal display.
+        .frame(width: 520, height: 500)
         .onAppear {
             dependencies.permissions.refresh()
             WindowActivation.activateNewestWindow()
