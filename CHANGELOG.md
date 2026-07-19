@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.3] - 2026-07-19
+
 M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Research confirmed one real bug by direct code reading and defended against a second, driver-level one that isn't reproducible on this machine's own hardware. See `docs/RESEARCH.md`'s newest entry.
 
 ### Fixed
