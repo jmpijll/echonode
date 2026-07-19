@@ -16,13 +16,25 @@ final class DictationHistoryEntry {
     var duration: TimeInterval
     /// `TranscriptionEngineKind.rawValue` of the engine that produced `text`.
     var engine: String
+    /// JSON-encoded `[TokenTiming]` (M34, Settings → Experimental), for
+    /// `rawText` specifically — `nil` for rows written before this field
+    /// existed (additive SwiftData migration, matching `rawText`'s own
+    /// precedent) and whenever the experimental confidence toggle was off
+    /// for that dictation. Stored as opaque `Data` rather than a typed
+    /// SwiftData relationship since it's a small, read-mostly diagnostic
+    /// blob, not a queryable field in its own right.
+    var confidenceData: Data?
 
-    init(text: String, rawText: String, timestamp: Date, targetAppBundleID: String?, duration: TimeInterval, engine: String) {
+    init(
+        text: String, rawText: String, timestamp: Date, targetAppBundleID: String?, duration: TimeInterval, engine: String,
+        confidenceData: Data? = nil
+    ) {
         self.text = text
         self.rawText = rawText
         self.timestamp = timestamp
         self.targetAppBundleID = targetAppBundleID
         self.duration = duration
         self.engine = engine
+        self.confidenceData = confidenceData
     }
 }

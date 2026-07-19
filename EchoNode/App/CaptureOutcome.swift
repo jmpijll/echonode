@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 
 /// Per-app-override resolution `DictationCoordinator.enhanceAndPolish` needs
@@ -23,6 +24,14 @@ nonisolated struct CapturedDictation {
     /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
     /// if the frontmost app has an M8 per-app engine override.
     let engine: TranscriptionEngineKind
+    /// Per-word confidence (M34, Settings → Experimental) for `rawTranscript`
+    /// specifically — not `transcript`, since cleanup/polish can reword text
+    /// enough that positions wouldn't line up. `nil` unless the experimental
+    /// toggle was on for this dictation. Note: if M22 vocabulary boosting
+    /// also ran and actually changed a word, these timings still describe
+    /// the *pre-boost* tokens — `ConfidenceHighlighter` degrades gracefully
+    /// (skips a token it can't find in the text) rather than misaligning.
+    let tokenTimings: [TokenTiming]?
 }
 
 /// How the last dictation attempt ended, for user-visible status.

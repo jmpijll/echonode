@@ -2289,22 +2289,6 @@
         }
       }
     },
-    "Originally: “%@”": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originally: “%@”"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oorspronkelijk: “%@”"
-          }
-        }
-      }
-    },
     "Other": {
       "localizations": {
         "en": {
@@ -3869,6 +3853,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "EchoNode bevat vier engines die allemaal op het apparaat werken, elk met eigen voor- en nadelen. Kies een standaard — je kunt dit later altijd aanpassen in Instellingen, of per app."
+          }
+        }
+      }
+    },
+    "Originally: “": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originally: “"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oorspronkelijk: “"
           }
         }
       }

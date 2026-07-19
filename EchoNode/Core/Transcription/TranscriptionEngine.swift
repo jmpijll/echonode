@@ -70,7 +70,20 @@ protocol TranscriptionEngine: Sendable {
     /// — see `docs/RESEARCH.md`'s M22 entries for why. No vocabulary terms
     /// is the common case, handled by the no-`terms` convenience overload
     /// below (protocol requirements can't carry default argument values).
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript
+    ///
+    /// `includeWordConfidence` (M34, Settings → Experimental) asks the
+    /// backend to populate `Transcript.tokenTimings`' `confidence` field when
+    /// that isn't already free: Whisper sets `DecodingOptions.wordTimestamps`
+    /// only when this is `true` (a real, if small, extra decode cost —
+    /// `docs/RESEARCH.md`'s M33 third entry measured it as within noise, but
+    /// it's still not-nothing, so it stays opt-in); Apple Speech requests
+    /// `ResultAttributeOption.transcriptionConfidence` only when `true`, for
+    /// the same reason. Parakeet and Nemotron ignore this parameter — their
+    /// own vocabulary-boosting mechanism already needs token timings, so they
+    /// compute `confidence` unconditionally regardless of this flag.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript
 
     /// The real on-disk directory the downloaded model's files live in, if
     /// currently known — distinct from wherever `prepare()` was *told* to
@@ -91,10 +104,16 @@ protocol TranscriptionEngine: Sendable {
 }
 
 extension TranscriptionEngine {
-    /// Convenience overload for the common case of no vocabulary terms —
-    /// keeps every pre-M22 call site (tests, `FileTranscriptionCoordinator`)
-    /// compiling unchanged.
+    /// Convenience overload for the common case of no vocabulary terms and no
+    /// confidence data — keeps every pre-M22/pre-M34 call site (tests) compiling
+    /// unchanged.
     func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
-        try await transcribe(samples, language: language, terms: [])
+        try await transcribe(samples, language: language, terms: [], includeWordConfidence: false)
+    }
+
+    /// Convenience overload for a caller that wants confidence data but has
+    /// no vocabulary terms in play (e.g. `FileTranscriptionCoordinator`).
+    func transcribe(_ samples: [Float], language: DictationLanguage, includeWordConfidence: Bool) async throws -> Transcript {
+        try await transcribe(samples, language: language, terms: [], includeWordConfidence: includeWordConfidence)
     }
 }

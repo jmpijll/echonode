@@ -58,7 +58,8 @@ final class DictationEnhancer {
                 rawTranscript: transcript.text,
                 duration: duration,
                 shouldPressEnter: enhanced.shouldPressEnter,
-                engine: engine
+                engine: engine,
+                tokenTimings: transcript.tokenTimings
             )
         )
     }

@@ -56,7 +56,10 @@ final class DictationOutcomeBuilder {
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
             let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
-            var transcript = try await modelManager.transcribe(trimmed, language: language, using: engine, terms: terms)
+            var transcript = try await modelManager.transcribe(
+                trimmed, language: language, using: engine, terms: terms,
+                includeWordConfidence: settings.confidenceHighlightingEnabled
+            )
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
             return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)

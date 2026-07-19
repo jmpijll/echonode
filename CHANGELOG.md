@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M34, "Universal per-word confidence signal" — the first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M43), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+
+### Added
+
+- Every transcription engine (Parakeet, Whisper, Instant, Live) can now report how confident it was about each word it heard — previously only computed internally by two of the four engines and never surfaced.
+- Settings → Experimental (new): a "Highlight uncertain words in History" toggle. When on, words an engine was unsure about are highlighted in the original (pre-cleanup) transcript shown in Settings → History, making real recognition problems easy to spot at a glance. Off by default.
+
 ## [2.3.0] - 2026-07-19
 
 M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.

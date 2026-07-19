@@ -39,7 +39,13 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// created it once in `prepare()` and carried it across dictations,
     /// silently conditioning each dictation's first tokens on the *previous*
     /// dictation's final linguistic context.
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+    ///
+    /// `includeWordConfidence` is ignored — `tokenTimings` (which already
+    /// carries `confidence`) is always populated below, since M22's
+    /// vocabulary boosting already needs it regardless of M34's toggle.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
         var state = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
         let hint = language.isoCode.flatMap { Language(rawValue: $0) }

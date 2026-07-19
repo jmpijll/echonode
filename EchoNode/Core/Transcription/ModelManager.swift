@@ -136,10 +136,13 @@ nonisolated enum ModelStatus: Equatable {
     /// only if preparation itself fails after this call already reported it via `status`.
     /// `terms` (M22) is only consumed by the Whisper engine's implementation
     /// — see `TranscriptionEngine.transcribe(_:language:terms:)`'s doc comment.
+    /// `includeWordConfidence` (M34) is only consumed by Whisper/Apple
+    /// Speech — see that same doc comment.
     func transcribe(
-        _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind, terms: [VocabularyBoostTerm] = []
+        _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind,
+        terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false
     ) async throws -> Transcript {
         guard await prepare(kind), let engine = engines[kind] else { throw TranscriptionError.notReady }
-        return try await engine.transcribe(samples, language: language, terms: terms)
+        return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
     }
 }

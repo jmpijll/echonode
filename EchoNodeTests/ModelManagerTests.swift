@@ -22,7 +22,9 @@ private actor FakeEngine: TranscriptionEngine {
         progress(1)
     }
 
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
         Transcript(text: "")
     }
 

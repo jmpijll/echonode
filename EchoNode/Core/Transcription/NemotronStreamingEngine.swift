@@ -127,8 +127,12 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     /// directly instead. `terms` is ignored — same reasoning as
     /// `ParakeetTranscriptionEngine`'s conformance: Nemotron's own
     /// vocabulary boosting (M22) runs post-hoc via `VocabularyBooster`,
-    /// outside this call.
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+    /// outside this call. `includeWordConfidence` is also ignored —
+    /// `finishSession()` already always calls `finishWithTokenTimings()`,
+    /// so `confidence` is populated regardless of M34's toggle.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
         try await beginSession(language: language)
         try await appendSamples(samples)
         return try await finishSession()

@@ -39,6 +39,7 @@ import Observation
         static let mouseButtonNumber = "mouseButtonNumber"
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
+        static let confidenceHighlightingEnabled = "confidenceHighlightingEnabled"
         static let standingInstruction = "standingInstruction"
     }
 
@@ -189,6 +190,22 @@ import Observation
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
 
+    /// M34, Settings → Experimental — a per-word confidence signal (real for
+    /// every engine, per `docs/RESEARCH.md`'s M33 third/fourth entries) shown
+    /// as highlighting on the raw transcript in History. Off by default:
+    /// this is the app's first "Experimental" feature, kept behind its own
+    /// toggle until the owner's planned 100-sample validation pass (M43)
+    /// concludes it's reliable enough to promote out of that tab. Whisper
+    /// and Apple Speech only compute confidence data when this is on (a real,
+    /// if small, extra decode cost); Parakeet/Nemotron already compute it
+    /// unconditionally for vocabulary boosting, so this only gates whether
+    /// it gets stored and shown for them, not whether it's computed.
+    var confidenceHighlightingEnabled: Bool {
+        didSet {
+            defaults.set(confidenceHighlightingEnabled, forKey: Keys.confidenceHighlightingEnabled)
+        }
+    }
+
     /// M29 — a persistent, user-authored style preference appended to every
     /// AI-polish call, e.g. "never use em dashes" or "always write numbers
     /// as digits" (Aqua Voice's most user-praised differentiator). Empty by
@@ -234,6 +251,7 @@ import Observation
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
+        confidenceHighlightingEnabled = defaults.bool(forKey: Keys.confidenceHighlightingEnabled)
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 

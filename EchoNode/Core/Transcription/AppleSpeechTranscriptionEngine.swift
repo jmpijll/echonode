@@ -1,4 +1,5 @@
 import AVFoundation
+import FluidAudio
 import Speech
 
 /// Apple's on-device `DictationTranscriber` (macOS 26, M23) — a third,
@@ -48,13 +49,38 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
     /// own (`finishAfterFile: true`); the buffer-sequence path was never
     /// verified to terminate the same way and risks the results task
     /// hanging forever.
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+    ///
+    /// `includeWordConfidence` (M34) switches `DictationTranscriber` from
+    /// the opaque `.shortDictation` preset to the explicit initializer, so
+    /// `attributeOptions` can request `.transcriptionConfidence`/
+    /// `.audioTimeRange` — off by default since it's a real, if small, extra
+    /// cost, matching Whisper's `wordTimestamps` gating above. The explicit
+    /// initializer's `contentHints`/`transcriptionOptions` here
+    /// (`.shortForm`/`.punctuation`) were confirmed live to produce
+    /// identical transcripts to `.shortDictation` on real test audio
+    /// (`docs/RESEARCH.md`'s M33 third entry) — `.shortDictation` itself
+    /// stays the default path when confidence isn't requested, so this
+    /// reconstruction only ever applies alongside the new behavior it's
+    /// needed for, never replacing already-trusted default behavior.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
         // No auto-detect exists in this framework at all (a real API gap,
         // not an oversight) — `.auto` falls back to the system locale, the
         // same "resolve to something sensible, never guess wrong" instinct
         // `VocabularyBooster` uses elsewhere.
         let locale = language.isoCode.map { Locale(identifier: $0) } ?? Locale.current
-        let transcriber = DictationTranscriber(locale: locale, preset: .shortDictation)
+        let transcriber = if includeWordConfidence {
+            DictationTranscriber(
+                locale: locale,
+                contentHints: [.shortForm],
+                transcriptionOptions: [.punctuation],
+                reportingOptions: [],
+                attributeOptions: [.audioTimeRange, .transcriptionConfidence]
+            )
+        } else {
+            DictationTranscriber(locale: locale, preset: .shortDictation)
+        }
 
         if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
@@ -69,17 +95,37 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         // M23 entry): results never report `isFinal` for this preset, and
         // each streamed update is the *whole* current best-guess text, not
         // a delta — so the last update before the stream ends is the
-        // answer, not an accumulation of `isFinal` chunks.
+        // answer, not an accumulation of `isFinal` chunks. Same reasoning
+        // extends to `tokenTimings` (M34): each update's runs describe that
+        // update's whole current text, so only the last update's runs are
+        // kept, not accumulated across updates.
         let resultsTask = Task {
             var lastText = ""
+            var lastTimings: [TokenTiming]?
             for try await result in transcriber.results {
                 lastText = String(result.text.characters)
+                lastTimings = includeWordConfidence ? Self.tokenTimings(from: result) : nil
             }
-            return lastText
+            return (lastText, lastTimings)
         }
         _ = try await SpeechAnalyzer(inputAudioFile: audioFile, modules: [transcriber], finishAfterFile: true)
-        let text = try await resultsTask.value
-        return Transcript(text: text)
+        let (text, timings) = try await resultsTask.value
+        return Transcript(text: text, tokenTimings: timings)
+    }
+
+    /// One `TokenTiming` per `AttributedString` run — `tokenId` has no real
+    /// meaning for this engine (it has no token vocabulary concept exposed
+    /// here), so it's always `0`; only `token`/timing/`confidence` matter.
+    private nonisolated static func tokenTimings(from result: DictationTranscriber.Result) -> [TokenTiming] {
+        result.text.runs.map { run in
+            let substring = String(result.text[run.range].characters)
+            let range = run.audioTimeRange ?? CMTimeRange(start: .zero, duration: .zero)
+            return TokenTiming(
+                token: substring, tokenId: 0,
+                startTime: range.start.seconds, endTime: range.end.seconds,
+                confidence: Float(run.transcriptionConfidence ?? 1.0)
+            )
+        }
     }
 
     /// Always `nil` — there is no directory EchoNode itself manages; the

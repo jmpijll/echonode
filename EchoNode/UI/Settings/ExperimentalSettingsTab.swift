@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// M34 — a home for capabilities the owner doesn't yet fully trust: new,
+/// real, but not yet run through a proper validation pass. Each toggle here
+/// is meant to graduate out to its natural home tab (or just become always-on
+/// with no toggle at all) once that validation concludes it's solid — not to
+/// live here permanently. See `docs/ROADMAP.md`'s M43 (the planned 100-sample
+/// synthetic validation gate) for what "graduating" actually depends on.
+struct ExperimentalSettingsTab: View {
+    @Environment(AppDependencies.self) private var dependencies
+
+    var body: some View {
+        @Bindable var settings = dependencies.settings
+
+        Form {
+            Section {
+                Text(
+                    """
+                    Features here are real, but newer and less tested than the rest of EchoNode. Turn one on to \
+                    try it — expect rough edges, and expect this list to shrink as each feature either graduates \
+                    to its normal home or gets reworked.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Highlight uncertain words in History", isOn: $settings.confidenceHighlightingEnabled)
+                Text(
+                    """
+                    Every engine can report how confident it was about each word it heard. When this is on, words \
+                    it was unsure about are highlighted in the original transcript shown in Settings → History — \
+                    useful for spotting real recognition problems. Whisper and Instant do a small amount of extra \
+                    work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only \
+                    changes whether it's shown.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

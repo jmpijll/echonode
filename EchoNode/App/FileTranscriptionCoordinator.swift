@@ -118,7 +118,8 @@ nonisolated enum FileTranscriptionOutcome {
         }
         do {
             let transcript = try await modelManager.transcribe(
-                decoded.samples, language: settings.dictationLanguage, using: engine
+                decoded.samples, language: settings.dictationLanguage, using: engine,
+                includeWordConfidence: settings.confidenceHighlightingEnabled
             )
             let text = TextNormalizer.normalize(transcript.text)
             guard !text.isEmpty else {
@@ -130,7 +131,7 @@ nonisolated enum FileTranscriptionOutcome {
             NSPasteboard.general.setString(text, forType: .string)
             history.record(
                 text: text, rawText: transcript.text, targetAppBundleID: nil, duration: decoded.duration,
-                engine: engine.rawValue
+                engine: engine.rawValue, tokenTimings: transcript.tokenTimings
             )
             return .completed(sourceFileName: url.lastPathComponent, savedTo: destination, text: text)
         } catch {

@@ -3,7 +3,7 @@ import SwiftUI
 /// Identifies each settings tab so it can be selected programmatically
 /// (e.g. the menu bar's "Open History" jumps straight to `.history`).
 nonisolated enum SettingsTab: Hashable {
-    case general, dictation, models, aiPolish, dictionary, transforms, vocabulary, appOverrides, history, insights, about
+    case general, dictation, models, aiPolish, dictionary, transforms, vocabulary, appOverrides, history, insights, about, experimental
 
     /// The Settings window's height while this tab is showing (M13) —
     /// see `SettingsView.body`'s comment for how these were derived.
@@ -20,6 +20,7 @@ nonisolated enum SettingsTab: Hashable {
         case .history: 480
         case .insights: 480 // M18 — same shape as History; re-measure if content grows meaningfully.
         case .about: 320
+        case .experimental: 320 // M34 — one toggle + explanatory text; re-measure as more features land here.
         }
     }
 }
@@ -74,6 +75,9 @@ struct SettingsView: View {
                 Tab("About", systemImage: "info.circle", value: SettingsTab.about) {
                     AboutSettingsTab()
                 }
+                Tab("Experimental", systemImage: "flask", value: SettingsTab.experimental) {
+                    ExperimentalSettingsTab()
+                }
             }
         }
         // Tabs stay in the classic top icon toolbar (not the sidebar style —
@@ -82,9 +86,12 @@ struct SettingsView: View {
         // rest behind a "more toolbar items" overflow chevron; widened to
         // 720pt until all 8 rendered directly with no overflow (M13). M16
         // added a 9th tab (Transforms) at the same 720pt, M18 added a
-        // 10th (Insights) and widened to 800pt, and M22 added an 11th
-        // (Vocabulary) — re-verified live each time that it still fits
-        // with no overflow; widen further if a future tab doesn't.
+        // 10th (Insights) and widened to 800pt, M22 added an 11th
+        // (Vocabulary) and widened to 880pt, and M34 added a 12th
+        // (Experimental), which needed a further widen to 960pt — 880pt
+        // was live-verified to still tuck the 12th tab behind the overflow
+        // chevron. Re-verify live each time a tab is added; widen further
+        // if a future one doesn't fit.
         //
         // Height is fixed per tab, not auto-sized (M13; previously one
         // fixed 680pt height for all 8) — the Settings window does not
@@ -100,7 +107,7 @@ struct SettingsView: View {
         // count, and About's content is short and centered, not naturally
         // tall — giving either a large fixed height would just relocate
         // dead space rather than removing it.
-        .frame(width: 880, height: dependencies.selectedSettingsTab.settingsWindowHeight)
+        .frame(width: 960, height: dependencies.selectedSettingsTab.settingsWindowHeight)
         .animation(.easeInOut(duration: 0.18), value: dependencies.selectedSettingsTab)
         .scenePadding()
     }

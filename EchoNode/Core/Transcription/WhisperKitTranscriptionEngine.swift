@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 import WhisperKit
 
@@ -52,9 +53,20 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// alongside the model). A soft hint, not a hard match — the same
     /// "probabilistic, not guaranteed" caveat this codebase already applies
     /// to on-device instruction-following elsewhere.
-    func transcribe(_ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm]) async throws -> Transcript {
+    ///
+    /// `includeWordConfidence` (M34) sets `DecodingOptions.wordTimestamps` —
+    /// off by default, since it's a real (if measured-small,
+    /// `docs/RESEARCH.md`'s M33 third entry) extra decode step this engine
+    /// otherwise never needs. When on, each `WordTiming` becomes one
+    /// `TokenTiming`; `tokenId` uses the word's first subword token since
+    /// `TokenTiming` models one ID per entry and a word can span several —
+    /// only `confidence`/timing are meaningful for this feature, not the ID.
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
         guard let pipe else { throw TranscriptionError.notReady }
         var options = DecodingOptions(language: language.isoCode, detectLanguage: language.isoCode == nil)
+        options.wordTimestamps = includeWordConfidence
         if !terms.isEmpty, let tokenizer = pipe.tokenizer {
             let promptText = terms.map(\.text).joined(separator: ", ")
             options.promptTokens = tokenizer.encode(text: " " + promptText)
@@ -70,7 +82,19 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // Only meaningful when auto-detecting — when a language was already
         // specified, `results.first?.language` just echoes it back.
         let detected = language.isoCode == nil ? results.first?.language : nil
-        return Transcript(text: text, detectedLanguageCode: detected)
+        let timings = includeWordConfidence ? Self.tokenTimings(from: results) : nil
+        return Transcript(text: text, detectedLanguageCode: detected, tokenTimings: timings)
+    }
+
+    private nonisolated static func tokenTimings(from results: [TranscriptionResult]) -> [TokenTiming] {
+        results.flatMap(\.segments).compactMap(\.words).flatMap { words in
+            words.map { word in
+                TokenTiming(
+                    token: word.word, tokenId: word.tokens.first ?? -1,
+                    startTime: TimeInterval(word.start), endTime: TimeInterval(word.end), confidence: word.probability
+                )
+            }
+        }
     }
 
     private static var modelDirectory: URL {

@@ -1,3 +1,4 @@
+import FluidAudio
 import SwiftData
 import SwiftUI
 
@@ -79,6 +80,29 @@ private struct HistoryRow: View {
         !entry.rawText.isEmpty && entry.rawText != entry.text
     }
 
+    /// M34, Settings → Experimental — `nil` unless the confidence-highlighting
+    /// toggle was on for this dictation. `confidenceData` decode failure is
+    /// treated the same as absence, not an error — this is a diagnostic
+    /// feature, never load-bearing for anything else in History.
+    private var confidenceTimings: [TokenTiming]? {
+        guard let data = entry.confidenceData else { return nil }
+        return try? JSONDecoder().decode([TokenTiming].self, from: data)
+    }
+
+    /// The timings describe `rawText` (pre-cleanup/polish), not `text` — see
+    /// `CapturedDictation.tokenTimings`'s doc comment. Highlight whichever
+    /// line is actually shown *as* that raw text: the "Originally" line when
+    /// it's shown separately, or the primary line itself when `rawText` and
+    /// `text` are the same (nothing reworded it).
+    @ViewBuilder
+    private func text(_ content: String, highlightAsRaw: Bool) -> some View {
+        if highlightAsRaw, let timings = confidenceTimings {
+            Text(ConfidenceHighlighter.highlighted(content, tokenTimings: timings))
+        } else {
+            Text(content)
+        }
+    }
+
     /// App name, duration, and engine (M13) — all three were already
     /// recorded per entry but never shown anywhere.
     private var metadataLine: String {
@@ -95,13 +119,27 @@ private struct HistoryRow: View {
         return parts.joined(separator: " · ")
     }
 
+    /// `showsRawText`'s two branches map to which line the confidence
+    /// timings (computed on `rawText`) actually apply to — see
+    /// `CapturedDictation.tokenTimings`'s doc comment.
+    @ViewBuilder
+    private var rawTextLine: some View {
+        if let timings = confidenceTimings {
+            Text("Originally: \u{201C}")
+                + Text(ConfidenceHighlighter.highlighted(entry.rawText, tokenTimings: timings))
+                + Text(verbatim: "\u{201D}")
+        } else {
+            Text("Originally: \u{201C}\(entry.rawText)\u{201D}")
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.text)
+                text(entry.text, highlightAsRaw: !showsRawText)
                     .lineLimit(3)
                 if showsRawText {
-                    Text("Originally: \u{201C}\(entry.rawText)\u{201D}")
+                    rawTextLine
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .lineLimit(2)

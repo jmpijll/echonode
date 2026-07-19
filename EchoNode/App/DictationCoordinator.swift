@@ -366,7 +366,8 @@ import Observation
             rawText: capture.rawTranscript,
             targetAppBundleID: bundleID,
             duration: capture.duration,
-            engine: capture.engine.rawValue
+            engine: capture.engine.rawValue,
+            tokenTimings: capture.tokenTimings
         )
     }
 
@@ -384,7 +385,8 @@ import Observation
             rawText: capture.rawTranscript,
             targetAppBundleID: nil,
             duration: capture.duration,
-            engine: capture.engine.rawValue
+            engine: capture.engine.rawValue,
+            tokenTimings: capture.tokenTimings
         )
         setOutcome(.recovered(capture))
     }
