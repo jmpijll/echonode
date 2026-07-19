@@ -2,7 +2,7 @@
 
 Read this first if you are picking up development. It captures the current state, knowledge from previous work phases that is not obvious from the code, and exactly what to do next.
 
-**Last updated:** 2026-07-19, after **M28, "Mute-audio robustness," was researched and implemented** (see "Built in M28" below and `docs/RESEARCH.md`'s newest entry) — the third milestone of the post-v2.0.0 arc. `make generate build test lint` green, 297 tests (unchanged — `SystemAudioMuter` has no unit tests, same precedent as any class touching real system/Core Audio state; verified live instead). **Not yet tagged/released** — provisionally `v2.0.3` (a fix, not a new feature, per the versioning correction below); ask the owner before tagging, per item 9 below.
+**Last updated:** 2026-07-19, after **M28 (`v2.0.3`) was tagged and released** — the third milestone of the post-v2.0.0 arc, on the same continued go-ahead as M26/M27 ("tag them appropriately, upload the release and continue with M28"). Built via `scripts/release-local.sh` and the locally-running EchoNode rebuilt and relaunched afterward. `make generate build test lint` green, 297 tests (unchanged — `SystemAudioMuter` has no unit tests, same precedent as any class touching real system/Core Audio state; verified live instead).
 
 Immediately before that: **M26 (`v2.0.1`) and M27 (`v2.0.2`) were tagged and released**, on the owner's explicit go-ahead, as two separate patch releases (each a fix, not a new feature). Both built via `scripts/release-local.sh` (GitHub Actions still paused) and the locally-running EchoNode rebuilt and relaunched afterward, the standing post-tag instruction.
 
@@ -106,7 +106,7 @@ make generate build test lint                    # must all pass locally
 
 ## Next up: M29 — Standing instructions (likely minor — a new feature)
 
-M26 (`v2.0.1`), M27 (`v2.0.2`), and M28 (provisionally `v2.0.3`, not yet tagged) are all done — see "Built in M26"/"Built in M27"/"Built in M28" below.
+M26 (`v2.0.1`), M27 (`v2.0.2`), and M28 (`v2.0.3`) are all done and released — see "Built in M26"/"Built in M27"/"Built in M28" below.
 
 Remaining milestones, same order as `docs/ROADMAP.md`'s "Post-2.0 roadmap" (version numbers TBD until implementation makes the feature-vs-fix call):
 
@@ -136,7 +136,7 @@ One optional, low-stakes suggestion left for the owner rather than acted on: the
 10. If asked to find issues proactively instead, prefer the same discipline used for the pre-M9 audit ("Fixed in a pre-M9 cross-connection audit" below): look for state read more than once, silent failures, and interactions between features built in different milestones — those are the classes of bug unit tests structurally can't catch in this codebase.
 7. Every fix or milestone is still a "phase" in the established sense: commit, verify (`make generate build test lint`), push once, watch CI, tag a patch/minor version bump per semver, update this file.
 
-## Built in M28 (2026-07-19, not yet tagged): mute-audio robustness
+## Built in M28 (2026-07-19, tagged `v2.0.3`): mute-audio robustness
 
 Research-first, per the roadmap's own instruction — full method and data in `docs/RESEARCH.md`'s newest entry, summarized here for the implementation side.
 
@@ -147,7 +147,7 @@ Research-first, per the roadmap's own instruction — full method and data in `d
 - **Tests**: `make generate build test lint` green, 297 tests — unchanged, `SystemAudioMuter` has no unit tests (real Core Audio/system state, same precedent as `InsertionService`), verified live instead.
 - **Live-verified end to end against the real running app**: confirmed "Mute system audio while dictating" was already on (prior real use), quit and relaunched EchoNode with the freshly built binary, triggered a real (silent — this feature's code path doesn't depend on speech content, only the recording lifecycle) dictation via the menu bar with the Live (Beta)/streaming engine selected. First attempt showed no mute after 0.5s — turned out to be a real, informative signal, not a bug: with the streaming engine, `mute()` only runs after the async session-begin completes, which now includes M26's own 350ms silence-priming inference call, so it genuinely takes longer than instant. Retried with a 4-second wait: confirmed the real default output device (`MacBook Air luidsprekers`) muted mid-recording and unmuted cleanly on stop, with volume (0.0625) unchanged throughout. No test debris — the dictation was genuinely silent (no speech spoken), so no History entry was created, matching the existing "silence skips straight to idle" behavior.
 - **Not done**: the retry-on-failure path itself couldn't be exercised against a real Core Audio failure — no misbehaving device available to trigger one.
-- **Not tagged**: provisionally `v2.0.3` (a fix, not a new feature); ask the owner before tagging.
+- **Tagged and released**: `v2.0.3`, on the owner's continued go-ahead in this session.
 
 ## Built in M27 (2026-07-19, tagged `v2.0.2`): insertion & capture bulletproofing
 

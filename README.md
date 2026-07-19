@@ -10,7 +10,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v2.0.2` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v2.0.3` (see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode, with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
@@ -110,7 +110,7 @@ Version, privacy statement, and links back to this repository.
 | **v2.0.0** | **Second stable release** | ✅ **Released** |
 | M26 / v2.0.1 | Live (Beta) fix & finish — a silence-priming fix for chunk-boundary word loss, plus a softened AI-polish language hint | ✅ **Released** — real-mic verification still pending, see CHANGELOG |
 | M27 / v2.0.2 | Insertion & capture bulletproofing — insertion now targets the element focused at record-start | ✅ **Released** — capture-edge trimming and insertion latency measured, no defect found |
-| M28 / v2.0.3 | Mute-audio robustness — retry-until-confirmed unmute, plus a volume-restore safety net | ✅ Done |
+| M28 / v2.0.3 | Mute-audio robustness — retry-until-confirmed unmute, plus a volume-restore safety net | ✅ **Released** |
 | M29 | Standing instructions — a persistent user-authored rule applied to every AI polish call | ⏳ Not started |
 | M30 | Scriptability lite — start/stop dictation or transcribe a file from outside the app | ⏳ Not started |
 | M31 | Whisper hallucination guard — a mitigation for large-v3-turbo's fabricated-output failure mode | ⏳ Not started |
