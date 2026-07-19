@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Research confirmed one real bug by direct code reading and defended against a second, driver-level one that isn't reproducible on this machine's own hardware. See `docs/RESEARCH.md`'s newest entry.
+
+### Fixed
+
+- "Mute system audio while dictating" could get permanently stuck unable to unmute after a single failed unmute attempt, since the failure was silently forgotten instead of retried — it now retries automatically before the next dictation until confirmed successful, and also restores the device's exact volume level as an independent safety net alongside the mute toggle.
+
 ## [2.0.2] - 2026-07-19
 
 M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/ROADMAP.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/RESEARCH.md`'s newest entry.

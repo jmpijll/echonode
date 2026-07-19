@@ -254,11 +254,11 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 4. Try a very short dictation (under 2 seconds) as well as a longer one.
 5. Switch back to Parakeet (the default engine) afterward and confirm normal dictation still works exactly as before.
 
-**Previously known issue, now mitigated (see `v2.1.0` (M26) below):** with Auto-detect, the first word could go missing, or the detected language come out wrong. A fix shipped in M26 — see below for what to specifically check now.
+**Previously known issue, now mitigated (see `v2.0.1` (M26) below):** with Auto-detect, the first word could go missing, or the detected language come out wrong. A fix shipped in M26 — see below for what to specifically check now.
 
 ---
 
-## Since `v2.1.0` (M26) — Live (Beta) fix & finish
+## Since `v2.0.1` (M26) — Live (Beta) fix & finish
 
 **Where:** Settings → Transcription → "Live (Beta)", same feature as the `v1.2.0` entry above.
 
@@ -273,7 +273,7 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
-## Since `v2.2.0` (M27) — Insertion & capture bulletproofing
+## Since `v2.0.2` (M27) — Insertion & capture bulletproofing
 
 **Where:** anywhere text gets inserted — dictation, Command Mode, Transforms, and the Casing menu.
 
@@ -289,6 +289,18 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 **Please report:** text landing in the wrong app/field despite this fix, or a dictation that silently didn't insert anywhere and isn't in History either.
 
 *(Also researched this milestone, not user-visible: capture-edge audio trimming and insertion latency were both measured and found to already be fine — no change to test there.)*
+
+---
+
+## Since `v2.0.3` (M28) — Mute-audio robustness
+
+**Where:** Settings → Dictation → "Mute system audio while dictating" (an existing option, opt-in and off by default — this milestone only changed its reliability, not its UI).
+
+**What changed:** if EchoNode ever failed to un-mute your system audio after a dictation, it used to lose track of that failure permanently — audio would stay stuck muted until you manually fixed it in macOS Sound settings. It now retries automatically before your next dictation, and separately restores the exact volume level as a second safety net.
+
+**How to test:** this bug required a real Core Audio failure to trigger, which isn't something that can be forced on demand — so there's nothing to specifically break here. If you use this option day to day (especially with a Bluetooth headset, USB audio interface, or DAC rather than the built-in speakers), the useful signal is the *absence* of a problem: normal mute/unmute behavior across many dictations, and — if your system audio ever *does* end up stuck muted after using EchoNode — starting one more dictation should now fix it automatically instead of needing a manual trip to Sound settings.
+
+**Please report:** system audio stuck muted after a dictation, especially with an external audio device, and whether starting another dictation resolved it on its own.
 
 ---
 

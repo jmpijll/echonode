@@ -2,6 +2,38 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-19 — M28 "Mute-audio robustness" research: the exact cascading-failure logic bug, confirmed by reading the code, plus a defense-in-depth fix for the driver-level root cause
+
+Research-first, per the roadmap's own instruction: audit `SystemAudioMuter` (M8) against the two root causes the 2026-07-19 field research found across VoiceInk's 8+ open issues on the same feature class.
+
+### Root cause 1 (mute-tracking flag reset on failed unmute): confirmed present in EchoNode's own code, by direct inspection
+
+The pre-M28 `unmute()` was:
+
+```swift
+func unmute() {
+    guard let deviceID = mutedDeviceID else { return }
+    mutedDeviceID = nil                       // cleared unconditionally...
+    Self.setMuted(false, for: deviceID)       // ...before this is even attempted
+}
+```
+
+`mutedDeviceID` — the only state EchoNode keeps to know it still owes a device an unmute — is cleared *before* the unmute call is attempted, regardless of whether it succeeds. If `setMuted(false, ...)` fails (a transient Core Audio error, a device disconnect mid-call, anything), EchoNode's own bookkeeping already believes there's nothing to undo — the real device stays muted, and no future code path will ever call `unmute()` on it again, since `mutedDeviceID` is `nil`. This is not a hypothetical: it's the exact same defect class VoiceInk's users reported and a VoiceInk contributor's own proposed fix named directly ("don't reset `didMuteAudio = false` if the unmute failed"). No live audio failure was needed to confirm this — it's a straightforward logical trace of the pre-fix source, the same way a code-reading pass found M27's insertion-drift bug.
+
+### Root cause 2 (USB DAC drivers that zero volume instead of toggling mute): not reproducible on this machine, but defended against anyway
+
+This is a driver-level behavior no CoreAudio property read can detect from EchoNode's side — it needs a misbehaving physical device to observe directly, which this machine doesn't have. A real functional test against this Mac's actual default output device (a throwaway Swift script calling the same Core Audio properties `SystemAudioMuter` uses) found `kAudioDevicePropertyMute` and `kAudioDevicePropertyVolumeScalar` behave independently and correctly here — mute toggles cleanly, volume (0.0625) is untouched across a mute/unmute cycle. So the specific failure VoiceInk's reporters describe can't be reproduced on this hardware; it's real for *some* devices (per multiple independent VoiceInk bug reports naming this pattern) but not testable here.
+
+### The suggested "long-term fix" (macOS 14+ ducking API) is real, but not a safe drop-in replacement
+
+A VoiceInk reporter suggested migrating to `AVAudioVoiceProcessingOtherAudioDuckingConfiguration` instead of direct Core Audio mute manipulation. Verified against the real macOS 26.5 SDK header (`AVAudioIONode.h`), not the reporter's description: the struct and its `voiceProcessingOtherAudioDuckingConfiguration` property on `AVAudioInputNode` are real and macOS 14+, but the header is explicit that this only takes effect once **voice processing is enabled on the I/O node** (`setVoiceProcessingEnabled(_:error:)`), which "does signal processing on the incoming audio (taking out any of the audio that is played from the device at a given time from the incoming audio)" — real-time echo-cancellation-class DSP applied to the *microphone* signal, not just an output-side ducking toggle, and it "automatically disable[s] on the other IO node" when turned off on either side. Adopting this would mean running EchoNode's entire capture pipeline through voice-processing DSP it doesn't use today — a materially bigger and riskier change than swapping how muting works, with real potential to alter the exact audio Parakeet/Whisper/Nemotron transcribe, needing its own dedicated accuracy validation (the same discipline M20's VAD-threshold work required). **Not adopted** — out of proportion to what this milestone's actual, confirmed bug needs.
+
+### Fix: retry-until-confirmed unmute, plus an independent volume-restore lever
+
+`SystemAudioMuter` now only clears its "I owe this device an unmute" state once the unmute is *confirmed* — read back via `isMuted(deviceID)`, not just trusted from `setMuted`'s return value. If confirmation fails, the state is preserved and retried automatically the next time `mute()` is called (naturally, on the next dictation — no timer or background task needed, matching the app's existing lazy-on-demand style). Separately, the device's volume level is captured before muting and explicitly restored if it comes back lower than expected — a second, independent lever alongside the discrete mute flag, directly answering root cause 2's mechanism even though it isn't reproducible here: a driver that implements "mute" by zeroing volume rather than toggling a true mute state would report success on the mute flag while this catches the volume separately.
+
+**Live-verified end to end against the real running app**: enabled "Mute system audio while dictating" (already on, from prior real use), triggered a real (silent — no microphone content needed since this feature's code path doesn't depend on speech, only on the recording lifecycle) dictation via the menu bar with the Live (Beta)/streaming engine selected, confirmed the real default output device (`MacBook Air luidsprekers`) muted mid-recording and unmuted cleanly on stop, with volume (0.0625) unchanged throughout. **Not done**: the retry-on-failure path itself couldn't be exercised against a real Core Audio failure — no misbehaving device available to trigger one — so its correctness rests on the logic matching the documented failure pattern exactly, not a live repro of the failure itself.
+
 ## 2026-07-19 — M27 "Insertion & capture bulletproofing" research: one real, confirmed gap; two measured, ruled-out worries
 
 Research-first, per the roadmap's own instruction: "benchmark EchoNode's own text-insertion latency and start/end capture-edge trimming... measure before changing anything." Three separate questions, three separate methods — a code-reading + live system-API test for insertion targeting, a real-model spike for capture-edge trimming, and a direct timing measurement for latency.
