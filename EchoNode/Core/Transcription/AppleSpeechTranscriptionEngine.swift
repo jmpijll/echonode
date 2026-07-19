@@ -37,10 +37,19 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         progress(1.0)
     }
 
-    /// `terms` is ignored — Apple's own vocabulary-hinting mechanism
-    /// (`AnalysisContext.contextualStrings`) is a real API but wasn't
-    /// evaluated for M23 (see `docs/RESEARCH.md`); a future milestone could
-    /// wire it up specifically for this engine.
+    /// `terms` (M38) feeds `AnalysisContext.contextualStrings` — a real,
+    /// tested-live API (`docs/RESEARCH.md`'s M33 entry): passing a term's
+    /// canonical spelling as a contextual hint fixed 1 of 3 real mangled
+    /// terms in a live test ("fluid audio" → "FluidAudio"), but did not
+    /// recover the other two. Same "probabilistic, not guaranteed" ceiling
+    /// every other on-device biasing mechanism in this codebase already
+    /// carries — a real, low-risk improvement over nothing at all, not a
+    /// full parity closer with Parakeet/Nemotron's acoustic CTC rescoring.
+    /// Only `text` is passed, not `aliases` — aliases are known-*wrong*
+    /// variants the user wants corrected away from, not a hint for what the
+    /// model should produce. Already only non-empty when M22's vocabulary-
+    /// boosting toggle is on (`DictationOutcomeBuilder`'s existing gate), so
+    /// no separate opt-in is needed here.
     ///
     /// Audio is written to a temporary file and fed via `SpeechAnalyzer
     /// (inputAudioFile:...)`, not the raw-buffer `inputSequence:`
@@ -108,7 +117,13 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
             }
             return (lastText, lastTimings)
         }
-        _ = try await SpeechAnalyzer(inputAudioFile: audioFile, modules: [transcriber], finishAfterFile: true)
+        let context = AnalysisContext()
+        if !terms.isEmpty {
+            context.contextualStrings = [.general: terms.map(\.text)]
+        }
+        _ = try await SpeechAnalyzer(
+            inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true
+        )
         let (text, timings) = try await resultsTask.value
         return Transcript(text: text, tokenTimings: timings)
     }

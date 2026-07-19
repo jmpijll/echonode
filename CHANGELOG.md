@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-07-19
+
+M38, "Apple Speech vocabulary boosting" — minor release: a genuine new capability.
+
+### Added
+
+- Instant (Apple Speech) now uses your saved vocabulary terms (Settings → Vocabulary) to bias recognition toward names and jargon it commonly mishears — the same terms Fast, Multilingual, and Live (Beta) already use, now covering all four engines. No extra download, applied immediately. Partial, not guaranteed, like every other on-device biasing mechanism in EchoNode.
+
 ## [2.6.1] - 2026-07-19
 
 M37, "Fix Nemotron's leaked `<unk>` token" — patch release: a fix, not a new capability.

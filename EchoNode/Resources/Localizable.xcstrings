@@ -833,22 +833,6 @@
         }
       }
     },
-    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper uses it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper uses it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en de Live (Beta)-engine hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper gebruikt het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
-          }
-        }
-      }
-    },
     "Could not read this as an audio file. Check that it's a supported format and try again.": {
       "localizations": {
         "en": {
@@ -3949,6 +3933,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoek in instellingen"
+          }
+        }
+      }
+    },
+    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper and Instant use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper and Instant use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en de Live (Beta)-engine hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper en Direct gebruiken het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
           }
         }
       }
