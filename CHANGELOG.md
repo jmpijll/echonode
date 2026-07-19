@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M36, "Universal language auto-detect" — a genuine new capability. Every transcription engine now gets a real detected-language signal, not just the two that already had one.
+
+### Added
+
+- Fast (Parakeet) and Instant (Apple Speech) — previously with no language auto-detection at all — now get one, computed from the transcript's own text after transcription finishes. Multilingual (Whisper) and Live (Beta)'s own detection is now cross-checked the same way, so a wrong or uncertain signal from either no longer goes unquestioned.
+
 M35, "Settings window redesign" — a UI reorganization, not a new capability. Replaces the classic top icon toolbar (widened four times across M13/M18/M22/M34 as tabs were added) with a native macOS-style sidebar, matching current System Settings.
 
 ### Added

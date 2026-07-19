@@ -61,6 +61,7 @@ final class DictationOutcomeBuilder {
                 includeWordConfidence: settings.confidenceHighlightingEnabled
             )
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
+            transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
             return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
         } catch {
@@ -86,6 +87,7 @@ final class DictationOutcomeBuilder {
             var transcript = try await streamingController.finish()
             let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
             transcript = await boosted(transcript, terms: terms, audioSamples: samples)
+            transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
             return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
         } catch {
@@ -108,5 +110,19 @@ final class DictationOutcomeBuilder {
             audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
         )
         return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
+    }
+
+    /// M36: a free, engine-agnostic detected-language signal computed from
+    /// the finished transcript's own text (see `TranscriptLanguageDetector`'s
+    /// doc comment) — takes over as the value `EnhancementLanguage.resolve`/
+    /// `PolishPromptBuilder.languageHint` see downstream, in place of
+    /// whichever engine-specific value (if any — only Whisper/Nemotron ever
+    /// set one) `transcript.detectedLanguageCode` already carried. Falls
+    /// back to that engine-specific value only if the universal detector
+    /// itself has nothing confident to say (very short/empty text).
+    private func withDetectedLanguage(_ transcript: Transcript) -> Transcript {
+        let detected = TranscriptLanguageDetector.detect(transcript.text) ?? transcript.detectedLanguageCode
+        guard detected != transcript.detectedLanguageCode else { return transcript }
+        return Transcript(text: transcript.text, detectedLanguageCode: detected, tokenTimings: transcript.tokenTimings)
     }
 }

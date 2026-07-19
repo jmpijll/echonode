@@ -244,7 +244,11 @@ import Observation
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
-            let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
+            // M36: the same universal, engine-agnostic signal `DictationOutcomeBuilder`
+            // uses for plain dictation — closes the same Parakeet/Apple Speech gap
+            // for a spoken Command Mode instruction.
+            let detectedLanguageCode = TranscriptLanguageDetector.detect(transcript.text) ?? transcript.detectedLanguageCode
+            let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: detectedLanguageCode)
             // Light cleanup only — the full M5 pipeline's dictionary/snippet/
             // list-formatting stages don't apply to a spoken instruction.
             let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text, language: enhancementLanguage))
