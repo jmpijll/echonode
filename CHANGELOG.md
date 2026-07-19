@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-07-19
+
+M31, "Whisper hallucination guard" — patch release: a fix, not a new feature. Reproduced live against the real Whisper large-v3-turbo model before fixing. See `docs/RESEARCH.md`'s newest entry.
+
+### Fixed
+
+- The Multilingual (Whisper) transcription mode could occasionally fabricate a repeated stock phrase (most commonly "Thank you.") in place of a long, quiet stretch of audio — most likely to affect file transcription of longer recordings with pauses. A defensive filter now collapses this kind of repetition loop automatically.
+
 ## [2.2.0] - 2026-07-19
 
 M30, "Scriptability lite" — minor release: a genuine new feature. Reading the real macOS 26 App Intents SDK settled the mechanism before any code was written; a real `shortcuts run` against the actual running app confirmed it behaves as documented. See `docs/RESEARCH.md`'s newest entry.

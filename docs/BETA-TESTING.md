@@ -339,6 +339,18 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.2.1` (M31) — Whisper hallucination guard
+
+**Where:** Settings → Transcription → "Meertalig"/Multilingual (Whisper large-v3-turbo) — no new UI, a behind-the-scenes fix to this existing engine's output.
+
+**What changed:** the Whisper engine could occasionally fabricate a repeated stock phrase (most often "Thank you.") in place of a long, quiet, or ambiguous stretch of audio — a well-known failure mode of this model family, most likely to show up transcribing a longer file with a pause in it (a voice memo, a meeting recording) via "Transcribe Audio File…", though it could in principle affect any long-enough Whisper dictation too. A fix now automatically detects and collapses this kind of repeated-sentence loop.
+
+**How to test:** if you use the Multilingual (Whisper) mode for longer recordings, especially anything with a pause or quiet stretch in the middle, keep an eye out for a phrase repeating itself several times in a row in the output — that's the exact failure this fix targets. Live dictation and the other three engines (Parakeet, Live (Bèta)/Nemotron, Instant/Apple Speech) were never affected by this specific failure mode (different model architecture), so this is Whisper-file-transcription-specific.
+
+**Please report:** any repeated-phrase loop that still gets through in Whisper output (the fix has a floor of 3 identical sentences in a row before it steps in — a shorter run, or a loop where each repeat isn't quite word-for-word identical, could still slip past); or, on the flip side, a case where you *intentionally* repeated a short phrase 3+ times while dictating (e.g. "Stop. Stop. Stop.") and it got collapsed to one — that would be a real false positive worth flagging.
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap

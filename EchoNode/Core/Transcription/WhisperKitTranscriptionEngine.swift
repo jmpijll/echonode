@@ -61,7 +61,12 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 .filter { $0 < tokenizer.specialTokens.specialTokenBegin }
         }
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
-        let text = results.map(\.text).joined(separator: " ")
+        let rawText = results.map(\.text).joined(separator: " ")
+        // Defends against Whisper's own repetition-loop hallucination
+        // failure mode (docs/RESEARCH.md's M31 entry) — not needed by the
+        // other engines' TDT architecture, so this stays local to this
+        // engine rather than joining the shared enhancement pipeline.
+        let text = WhisperHallucinationFilter.collapseRepetitionLoops(rawText)
         // Only meaningful when auto-detecting — when a language was already
         // specified, `results.first?.language` just echoes it back.
         let detected = language.isoCode == nil ? results.first?.language : nil
