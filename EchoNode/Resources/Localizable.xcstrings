@@ -3872,6 +3872,86 @@
           }
         }
       }
+    },
+    "Experimental": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimental"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Experimenteel"
+          }
+        }
+      }
+    },
+    "Features here are real, but newer and less tested than the rest of EchoNode. Turn one on to try it — expect rough edges, and expect this list to shrink as each feature either graduates to its normal home or gets reworked.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Features here are real, but newer and less tested than the rest of EchoNode. Turn one on to try it — expect rough edges, and expect this list to shrink as each feature either graduates to its normal home or gets reworked."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De functies hier zijn echt, maar nieuwer en minder getest dan de rest van EchoNode. Zet er een aan om uit te proberen — verwacht ruwe randjes, en verwacht dat deze lijst kleiner wordt naarmate elke functie naar zijn vaste plek verhuist of wordt herzien."
+          }
+        }
+      }
+    },
+    "Highlight uncertain words in History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Highlight uncertain words in History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onzekere woorden markeren in Geschiedenis"
+          }
+        }
+      }
+    },
+    "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Instant do a small amount of extra work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only changes whether it's shown.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Instant do a small amount of extra work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only changes whether it's shown."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke engine kan aangeven hoe zeker hij was van elk woord dat hij hoorde. Als dit is ingeschakeld, worden woorden waar de engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en Direct doen hiervoor een klein beetje extra werk; Snel en Live (Bèta) berekenen dit al om andere redenen, dus dit verandert alleen of het wordt getoond."
+          }
+        }
+      }
+    },
+    "Search Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search Settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek in instellingen"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

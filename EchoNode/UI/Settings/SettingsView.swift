@@ -2,113 +2,276 @@ import SwiftUI
 
 /// Identifies each settings tab so it can be selected programmatically
 /// (e.g. the menu bar's "Open History" jumps straight to `.history`).
-nonisolated enum SettingsTab: Hashable {
+nonisolated enum SettingsTab: Hashable, CaseIterable {
     case general, dictation, models, aiPolish, dictionary, transforms, vocabulary, appOverrides, history, insights, about, experimental
 
-    /// The Settings window's height while this tab is showing (M13) —
-    /// see `SettingsView.body`'s comment for how these were derived.
-    var settingsWindowHeight: CGFloat {
+    /// Raw literal shared by both `title` (wrapped for display) and the
+    /// sidebar search index (resolved via `String(localized:)`) — a single
+    /// source so the two can never drift apart. Same literal each tab used
+    /// pre-M35, so the existing `en`/`nl` catalog entries carry over
+    /// unchanged.
+    var rawTitle: String {
         switch self {
-        case .general: 480 // 320 clipped M15's new Microphone section; re-measured live and bumped.
-        case .dictation: 720
-        case .models: 380
-        case .aiPolish: 820 // M29 added a "Standing Instruction" section; re-measure if content grows further.
-        case .dictionary: 480
-        case .transforms: 480 // M16 — same shape as Dictionary; re-measure if content grows meaningfully.
-        case .vocabulary: 550 // M22 — Dictionary's shape plus a toggle + download-status row.
-        case .appOverrides: 550
-        case .history: 480
-        case .insights: 480 // M18 — same shape as History; re-measure if content grows meaningfully.
-        case .about: 320
-        case .experimental: 320 // M34 — one toggle + explanatory text; re-measure as more features land here.
+        case .general: "General"
+        case .dictation: "Dictation"
+        case .models: "Transcription"
+        case .aiPolish: "AI Polish"
+        case .dictionary: "Dictionary"
+        case .transforms: "Transforms"
+        case .vocabulary: "Vocabulary"
+        case .appOverrides: "Per-App Settings"
+        case .history: "History"
+        case .insights: "Insights"
+        case .about: "About"
+        case .experimental: "Experimental"
+        }
+    }
+
+    var title: LocalizedStringKey {
+        LocalizedStringKey(rawTitle)
+    }
+
+    /// Same SF Symbol each tab used as its toolbar icon pre-M35.
+    var systemImage: String {
+        switch self {
+        case .general: "gearshape"
+        case .dictation: "mic"
+        case .models: "waveform"
+        case .aiPolish: "sparkles"
+        case .dictionary: "character.book.closed"
+        case .transforms: "wand.and.stars"
+        case .vocabulary: "textformat.abc"
+        case .appOverrides: "app.badge"
+        case .history: "clock.arrow.circlepath"
+        case .insights: "chart.bar.xaxis"
+        case .about: "info.circle"
+        case .experimental: "flask"
+        }
+    }
+
+    /// Colored icon-tile tint (M35) — purely cosmetic, matching System
+    /// Settings' own per-row colored squares; doesn't map to anything
+    /// else in the app, so any distinct-enough color per row is fine.
+    var tint: Color {
+        switch self {
+        case .general: .gray
+        case .dictation: .red
+        case .models: .blue
+        case .aiPolish: .purple
+        case .dictionary: .orange
+        case .transforms: .indigo
+        case .vocabulary: .teal
+        case .appOverrides: .cyan
+        case .history: .brown
+        case .insights: .green
+        case .about: .gray
+        case .experimental: .mint
         }
     }
 }
 
-/// Tabbed settings window (SwiftUI `Settings` scene). Each tab's content
-/// lives in its own file alongside this one.
+/// One sidebar row's icon: a colored rounded-square tile behind the SF
+/// Symbol (M35) — matches System Settings' own row style. `Tab`'s built-in
+/// label doesn't support per-row tinting like this, which is why the
+/// sidebar is a plain `List` of these rather than `TabView`'s
+/// `.sidebarAdaptable` style (that style was spiked first; its sidebar
+/// column width isn't customizable — `.navigationSplitViewColumnWidth` has
+/// no effect on it — so longer Dutch labels like "Per-app-instellingen"
+/// truncated with no fix available. A hand-built `NavigationSplitView`
+/// gives real control over that width instead).
+private struct SettingsSidebarIcon: View {
+    let tab: SettingsTab
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(tab.tint.gradient)
+            .frame(width: 24, height: 24)
+            .overlay {
+                Image(systemName: tab.systemImage)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+    }
+}
+
+/// One control worth surfacing in sidebar search (M35) — `label` is the
+/// exact literal string that control already uses in its own tab file, so
+/// it resolves through the same catalog entry rather than a separate,
+/// possibly-drifting copy. Deliberately each control's own name/section
+/// title, not full description paragraphs — matches System Settings' own
+/// search, which indexes control names, not body copy.
+private struct SearchableSetting {
+    let tab: SettingsTab
+    let label: String
+}
+
+/// Settings window (SwiftUI `Settings` scene): a native, non-collapsible
+/// sidebar with inline search (M35), replacing the classic top icon
+/// toolbar every tab used through M34. Each tab's content lives in its own
+/// file alongside this one, unchanged by this redesign — only how the 12
+/// tabs are navigated between (and now searched) changed.
 struct SettingsView: View {
     @Environment(AppDependencies.self) private var dependencies
+    @State private var searchQuery = ""
+
+    /// A single static window size (M35) — replacing one fixed height per
+    /// tab, which resized (and visibly could stutter) on every tab switch.
+    /// `.dictation`/`.models`/`.aiPolish` (the three tallest tabs' real
+    /// content) scroll past this height inside their own `Form`, which
+    /// already scrolls by default — nothing extra was needed to support
+    /// that. Chosen so the other 9 of 12 tabs need no scrolling at all;
+    /// re-verify live if a future tab's content changes that balance.
+    private static let windowSize = CGSize(width: 800, height: 640)
+
+    private static let searchIndex: [SearchableSetting] = [
+        SearchableSetting(tab: .general, label: "Launch EchoNode at login"),
+        SearchableSetting(tab: .general, label: "Play a sound when recording starts and stops"),
+        SearchableSetting(tab: .general, label: "Mute system audio while dictating"),
+        SearchableSetting(tab: .general, label: "Input device"),
+        SearchableSetting(tab: .general, label: "Prefer built-in microphone"),
+        SearchableSetting(tab: .dictation, label: "Use the Fn (Globe) key"),
+        SearchableSetting(tab: .dictation, label: "Use a spare mouse button"),
+        SearchableSetting(tab: .dictation, label: "Custom shortcut"),
+        SearchableSetting(tab: .dictation, label: "Hotkey behavior"),
+        SearchableSetting(tab: .dictation, label: "Language"),
+        SearchableSetting(tab: .dictation, label: "Recognize whispered speech"),
+        SearchableSetting(tab: .dictation, label: "Command Mode shortcut"),
+        SearchableSetting(tab: .dictation, label: "Show/hide shortcut"),
+        SearchableSetting(tab: .models, label: "Transcription mode"),
+        SearchableSetting(tab: .aiPolish, label: "Cleanup intensity"),
+        SearchableSetting(tab: .aiPolish, label: "Standing Instruction"),
+        SearchableSetting(tab: .aiPolish, label: "Tone by App Category"),
+        SearchableSetting(tab: .aiPolish, label: "App Categories"),
+        SearchableSetting(tab: .dictionary, label: "Personal Dictionary"),
+        SearchableSetting(tab: .dictionary, label: "Voice Snippets"),
+        SearchableSetting(tab: .transforms, label: "Saved Transforms"),
+        SearchableSetting(tab: .vocabulary, label: "Enable vocabulary boosting"),
+        SearchableSetting(tab: .vocabulary, label: "Saved Terms"),
+        SearchableSetting(tab: .appOverrides, label: "Disable dictation for this app"),
+        SearchableSetting(tab: .appOverrides, label: "Site Rules"),
+        SearchableSetting(tab: .history, label: "Search dictations"),
+        SearchableSetting(tab: .history, label: "Clear All"),
+        SearchableSetting(tab: .insights, label: "Words dictated"),
+        SearchableSetting(tab: .insights, label: "Dictation time"),
+        SearchableSetting(tab: .insights, label: "Time saved vs. typing"),
+        SearchableSetting(tab: .insights, label: "By App"),
+        SearchableSetting(tab: .about, label: "GitHub"),
+        SearchableSetting(tab: .about, label: "Report an Issue"),
+        SearchableSetting(tab: .experimental, label: "Highlight uncertain words in History")
+    ]
+
+    /// `List(selection:)` needs an optional binding; the underlying
+    /// `selectedSettingsTab` stays non-optional (menu bar shortcuts like
+    /// "Open History" assign it directly) — a `nil` write from the list
+    /// (no row selected) is simply ignored, keeping whatever was selected.
+    private var selection: Binding<SettingsTab?> {
+        Binding(
+            get: { dependencies.selectedSettingsTab },
+            set: { newValue in
+                if let newValue {
+                    dependencies.selectedSettingsTab = newValue
+                }
+            }
+        )
+    }
+
+    /// Resolves to the current locale's actual on-screen text, so typing a
+    /// Dutch word matches a Dutch label — not the raw English source key.
+    private func localized(_ raw: String) -> String {
+        String(localized: String.LocalizationValue(raw))
+    }
+
+    /// Tabs (canonical order) whose own title or at least one indexed
+    /// setting label matches `query`, paired with which of their labels
+    /// specifically matched (rendered as sub-rows). Empty when `query` is
+    /// empty — the call site treats that as "show the plain, unfiltered
+    /// list" rather than "nothing matches."
+    private func searchResults(for query: String) -> [(tab: SettingsTab, matchedLabels: [String])] {
+        guard !query.isEmpty else { return [] }
+        return SettingsTab.allCases.compactMap { tab in
+            let titleMatches = localized(tab.rawTitle).localizedCaseInsensitiveContains(query)
+            let matchedLabels = Self.searchIndex
+                .filter { $0.tab == tab }
+                .map { localized($0.label) }
+                .filter { $0.localizedCaseInsensitiveContains(query) }
+            return (titleMatches || !matchedLabels.isEmpty) ? (tab, matchedLabels) : nil
+        }
+    }
 
     var body: some View {
         @Bindable var dependencies = dependencies
+        let results = searchResults(for: searchQuery)
 
-        TabView(selection: $dependencies.selectedSettingsTab) {
-            Tab("General", systemImage: "gearshape", value: SettingsTab.general) {
-                GeneralSettingsTab()
-            }
-            Tab("Dictation", systemImage: "mic", value: SettingsTab.dictation) {
-                DictationSettingsTab()
-            }
-            Tab("Transcription", systemImage: "waveform", value: SettingsTab.models) {
-                ModelsSettingsTab()
-            }
-            Tab("AI Polish", systemImage: "sparkles", value: SettingsTab.aiPolish) {
-                AIPolishSettingsTab()
-            }
-            Tab("Dictionary", systemImage: "character.book.closed", value: SettingsTab.dictionary) {
-                DictionarySettingsTab()
-            }
-            Tab("Transforms", systemImage: "wand.and.stars", value: SettingsTab.transforms) {
-                TransformsSettingsTab()
-            }
-            // Grouped from here on: SwiftUI's ViewBuilder caps a single
-            // result-builder block at 10 direct children (buildBlock's
-            // overloads only go up to 10 arguments) — M22 added an 11th
-            // tab, tripping it. `Group` combines its contents into one
-            // child from the enclosing builder's point of view; it has no
-            // effect on `TabView`'s rendering (each `Tab` inside is still
-            // its own toolbar icon).
-            Group {
-                Tab("Vocabulary", systemImage: "textformat.abc", value: SettingsTab.vocabulary) {
-                    VocabularySettingsTab()
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            List(selection: selection) {
+                if searchQuery.isEmpty {
+                    ForEach(SettingsTab.allCases, id: \.self) { tab in
+                        sidebarRow(tab).tag(tab)
+                    }
+                } else if results.isEmpty {
+                    ContentUnavailableView.search(text: searchQuery)
+                } else {
+                    ForEach(results, id: \.tab) { result in
+                        sidebarRow(result.tab, matchedLabels: result.matchedLabels).tag(result.tab)
+                    }
                 }
-                Tab("Per-App Settings", systemImage: "app.badge", value: SettingsTab.appOverrides) {
-                    AppOverridesSettingsTab()
-                }
-                Tab("History", systemImage: "clock.arrow.circlepath", value: SettingsTab.history) {
-                    HistorySettingsTab()
-                }
-                Tab("Insights", systemImage: "chart.bar.xaxis", value: SettingsTab.insights) {
-                    InsightsSettingsTab()
-                }
-                Tab("About", systemImage: "info.circle", value: SettingsTab.about) {
-                    AboutSettingsTab()
-                }
-                Tab("Experimental", systemImage: "flask", value: SettingsTab.experimental) {
-                    ExperimentalSettingsTab()
-                }
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 260)
+            .searchable(text: $searchQuery, placement: .sidebar, prompt: Text("Search Settings"))
+            // Locked open, per the owner's direct feedback — a collapsible
+            // sidebar adds a visible toggle control to the toolbar and
+            // grows the header for no benefit in a window this size. The
+            // `columnVisibility` binding above is a permanently-`.all`
+            // constant; this additionally removes the toggle button
+            // itself so there's no dead control left sitting in the
+            // toolbar either.
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            tabContent(for: dependencies.selectedSettingsTab)
+                .scenePadding()
+        }
+        // A single static size, per the owner's direct feedback — a
+        // per-tab height animated the whole window's frame on every
+        // switch, which could visibly stutter. See `windowSize`'s comment
+        // for which tabs scroll internally as a result.
+        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+    }
+
+    private func sidebarRow(_ tab: SettingsTab, matchedLabels: [String] = []) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label {
+                Text(tab.title)
+            } icon: {
+                SettingsSidebarIcon(tab: tab)
+            }
+            ForEach(matchedLabels, id: \.self) { label in
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.leading, 32)
             }
         }
-        // Tabs stay in the classic top icon toolbar (not the sidebar style —
-        // tried once, reverted: it looked wrong for a small settings window).
-        // The original 480pt width only fit ~5 tabs before macOS tucked the
-        // rest behind a "more toolbar items" overflow chevron; widened to
-        // 720pt until all 8 rendered directly with no overflow (M13). M16
-        // added a 9th tab (Transforms) at the same 720pt, M18 added a
-        // 10th (Insights) and widened to 800pt, M22 added an 11th
-        // (Vocabulary) and widened to 880pt, and M34 added a 12th
-        // (Experimental), which needed a further widen to 960pt — 880pt
-        // was live-verified to still tuck the 12th tab behind the overflow
-        // chevron. Re-verify live each time a tab is added; widen further
-        // if a future one doesn't fit.
-        //
-        // Height is fixed per tab, not auto-sized (M13; previously one
-        // fixed 680pt height for all 8) — the Settings window does not
-        // resize itself when switching tabs, it keeps whatever size it had
-        // when first shown, so a single shared height either clips a tall
-        // tab or leaves a short one mostly empty. Each value below was
-        // measured live against the tab's real rendered content (screenshot
-        // + pixel measurement, not guessed), with headroom added for a
-        // realistic amount of added dynamic content (a few more dictionary
-        // entries, app categories, or per-app overrides). History and About
-        // are deliberately not measured against their content: History's
-        // list already scrolls internally by design regardless of entry
-        // count, and About's content is short and centered, not naturally
-        // tall — giving either a large fixed height would just relocate
-        // dead space rather than removing it.
-        .frame(width: 960, height: dependencies.selectedSettingsTab.settingsWindowHeight)
-        .animation(.easeInOut(duration: 0.18), value: dependencies.selectedSettingsTab)
-        .scenePadding()
+    }
+
+    /// A flat 12-way dispatch to each tab's own content view — one trivial
+    /// case per line, not genuinely complex logic — trips SwiftLint's
+    /// cyclomatic_complexity ceiling (10) purely on case count.
+    @ViewBuilder
+    // swiftlint:disable:next cyclomatic_complexity
+    private func tabContent(for tab: SettingsTab) -> some View {
+        switch tab {
+        case .general: GeneralSettingsTab()
+        case .dictation: DictationSettingsTab()
+        case .models: ModelsSettingsTab()
+        case .aiPolish: AIPolishSettingsTab()
+        case .dictionary: DictionarySettingsTab()
+        case .transforms: TransformsSettingsTab()
+        case .vocabulary: VocabularySettingsTab()
+        case .appOverrides: AppOverridesSettingsTab()
+        case .history: HistorySettingsTab()
+        case .insights: InsightsSettingsTab()
+        case .about: AboutSettingsTab()
+        case .experimental: ExperimentalSettingsTab()
+        }
     }
 }

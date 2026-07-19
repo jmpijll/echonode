@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M35, "Settings window redesign" — a UI reorganization, not a new capability. Replaces the classic top icon toolbar (widened four times across M13/M18/M22/M34 as tabs were added) with a native macOS-style sidebar, matching current System Settings.
+
+### Added
+
+- Settings has a real search field at the top of the sidebar, like System Settings — type to narrow the list to matching tabs, with the specific setting that matched shown underneath.
+
+### Changed
+
+- Settings now navigates via a left sidebar with colored icon tiles, like System Settings, instead of a row of toolbar icons across the top. All 12 tabs and their content are unchanged — only how you get between them.
+- The Settings window is narrower by default (800pt vs. the previous 960pt) — a sidebar has no equivalent to the toolbar's "ran out of room" ceiling, so it no longer needs to widen every time a tab is added.
+- The sidebar can no longer be collapsed, and the window is now a fixed size instead of resizing on every tab switch.
+
+### Fixed
+
+- The Experimental tab (added in 2.4.0) was missing its Dutch translations entirely — Dutch-language users were seeing raw English text ("Experimental", the toggle label, and both explanatory paragraphs). Now translated.
+
 ## [2.4.0] - 2026-07-19
 
 M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
