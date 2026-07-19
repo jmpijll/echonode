@@ -2,7 +2,7 @@
 
 Read this first if you are picking up development. It captures the current state, knowledge from previous work phases that is not obvious from the code, and exactly what to do next.
 
-**Last updated:** 2026-07-19, after **M29, "Standing instructions," was researched and implemented** (see "Built in M29" below and `docs/RESEARCH.md`'s newest entry) — the fourth milestone of the post-v2.0.0 arc, and the first genuine new feature in it (a minor bump, `v2.1.0`, unlike M26–M28's patches). `make generate build test lint` green, 309 tests (7 net new). **Not yet tagged/released** — ask the owner before tagging, per item 9 below. Real on-device model testing (not just prompt review, since this milestone's own core question — does the model actually follow a new instruction? — can't be answered any other way) found two things worth knowing before touching this code again: the "standing instruction stays subordinate to critical rules" design intent doesn't fully hold under adversarial testing (documented, not silently assumed), and a **pre-existing, unrelated bug in the already-shipped "Excited" tone** (live since `v0.6.0`) that a fix here also closes. See "Built in M29" for both.
+**Last updated:** 2026-07-19, after **M29 (`v2.1.0`) was tagged and released** — the fourth milestone of the post-v2.0.0 arc, and the first genuine new feature in it (a minor bump, unlike M26–M28's patches), on the owner's continued go-ahead. Built via `scripts/release-local.sh` and the locally-running EchoNode rebuilt and relaunched afterward. `make generate build test lint` green, 309 tests (7 net new). Real on-device model testing (not just prompt review, since this milestone's own core question — does the model actually follow a new instruction? — can't be answered any other way) found two things worth knowing before touching this code again: the "standing instruction stays subordinate to critical rules" design intent doesn't fully hold under adversarial testing (documented, not silently assumed), and a **pre-existing, unrelated bug in the already-shipped "Excited" tone** (live since `v0.6.0`) that a fix here also closes. See "Built in M29" for both.
 
 Immediately before that: **M28 (`v2.0.3`) was tagged and released** — the third milestone of the post-v2.0.0 arc, on the same continued go-ahead as M26/M27 ("tag them appropriately, upload the release and continue with M28"). Built via `scripts/release-local.sh` and the locally-running EchoNode rebuilt and relaunched afterward. `make generate build test lint` green, 297 tests (unchanged — `SystemAudioMuter` has no unit tests, same precedent as any class touching real system/Core Audio state; verified live instead).
 
@@ -108,7 +108,7 @@ make generate build test lint                    # must all pass locally
 
 ## Next up: M30 — Scriptability lite (likely minor — a new feature)
 
-M26 (`v2.0.1`), M27 (`v2.0.2`), M28 (`v2.0.3`), and M29 (provisionally `v2.1.0`, not yet tagged) are all done — see "Built in M26" through "Built in M29" below.
+M26 (`v2.0.1`), M27 (`v2.0.2`), M28 (`v2.0.3`), and M29 (`v2.1.0`) are all done and released — see "Built in M26" through "Built in M29" below.
 
 Remaining milestones, same order as `docs/ROADMAP.md`'s "Post-2.0 roadmap" (version numbers TBD until implementation makes the feature-vs-fix call):
 
@@ -139,7 +139,7 @@ One optional, low-stakes suggestion left for the owner rather than acted on: the
 10. If asked to find issues proactively instead, prefer the same discipline used for the pre-M9 audit ("Fixed in a pre-M9 cross-connection audit" below): look for state read more than once, silent failures, and interactions between features built in different milestones — those are the classes of bug unit tests structurally can't catch in this codebase.
 7. Every fix or milestone is still a "phase" in the established sense: commit, verify (`make generate build test lint`), push once, watch CI, tag a patch/minor version bump per semver, update this file.
 
-## Built in M29 (2026-07-19, not yet tagged): standing instructions
+## Built in M29 (2026-07-19, tagged `v2.1.0`): standing instructions
 
 Research-first, per the roadmap's own instruction — full method and data in `docs/RESEARCH.md`'s newest entry, summarized here for the implementation side. Unique among M26–M28: this milestone's central question (does the on-device model actually follow a new instruction, and does it stay subordinate to the critical rules) could only be answered by really calling `LanguageModelSession`, not by reviewing prompt text — so live model testing was the *primary* research method here, not confirmatory verification after the fact.
 
@@ -152,7 +152,7 @@ Research-first, per the roadmap's own instruction — full method and data in `d
 - **Localization**: both new user-facing strings (the section title and description) added to `Localizable.xcstrings` with natural (not literal) Dutch translations, matching the existing terminology (`toon` for tone, `opschoonniveau` for cleanup intensity) — verified live in the app's real Dutch UI via a window-scoped screenshot.
 - **Live-verified end to end against the real running app**: the AI Polish tab's fixed window height grew from 650pt to 820pt to fit the new section without clipping (measured against the real running app, the same discipline M13 established — first pass at 650pt clipped the App Categories section's add-row); typed a real standing instruction into the real TextEditor, confirmed it persisted to UserDefaults, then cleared it back to empty before finishing (test debris cleanup, same precedent as M19's).
 - **Screenshot process note**: an early verification screenshot used `screencapture -x` (whole screen) and accidentally captured the owner's other open apps/windows (unrelated conversations in other AI tools, for other projects) — deleted immediately, not referenced, and redone with a window-scoped `screencapture -l <CGWindowID>` capture (the M25-established technique) for the rest of this milestone's verification. Worth remembering for any future screenshot-based verification: always scope to the specific window, never capture the whole screen.
-- **Not tagged**: this is the first minor-version milestone in the post-v2.0.0 arc (`v2.1.0`, a genuine new feature, not a patch); ask the owner before tagging.
+- **Tagged and released**: `v2.1.0`, the first minor-version milestone in the post-v2.0.0 arc (a genuine new feature, not a patch), on the owner's continued go-ahead in this session.
 
 ## Built in M28 (2026-07-19, tagged `v2.0.3`): mute-audio robustness
 
