@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-M34, "Universal per-word confidence signal" — the first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M43), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+## [2.4.0] - 2026-07-19
+
+M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
 
 ### Added
 
