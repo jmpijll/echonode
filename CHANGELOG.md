@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-M32, "Hotkey ergonomics & engine guidance". Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+## [2.3.0] - 2026-07-19
+
+M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
 
 ### Added
 
