@@ -135,7 +135,7 @@ One optional, low-stakes suggestion left for the owner rather than acted on: the
 10. If asked to find issues proactively instead, prefer the same discipline used for the pre-M9 audit ("Fixed in a pre-M9 cross-connection audit" below): look for state read more than once, silent failures, and interactions between features built in different milestones — those are the classes of bug unit tests structurally can't catch in this codebase.
 7. Every fix or milestone is still a "phase" in the established sense: commit, verify (`make generate build test lint`), push once, watch CI, tag a patch/minor version bump per semver, update this file.
 
-## Built in M27 (2026-07-19, not yet tagged): insertion & capture bulletproofing
+## Built in M27 (2026-07-19, tagged `v2.0.2`): insertion & capture bulletproofing
 
 Research-first, per the roadmap's own instruction — full method and data in `docs/RESEARCH.md`'s newest entry, summarized here for the implementation side. Three separate questions; one real fix, two negative (no-fix-needed) findings reached by measurement rather than assumption.
 
@@ -148,7 +148,7 @@ Research-first, per the roadmap's own instruction — full method and data in `d
 - **Live-verified end to end against the real running app**: quit and relaunched the locally-running EchoNode with the freshly built binary, selected "user account name" in a real TextEdit document, triggered the menu bar's Casing → snake_case action (exercises the exact same `insertAndRecord`/pinned-`element` code path as a dictation or Transform, needs no microphone), confirmed "user_account_name" landed correctly in TextEdit's actual document. Real (harmless) test debris: the History entry from that one Casing conversion, and a hotkey Command Mode capability wasn't exercised (no mic) — same class as prior milestones' test-debris notes; the owner can swipe-delete it in Settings → History if they'd rather it not be there. The TextEdit document itself was untitled/unsaved and closed without saving, leaving no file on disk.
 - **Not done**: the fix's live verification exercised the Casing/Transform path (synchronous or fast enough that a real focus-drift-mid-processing scenario wasn't scripted against the real app — timing a window switch against an unpredictable Foundation Models response isn't reliably scriptable). The underlying mechanism (a pinned `AXUIElement` survives a real, external focus change) was rigorously verified separately, directly against the real system APIs — see above — which is the load-bearing claim the fix depends on. A real dictation where the owner deliberately alt-tabs away mid-processing would be the strongest possible confirmation, whenever real-mic testing happens.
 
-## Built in M26 (2026-07-19, not yet tagged): Live (Beta) fix & finish
+## Built in M26 (2026-07-19, tagged `v2.0.1`): Live (Beta) fix & finish
 
 Research-first, per the roadmap's own instruction — full method and data in `docs/RESEARCH.md`'s newest entry, summarized here for the implementation side:
 
@@ -159,7 +159,7 @@ Research-first, per the roadmap's own instruction — full method and data in `d
 - **Fix 2 (defensive, secondary)**: `PolishPromptBuilder`'s language-hint wording (`EchoNode/Core/Enhancement/PolishPromptBuilder.swift`) now distinguishes a certain hint (user-selected — keeps the original "silently confirm" wording) from an uncertain one (ASR-detected — "most likely X, based on automatic detection that is not always correct... if the text clearly reads as a different language, silently use that language"). Bundled into a new `PolishPromptBuilder.LanguageHint` struct (`text`/`isCertain`) rather than two separate parameters, both because they're always derived from the same input and because a flat parameter list would have crossed SwiftLint's function-parameter-count ceiling on `FoundationModelsPolisher.polish`. `DictationEnhancer.enhanceAndPolish` is the only call site; updated to match.
 - **Tests**: `PolishPromptBuilderTests.swift` updated for the `LanguageHint` struct shape, plus new tests for the certain/uncertain wording split and the struct's fields. `make generate build test lint` green, 297 tests (2 net new). `NemotronStreamingEngine` itself has no unit tests — same precedent as the other three engines, since it needs a real on-device model.
 - **Not done**: real-microphone verification. Everything above was validated against synthetic `say` audio through the real production code path (post-fix, the exact same spike harness with the 350ms priming folded in would reproduce the app's new behavior, though the committed fix itself wasn't re-run through the throwaway spike a second time — it's a straightforward code read to confirm they match). A few real dictations from the owner, in Live (Beta) with Auto-detect, especially one where the owner starts speaking the instant they release the hotkey, is the real test this session structurally cannot perform.
-- **Not tagged**: per the standing "confirm before tagging" rule, `v2.1.0` hasn't been proposed to the owner as ready to tag yet — ask first.
+- **Tagged and released**: `v2.0.1`, on the owner's explicit go-ahead in this session (alongside M27/`v2.0.2` — see "Last updated" above).
 
 ## Built in M15 (2026-07-16, tagged `v1.3.0` same day): capture control & reliability
 
