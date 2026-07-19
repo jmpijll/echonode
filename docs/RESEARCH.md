@@ -2,6 +2,40 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-19 — M30 "Scriptability lite" research: `IntentModes.background` settles the mechanism, verified live against a real Shortcuts run
+
+Research-first, per the roadmap's own instruction: EchoNode is an `LSUIElement` menu-bar app with no Dock icon, so before picking a mechanism the question was what a URL scheme vs. macOS 26 App Intents actually each require and expose for that specific app shape — the same discipline M19 used for AX/AppleScript research before any Settings UI got built.
+
+### Mechanism choice: App Intents, decided by reading the real macOS 26 SDK, not documentation summaries
+
+A URL scheme would need EchoNode to register as a URL handler and parse arbitrary incoming strings from `NSWorkspace.open` — and critically, opening a URL activates the handling app, which for a focus-sensitive dictation tool would silently reopen the exact insertion-target problem M27 just fixed, from a different angle. Reading the real `AppIntents.framework` `.swiftinterface` (not a blog post or Apple's marketing docs) surfaced `IntentModes` — new in macOS 26, replacing the deprecated `openAppWhenRun` — and specifically `IntentModes.background`, which runs `perform()` without ever activating or foregrounding the owning app. That's a purpose-built answer to this exact scenario, not a workaround. App Intents also come with typed parameters and OS-level discoverability (Shortcuts, Spotlight, Siri) for free via `AppShortcutsProvider`, versus a URL scheme's roll-your-own argument parsing.
+
+### Live verification: a real `shortcuts run`, not a `perform()` code-reading exercise
+
+Confirming `.background` actually behaves as documented needed a real end-to-end run, not just trusting the interface comment. Method: built a one-action test shortcut wrapping `Start Dictation` in Shortcuts.app, set TextEdit as a clean frontmost-app baseline (confirmed via Accessibility inspection), then ran the shortcut via `shortcuts run` while immediately re-checking the frontmost app. **TextEdit stayed frontmost throughout** — no focus steal — while EchoNode's own menu bar simultaneously flipped to "Opname…" (Recording…), confirming the intent genuinely started a real dictation session as a side effect, not just that `perform()` returned without error. Stopped it via the menu's existing stop action (which shares `DictationCoordinator.endDictation()` with the new `stopDictation()` the intent itself calls) and confirmed a clean return to idle, complete with a real transcribed History entry — the same "silence/short audio still round-trips cleanly" behavior M28's verification already established, now confirmed to also hold for the intent-triggered start path.
+
+### `TranscribeAudioFileIntent`: verified by construction and code reading, not a second wired-up Shortcuts run
+
+`TranscribeAudioFileIntent.perform()` delegates to the exact same `FileTranscriptionCoordinator.transcribeFile(at:)` that the menu's own "Transcribe Audio File…" action has used since M17 — already covered by that milestone's live-verification pass, so re-testing that path here would be redundant. The genuinely new code is a small, bounded pair of helpers: `resolvedFileURL(for:)`, which writes `IntentFile.data` to a temp file (preserving the original extension so format detection still works) only when Shortcuts hands over in-memory `Data` instead of a real file reference (e.g. AirDrop, a generated recording), and `cleanUpIfTemporary(_:original:)`, which deletes only files it created itself, scoped to the temp directory, never the user's own file. Confirmed discoverable via Shortcuts' action search (window-scoped screenshot). Building a parameter-wired test shortcut to exercise the Data-only branch specifically hit sustained Accessibility-automation friction — Shortcuts.app's SwiftUI action-search field intermittently would not accept synthetic keystrokes via System Events, a different failure mode than the row-selection friction M30's `Start Dictation` test shortcut had already worked around. After several genuine attempts, this was verified by code reading instead of a live run — an honestly-documented gap, not a claimed-but-untested pass, matching M29's precedent of stating a real limitation rather than papering over it.
+
+### `AppDependencies.shared`: a deliberate, narrow exception to "composition root, not globals"
+
+App Intents run outside the SwiftUI view hierarchy — `perform()` has no `@Environment` to pull from. Apple's `AppDependencyManager`/`@Dependency` machinery was evaluated first and rejected: it requires `Sendable` conformance across the dependency graph, a materially bigger structural change than this app's plain-Swift style calls for. `AppDependencies.shared`, a `private(set) static var` set once at the end of `AppDependencies.init()`, is the simpler answer — documented in-line as an intentional, narrow exception to the file's own stated "composition root, not globals" philosophy, not a silent drift from it.
+
+### Dutch localization: two of three intents auto-inherited, one needed a manual entry
+
+`LocalizedStringResource`/`AppIntent.title` strings automatically inherit an existing Dutch translation when the English text exactly matches an existing catalog key — confirmed live: "Start Dictation"/"Stop Dictation" auto-translated to "Dictaat starten"/"Dictaat stoppen" since those exact strings already existed from the menu bar buttons (M11). "Transcribe Audio File" (the intent title, no ellipsis) didn't match any existing key — the menu's own string is "Transcribe Audio File**…**", a different literal — so it, plus all three `IntentDescription` strings, needed new manual catalog entries with natively-phrased (not literal) Dutch, per the project's standing localization rule.
+
+### What shipped
+
+- Three `IntentModes.background` App Intents — `StartDictationIntent`, `StopDictationIntent`, `TranscribeAudioFileIntent` — discoverable via `EchoNodeShortcuts: AppShortcutsProvider` in Shortcuts, Spotlight, and Siri.
+- `DictationCoordinator.startDictation()`/`stopDictation()`, deterministic methods added alongside the existing `toggleDictation()` the menu bar still uses.
+- `AppDependencies.shared`, the documented static-property exception enabling intents to reach the running app's state.
+- `FileTranscriptionOutcome.completed` extended with a `text: String` so `TranscribeAudioFileIntent` can return the transcript directly to a Shortcuts automation, instead of the caller needing to separately locate and re-read the sibling `.txt` file.
+- Dutch localization for the one intent title and all three intent descriptions that didn't already exist in the catalog.
+
+Sources: the real macOS 26 `AppIntents.framework` `.swiftinterface`, a real `shortcuts run` against the actual running app with Accessibility-based frontmost-app verification, and direct source reading of the pre-existing M17 `FileTranscriptionCoordinator` path this milestone reuses — the same "verify against the installed API/real behavior" discipline `docs/RESEARCH.md`'s M20/M23/M26/M29 entries established.
+
 ## 2026-07-19 — M29 "Standing instructions" research: a real feature, plus a pre-existing bug found by testing it properly
 
 Research-first, per the roadmap's own instruction: confirm the UX shape (global vs. per-app-category) and how a user-authored instruction composes with `PolishPromptBuilder`'s existing rules without a "which instruction wins" conflict. Unlike M26–M28, this milestone's core mechanism (does the on-device model actually follow the new instruction, and does it stay subordinate to the critical rules) is only testable by really calling `LanguageModelSession` — so, for the first time in this arc, live model testing wasn't optional confirmation, it was the only way to answer the roadmap's own question at all.

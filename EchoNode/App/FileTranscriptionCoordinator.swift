@@ -4,7 +4,11 @@ import Observation
 
 /// One completed file transcription attempt, for user-visible status.
 nonisolated enum FileTranscriptionOutcome {
-    case completed(sourceFileName: String, savedTo: URL)
+    /// `text` (M30) — the normalized transcript, alongside the sibling
+    /// `.txt` file's location — lets the App Intent return real content to
+    /// Shortcuts without re-reading the file it just wrote; the menu bar
+    /// caller (M17) only ever reads `statusDescription`, so this is additive.
+    case completed(sourceFileName: String, savedTo: URL, text: String)
     /// A dictation, Command Mode session, Transform, or another file
     /// transcription is already using the shared ASR engines — never run
     /// concurrently with them, see `FileTranscriptionCoordinator`'s doc
@@ -15,7 +19,7 @@ nonisolated enum FileTranscriptionOutcome {
 
     var statusDescription: String {
         switch self {
-        case let .completed(sourceFileName, savedTo):
+        case let .completed(sourceFileName, savedTo, _):
             String(localized: "Transcribed \u{201C}\(sourceFileName)\u{201D} — saved to \(savedTo.lastPathComponent).")
         case .busy:
             String(localized: "EchoNode is busy with something else right now — try again in a moment.")
@@ -73,10 +77,16 @@ nonisolated enum FileTranscriptionOutcome {
         lastOutcomeSetAt = Date()
     }
 
-    func transcribeFile(at url: URL) async {
+    /// `@discardableResult` (M30): the menu bar caller (M17) still fires
+    /// this and forgets, reading `lastOutcome` only if/when it wants to
+    /// show status — the return value exists for the App Intent, which
+    /// needs the outcome (specifically the transcribed text) synchronously,
+    /// not via a second, racy read of published state afterward.
+    @discardableResult
+    func transcribeFile(at url: URL) async -> FileTranscriptionOutcome {
         guard appState.phase == .idle else {
             setOutcome(.busy)
-            return
+            return .busy
         }
         let engine = settings.transcriptionEngine
         switch modelManager.status[engine] ?? .notDownloaded {
@@ -84,17 +94,18 @@ nonisolated enum FileTranscriptionOutcome {
             break
         case let .downloading(progress):
             setOutcome(.modelPreparing(progress: progress))
-            return
+            return .modelPreparing(progress: progress)
         case .notDownloaded, .failed:
             Task { await modelManager.prepare(engine) }
             setOutcome(.modelPreparing(progress: 0))
-            return
+            return .modelPreparing(progress: 0)
         }
 
-        guard appState.transition(to: .transcribingFile) else { return }
+        guard appState.transition(to: .transcribingFile) else { return .busy }
         let outcome = await runTranscription(at: url, engine: engine)
         setOutcome(outcome)
         appState.transition(to: .idle)
+        return outcome
     }
 
     private func runTranscription(at url: URL, engine: TranscriptionEngineKind) async -> FileTranscriptionOutcome {
@@ -121,7 +132,7 @@ nonisolated enum FileTranscriptionOutcome {
                 text: text, rawText: transcript.text, targetAppBundleID: nil, duration: decoded.duration,
                 engine: engine.rawValue
             )
-            return .completed(sourceFileName: url.lastPathComponent, savedTo: destination)
+            return .completed(sourceFileName: url.lastPathComponent, savedTo: destination, text: text)
         } catch {
             Log.asr.error("File transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)

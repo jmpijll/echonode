@@ -64,7 +64,11 @@ idle → recording → transcribing → inserting → idle
 
 Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g. `idle → inserting`) are rejected and logged. `DictationCoordinator` drives the full dictation loop: hotkey edges (mapped through the pure `HotkeyIntentMapper`) start and stop capture, VAD trimming + transcription + the enhancement pipeline run under `transcribing`, and a non-empty result (or a standalone "press enter") moves through `inserting` (insertion + history recording) before settling back to `idle`. A silent, empty, or failed transcription skips straight from `transcribing` to `idle`. `CommandModeCoordinator` (M7) drives an equivalent loop over the same `AppState` — since both check `phase == .idle` before starting, they're mutually exclusive by construction, not by an explicit lock. Each coordinator tracks its own `isDictating`/`isRunning` flag locally (not derived from the now-shared phase) so the UI can tell which one actually started a given recording. The state machine itself stays pure and unit-tested.
 
-Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph.
+Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph. One deliberate, narrow exception since M30: `AppDependencies.shared`, a `private(set) static var` set once at the end of `init()`, exists solely so App Intents (below) — which run outside the SwiftUI view hierarchy and have no `@Environment` — can reach the running app's state.
+
+## App Intents (M30)
+
+`App/Intents/` exposes three `AppIntent`s — `StartDictationIntent`, `StopDictationIntent`, `TranscribeAudioFileIntent` — discoverable in Shortcuts/Spotlight/Siri via `EchoNodeShortcuts: AppShortcutsProvider`. All three declare `supportedModes: .background` (macOS 26), so `perform()` runs without activating or foregrounding EchoNode — the load-bearing property for a menu-bar (`LSUIElement`) app, verified live: the frontmost app stays frontmost across a real `shortcuts run`. `StartDictationIntent`/`StopDictationIntent` call `DictationCoordinator`'s deterministic `startDictation()`/`stopDictation()` (added alongside the existing hotkey-driven `toggleDictation()`); `TranscribeAudioFileIntent` reuses `FileTranscriptionCoordinator.transcribeFile(at:)` (M17) unchanged and returns the transcript text via `ReturnsValue<String>`.
 
 ## Per-app overrides (M8)
 
@@ -75,6 +79,7 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
 ├── App/                   @main entry, AppState (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), both coordinators, StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
+│   └── Intents/           StartDictationIntent, StopDictationIntent, TranscribeAudioFileIntent, EchoNodeShortcuts, EchoNodeIntentError (M30)
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/

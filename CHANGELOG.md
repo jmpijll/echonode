@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-07-19
+
+M30, "Scriptability lite" — minor release: a genuine new feature. Reading the real macOS 26 App Intents SDK settled the mechanism before any code was written; a real `shortcuts run` against the actual running app confirmed it behaves as documented. See `docs/RESEARCH.md`'s newest entry.
+
+### Added
+
+- Three Shortcuts/Spotlight/Siri actions: **Start Dictation**, **Stop Dictation**, and **Transcribe Audio File** — all run in the background without switching away from whatever app you're using, so you can trigger EchoNode from a keyboard shortcut, an Automation, or a script without it stealing focus. "Transcribe Audio File" returns the transcript text directly, so it can chain into further Shortcuts steps.
+
 ## [2.1.0] - 2026-07-19
 
 M29, "Standing instructions" — minor release: a genuine new feature (unlike M26–M28's patches), plus a bundled fix for a pre-existing bug found while testing it against the real on-device model. See `docs/RESEARCH.md`'s newest entry.

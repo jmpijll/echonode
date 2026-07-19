@@ -323,6 +323,22 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.2.0` (M30) — Scriptability lite
+
+**Where:** the macOS Shortcuts app, Spotlight, or Siri — not a Settings tab. Search for "EchoNode" in Shortcuts' action library, or ask Siri/Spotlight for "Start Dictation," "Stop Dictation," or "Transcribe a file with EchoNode."
+
+**What changed:** three new automation actions — **Start Dictation**, **Stop Dictation**, and **Transcribe Audio File** — that run in the background without switching away from whatever app you're using. This means you can trigger EchoNode from a Shortcuts automation, a keyboard shortcut assigned in Shortcuts, or even ask Siri, and it'll start recording (or stop, or transcribe a file) while you keep typing or working in whatever app was already frontmost. "Transcribe Audio File" hands back the transcribed text directly, so it can feed into further steps in a Shortcuts automation instead of you needing to go find the sibling `.txt` file it also writes.
+
+**How to test:**
+1. Open Shortcuts, create a new shortcut, search for "Start Dictation" and add it. Run the shortcut while some other app (a text editor, a browser) is frontmost — confirm that app stays frontmost and EchoNode's menu bar icon shows it's recording.
+2. Add "Stop Dictation" to a shortcut (or use the menu bar) to end that session — confirm it transcribes normally and files to History like any other dictation.
+3. Try "Transcribe a file with EchoNode" (via Siri or a shortcut with an audio file attached) on an existing recording — confirm the returned text matches what you'd get from the menu bar's own "Transcribe Audio File…" action, and that a sibling `.txt` file and a History entry are created the same way.
+4. If you use a hotkey-launcher app (e.g. a Shortcuts keyboard shortcut, Raycast, BetterTouchTool triggering a shortcut) try wiring "Start Dictation"/"Stop Dictation" to a key combo of your choice for genuinely hands-free-of-the-menu-bar dictation.
+
+**Please report:** an intent that steals focus or brings EchoNode's own window forward (it shouldn't, ever); a transcription result from "Transcribe Audio File" that differs from the menu bar's own file-transcription action on the same file; or any case where running one of these from Shortcuts leaves EchoNode in a stuck state (e.g. "Start Dictation" run twice in a row, or "Stop Dictation" run with nothing recording).
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap

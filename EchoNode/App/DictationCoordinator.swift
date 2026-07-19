@@ -147,6 +147,24 @@ import Observation
         }
     }
 
+    /// M30 — deterministic start, for external triggers (a Shortcuts action
+    /// or another script) that can't first check current state the way a
+    /// menu click implicitly can (the user sees the label before clicking).
+    /// A no-op if a dictation is already active, unlike `toggleDictation`,
+    /// which would stop it — an automation that fires "start" twice in a
+    /// row should never accidentally end a dictation it didn't ask to stop.
+    func startDictation() {
+        guard appState.phase == .idle else { return }
+        beginDictation()
+    }
+
+    /// M30 — deterministic stop, symmetric with `startDictation`. A no-op
+    /// if nothing is active.
+    func stopDictation() async {
+        guard isDictating else { return }
+        await endDictation()
+    }
+
     /// Every `lastOutcome` write goes through here so the staleness
     /// timestamp can never drift out of sync with it (M11).
     private func setOutcome(_ outcome: CaptureOutcome) {

@@ -3041,6 +3041,22 @@
         }
       }
     },
+    "Starts EchoNode dictation without switching away from your current app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts EchoNode dictation without switching away from your current app."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start dictaat in EchoNode zonder je huidige app te verlaten."
+          }
+        }
+      }
+    },
     "Stop Command Mode": {
       "localizations": {
         "en": {
@@ -3069,6 +3085,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictaat stoppen"
+          }
+        }
+      }
+    },
+    "Stops an EchoNode dictation started with Start Dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops an EchoNode dictation started with Start Dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopt een dictaat in EchoNode dat is gestart met Dictaat starten."
           }
         }
       }
@@ -3297,6 +3329,22 @@
         }
       }
     },
+    "Transcribe Audio File": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe Audio File"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audiobestand transcriberen"
+          }
+        }
+      }
+    },
     "Transcribe Audio File…": {
       "localizations": {
         "en": {
@@ -3325,6 +3373,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” getranscribeerd — opgeslagen als %@."
+          }
+        }
+      }
+    },
+    "Transcribes an audio file with EchoNode's on-device engine and returns the text.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribes an audio file with EchoNode's on-device engine and returns the text."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribeert een audiobestand met de on-device engine van EchoNode en geeft de tekst terug."
           }
         }
       }

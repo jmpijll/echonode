@@ -17,6 +17,19 @@ private struct Stores {
 /// via the SwiftUI environment. Tests build their own instances instead of
 /// reaching for globals.
 @MainActor @Observable final class AppDependencies {
+    /// Set once, at the end of `init()`, so App Intents (M30) — which run
+    /// outside the SwiftUI view hierarchy and structurally can't read
+    /// `@Environment` — can reach this same running app's state instead of
+    /// constructing a second, disconnected graph. A narrow, deliberate
+    /// exception to this type's own "composition root, not globals" design
+    /// above: App Intents are a real integration boundary Apple's own
+    /// framework design requires going outside the environment for, not an
+    /// excuse to add more of these. `nil` only in the brief window before
+    /// `EchoNodeApp` finishes constructing its `@State`, or in a unit test
+    /// that builds its own `AppDependencies` and never runs the real app —
+    /// intents check for `nil` and fail gracefully rather than force-unwrap.
+    private(set) static var shared: AppDependencies?
+
     let appState = AppState()
     let settings = SettingsStore()
     let permissions = PermissionsService()
@@ -127,6 +140,7 @@ private struct Stores {
         scratchpad = ScratchpadWindowController(settings: settings)
 
         activateAndKickOffLaunchTasks()
+        Self.shared = self
     }
 
     /// Split out of `init()` purely to keep its body under SwiftLint's
