@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-07-20
+
+M38.1, "Two bugs found while verifying M38" — patch release: fixes, not new capabilities.
+
+### Fixed
+
+- Instant (Apple Speech) failed every transcription whenever a specific dictation language was selected instead of "Auto-detect" — a real, severe bug (not just an occasional miss). Fixed.
+- "Transcribe Audio File…" never used your saved vocabulary terms (Settings → Vocabulary) for any engine, silently, since that feature shipped. Now it does, for all four engines, the same as live dictation already did.
+
 ## [2.7.0] - 2026-07-19
 
 M38, "Apple Speech vocabulary boosting" — minor release: a genuine new capability.

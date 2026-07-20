@@ -135,7 +135,8 @@ private struct Stores {
             transformRunner: TransformRunner(insertion: insertion, history: stores.history)
         )
         fileTranscription = FileTranscriptionCoordinator(
-            appState: appState, settings: settings, modelManager: modelManager, history: stores.history
+            appState: appState, settings: settings, modelManager: modelManager, history: stores.history,
+            vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         scratchpad = ScratchpadWindowController(settings: settings)
 

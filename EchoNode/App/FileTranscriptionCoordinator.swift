@@ -52,6 +52,8 @@ nonisolated enum FileTranscriptionOutcome {
     private let settings: SettingsStore
     private let modelManager: ModelManager
     private let history: HistoryStore
+    private let vocabulary: VocabularyStore
+    private let vocabularyBoosting: VocabularyBoostingModel
 
     private(set) var lastOutcome: FileTranscriptionOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
@@ -63,11 +65,16 @@ nonisolated enum FileTranscriptionOutcome {
         return Date().timeIntervalSince(lastOutcomeSetAt) < Self.outcomeDisplayWindow
     }
 
-    init(appState: AppState, settings: SettingsStore, modelManager: ModelManager, history: HistoryStore) {
+    init(
+        appState: AppState, settings: SettingsStore, modelManager: ModelManager, history: HistoryStore,
+        vocabulary: VocabularyStore, vocabularyBoosting: VocabularyBoostingModel
+    ) {
         self.appState = appState
         self.settings = settings
         self.modelManager = modelManager
         self.history = history
+        self.vocabulary = vocabulary
+        self.vocabularyBoosting = vocabularyBoosting
     }
 
     /// Every `lastOutcome` write goes through here so the staleness
@@ -117,10 +124,17 @@ nonisolated enum FileTranscriptionOutcome {
             return .failed(error.localizedDescription)
         }
         do {
-            let transcript = try await modelManager.transcribe(
+            // M38.1 fix: this previously always transcribed with terms: []
+            // (the default), so M22's vocabulary boosting — and M38's
+            // Apple Speech contextualStrings — never applied to file
+            // transcription for any engine. Same gate as
+            // `DictationOutcomeBuilder`'s own `terms` resolution.
+            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            var transcript = try await modelManager.transcribe(
                 decoded.samples, language: settings.dictationLanguage, using: engine,
-                includeWordConfidence: settings.confidenceHighlightingEnabled
+                terms: terms, includeWordConfidence: settings.confidenceHighlightingEnabled
             )
+            transcript = await boosted(transcript, terms: terms, audioSamples: decoded.samples)
             let text = TextNormalizer.normalize(transcript.text)
             guard !text.isEmpty else {
                 return .failed(String(localized: "No words were recognized in that file."))
@@ -138,6 +152,21 @@ nonisolated enum FileTranscriptionOutcome {
             Log.asr.error("File transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// M22/M38.1: post-hoc acoustic CTC rescoring for Parakeet/Nemotron,
+    /// mirroring `DictationOutcomeBuilder.boosted(_:terms:audioSamples:)`
+    /// exactly — passing `terms` into `modelManager.transcribe` alone only
+    /// helps Whisper's decode-time hint and Apple Speech's contextualStrings
+    /// (M38); Parakeet/Nemotron's own vocabulary mechanism runs here,
+    /// post-hoc, once the complete audio and token timings are available.
+    private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
+        guard !terms.isEmpty else { return transcript }
+        let text = await VocabularyBooster.rescore(
+            transcript: transcript.text, tokenTimings: transcript.tokenTimings,
+            audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
+        )
+        return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
     }
 
     /// A sibling `.txt` file next to the source — `foo.mp3` → `foo.txt`. If

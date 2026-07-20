@@ -78,7 +78,22 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         // not an oversight) — `.auto` falls back to the system locale, the
         // same "resolve to something sensible, never guess wrong" instinct
         // `VocabularyBooster` uses elsewhere.
-        let locale = language.isoCode.map { Locale(identifier: $0) } ?? Locale.current
+        //
+        // M38.1 fix: `DictationLanguage.isoCode` is a bare language code
+        // ("nl", not "nl_NL") — constructing `Locale(identifier:)` directly
+        // from it and handing that straight to `DictationTranscriber`
+        // reproducibly fails with `SFSpeechErrorDomain` code 5, "No common
+        // audio format among modules" (confirmed live, both Dutch and
+        // English, both file transcription and a standalone script calling
+        // the identical API). `supportedLocale(equivalentTo:)` resolves any
+        // locale — bare or region-qualified — to a real, region-qualified
+        // one `DictationTranscriber` actually supports (e.g. "en" → "en_US",
+        // "fr" → "fr_CA"); falling back to the unresolved locale only if
+        // resolution itself returns `nil` (a language with no real Apple
+        // Speech support at all — vanishingly rare, and still better than
+        // silently substituting a different language the user didn't pick).
+        let requestedLocale = language.isoCode.map { Locale(identifier: $0) } ?? Locale.current
+        let locale = await DictationTranscriber.supportedLocale(equivalentTo: requestedLocale) ?? requestedLocale
         let transcriber = if includeWordConfidence {
             DictationTranscriber(
                 locale: locale,
