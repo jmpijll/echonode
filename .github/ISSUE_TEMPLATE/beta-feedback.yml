@@ -16,9 +16,10 @@ body:
         - Microphone control
         - Mouse button push-to-talk
         - Mid-dictation crash recovery
-        - Live (Beta) streaming transcription
+        - Nemotron (streaming transcription)
+        - Apple Speech (Streaming) transcription
         - Repositionable recording pill
-        - Quick language switch (menu bar)
+        - Quick language, engine, or cleanup-intensity switch (menu bar)
         - Remove Download
         - Recording length safety cap
         - Transforms (saved rewrite presets)
@@ -28,8 +29,9 @@ body:
         - Whisper mode (quiet/whispered speech)
         - German, French, or Spanish dictation cleanup
         - ASR-level custom vocabulary
-        - Instant transcription (Apple, on-device)
+        - Apple Speech (on-device transcription)
         - Code-aware dictation / Casing menu
+        - Engine picker (Settings → Transcription cards and badges)
         - General dictation (not tied to a specific new feature)
         - Command Mode
         - Something else
