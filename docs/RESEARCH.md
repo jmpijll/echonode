@@ -2,6 +2,38 @@
 
 Findings that shaped EchoNode's design. Newest entries first. Each entry records what was found, why it matters, and where it came from.
 
+## 2026-07-21 — M40 spike: Mistral Voxtral via the community MLX port — not viable on real hardware today
+
+M40's own framing (`docs/ROADMAP.md`): Voxtral's published numbers (beats Whisper on two benchmarks, native low-latency streaming, Dutch-inclusive multilingual, Apache 2.0) make it worth a dedicated prototype, but the only on-device Apple Silicon path is "an immature community MLX port" — explicitly a measure-first spike, not an adoption decision. Measured it directly rather than trusting the published numbers to transfer.
+
+### Method: the real package, the real model, this machine's real hardware
+
+Installed `mlx-audio` 0.4.5 (bundling `mlx` 0.32.0) into an isolated venv (not the app, not committed — deleted after this pass) and downloaded `mlx-community/Voxtral-Mini-4B-Realtime-2602-4bit` — the official mlx-community 4-bit quantization of Mistral's own `Voxtral-Mini-4B-Realtime-2602` checkpoint (3.13 GB), chosen over the fp16/bf16 community uploads specifically because this machine had only ~15 GB free and a 4-bit quant was the only size that fit safely. Real `say`-generated 16kHz test audio, English and Dutch (matching this project's established technique), on this machine's real Apple M4 / 16 GB MacBook Air — no simulated or estimated numbers.
+
+Two paths tested, both real, documented APIs `mlx_audio.stt` exposes for this model: the plain batch CLI (`python -m mlx_audio.stt.generate`, feeds the whole file at once) and the model's own real streaming session API (`Model.generate_streaming(source, ...)` over a `StreamingAudioSource`, fed in ~500ms real-time-paced chunks via a producer thread — the same chunked, real-time-paced methodology this session's M39 spike used for Apple Speech).
+
+### Batch mode: correctness is fine, speed is not — 2–4x *slower* than real time
+
+English (9.34s audio): prefill 3.76s, decode 128 tokens in 14.67s (9 tok/s) — **18.47s total, ~2.0x real-time**. Transcript: *"This is a real stream ink test for the Mistral **Foxtel** model, comparing it against **Echo Noda's** existing engines..."* — mangled its own model name and this app's name (the same class of out-of-vocabulary proper-noun error every engine in this app already has), otherwise correct.
+
+Dutch (7.0s audio): prefill 4.71s, decode 100 tokens in 23.64s (4 tok/s) — **28.68s total, ~4.1x real-time**. Transcript: *"...vergeleken met de bestaande engines van **Ergo Noda** op snelheid en nauwkeurigheid...."* — same class of OOV mangling ("EchoNode" → "Ergo Noda"), everything else correct including getting "Mistral Voxtral" right this time (inconsistent between runs, not investigated further).
+
+**Peak memory: ~5.0–5.1 GB** in both runs — on this exact 16 GB machine, roughly a third of total system RAM for one engine, before accounting for whatever else is running or whichever of EchoNode's *other* four engines is also loaded.
+
+### Streaming mode (the actual selling point): 22.8s to first partial, then a real hang
+
+This is the headline result, and the one that actually answers M40's question. Fed the same English audio in real-time-paced ~500ms chunks through `generate_streaming`: **time to first partial text: 22.815 seconds** — for comparison, this session's own M39 spike measured Apple Speech Streaming's first partial at ~2s, and `docs/RESEARCH.md`'s v1.2 entry measured Nemotron's at 2.4s with updates every ~1.2s thereafter. Voxtral's first partial arrived *nine to eleven times slower* than either engine already shipping in this app. After that first burst (4 words, all essentially simultaneous — suggesting a large internal buffer flushed at once, not smooth incremental decoding), the stream went silent for **16 more seconds** before the next words appeared. After that second burst, the session **stopped producing any output at all** — left running for 5+ minutes with zero progress and no error, no crash, no exception; killed manually rather than waited out further. Real streaming and real reliability are two different questions, and this spike's own tooling failed both: even where the first ~9 words did eventually appear, the session as a whole did not complete on a single 9-second utterance.
+
+### The MLX-Swift question: this specific model isn't a drop-in Swift dependency either
+
+Beyond raw performance, `mlx-audio`'s Voxtral implementation (encoder, adapter, streaming session, tokenizer glue — the file read during this pass, `mlx_audio/stt/models/voxtral_realtime/voxtral_realtime.py`) is Python, built on the Python `mlx`/`mlx-audio` packages. Apple does publish `mlx-swift`, real Swift MLX bindings — but adopting Voxtral in EchoNode would mean porting this specific model architecture and its streaming-session logic to Swift from scratch, not just adding a Swift package the way FluidAudio/WhisperKit were adopted. That's a materially larger, separate engineering commitment on top of an already-unfavorable performance picture, not evaluated further given the results above.
+
+### Bottom line: do not adopt, at least not via this path, not now
+
+Every number measured today points the same direction: batch mode is 2–4x slower than real time on current-generation Apple Silicon (M4), the streaming path — Voxtral's actual differentiator — took 9–11x longer than this app's existing engines to produce a first partial and then hung outright on a single short utterance, peak memory alone is a third of this machine's RAM, and there's no existing Swift path to embed it even if the numbers were good. This doesn't mean Voxtral itself is a bad model (the batch transcript quality, OOV names aside, was genuinely fine in both languages) — it means *this specific packaging* (`mlx-audio`'s community port, 4-bit quantized, on an M4) isn't ready for a real-time dictation product today. Revisit only if a future community release specifically claims fixed streaming reliability and real-time-or-better batch throughput — worth a fresh, equally direct measurement then, not a re-read of today's numbers.
+
+Sources: `mlx-community/Voxtral-Mini-4B-Realtime-2602-4bit` (official mlx-community quantization, downloaded and run directly, not estimated), `mlx-audio` 0.4.5's real source (`mlx_audio/stt/generate.py`, `mlx_audio/stt/models/voxtral_realtime/voxtral_realtime.py`, `streaming.py`) read directly rather than assumed from its README, real `say`-generated English/Dutch test audio run through both the batch CLI and the real streaming session API, this machine's own `system_profiler`/`sysctl` output for the hardware baseline (Apple M4, 16 GB), and this session's own M39/v1.2 research entries for the comparison engines' real measured latency.
+
 ## 2026-07-20 — M39 research: Apple Speech's buffer-sequence streaming, verified inside the real signed app
 
 M39's own precondition (`docs/ROADMAP.md`): confirm whether `SpeechAnalyzer(inputSequence:)` genuinely streams and terminates cleanly inside a real signed context, since the only prior evidence (M33's second follow-up) was a crash in a bare, unsigned `swift <file>.swift` script that resolved to `TCC` in that session's reading of the trace — "promising, not confirmed."
