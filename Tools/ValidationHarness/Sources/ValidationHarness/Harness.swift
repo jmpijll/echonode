@@ -1,0 +1,550 @@
+import AVFoundation
+import FluidAudio
+import Foundation
+import Speech
+import WhisperKit
+
+// M44's validation gauntlet. Generates the corpus (Corpus.swift) via `say`,
+// runs every item through every applicable engine using each engine's exact
+// real construction (copied from EchoNode/Core/Transcription/*.swift, not
+// reimplemented from scratch), and writes a structured JSON report plus
+// a running progress log to stdout. Reuses this machine's already-downloaded
+// models (same paths ModelStorage/each engine's own code computes) so no
+// new downloads happen and the real app's models are read, never modified.
+//
+// Run from this directory: `swift run -c release`
+// Output: ./m44-report.json (overwritten each run)
+
+let appSupportDir = FileManager.default
+    .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("EchoNode", isDirectory: true)
+let sampleRate: Double = 16000
+
+// MARK: - Result types
+
+struct WordConfidence: Codable {
+    let token: String
+    let confidence: Float
+}
+
+struct EngineRun: Codable {
+    let engine: String
+    var transcript: String = ""
+    var rawTranscriptBeforeFilter: String? // only set when a filter (Whisper/Nemotron) actually changed something
+    var wordConfidences: [WordConfidence] = []
+    var elapsedSeconds: Double = 0
+    var error: String?
+    var boostedTranscript: String? // vocabulary-boosted variant, jargon items only
+    var chunkedTranscript: String? // chunked-streaming variant, marked items only
+}
+
+struct ItemReport: Codable {
+    let id: String
+    let language: String
+    let category: String
+    let inputText: String
+    var runs: [EngineRun] = []
+}
+
+// MARK: - Audio
+
+func synthesize(text: String, voice: String, trailingSilenceSeconds: Double) throws -> [Float] {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent("m44_\(UUID().uuidString).wav")
+    defer { try? FileManager.default.removeItem(at: path) }
+    let task = Process()
+    task.executableURL = URL(fileURLWithPath: "/usr/bin/say")
+    task.arguments = ["-v", voice, "-o", path.path, "--data-format=LEI16@16000", text]
+    try task.run()
+    task.waitUntilExit()
+    guard task.terminationStatus == 0 else {
+        throw NSError(domain: "m44", code: 1, userInfo: [NSLocalizedDescriptionKey: "say failed for voice \(voice)"])
+    }
+    var samples = try loadSamples(from: path)
+    if trailingSilenceSeconds > 0 {
+        samples.append(contentsOf: [Float](repeating: 0, count: Int(trailingSilenceSeconds * sampleRate)))
+    }
+    return samples
+}
+
+func loadSamples(from url: URL) throws -> [Float] {
+    let file = try AVAudioFile(forReading: url)
+    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
+    else { throw NSError(domain: "m44", code: 2) }
+    if file.processingFormat.sampleRate == sampleRate, file.processingFormat.channelCount == 1 {
+        try file.read(into: buffer)
+    } else {
+        guard let converter = AVAudioConverter(from: file.processingFormat, to: format) else {
+            throw NSError(domain: "m44", code: 3)
+        }
+        let inputBuffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length))!
+        try file.read(into: inputBuffer)
+        var error: NSError?
+        converter.convert(to: buffer, error: &error) { _, status in
+            status.pointee = .haveData
+            return inputBuffer
+        }
+        if let error { throw error }
+    }
+    guard let channel = buffer.floatChannelData?[0] else { return [] }
+    return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+}
+
+/// CAF write for the Apple Speech (batch) file-based path — mirrors
+/// AppleSpeechTranscriptionEngine.writeCAFFile exactly.
+func writeCAFFile(samples: [Float], to url: URL) throws {
+    guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
+          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+          let channel = buffer.floatChannelData?[0]
+    else { throw NSError(domain: "m44", code: 4) }
+    buffer.frameLength = AVAudioFrameCount(samples.count)
+    samples.withUnsafeBufferPointer { source in
+        guard let base = source.baseAddress else { return }
+        channel.update(from: base, count: source.count)
+    }
+    let file = try AVAudioFile(forWriting: url, settings: format.settings)
+    try file.write(from: buffer)
+}
+
+// MARK: - Filters (copied verbatim from EchoNode/Core/Transcription/*Filter.swift)
+
+enum WhisperHallucinationFilter {
+    private static let minimumRunLengthToCollapse = 3
+    static func collapseRepetitionLoops(_ text: String) -> String {
+        let sentences = sentences(in: text)
+        guard sentences.count >= minimumRunLengthToCollapse else { return text }
+        var result: [String] = []
+        var index = 0
+        while index < sentences.count {
+            let current = sentences[index]
+            var runEnd = index + 1
+            while runEnd < sentences.count, normalized(sentences[runEnd]) == normalized(current) { runEnd += 1 }
+            if runEnd - index >= minimumRunLengthToCollapse {
+                result.append(current)
+            } else {
+                result.append(contentsOf: sentences[index ..< runEnd])
+            }
+            index = runEnd
+        }
+        return result.joined()
+    }
+    private static func normalized(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    private static func sentences(in text: String) -> [String] {
+        guard !text.isEmpty else { return [] }
+        var result: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences]) { substring, _, _, _ in
+            if let substring { result.append(substring) }
+        }
+        return result
+    }
+}
+
+enum NemotronArtifactFilter {
+    private static let bracketedTokenPattern = "<[^<>\\s]+>"
+    static func stripLeakedTokens(_ text: String) -> String {
+        guard text.contains("<") else { return text }
+        let stripped = text.replacingOccurrences(of: bracketedTokenPattern, with: "", options: .regularExpression)
+        return stripped.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+// MARK: - Model loading (real paths — reuses this machine's already-downloaded models)
+
+func loadParakeet() async throws -> AsrManager {
+    let placeholder = appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory)
+    let models = try await AsrModels.downloadAndLoad(to: placeholder, version: .v3) { _ in }
+    return AsrManager(config: .default, models: models)
+}
+
+func loadWhisper() async throws -> WhisperKit {
+    let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+    let modelFolder = try await WhisperKit.download(variant: "large-v3-v20240930_turbo", downloadBase: modelsRoot) { _ in }
+    return try await WhisperKit(WhisperKitConfig(modelFolder: modelFolder.path, verbose: false, logLevel: .none, download: false))
+}
+
+func loadNemotron() async throws -> StreamingNemotronMultilingualAsrManager {
+    let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+    let shared = try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
+        languageCode: "auto", chunkMs: 1120, to: modelsRoot
+    ) { _ in }
+    let manager = StreamingNemotronMultilingualAsrManager()
+    try await manager.loadFromShared(shared)
+    return manager
+}
+
+struct CTCVocabModel {
+    let models: CtcModels
+    let spotter: CtcKeywordSpotter
+    let tokenizer: CtcTokenizer
+    let directory: URL
+}
+
+/// M44 finding, confirmed here: `VocabularyBoostingModel.swift`'s real
+/// `runPrepare()` downloads CTC models to EchoNode's own managed directory
+/// (`Self.modelDirectory` — matches `modelDirectory` below) but then loads
+/// the tokenizer from `CtcModels.defaultCacheDirectory(for:)`, a completely
+/// different, FluidAudio-owned default cache location that `downloadAndLoad
+/// (to:)` never populates — confirmed by reading FluidAudio's own vendored
+/// source (`CtcModels.swift`/`CtcTokenizer.swift`): the two paths are
+/// unconditionally different (`.../EchoNode/Models/...` vs
+/// `.../FluidAudio/Models/...`), so `CtcTokenizer.load` throws
+/// `tokenizerNotFound` on any machine that hasn't *also* independently
+/// populated FluidAudio's own default cache (e.g. via an unrelated raw
+/// FluidAudio CLI download) — reproduced live on this machine. The real
+/// app's own `do/catch` swallows this into a misleading "Download failed —
+/// check your internet connection" status, when the actual model download
+/// succeeded correctly and only the tokenizer *lookup path* is wrong.
+/// This function loads the tokenizer from the *correct* directory so the
+/// rest of the gauntlet can exercise real CTC rescoring — see the M44
+/// report for the standalone repro of the real (buggy) path.
+func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugConfirmed: Bool) {
+    let modelDirectory = appSupportDir
+        .appending(path: "Models", directoryHint: .isDirectory)
+        .appendingPathComponent(CtcModelVariant.ctc110m.repo.folderName, isDirectory: true)
+    let models = try await CtcModels.downloadAndLoad(to: modelDirectory)
+    let spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
+
+    var realAppPathBugConfirmed = false
+    do {
+        _ = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: models.variant))
+    } catch {
+        realAppPathBugConfirmed = true
+        print("  CONFIRMED BUG: real app's tokenizer-loading path fails — \(error)")
+    }
+
+    let tokenizer = try await CtcTokenizer.load(from: modelDirectory)
+    return (CTCVocabModel(models: models, spotter: spotter, tokenizer: tokenizer, directory: modelDirectory), realAppPathBugConfirmed)
+}
+
+// MARK: - Vocabulary boosting (copied from VocabularyBooster.rescore)
+
+func rescoreWithVocabulary(
+    transcript: String, tokenTimings: [TokenTiming]?, audioSamples: [Float], terms: [String], ctc: CTCVocabModel,
+    ctcModelDirectory: URL, debug: Bool = false
+) async -> String? {
+    guard let tokenTimings, !tokenTimings.isEmpty else {
+        if debug { print("    [rescore debug] no tokenTimings") }
+        return nil
+    }
+    do {
+        let vocabularyTerms = terms.compactMap { term -> CustomVocabularyTerm? in
+            let tokenIds = ctc.tokenizer.encode(term)
+            guard !tokenIds.isEmpty else { return nil }
+            return CustomVocabularyTerm(text: term, aliases: nil, ctcTokenIds: tokenIds)
+        }
+        guard !vocabularyTerms.isEmpty else {
+            if debug { print("    [rescore debug] vocabularyTerms empty after tokenizer.encode") }
+            return nil
+        }
+        let vocabConfig = ContextBiasingConstants.rescorerConfig(forVocabSize: vocabularyTerms.count)
+        let vocabulary = CustomVocabularyContext(terms: vocabularyTerms, minSimilarity: vocabConfig.minSimilarity)
+        let spotResult = try await ctc.spotter.spotKeywordsWithLogProbs(audioSamples: audioSamples, customVocabulary: vocabulary)
+        if debug { print("    [rescore debug] logProbs count: \(spotResult.logProbs.count)") }
+        guard !spotResult.logProbs.isEmpty else { return nil }
+        // M44 finding #2: the real VocabularyBooster.rescore passes
+        // `CtcModels.defaultCacheDirectory(for:)` here too — the same wrong,
+        // FluidAudio-owned default directory as the tokenizer bug above, not
+        // wherever the CTC models were actually downloaded to. This second
+        // instance is independent of the first: even a fixed
+        // VocabularyBoostingModel would still fail here. Using the real,
+        // correct directory (passed in as `ctcModelDirectory`) instead.
+        let rescorer = try await VocabularyRescorer.create(
+            spotter: ctc.spotter, vocabulary: vocabulary, ctcModelDirectory: ctcModelDirectory
+        )
+        let output = rescorer.ctcTokenRescore(
+            transcript: transcript, tokenTimings: tokenTimings, logProbs: spotResult.logProbs,
+            frameDuration: spotResult.frameDuration, cbw: vocabConfig.cbw, minSimilarity: vocabConfig.minSimilarity
+        )
+        return output.text
+    } catch {
+        if debug { print("    [rescore debug] error: \(error)") }
+        return nil
+    }
+}
+
+// MARK: - Per-engine runners (each mirrors its real EchoNode/Core/Transcription/*.swift construction exactly)
+
+func timed<T>(_ block: () async throws -> T) async rethrows -> (T, Double) {
+    let start = Date()
+    let value = try await block()
+    return (value, Date().timeIntervalSince(start))
+}
+
+func runParakeet(manager: AsrManager, samples: [Float], language: String?) async -> EngineRun {
+    var run = EngineRun(engine: "Parakeet")
+    do {
+        var state = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
+        let hint = language.flatMap { Language(rawValue: $0) }
+        let (result, elapsed) = try await timed { try await manager.transcribe(samples, decoderState: &state, language: hint) }
+        run.transcript = result.text
+        run.wordConfidences = (result.tokenTimings ?? []).map { WordConfidence(token: $0.token, confidence: $0.confidence) }
+        run.elapsedSeconds = elapsed
+    } catch {
+        run.error = "\(error)"
+    }
+    return run
+}
+
+func runWhisper(pipe: WhisperKit, samples: [Float], language: String?, terms: [String]) async -> EngineRun {
+    var run = EngineRun(engine: "Whisper")
+    do {
+        var options = DecodingOptions(language: language, detectLanguage: language == nil)
+        options.wordTimestamps = true
+        if !terms.isEmpty, let tokenizer = pipe.tokenizer {
+            let promptText = terms.joined(separator: ", ")
+            options.promptTokens = tokenizer.encode(text: " " + promptText).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+        }
+        let (results, elapsed) = try await timed { try await pipe.transcribe(audioArray: samples, decodeOptions: options) }
+        let rawText = results.map(\.text).joined(separator: " ")
+        let text = WhisperHallucinationFilter.collapseRepetitionLoops(rawText)
+        run.transcript = text
+        if text != rawText { run.rawTranscriptBeforeFilter = rawText }
+        run.wordConfidences = results.flatMap(\.segments).compactMap(\.words).flatMap { $0 }
+            .map { WordConfidence(token: $0.word, confidence: $0.probability) }
+        run.elapsedSeconds = elapsed
+    } catch {
+        run.error = "\(error)"
+    }
+    return run
+}
+
+func supportedAppleLocale(for language: String?) async -> Locale {
+    let requested = language.map { Locale(identifier: $0) } ?? Locale.current
+    return await DictationTranscriber.supportedLocale(equivalentTo: requested) ?? requested
+}
+
+func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async -> EngineRun {
+    var run = EngineRun(engine: "Apple Speech")
+    do {
+        let locale = await supportedAppleLocale(for: language)
+        let transcriber = DictationTranscriber(
+            locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
+            reportingOptions: [], attributeOptions: [.audioTimeRange, .transcriptionConfidence]
+        )
+        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+        let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        try writeCAFFile(samples: samples, to: fileURL)
+        let audioFile = try AVAudioFile(forReading: fileURL)
+
+        let resultsTask = Task {
+            var lastText = ""
+            var lastTimings: [WordConfidence] = []
+            for try await result in transcriber.results {
+                lastText = String(result.text.characters)
+                lastTimings = result.text.runs.map {
+                    WordConfidence(token: String(result.text[$0.range].characters), confidence: Float($0.transcriptionConfidence ?? 1.0))
+                }
+            }
+            return (lastText, lastTimings)
+        }
+        let context = AnalysisContext()
+        if !terms.isEmpty { context.contextualStrings = [.general: terms] }
+        let start = Date()
+        _ = try await SpeechAnalyzer(inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true)
+        let (text, timings) = try await resultsTask.value
+        run.transcript = text
+        run.wordConfidences = timings
+        run.elapsedSeconds = Date().timeIntervalSince(start)
+    } catch {
+        run.error = "\(error)"
+    }
+    return run
+}
+
+func runNemotron(manager: StreamingNemotronMultilingualAsrManager, samples: [Float], language: String?, chunked: Bool) async -> EngineRun {
+    var run = EngineRun(engine: "Nemotron")
+    do {
+        let start = Date()
+        await manager.setLanguage(language)
+        await manager.reset()
+        let silenceCount = Int(0.35 * sampleRate)
+        _ = try await manager.process(samples: [Float](repeating: 0, count: silenceCount))
+        if chunked {
+            let chunkSize = Int(0.085 * sampleRate)
+            var offset = 0
+            while offset < samples.count {
+                let end = min(offset + chunkSize, samples.count)
+                _ = try await manager.process(samples: Array(samples[offset ..< end]))
+                offset = end
+            }
+        } else {
+            _ = try await manager.process(samples: samples)
+        }
+        let (rawText, timings) = try await manager.finishWithTokenTimings()
+        let text = NemotronArtifactFilter.stripLeakedTokens(rawText)
+        run.transcript = text
+        if text != rawText { run.rawTranscriptBeforeFilter = rawText }
+        run.wordConfidences = timings.map { WordConfidence(token: $0.token, confidence: $0.confidence) }
+        run.elapsedSeconds = Date().timeIntervalSince(start)
+    } catch {
+        run.error = "\(error)"
+    }
+    return run
+}
+
+func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String], chunked: Bool) async -> EngineRun {
+    var run = EngineRun(engine: "Apple Speech (Streaming)")
+    do {
+        let locale = await supportedAppleLocale(for: language)
+        let transcriber = DictationTranscriber(
+            locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
+            reportingOptions: [.volatileResults, .frequentFinalization],
+            attributeOptions: [.audioTimeRange, .transcriptionConfidence]
+        )
+        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+        let context = AnalysisContext()
+        if !terms.isEmpty { context.contextualStrings = [.general: terms] }
+
+        let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
+        let resultsTask = Task<(String, [WordConfidence]), Never> {
+            var lastText = ""
+            var lastTimings: [WordConfidence] = []
+            do {
+                for try await result in transcriber.results {
+                    lastText = String(result.text.characters)
+                    lastTimings = result.text.runs.map {
+                        WordConfidence(token: String(result.text[$0.range].characters), confidence: Float($0.transcriptionConfidence ?? 1.0))
+                    }
+                }
+            } catch {}
+            return (lastText, lastTimings)
+        }
+        let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber], analysisContext: context)
+
+        guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: sampleRate, channels: 1, interleaved: false) else {
+            throw NSError(domain: "m44", code: 5)
+        }
+        func feed(_ chunk: ArraySlice<Float>) {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunk.count)),
+                  let channel = buffer.int16ChannelData?[0]
+            else { return }
+            buffer.frameLength = AVAudioFrameCount(chunk.count)
+            for (i, sample) in chunk.enumerated() {
+                let scaled = (sample * Float(Int16.max)).rounded()
+                channel[i] = Int16(clamping: Int32(scaled))
+            }
+            continuation.yield(AnalyzerInput(buffer: buffer))
+        }
+
+        let start = Date()
+        if chunked {
+            let chunkSize = Int(0.085 * sampleRate)
+            var offset = 0
+            while offset < samples.count {
+                let end = min(offset + chunkSize, samples.count)
+                feed(samples[offset ..< end])
+                offset = end
+            }
+        } else {
+            feed(samples[...])
+        }
+        continuation.finish()
+        try await analyzer.finalizeAndFinishThroughEndOfInput()
+        let (text, timings) = await resultsTask.value
+        run.transcript = text
+        run.wordConfidences = timings
+        run.elapsedSeconds = Date().timeIntervalSince(start)
+    } catch {
+        run.error = "\(error)"
+    }
+    return run
+}
+
+// MARK: - Orchestration
+
+@main
+struct M44Harness {
+    static func main() async throws {
+        print("M44 validation gauntlet — \(corpus.count) corpus items")
+        print("Loading models (reusing this machine's already-downloaded weights)...")
+
+        async let parakeetTask = loadParakeet()
+        async let whisperTask = loadWhisper()
+        async let nemotronTask = loadNemotron()
+        async let ctcTask = loadCTCVocabModel()
+
+        let parakeet = try await parakeetTask
+        print("  Parakeet loaded")
+        let whisper = try await whisperTask
+        print("  Whisper loaded")
+        let nemotron = try await nemotronTask
+        print("  Nemotron loaded")
+        let (ctc, ctcRealPathBugConfirmed) = try await ctcTask
+        print("  CTC vocabulary model loaded (real-app tokenizer path bug confirmed: \(ctcRealPathBugConfirmed))")
+
+        var reports: [ItemReport] = []
+        for (index, item) in corpus.enumerated() {
+            print("[\(index + 1)/\(corpus.count)] \(item.id) (\(item.language)/\(item.category.rawValue))")
+            var report = ItemReport(id: item.id, language: item.language, category: item.category.rawValue, inputText: item.text)
+            do {
+                let samples = try synthesize(text: item.text, voice: item.voice, trailingSilenceSeconds: item.trailingSilenceSeconds)
+
+                var parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: item.language)
+                var whisperRun = await runWhisper(pipe: whisper, samples: samples, language: item.language, terms: [])
+                var appleRun = await runAppleSpeech(samples: samples, language: item.language, terms: [])
+                var nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: false)
+                var appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: false)
+
+                if let terms = item.vocabularyTerms {
+                    let whisperBoosted = await runWhisper(pipe: whisper, samples: samples, language: item.language, terms: terms)
+                    whisperRun.boostedTranscript = whisperBoosted.transcript
+                    let appleBoosted = await runAppleSpeech(samples: samples, language: item.language, terms: terms)
+                    appleRun.boostedTranscript = appleBoosted.transcript
+                    let appleStreamBoosted = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: terms, chunked: false)
+                    appleStreamRun.boostedTranscript = appleStreamBoosted.transcript
+
+                    let parakeetTimings = try? await { () -> [TokenTiming] in
+                        var state = try await TdtDecoderState(decoderLayers: parakeet.decoderLayerCount)
+                        let hint = Language(rawValue: item.language)
+                        return try await parakeet.transcribe(samples, decoderState: &state, language: hint).tokenTimings ?? []
+                    }()
+                    if let parakeetTimings {
+                        parakeetRun.boostedTranscript = await rescoreWithVocabulary(
+                            transcript: parakeetRun.transcript, tokenTimings: parakeetTimings, audioSamples: samples, terms: terms,
+                            ctc: ctc, ctcModelDirectory: ctc.directory
+                        )
+                    }
+                    let (nemotronRaw, nemotronTimings) = (try? await { () -> (String, [TokenTiming]) in
+                        await nemotron.setLanguage(item.language)
+                        await nemotron.reset()
+                        let silenceCount = Int(0.35 * sampleRate)
+                        _ = try await nemotron.process(samples: [Float](repeating: 0, count: silenceCount))
+                        _ = try await nemotron.process(samples: samples)
+                        return try await nemotron.finishWithTokenTimings()
+                    }()) ?? (nil, nil)
+                    if let nemotronRaw, let nemotronTimings {
+                        nemotronRun.boostedTranscript = await rescoreWithVocabulary(
+                            transcript: NemotronArtifactFilter.stripLeakedTokens(nemotronRaw), tokenTimings: nemotronTimings,
+                            audioSamples: samples, terms: terms, ctc: ctc, ctcModelDirectory: ctc.directory
+                        )
+                    }
+                }
+
+                if item.testChunkedStreaming {
+                    let nemotronChunked = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: true)
+                    nemotronRun.chunkedTranscript = nemotronChunked.transcript
+                    let appleStreamChunked = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: true)
+                    appleStreamRun.chunkedTranscript = appleStreamChunked.transcript
+                }
+
+                report.runs = [parakeetRun, whisperRun, appleRun, nemotronRun, appleStreamRun]
+            } catch {
+                report.runs = [EngineRun(engine: "ALL", error: "\(error)")]
+            }
+            reports.append(report)
+        }
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(reports)
+        let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("m44-report.json")
+        try data.write(to: outputURL)
+        print("\nDone. Report written to \(outputURL.path)")
+    }
+}

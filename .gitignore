@@ -42,5 +42,9 @@ Models/
 # Tooling caches
 .swiftlint.cache
 
+# M44 validation harness output (Tools/ValidationHarness) — regenerate via
+# `swift run`, never commit a stale snapshot
+Tools/ValidationHarness/m44-report.json
+
 # Cursor local state — the original plan is preserved at docs/ORIGINAL_PLAN.md
 .cursor/
