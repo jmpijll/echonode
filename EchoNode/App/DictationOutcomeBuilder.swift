@@ -55,7 +55,7 @@ final class DictationOutcomeBuilder {
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
-            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
+            let terms = currentVocabularyTerms
             var transcript = try await modelManager.transcribe(
                 trimmed, language: language, using: engine, terms: terms,
                 includeWordConfidence: settings.confidenceHighlightingEnabled
@@ -77,23 +77,34 @@ final class DictationOutcomeBuilder {
     /// recognized" status the non-streaming path already has for that case.
     /// Takes the complete raw `samples` (not just a count, pre-M22) so
     /// vocabulary boosting has the same full audio the batch path uses.
+    /// `engine` (M39) is which streaming engine actually ran this session —
+    /// no longer always Nemotron now that Apple Speech Streaming exists too.
     func streamingOutcome(
-        samples: [Float], language: DictationLanguage, bundleID: String?, url: String?
+        samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, bundleID: String?, url: String?
     ) async -> CaptureOutcome {
         let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
         let fieldContext = FocusedAXElement.currentFieldText()
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
             var transcript = try await streamingController.finish()
-            let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
-            transcript = await boosted(transcript, terms: terms, audioSamples: samples)
+            transcript = await boosted(transcript, terms: currentVocabularyTerms, audioSamples: samples)
             transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
-            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: .nemotronStreaming)
+            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
         } catch {
             Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// The vocabulary terms a dictation should use right now — resolved from
+    /// the same toggle/store `transcribeOutcome` already reads. Exposed
+    /// (M39) so `DictationCoordinator` can resolve terms *before* a
+    /// streaming session begins, not just after it ends: Apple Speech
+    /// Streaming needs them at session construction (`contextualStrings`),
+    /// unlike Nemotron's post-hoc CTC rescoring.
+    var currentVocabularyTerms: [VocabularyBoostTerm] {
+        settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
     }
 
     /// M22: post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the

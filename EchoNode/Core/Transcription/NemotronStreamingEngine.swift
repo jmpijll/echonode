@@ -14,7 +14,7 @@ import Foundation
 /// all three engines with no special-casing. `DictationCoordinator` talks
 /// to the streaming-specific methods directly for live dictation, bypassing
 /// `ModelManager.transcribe(...)` entirely.
-actor NemotronStreamingEngine: TranscriptionEngine {
+actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     /// The chunk-latency tier: 1120ms was the tier tested (and confirmed
     /// clean) during v1.2 research. FluidAudio also ships 560ms (punctuation
     /// degrades on long sessions, per FluidAudio's own docs) and 2240ms
@@ -70,8 +70,13 @@ actor NemotronStreamingEngine: TranscriptionEngine {
     }
 
     /// Begins a fresh streaming session for one dictation. Must be called
-    /// before `appendSamples`/`finishSession`.
-    func beginSession(language: DictationLanguage) async throws {
+    /// before `appendSamples`/`finishSession`. `terms`/`includeWordConfidence`
+    /// are part of `StreamingTranscriptionEngine`'s shared signature but
+    /// ignored here — Nemotron's own vocabulary boosting runs post-hoc via
+    /// `VocabularyBooster` (M22) and `finishSession` already always computes
+    /// token timings regardless of any flag, matching this type's existing
+    /// `transcribe(...)` conformance below.
+    func beginSession(language: DictationLanguage, terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false) async throws {
         guard let manager else { throw TranscriptionError.notReady }
         // Bare ISO 639-1 codes ("nl", "en", ...) resolve directly against
         // the model's own prompt dictionary — confirmed by reading the real

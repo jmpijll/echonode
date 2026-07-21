@@ -1313,22 +1313,6 @@
         }
       }
     },
-    "Fast (Recommended)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fast (Recommended)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Snel (aanbevolen)"
-          }
-        }
-      }
-    },
     "Finish": {
       "localizations": {
         "en": {
@@ -1617,22 +1601,6 @@
         }
       }
     },
-    "Instant": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instant"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct"
-          }
-        }
-      }
-    },
     "Instruction (e.g. “Summarize this in one sentence”)": {
       "localizations": {
         "en": {
@@ -1825,22 +1793,6 @@
         }
       }
     },
-    "Live (Beta)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live (Beta)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live (Bèta)"
-          }
-        }
-      }
-    },
     "Manage Transforms…": {
       "localizations": {
         "en": {
@@ -1933,22 +1885,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grondigere herschrijving voor duidelijkheid en toon."
-          }
-        }
-      }
-    },
-    "Multilingual": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multilingual"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meertalig"
           }
         }
       }
@@ -3825,22 +3761,6 @@
         }
       }
     },
-    "EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EchoNode bevat vier engines die allemaal op het apparaat werken, elk met eigen voor- en nadelen. Kies een standaard — je kunt dit later altijd aanpassen in Instellingen, of per app."
-          }
-        }
-      }
-    },
     "Originally: “": {
       "localizations": {
         "en": {
@@ -3905,22 +3825,6 @@
         }
       }
     },
-    "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Instant do a small amount of extra work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only changes whether it's shown.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Instant do a small amount of extra work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only changes whether it's shown."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elke engine kan aangeven hoe zeker hij was van elk woord dat hij hoorde. Als dit is ingeschakeld, worden woorden waar de engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en Direct doen hiervoor een klein beetje extra werk; Snel en Live (Bèta) berekenen dit al om andere redenen, dus dit verandert alleen of het wordt getoond."
-          }
-        }
-      }
-    },
     "Search Settings": {
       "localizations": {
         "en": {
@@ -3937,18 +3841,386 @@
         }
       }
     },
-    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper and Instant use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
+    "Parakeet": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) engine need a one-time ~97.5 MB download the first time you turn this on; Whisper and Instant use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
+            "value": "Parakeet"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en de Live (Beta)-engine hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper en Direct gebruiken het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
+            "value": "Parakeet"
+          }
+        }
+      }
+    },
+    "Whisper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisper"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whisper"
+          }
+        }
+      }
+    },
+    "Nemotron": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron"
+          }
+        }
+      }
+    },
+    "Apple Speech": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Speech"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Speech"
+          }
+        }
+      }
+    },
+    "Apple Speech (Streaming)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Speech (Streaming)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Speech (Streaming)"
+          }
+        }
+      }
+    },
+    "Quick and accurate — 25 languages including Dutch. The default choice.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick and accurate — 25 languages including Dutch. The default choice."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snel en nauwkeurig — 25 talen waaronder Nederlands. De standaardkeuze."
+          }
+        }
+      }
+    },
+    "100+ languages including Dutch. Still in beta.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100+ languages including Dutch. Still in beta."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100+ talen waaronder Nederlands. Nog in bèta."
+          }
+        }
+      }
+    },
+    "Ready the moment you install EchoNode — nothing to download.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready the moment you install EchoNode — nothing to download."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meteen klaar zodra je EchoNode installeert — niets om te downloaden."
+          }
+        }
+      }
+    },
+    "The same on-device engine as Apple Speech. New — not yet tested with real speech.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The same on-device engine as Apple Speech. New — not yet tested with real speech."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dezelfde on-device-engine als Apple Speech. Nieuw — nog niet getest met echte spraak."
+          }
+        }
+      }
+    },
+    "Live text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live tekst"
+          }
+        }
+      }
+    },
+    "Custom vocabulary": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom vocabulary"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigen vocabulaire"
+          }
+        }
+      }
+    },
+    "Confidence signal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confidence signal"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betrouwbaarheidssignaal"
+          }
+        }
+      }
+    },
+    "No download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No download"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen download"
+          }
+        }
+      }
+    },
+    "See your words appear as you speak, instead of waiting until you stop.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See your words appear as you speak, instead of waiting until you stop."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zie je woorden verschijnen terwijl je spreekt, in plaats van te wachten tot je stopt."
+          }
+        }
+      }
+    },
+    "Corrects names and jargon you've added in Settings → Vocabulary.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrects names and jargon you've added in Settings → Vocabulary."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigeert namen en vakjargon die je hebt toegevoegd in Instellingen → Vocabulaire."
+          }
+        }
+      }
+    },
+    "Flags words it wasn't confident about, visible in History.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flags words it wasn't confident about, visible in History."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markeert woorden waar de engine niet zeker over was, zichtbaar in Geschiedenis."
+          }
+        }
+      }
+    },
+    "Built into macOS — nothing to download before first use.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built into macOS — nothing to download before first use."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingebouwd in macOS — niets om te downloaden voor het eerste gebruik."
+          }
+        }
+      }
+    },
+    "Supported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ondersteund"
+          }
+        }
+      }
+    },
+    "Not supported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not supported"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet ondersteund"
+          }
+        }
+      }
+    },
+    "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and both Apple Speech engines do a small amount of extra work to compute this; Parakeet and Nemotron already compute it for other reasons, so this only changes whether it's shown.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every engine can report how confident it was about each word it heard. When this is on, words it was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and both Apple Speech engines do a small amount of extra work to compute this; Parakeet and Nemotron already compute it for other reasons, so this only changes whether it's shown."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke engine kan aangeven hoe zeker hij was van elk woord dat hij hoorde. Als dit is ingeschakeld, worden woorden waar de engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en beide Apple Speech-engines doen hiervoor een klein beetje extra werk; Parakeet en Nemotron berekenen dit al om andere redenen, dus dit verandert alleen of het wordt getoond."
+          }
+        }
+      }
+    },
+    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech engines use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech engines use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en Nemotron hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper en beide Apple Speech-engines gebruiken het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
+          }
+        }
+      }
+    },
+    "EchoNode ships several on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode ships several on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode bevat verschillende engines die allemaal op het apparaat werken, elk met eigen voor- en nadelen. Kies een standaard — je kunt dit later altijd aanpassen in Instellingen, of per app."
+          }
+        }
+      }
+    },
+    "Engine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engine"
+          }
+        }
+      }
+    },
+    "Cleanup Intensity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup Intensity"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opschoonniveau"
           }
         }
       }

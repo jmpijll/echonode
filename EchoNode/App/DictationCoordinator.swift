@@ -58,10 +58,10 @@ import Observation
     /// forgotten toggle-mode recording can't grow the in-memory sample
     /// buffer forever.
     private var autoStopTask: Task<Void, Never>?
-    /// Locked in by `beginDictation()` when streaming; `endDictation()` uses
-    /// this instead of re-resolving from a possibly-different frontmost app,
-    /// since a session's language can't change once audio is flowing.
+    /// Locked in by `beginDictation()` when streaming, alongside
+    /// `activeStreamingEngine` — a session's language/engine can't change once audio is flowing.
     private var activeStreamingLanguage: DictationLanguage?
+    private var activeStreamingEngine: TranscriptionEngineKind?
     /// The in-flight streaming begin work (M25 review fix): starting a
     /// streaming dictation awaits `streamingController.begin` in its own
     /// task, and `endDictation()` must wait for that task before tearing
@@ -129,7 +129,7 @@ import Observation
         streamingBeginTask = nil
         _ = audio.stop()
         systemAudioMuter.unmute()
-        activeStreamingLanguage = nil
+        clearActiveStreamingSession()
         appState.liveTranscript = ""
         // Hide before the phase transition (M13) — otherwise the HUD can
         // briefly re-render its idle content for one frame while still
@@ -216,15 +216,15 @@ import Observation
         }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
-        // Locked in now (v1.2), not re-derived at end time — re-resolving
-        // from a possibly-different frontmost app in endDictation() would
-        // desync the coordinator from the session actually in flight.
-        if engine == .nemotronStreaming {
+        // Locked in now (v1.2) — re-resolving from a possibly-different
+        // frontmost app in endDictation() would desync the coordinator.
+        if engine.isStreaming {
             let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
             activeStreamingLanguage = language
-            beginStreamingCapture(language: language)
+            activeStreamingEngine = engine
+            beginStreamingCapture(language: language, engine: engine)
         } else {
-            activeStreamingLanguage = nil
+            clearActiveStreamingSession()
             do {
                 try audio.start()
                 hud.show()
@@ -237,15 +237,17 @@ import Observation
         }
     }
 
-    /// `streamingController.begin` must complete before the tap installs —
-    /// its session setup establishes state a stray early chunk could
-    /// otherwise land against — a small (sub-10ms; in-memory only) extra
-    /// delay versus the non-streaming path.
-    private func beginStreamingCapture(language: DictationLanguage) {
+    /// `streamingController.begin` must complete before the tap installs — its
+    /// session setup establishes state a stray early chunk could otherwise land
+    /// against — a small (sub-10ms; in-memory only) extra delay versus the non-streaming path.
+    private func beginStreamingCapture(language: DictationLanguage, engine: TranscriptionEngineKind) {
         streamingBeginTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let onSamples = try await streamingController.begin(language: language)
+                let terms = transcriber.currentVocabularyTerms
+                let onSamples = try await streamingController.begin(
+                    language: language, terms: terms, includeWordConfidence: settings.confidenceHighlightingEnabled, using: engine
+                )
                 // Re-check after the await (M25 review fix): `endDictation`
                 // itself waits for this task, but `abortIfActive` (the Quit
                 // path) is synchronous and can't — if the dictation is no
@@ -266,14 +268,19 @@ import Observation
         }
     }
 
-    /// `activeStreamingLanguage = nil` is a no-op for the non-streaming path.
     private func handleBeginCaptureFailure(_ error: Error) {
         Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
         appState.transition(to: .idle)
         isDictating = false
-        activeStreamingLanguage = nil
+        clearActiveStreamingSession()
         streamingBeginTask = nil
         setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
+    }
+
+    /// Resets what a streaming session locks in at begin time — shared by every path that can end one.
+    private func clearActiveStreamingSession() {
+        activeStreamingLanguage = nil
+        activeStreamingEngine = nil
     }
 
     /// See `autoStopTask`'s doc comment.
@@ -327,12 +334,12 @@ import Observation
         let focusedElement = FocusedAXElement.current()
 
         appState.transition(to: .transcribing)
-        let outcome: CaptureOutcome = if let language = activeStreamingLanguage {
-            await transcriber.streamingOutcome(samples: samples, language: language, bundleID: bundleID, url: url)
+        let outcome: CaptureOutcome = if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
+            await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, bundleID: bundleID, url: url)
         } else {
             await transcriber.transcribeOutcome(from: samples, bundleID: bundleID, url: url)
         }
-        activeStreamingLanguage = nil
+        clearActiveStreamingSession()
         setOutcome(outcome)
 
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {

@@ -9,8 +9,16 @@ import Foundation
 /// `DictationCoordinator.swift` under SwiftLint's file-length limit as this
 /// feature grew it, the same reason M5 split Settings into per-tab files.
 @MainActor final class StreamingDictationController {
-    private let streamingEngine: NemotronStreamingEngine
+    /// One entry per streaming-capable `TranscriptionEngineKind` (v1.2:
+    /// Nemotron; M39: Apple Speech Streaming) — `begin(...)` picks which to
+    /// drive per session; only one is ever active at a time, so there's no
+    /// need for more than one live session's worth of feed/task state below.
+    private let engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine]
     private let appState: AppState
+    /// The active session's engine, set by `begin` and cleared by `finish` —
+    /// `finish()` needs to know which engine to close without the caller
+    /// having to repeat the kind it already passed to `begin`.
+    private var activeEngine: (any StreamingTranscriptionEngine)?
     /// The live session's chunk feed (M25 review fix): captured chunks are
     /// yielded into this stream by the tap callback and consumed by exactly
     /// one task, so they reach `appendSamples` strictly in arrival order.
@@ -22,23 +30,28 @@ import Foundation
     private var feedContinuation: AsyncStream<[Float]>.Continuation?
     private var feedTask: Task<Void, Never>?
 
-    init(streamingEngine: NemotronStreamingEngine, appState: AppState) {
-        self.streamingEngine = streamingEngine
+    init(engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine], appState: AppState) {
+        self.engines = engines
         self.appState = appState
     }
 
-    /// Starts a session and returns the tap callback
+    /// Starts a session on `kind`'s engine and returns the tap callback
     /// `AudioCaptureService.start(onSamples:)` needs to forward audio into
-    /// it. Throws if the session itself fails to start.
-    func begin(language: DictationLanguage) async throws -> @Sendable ([Float]) -> Void {
+    /// it. Throws if the session itself fails to start, or if `kind` isn't a
+    /// streaming-capable engine (a caller bug — `DictationCoordinator` only
+    /// calls this for `kind.isStreaming`).
+    func begin(
+        language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind
+    ) async throws -> @Sendable ([Float]) -> Void {
+        guard let engine = engines[kind] else { throw TranscriptionError.notReady }
+        activeEngine = engine
         appState.liveTranscript = ""
-        try await streamingEngine.beginSession(language: language)
-        await streamingEngine.setPartialCallback { [weak appState] text in
+        try await engine.beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+        await engine.setPartialCallback { [weak appState] text in
             Task { @MainActor in appState?.liveTranscript = text }
         }
         let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
         feedContinuation = continuation
-        let engine = streamingEngine
         feedTask = Task {
             for await samples in stream {
                 do {
@@ -62,6 +75,8 @@ import Foundation
         feedContinuation = nil
         await feedTask?.value
         feedTask = nil
-        return try await streamingEngine.finishSession()
+        guard let engine = activeEngine else { throw TranscriptionError.notReady }
+        activeEngine = nil
+        return try await engine.finishSession()
     }
 }

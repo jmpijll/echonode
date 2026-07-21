@@ -2,28 +2,18 @@ import SwiftUI
 
 /// Transcription mode selection and downloads.
 struct ModelsSettingsTab: View {
-    @Environment(AppDependencies.self) private var dependencies
-
     var body: some View {
-        @Bindable var settings = dependencies.settings
-
         Form {
-            Section {
-                Picker("Transcription mode", selection: $settings.transcriptionEngine) {
-                    ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
-                        Text(kind.displayName).tag(kind)
-                    }
-                }
-                .pickerStyle(.radioGroup)
-            }
-
-            // M32: each row now also shows its own `summary`, not just the
-            // currently-selected engine's — so this doubles as a side-by-side
-            // comparison instead of only explaining the choice after the fact.
+            // Selection lives on each card itself (M39 fix) — a separate
+            // radio-group picker above these same cards duplicated the
+            // choice in two places and made the whole tab read as two
+            // disconnected controls (pick here, then read about it below).
             Section {
                 ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
-                    EngineStatusRow(kind: kind)
+                    EngineCard(kind: kind)
                 }
+            } header: {
+                Text("Transcription mode")
             } footer: {
                 Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
                     .font(.callout)
@@ -34,42 +24,64 @@ struct ModelsSettingsTab: View {
     }
 }
 
-private struct EngineStatusRow: View {
+private struct EngineCard: View {
     let kind: TranscriptionEngineKind
     @Environment(AppDependencies.self) private var dependencies
     @State private var isConfirmingRemoval = false
 
     var body: some View {
+        @Bindable var settings = dependencies.settings
         let status = dependencies.modelManager.status[kind] ?? .notDownloaded
+        let isSelected = settings.transcriptionEngine == kind
 
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(kind.displayName)
-                    Text(kind.technicalName)
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                // The badge row below has its own per-badge buttons (for
+                // hover tooltips) — kept as a sibling here, not nested
+                // inside this selection button, since SwiftUI buttons
+                // don't nest well.
+                Button {
+                    settings.transcriptionEngine = kind
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 6) {
+                                Text(kind.displayName)
+                                Text(kind.technicalName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            }
+                            Text(kind.summary)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            statusDetail(status)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
-                Text(kind.summary)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                statusDetail(status)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                Spacer()
+                actionButton(status)
             }
-            Spacer()
-            actionButton(status)
+            EngineFeatureBadgeRow(kind: kind)
+                .padding(.leading, 26)
         }
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
     private func statusDetail(_ status: ModelStatus) -> some View {
-        // Apple's engine has no EchoNode-managed download at the engine
+        // Apple's engines have no EchoNode-managed download at the engine
         // level at all (AppleSpeechTranscriptionEngine's doc comment) —
-        // `status` is always `.ready` for it, but that reads misleadingly
-        // next to the other three engines' real multi-hundred-MB downloads,
-        // so it gets its own caption instead of the generic "Ready" label.
-        if kind == .appleSpeech {
+        // `status` is always `.ready` for them, but that reads misleadingly
+        // next to the other engines' real multi-hundred-MB downloads, so
+        // they get their own caption instead of the generic "Ready" label.
+        if kind.supports(.noDownload) {
             Text("Built into macOS — nothing to download")
         } else {
             switch status {
@@ -96,10 +108,10 @@ private struct EngineStatusRow: View {
 
     @ViewBuilder
     private func actionButton(_ status: ModelStatus) -> some View {
-        // No "Download"/"Remove Download" button for Apple's engine at
+        // No "Download"/"Remove Download" button for Apple's engines at
         // all — see `removeDownload`'s doc comment on `AppleSpeechTranscriptionEngine`
         // for why there's genuinely nothing here to trigger or undo.
-        if kind == .appleSpeech {
+        if kind.supports(.noDownload) {
             EmptyView()
         } else {
             switch status {

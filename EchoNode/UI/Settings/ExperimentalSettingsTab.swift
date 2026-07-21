@@ -31,9 +31,9 @@ struct ExperimentalSettingsTab: View {
                     """
                     Every engine can report how confident it was about each word it heard. When this is on, words \
                     it was unsure about are highlighted in the original transcript shown in Settings → History — \
-                    useful for spotting real recognition problems. Whisper and Instant do a small amount of extra \
-                    work to compute this; Fast and Live (Beta) already compute it for other reasons, so this only \
-                    changes whether it's shown.
+                    useful for spotting real recognition problems. Whisper and both Apple Speech engines do a \
+                    small amount of extra work to compute this; Parakeet and Nemotron already compute it for \
+                    other reasons, so this only changes whether it's shown.
                     """
                 )
                 .font(.callout)

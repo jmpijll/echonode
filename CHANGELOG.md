@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-07-21
+
+M39, "Apple Speech real streaming" — minor release: a genuine new capability, plus an app-wide redesign of how engines are presented.
+
+### Added
+
+- A fifth transcription engine, "Apple Speech (Streaming)" (M39): the same on-device Apple Speech engine as "Apple Speech," but streamed live — text grows in the recording pill as you speak, the same live-text experience Nemotron already offers. Supports custom vocabulary and the per-word confidence signal, same as every other engine.
+
+### Changed
+
+- Engine names across Settings, onboarding, and Per-App Settings now match their underlying model ("Parakeet," "Whisper," "Nemotron," "Apple Speech") instead of vague marketing labels ("Fast," "Multilingual," "Live (Beta)," "Instant") — with two engines now sharing "Apple Speech" as a base name, a fuzzy adjective could no longer tell them apart on its own.
+- Every engine now shows a row of small badges (live text, custom vocabulary, confidence signal, no download) — lit when supported, dimmed with a hover explanation when not — instead of describing capabilities only in prose. Hovering a badge now actually shows its explanation.
+- Settings → Transcription no longer has a separate mode picker above the engine list — each engine card is itself the selector.
+- Every engine's description now stands on its own (no more "a little slower" or "the same as X" that only made sense read right after another card).
+- The menu bar now has a quick "Engine" switch (next to the existing "Language" one) plus "Cleanup Intensity" and the whisper-mode/mute-system-audio toggles — all at the top level, no nested submenu, matching every other menu item's depth.
+
 ## [2.7.1] - 2026-07-20
 
 M38.1, "Two bugs found while verifying M38" — patch release: fixes, not new capabilities.

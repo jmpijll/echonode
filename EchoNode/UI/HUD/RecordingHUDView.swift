@@ -17,9 +17,9 @@ struct RecordingHUDView: View {
         HStack(spacing: 8) {
             switch appState.phase {
             case .recording where !appState.liveTranscript.isEmpty:
-                // Live streaming text (v1.2, "Live (Beta)" engine only —
-                // empty for every other engine, so this branch never
-                // affects the normal waveform recording pill below.
+                // Live streaming text (v1.2 Nemotron; M39 Apple Speech
+                // Streaming — empty for every other engine, so this branch
+                // never affects the normal waveform recording pill below).
                 // `.truncationMode(.head)` keeps the *end* of a growing
                 // transcript visible (the most recent words) with no
                 // custom scrolling/truncation logic needed.

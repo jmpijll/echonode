@@ -91,18 +91,24 @@ private struct Stores {
     init() {
         audioCapture = AudioCaptureService(settings: settings)
         hotkeys = HotkeyService(settings: settings)
-        // Shared with DictationCoordinator below — one instance, so
+        // Shared with DictationCoordinator below — one instance each, so
         // ModelManager's prepare/download/status/removeDownload machinery
-        // and the coordinator's live-session calls stay in sync (v1.2).
-        let streamingEngine = NemotronStreamingEngine()
+        // and the coordinator's live-session calls stay in sync (v1.2;
+        // M39 for the second streaming engine).
+        let nemotronStreaming = NemotronStreamingEngine()
+        let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
         modelManager = ModelManager(
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine(),
-            nemotronStreaming: streamingEngine,
-            appleSpeech: AppleSpeechTranscriptionEngine()
+            nemotronStreaming: nemotronStreaming,
+            appleSpeech: AppleSpeechTranscriptionEngine(),
+            appleSpeechStreaming: appleSpeechStreaming
         )
-        let streamingController = StreamingDictationController(streamingEngine: streamingEngine, appState: appState)
+        let streamingController = StreamingDictationController(
+            engines: [.nemotronStreaming: nemotronStreaming, .appleSpeechStreaming: appleSpeechStreaming],
+            appState: appState
+        )
         modelContainer = Self.makeModelContainer()
         stores = Self.makeStores(context: modelContainer.mainContext)
 

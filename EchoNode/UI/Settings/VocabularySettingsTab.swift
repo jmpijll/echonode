@@ -28,10 +28,10 @@ struct VocabularySettingsTab: View {
                     }
                 Text(
                     """
-                    Corrects commonly-misheard names or jargon using the terms below. Parakeet and the Live (Beta) \
-                    engine need a one-time ~97.5 MB download the first time you turn this on; Whisper and Instant \
-                    use it immediately, no extra download. Off by default — this adds a small amount of processing \
-                    time to every dictation.
+                    Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
+                    one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech \
+                    engines use it immediately, no extra download. Off by default — this adds a small amount of \
+                    processing time to every dictation.
                     """
                 )
                 .font(.callout)

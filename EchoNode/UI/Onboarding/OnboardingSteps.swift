@@ -145,7 +145,7 @@ struct EngineStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                EchoNode ships four on-device engines with different tradeoffs. Pick a default — you can \
+                EchoNode ships several on-device engines with different tradeoffs. Pick a default — you can \
                 change this anytime in Settings, or per app.
                 """
             )
@@ -179,24 +179,32 @@ private struct EngineChoiceRow: View {
     let select: () -> Void
 
     var body: some View {
-        Button(action: select) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.displayName)
-                        .fontWeight(.semibold)
-                    Text(kind.summary)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 4) {
+            // The badge row has its own per-badge buttons (for hover
+            // tooltips) — kept as a sibling here, not nested inside the
+            // selection button below, since SwiftUI buttons don't nest well.
+            Button(action: select) {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(kind.displayName)
+                            .fontWeight(.semibold)
+                        Text(kind.summary)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer()
                 }
-                Spacer()
+                .contentShape(Rectangle())
             }
-            .padding(10)
-            .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            .buttonStyle(.plain)
+            EngineFeatureBadgeRow(kind: kind)
+                .padding(.leading, 26)
         }
-        .buttonStyle(.plain)
+        .padding(10)
+        .background(isSelected ? Color.accentColor.opacity(0.1) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

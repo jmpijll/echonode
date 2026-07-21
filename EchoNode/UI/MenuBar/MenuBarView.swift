@@ -49,7 +49,17 @@ struct MenuBarView: View {
             .disabled(!canToggleCommandMode)
             .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
 
+        Divider()
+
+        engineMenu
+
         languageMenu
+
+        cleanupIntensityMenu
+
+        quickToggles
+
+        Divider()
 
         transformsMenu
 
@@ -125,6 +135,42 @@ struct MenuBarView: View {
         }
     }
 
+    /// Two flat toggles, grouped with `engineMenu`/`languageMenu`/
+    /// `cleanupIntensityMenu` above by the `Divider()`s in `body` rather
+    /// than a wrapping submenu — the owner's own correction: the whole menu
+    /// is already "quick settings" (Settings itself is where everything
+    /// lives), and nesting a submenu inside a submenu to reach a single
+    /// toggle is one hover too many. Every entry here stays exactly one
+    /// level deep, same as `transformsMenu`/`casingMenu` below.
+    @ViewBuilder
+    private var quickToggles: some View {
+        @Bindable var settings = dependencies.settings
+        // Same exact strings as Settings → Dictation/General (not just
+        // similar ones) so this reuses those String Catalog entries instead
+        // of creating near-duplicate ones.
+        Toggle("Recognize whispered speech", isOn: $settings.whisperModeEnabled)
+        Toggle("Mute system audio while dictating", isOn: $settings.muteSystemAudioWhileDictating)
+    }
+
+    /// Reuses `TranscriptionEngineKind.displayName` exactly as Settings →
+    /// Transcription does, so the two stay in sync automatically — same
+    /// pattern as `languageMenu` below.
+    private var engineMenu: some View {
+        Menu("Engine") {
+            ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
+                Button {
+                    dependencies.settings.transcriptionEngine = kind
+                } label: {
+                    if dependencies.settings.transcriptionEngine == kind {
+                        Label(kind.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(kind.displayName)
+                    }
+                }
+            }
+        }
+    }
+
     /// Quick language switch (post-1.0 roadmap) — mirrors the Dictation
     /// settings tab's picker so a multilingual user doesn't have to open
     /// Settings just to switch languages between dictations. Reuses
@@ -140,6 +186,24 @@ struct MenuBarView: View {
                         Label(language.displayName, systemImage: "checkmark")
                     } else {
                         Text(language.displayName)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Same reasoning as `engineMenu`/`languageMenu` — mirrors Settings →
+    /// Dictation's own `CleanupIntensity` picker.
+    private var cleanupIntensityMenu: some View {
+        Menu("Cleanup Intensity") {
+            ForEach(CleanupIntensity.allCases, id: \.self) { intensity in
+                Button {
+                    dependencies.settings.cleanupIntensity = intensity
+                } label: {
+                    if dependencies.settings.cleanupIntensity == intensity {
+                        Label(intensity.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(intensity.displayName)
                     }
                 }
             }

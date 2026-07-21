@@ -351,6 +351,21 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.8.0` (M39) — Apple Speech (Streaming), and a redesigned engine picker
+
+**Where:** Settings → Transcription — the whole tab looks different, plus a new fifth engine choice; also the menu bar's engine/language quick-switches.
+
+**What changed:** two things together.
+
+1. A fifth transcription engine, **Apple Speech (Streaming)** — the same on-device Apple Speech engine as the existing "Apple Speech" option, but streamed live: your words grow in the recording pill as you speak, the same live-text experience Nemotron already offers. It supports your saved vocabulary terms and the per-word confidence signal, same as every other engine.
+2. Every engine's name changed from a vague description ("Fast," "Multilingual," "Live (Beta)," "Instant") to its actual model name ("Parakeet," "Whisper," "Nemotron," "Apple Speech," "Apple Speech (Streaming)"), and each now shows a row of small badges — live text, custom vocabulary, confidence signal, no download — lit when supported and dimmed (with a hover explanation) when not, so it's clear at a glance what separates the five options. The old separate "Transcription mode" picker is gone — you now pick directly on each engine's own card. The menu bar also gained quick switches for Engine and Cleanup Intensity, alongside the existing Language one.
+
+**How to test:** try Apple Speech (Streaming) for a normal dictation and confirm text actually grows in the pill as you speak, the same way Nemotron/"Live (Beta)" already does — this is the one part of this release that couldn't be verified against a real microphone this session, only against synthetic audio and the underlying mechanism in isolation. Also worth a look: hovering each badge in Settings → Transcription shows a real tooltip, and clicking anywhere on an engine's card (not just a radio dot) selects it.
+
+**Please report:** if Apple Speech (Streaming) doesn't actually show live-growing text (falls back to appearing all at once, more like a batch engine); any crash or hang specifically when starting/stopping a dictation with it selected; or a badge that looks lit/dimmed backwards from what the engine actually does.
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap
