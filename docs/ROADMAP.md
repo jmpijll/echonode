@@ -384,7 +384,7 @@ A real, unused knob found in the full-surface audit: `CustomVocabularyTerm.minSi
 
 - [ ] Expose a per-term sensitivity control in Settings → Vocabulary, wired to `CustomVocabularyTerm.minSimilarity`, for terms the default vocabulary-size-aware threshold handles poorly.
 
-### M44 — Comprehensive synthetic-sample validation gate before v3.0.0 (version n/a — QA, not a feature) — done, all six findings acted on
+### M44 — Comprehensive synthetic-sample validation gate before v3.0.0 (`v2.8.1`, tagged and released — QA, not a feature) — done, all six findings acted on
 
 Proposed by the owner directly (2026-07-19): before any public beta or release of this whole M33+ arc (targeted as **v3.0.0**, given the scope of new capability across auto-routing and engine-quality work), build and run a real synthetic test corpus of **at least 100 samples** across all four engines to systematically surface bugs this session's smaller ad-hoc tests (5-7 utterances at a time) could still be missing. Picked up directly (M43 deferred at the owner's request) on "start with M44... every feature of every model and every engine we have tested by this gauntlet trial." **Now covers 5 engines, not 4** — M39 shipped Apple Speech (Streaming) as a genuine fifth engine after this roadmap item was originally written.
 
