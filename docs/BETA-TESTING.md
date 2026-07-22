@@ -366,6 +366,23 @@ Not a new feature — if your Mac's system language is Dutch, about 20 strings a
 
 ---
 
+## Since `v2.8.1` (M44) — vocabulary boosting actually works now, plus three smaller fixes
+
+**Where:** Settings → Vocabulary, with the Parakeet or Nemotron engine selected; Settings → Experimental's confidence highlighting toggle; "Transcribe Audio File…" with Parakeet selected.
+
+**What changed:** a systematic validation pass across all five engines found and fixed real bugs, most importantly one that likely affected every user who ever tried vocabulary boosting.
+
+1. **Vocabulary boosting for Parakeet and Nemotron had never actually worked, on any machine** — a bug meant the correction step silently failed every time, quietly falling back to the unboosted transcript. It's fixed now: a saved term like a name or piece of jargon the engine commonly mishears should actually get corrected. (Whisper and both Apple Speech engines were not affected — their vocabulary mechanism is separate and was already working.)
+2. Once boosting could actually run, testing found it was sometimes *too* aggressive — occasionally replacing an unrelated correct word with a vocabulary term that didn't belong there. Tightened, and tested to eliminate every case found, while still catching the real corrections.
+3. "Transcribe Audio File…" with Parakeet selected could show a raw, unfriendly error on a very short audio file (well under a second); now shows the same "No words were recognized" message other short/silent files already got.
+4. Settings → Experimental's confidence-highlighting toggle no longer tries to highlight uncertain words for Nemotron transcripts specifically — that engine's confidence signal turned out to be a placeholder value, not real, so the highlighter could never have found anything there anyway.
+
+**How to test:** add a name or piece of jargon you know the app mishears to Settings → Vocabulary, turn on "Enable vocabulary boosting," select Parakeet or Nemotron, and dictate a sentence using that term — it should come back corrected (or at least closer) more reliably than before. If you'd tried this feature before and it seemed to do nothing, that's exactly the bug this fixes — worth trying again.
+
+**Please report:** a vocabulary term that still never gets corrected no matter how you say it; the opposite — an unrelated word getting wrongly swapped for one of your vocabulary terms; or anything unusual with "Transcribe Audio File…" on a very short clip.
+
+---
+
 ## Since `v1.1.0` — near-term polish
 
 ### Recording length safety cap

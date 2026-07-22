@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.8.1] - 2026-07-22
+
+M44, "Comprehensive synthetic-sample validation gate" — patch release: real bugs found and fixed, no new capability.
+
 ### Fixed
 
 - Vocabulary boosting (custom vocabulary correction) for Parakeet and Nemotron never actually worked — two independent directory-mismatch bugs (found via M44's validation gauntlet) meant the CTC tokenizer it depends on silently failed to load on every machine, misdiagnosed in prior sessions as a network/download issue. Both fixed.
