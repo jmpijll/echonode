@@ -42,9 +42,9 @@ struct CorpusItem {
     }
 }
 
-// The shared vocabulary-boosting term list every jargon item is tested
-// against — the exact class of proper noun this project's own prior
-// research (M22/M38/M40/M41/M42) has repeatedly found every engine mangles.
+/// The shared vocabulary-boosting term list every jargon item is tested
+/// against — the exact class of proper noun this project's own prior
+/// research (M22/M38/M40/M41/M42) has repeatedly found every engine mangles.
 let sharedVocabularyTerms = ["EchoNode", "FluidAudio", "Kubernetes", "CoreML", "NVIDIA", "Parakeet", "WhisperKit"]
 
 let corpus: [CorpusItem] = [
@@ -54,7 +54,13 @@ let corpus: [CorpusItem] = [
     .init("en-clean-2", "en", "Samantha", .clean, "Please schedule the meeting for next Tuesday afternoon if that works for everyone."),
     .init("en-clean-3", "en", "Samantha", .clean, "I'd like to order a large coffee with oat milk and no sugar, please."),
 
-    .init("en-disfluent-1", "en", "Samantha", .disfluent, "So, um, I was thinking we should, you know, maybe push the deadline back a little."),
+    .init(
+        "en-disfluent-1",
+        "en",
+        "Samantha",
+        .disfluent,
+        "So, um, I was thinking we should, you know, maybe push the deadline back a little."
+    ),
     .init("en-disfluent-2", "en", "Samantha", .disfluent, "I mean, it's not that I don't like the idea, it's just, uh, kind of risky."),
     .init("en-disfluent-3", "en", "Samantha", .disfluent, "Wait, no, sorry, I meant Thursday, not Wednesday, my bad."),
 
@@ -75,7 +81,13 @@ let corpus: [CorpusItem] = [
     ),
 
     .init("en-numbers-1", "en", "Samantha", .numbersAndDates, "The meeting is scheduled for March 3rd, 2026, at 2:30 in the afternoon."),
-    .init("en-numbers-2", "en", "Samantha", .numbersAndDates, "We sold four hundred and twelve units last quarter, up twenty-three percent from the previous one."),
+    .init(
+        "en-numbers-2",
+        "en",
+        "Samantha",
+        .numbersAndDates,
+        "We sold four hundred and twelve units last quarter, up twenty-three percent from the previous one."
+    ),
     .init("en-numbers-3", "en", "Samantha", .numbersAndDates, "Call me at 555-0192 before 9 a.m. tomorrow."),
 
     .init(
@@ -100,7 +112,13 @@ let corpus: [CorpusItem] = [
     .init("nl-clean-3", "nl", "Xander", .clean, "Ik wil graag een grote koffie met havermelk en zonder suiker, alstublieft."),
 
     .init("nl-disfluent-1", "nl", "Xander", .disfluent, "Dus, eh, ik dacht dat we misschien de deadline een beetje moesten verzetten."),
-    .init("nl-disfluent-2", "nl", "Xander", .disfluent, "Ik bedoel, het is niet dat ik het idee niet leuk vind, het is gewoon, eh, een beetje riskant."),
+    .init(
+        "nl-disfluent-2",
+        "nl",
+        "Xander",
+        .disfluent,
+        "Ik bedoel, het is niet dat ik het idee niet leuk vind, het is gewoon, eh, een beetje riskant."
+    ),
     .init("nl-disfluent-3", "nl", "Xander", .disfluent, "Wacht, nee, sorry, ik bedoelde donderdag, niet woensdag."),
 
     .init(
@@ -115,7 +133,13 @@ let corpus: [CorpusItem] = [
     ),
 
     .init("nl-numbers-1", "nl", "Xander", .numbersAndDates, "De vergadering is gepland op 3 maart 2026 om half drie 's middags."),
-    .init("nl-numbers-2", "nl", "Xander", .numbersAndDates, "We hebben vorig kwartaal vierhonderdtwaalf eenheden verkocht, drieëntwintig procent meer dan het kwartaal ervoor."),
+    .init(
+        "nl-numbers-2",
+        "nl",
+        "Xander",
+        .numbersAndDates,
+        "We hebben vorig kwartaal vierhonderdtwaalf eenheden verkocht, drieëntwintig procent meer dan het kwartaal ervoor."
+    ),
 
     .init(
         "nl-multi-1", "nl", "Xander", .multiSentence,
@@ -135,6 +159,7 @@ let corpus: [CorpusItem] = [
     .init("nl-short-3", "nl", "Xander", .veryShort, "Nee."),
 
     // MARK: German / French / Spanish (M21's "conservative, not yet
+
     // native-speaker verified" languages) — lighter coverage, same shape,
     // authored without native review same as M21 itself; findings here
     // carry that same caveat forward honestly, not silently upgraded.
@@ -179,7 +204,13 @@ let corpus: [CorpusItem] = [
         "Estoy probando si el motor FluidAudio de EchoNode puede ejecutarse en un clúster de Kubernetes con CoreML.",
         vocabularyTerms: sharedVocabularyTerms
     ),
-    .init("es-numbers-1", "es", "Monica", .numbersAndDates, "La reunión está programada para el 3 de marzo de 2026 a las dos y media de la tarde."),
+    .init(
+        "es-numbers-1",
+        "es",
+        "Monica",
+        .numbersAndDates,
+        "La reunión está programada para el 3 de marzo de 2026 a las dos y media de la tarde."
+    ),
     .init(
         "es-multi-1", "es", "Monica", .multiSentence,
         "El informe trimestral muestra un crecimiento constante en todas las regiones. Los ingresos aumentaron un doce por ciento respecto al año anterior."
@@ -202,5 +233,5 @@ let corpus: [CorpusItem] = [
     // veryShort category above which is already sub-2-word but not
     // deliberately clipped this tight.
     .init("en-vad-floor-1", "en", "Samantha", .veryShort, "Hi."),
-    .init("en-vad-floor-2", "en", "Samantha", .veryShort, "Go."),
+    .init("en-vad-floor-2", "en", "Samantha", .veryShort, "Go.")
 ]

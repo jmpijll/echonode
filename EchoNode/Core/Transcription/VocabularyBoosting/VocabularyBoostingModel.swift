@@ -61,7 +61,17 @@ import Observation
             let models = try await CtcModels.downloadAndLoad(to: Self.modelDirectory)
             ctcModels = models
             spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
-            tokenizer = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: models.variant))
+            // M44 fix — this previously read `CtcModels.defaultCacheDirectory
+            // (for:)`, FluidAudio's own unrelated hardcoded default cache
+            // location, not `Self.modelDirectory` above (where
+            // `downloadAndLoad(to:)` actually put the files two lines up) —
+            // `tokenizer` silently stayed `nil` on any machine that hadn't
+            // independently populated that other directory, which every
+            // "reached but not confirmed to correct" note since M22 was
+            // misattributing to a download/network issue. Confirmed and
+            // fixed via `Tools/ValidationHarness` — see
+            // `docs/M44-VALIDATION-REPORT.md`.
+            tokenizer = try await CtcTokenizer.load(from: Self.modelDirectory)
             status = .ready
         } catch {
             Log.asr.error("Failed to prepare vocabulary-boosting CTC model: \(error.localizedDescription, privacy: .public)")
@@ -92,8 +102,10 @@ import Observation
     /// Same root every other EchoNode-managed model downloads into
     /// (`ModelStorage`'s doc comment: "a user only has one folder to check
     /// disk usage or clear"), plus the CTC variant's own repo folder name —
-    /// mirrors `NemotronStreamingEngine.modelsRoot`'s pattern.
-    private static var modelDirectory: URL {
+    /// mirrors `NemotronStreamingEngine.modelsRoot`'s pattern. Not
+    /// `private` (M44 fix) — `VocabularyBooster.rescore` needs this same
+    /// directory for its own, independent `CtcTokenizer.load(from:)` call.
+    static var modelDirectory: URL {
         ModelStorage.appSupportDirectory
             .appending(path: "Models", directoryHint: .isDirectory)
             .appendingPathComponent(CtcModelVariant.ctc110m.repo.folderName, isDirectory: true)

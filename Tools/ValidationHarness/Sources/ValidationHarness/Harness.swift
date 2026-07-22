@@ -84,7 +84,9 @@ func loadSamples(from url: URL) throws -> [Float] {
             status.pointee = .haveData
             return inputBuffer
         }
-        if let error { throw error }
+        if let error {
+            throw error
+        }
     }
     guard let channel = buffer.floatChannelData?[0] else { return [] }
     return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
@@ -118,7 +120,9 @@ enum WhisperHallucinationFilter {
         while index < sentences.count {
             let current = sentences[index]
             var runEnd = index + 1
-            while runEnd < sentences.count, normalized(sentences[runEnd]) == normalized(current) { runEnd += 1 }
+            while runEnd < sentences.count, normalized(sentences[runEnd]) == normalized(current) {
+                runEnd += 1
+            }
             if runEnd - index >= minimumRunLengthToCollapse {
                 result.append(current)
             } else {
@@ -128,12 +132,18 @@ enum WhisperHallucinationFilter {
         }
         return result.joined()
     }
-    private static func normalized(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+
+    private static func normalized(_ s: String) -> String {
+        s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
     private static func sentences(in text: String) -> [String] {
         guard !text.isEmpty else { return [] }
         var result: [String] = []
         text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences]) { substring, _, _, _ in
-            if let substring { result.append(substring) }
+            if let substring {
+                result.append(substring)
+            }
         }
         return result
     }
@@ -221,10 +231,13 @@ func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugCo
 
 func rescoreWithVocabulary(
     transcript: String, tokenTimings: [TokenTiming]?, audioSamples: [Float], terms: [String], ctc: CTCVocabModel,
-    ctcModelDirectory: URL, debug: Bool = false
+    ctcModelDirectory: URL, rescorerConfig: VocabularyRescorer.Config = .default, minSimilarityOverride: Float? = nil,
+    debug: Bool = false
 ) async -> String? {
     guard let tokenTimings, !tokenTimings.isEmpty else {
-        if debug { print("    [rescore debug] no tokenTimings") }
+        if debug {
+            print("    [rescore debug] no tokenTimings")
+        }
         return nil
     }
     do {
@@ -234,13 +247,18 @@ func rescoreWithVocabulary(
             return CustomVocabularyTerm(text: term, aliases: nil, ctcTokenIds: tokenIds)
         }
         guard !vocabularyTerms.isEmpty else {
-            if debug { print("    [rescore debug] vocabularyTerms empty after tokenizer.encode") }
+            if debug {
+                print("    [rescore debug] vocabularyTerms empty after tokenizer.encode")
+            }
             return nil
         }
         let vocabConfig = ContextBiasingConstants.rescorerConfig(forVocabSize: vocabularyTerms.count)
-        let vocabulary = CustomVocabularyContext(terms: vocabularyTerms, minSimilarity: vocabConfig.minSimilarity)
+        let minSimilarity = minSimilarityOverride ?? vocabConfig.minSimilarity
+        let vocabulary = CustomVocabularyContext(terms: vocabularyTerms, minSimilarity: minSimilarity)
         let spotResult = try await ctc.spotter.spotKeywordsWithLogProbs(audioSamples: audioSamples, customVocabulary: vocabulary)
-        if debug { print("    [rescore debug] logProbs count: \(spotResult.logProbs.count)") }
+        if debug {
+            print("    [rescore debug] logProbs count: \(spotResult.logProbs.count)")
+        }
         guard !spotResult.logProbs.isEmpty else { return nil }
         // M44 finding #2: the real VocabularyBooster.rescore passes
         // `CtcModels.defaultCacheDirectory(for:)` here too — the same wrong,
@@ -250,15 +268,17 @@ func rescoreWithVocabulary(
         // VocabularyBoostingModel would still fail here. Using the real,
         // correct directory (passed in as `ctcModelDirectory`) instead.
         let rescorer = try await VocabularyRescorer.create(
-            spotter: ctc.spotter, vocabulary: vocabulary, ctcModelDirectory: ctcModelDirectory
+            spotter: ctc.spotter, vocabulary: vocabulary, config: rescorerConfig, ctcModelDirectory: ctcModelDirectory
         )
         let output = rescorer.ctcTokenRescore(
             transcript: transcript, tokenTimings: tokenTimings, logProbs: spotResult.logProbs,
-            frameDuration: spotResult.frameDuration, cbw: vocabConfig.cbw, minSimilarity: vocabConfig.minSimilarity
+            frameDuration: spotResult.frameDuration, cbw: vocabConfig.cbw, minSimilarity: minSimilarity
         )
         return output.text
     } catch {
-        if debug { print("    [rescore debug] error: \(error)") }
+        if debug {
+            print("    [rescore debug] error: \(error)")
+        }
         return nil
     }
 }
@@ -299,8 +319,10 @@ func runWhisper(pipe: WhisperKit, samples: [Float], language: String?, terms: [S
         let rawText = results.map(\.text).joined(separator: " ")
         let text = WhisperHallucinationFilter.collapseRepetitionLoops(rawText)
         run.transcript = text
-        if text != rawText { run.rawTranscriptBeforeFilter = rawText }
-        run.wordConfidences = results.flatMap(\.segments).compactMap(\.words).flatMap { $0 }
+        if text != rawText {
+            run.rawTranscriptBeforeFilter = rawText
+        }
+        run.wordConfidences = results.flatMap(\.segments).compactMap(\.words).flatMap(\.self)
             .map { WordConfidence(token: $0.word, confidence: $0.probability) }
         run.elapsedSeconds = elapsed
     } catch {
@@ -342,7 +364,9 @@ func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async 
             return (lastText, lastTimings)
         }
         let context = AnalysisContext()
-        if !terms.isEmpty { context.contextualStrings = [.general: terms] }
+        if !terms.isEmpty {
+            context.contextualStrings = [.general: terms]
+        }
         let start = Date()
         _ = try await SpeechAnalyzer(inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true)
         let (text, timings) = try await resultsTask.value
@@ -377,7 +401,9 @@ func runNemotron(manager: StreamingNemotronMultilingualAsrManager, samples: [Flo
         let (rawText, timings) = try await manager.finishWithTokenTimings()
         let text = NemotronArtifactFilter.stripLeakedTokens(rawText)
         run.transcript = text
-        if text != rawText { run.rawTranscriptBeforeFilter = rawText }
+        if text != rawText {
+            run.rawTranscriptBeforeFilter = rawText
+        }
         run.wordConfidences = timings.map { WordConfidence(token: $0.token, confidence: $0.confidence) }
         run.elapsedSeconds = Date().timeIntervalSince(start)
     } catch {
@@ -399,7 +425,9 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
             try await request.downloadAndInstall()
         }
         let context = AnalysisContext()
-        if !terms.isEmpty { context.contextualStrings = [.general: terms] }
+        if !terms.isEmpty {
+            context.contextualStrings = [.general: terms]
+        }
 
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         let resultsTask = Task<(String, [WordConfidence]), Never> {
@@ -409,7 +437,10 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
                 for try await result in transcriber.results {
                     lastText = String(result.text.characters)
                     lastTimings = result.text.runs.map {
-                        WordConfidence(token: String(result.text[$0.range].characters), confidence: Float($0.transcriptionConfidence ?? 1.0))
+                        WordConfidence(
+                            token: String(result.text[$0.range].characters),
+                            confidence: Float($0.transcriptionConfidence ?? 1.0)
+                        )
                     }
                 }
             } catch {}
@@ -471,12 +502,13 @@ struct M44Harness {
 
         let parakeet = try await parakeetTask
         print("  Parakeet loaded")
-        let whisper = try await whisperTask
-        print("  Whisper loaded")
         let nemotron = try await nemotronTask
         print("  Nemotron loaded")
         let (ctc, ctcRealPathBugConfirmed) = try await ctcTask
         print("  CTC vocabulary model loaded (real-app tokenizer path bug confirmed: \(ctcRealPathBugConfirmed))")
+
+        let whisper = try await whisperTask
+        print("  Whisper loaded")
 
         var reports: [ItemReport] = []
         for (index, item) in corpus.enumerated() {
@@ -496,7 +528,12 @@ struct M44Harness {
                     whisperRun.boostedTranscript = whisperBoosted.transcript
                     let appleBoosted = await runAppleSpeech(samples: samples, language: item.language, terms: terms)
                     appleRun.boostedTranscript = appleBoosted.transcript
-                    let appleStreamBoosted = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: terms, chunked: false)
+                    let appleStreamBoosted = await runAppleSpeechStreaming(
+                        samples: samples,
+                        language: item.language,
+                        terms: terms,
+                        chunked: false
+                    )
                     appleStreamRun.boostedTranscript = appleStreamBoosted.transcript
 
                     let parakeetTimings = try? await { () -> [TokenTiming] in
@@ -510,7 +547,7 @@ struct M44Harness {
                             ctc: ctc, ctcModelDirectory: ctc.directory
                         )
                     }
-                    let (nemotronRaw, nemotronTimings) = (try? await { () -> (String, [TokenTiming]) in
+                    let (nemotronRaw, nemotronTimings) = await (try? { () -> (String, [TokenTiming]) in
                         await nemotron.setLanguage(item.language)
                         await nemotron.reset()
                         let silenceCount = Int(0.35 * sampleRate)
@@ -529,7 +566,12 @@ struct M44Harness {
                 if item.testChunkedStreaming {
                     let nemotronChunked = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: true)
                     nemotronRun.chunkedTranscript = nemotronChunked.transcript
-                    let appleStreamChunked = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: true)
+                    let appleStreamChunked = await runAppleSpeechStreaming(
+                        samples: samples,
+                        language: item.language,
+                        terms: [],
+                        chunked: true
+                    )
                     appleStreamRun.chunkedTranscript = appleStreamChunked.transcript
                 }
 

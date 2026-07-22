@@ -33,7 +33,7 @@ enum VocabularyBooster {
         model: VocabularyBoostingModel
     ) async -> String {
         guard !terms.isEmpty, let tokenTimings, !tokenTimings.isEmpty,
-              let ctcModels = model.ctcModels, let spotter = model.spotter,
+              model.ctcModels != nil, let spotter = model.spotter,
               // Cached at load time (M25 review fix) — previously re-read and
               // re-parsed tokenizer.json from disk on every boosted dictation.
               let tokenizer = model.tokenizer
@@ -60,10 +60,18 @@ enum VocabularyBooster {
             )
             guard !spotResult.logProbs.isEmpty else { return transcript }
 
+            // M44 fix — same bug as `VocabularyBoostingModel.runPrepare()`:
+            // this passed FluidAudio's own unrelated default cache
+            // directory, not `VocabularyBoostingModel.modelDirectory` (where
+            // the CTC model, and its tokenizer, actually live). `create`
+            // internally does its own `CtcTokenizer.load(from:)` on whatever
+            // directory it's given, so this failed independently of the
+            // `runPrepare()` bug above — fixing one without the other still
+            // left rescoring silently inert.
             let rescorer = try await VocabularyRescorer.create(
                 spotter: spotter,
                 vocabulary: vocabulary,
-                ctcModelDirectory: CtcModels.defaultCacheDirectory(for: ctcModels.variant)
+                ctcModelDirectory: VocabularyBoostingModel.modelDirectory
             )
             let output = rescorer.ctcTokenRescore(
                 transcript: transcript,

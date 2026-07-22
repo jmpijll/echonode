@@ -123,6 +123,17 @@ nonisolated enum FileTranscriptionOutcome {
             Log.asr.error("File transcription decode failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+        // M44 fix: unlike the live-dictation path (`DictationOutcomeBuilder`),
+        // this never applied `SpeechTrimming.minimumTranscribableSamples` —
+        // a file shorter than Parakeet's real ~300ms floor reached
+        // `AsrManager.transcribe` directly and threw a raw, untranslated
+        // `invalidAudioData` error instead of the friendly "no words
+        // recognized" message the empty-transcript case already has below.
+        // Confirmed via `Tools/ValidationHarness` — see
+        // `docs/M44-VALIDATION-REPORT.md`.
+        guard decoded.samples.count >= SpeechTrimming.minimumTranscribableSamples else {
+            return .failed(String(localized: "No words were recognized in that file."))
+        }
         do {
             // M38.1 fix: this previously always transcribed with terms: []
             // (the default), so M22's vocabulary boosting — and M38's

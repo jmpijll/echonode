@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Vocabulary boosting (custom vocabulary correction) for Parakeet and Nemotron never actually worked — two independent directory-mismatch bugs (found via M44's validation gauntlet) meant the CTC tokenizer it depends on silently failed to load on every machine, misdiagnosed in prior sessions as a network/download issue. Both fixed.
+- "Transcribe Audio File…" with Parakeet selected showed a raw system error instead of "No words were recognized in that file" for audio shorter than ~300ms — now shows the same friendly message the live-dictation path already used for this case.
+
 ## [2.8.0] - 2026-07-21
 
 M39, "Apple Speech real streaming" — minor release: a genuine new capability, plus an app-wide redesign of how engines are presented.
