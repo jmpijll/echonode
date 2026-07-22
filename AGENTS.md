@@ -1,6 +1,8 @@
 # Repository conventions for AI agents
 
-Rules for any agent (or human) working in this repo. **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md)** — current state, next steps, and known gotchas. The plan-of-record docs are `docs/ROADMAP.md` and `docs/decisions/`.
+Rules for any agent (or human) working in this repo. **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md)** — a deliberately lean current-state file (state, standing rules, next up), readable in one pass. Before writing code, read [`docs/CODEBASE-NOTES.md`](docs/CODEBASE-NOTES.md) (implementation facts and gotchas); the full milestone history lives in [`docs/HANDOFF-ARCHIVE.md`](docs/HANDOFF-ARCHIVE.md). The plan-of-record docs are `docs/ROADMAP.md` and `docs/decisions/`.
+
+Since M45, `.claude/settings.json` pre-approves the safe read-only/build commands (`make generate|build|test|lint`, `git log/diff/status`, etc.) so routine verification runs without permission prompts. `Tools/ValidationHarness/` is a standalone Swift package (`swift build` / `swift run` inside that directory) that exercises all five engines against the real pinned SDKs using this machine's already-downloaded models — the standing tool for verifying engine-level changes without the app's UI.
 
 ## Commits
 

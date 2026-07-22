@@ -1,8 +1,10 @@
-# EchoNode beta testing guide
+# EchoNode beta testing guide — retired
 
-A living guide to every feature shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong. **This document is kept current through every milestone up to `v2.0.0`** — a new "Since vX.Y.0" section is added each time a milestone ships, and the "Last updated" line below moves forward. It's meant to let you test one feature at a time, in whatever order you like, without needing to read the full CHANGELOG.
+> **Retired 2026-07-23 (M45, owner's decision).** This guide was written for a beta-tester feedback loop that never materialized — no tester report ever arrived. Its sections cover most releases through `v2.8.1` but are missing seven in the middle (`v2.3.0`–`v2.7.1`, M32/M34–M38.1). Rather than backfill it speculatively, it's retired: the per-milestone update obligation is gone, and the content below is kept as-is for the day real testers exist. If that day comes, revive it by backfilling the gap from `CHANGELOG.md` and re-adding the update obligation to `docs/HANDOFF.md`. The bug-report template below and the GitHub "Beta feedback" issue form both still work and still route correctly if anyone does report something.
 
-**Last updated:** 2026-07-17, through `v1.11.0` (M23).
+A guide to features shipped since `v1.0.0`, with step-by-step instructions for trying each one and a template for reporting anything that goes wrong.
+
+**Last updated:** 2026-07-23 (retirement banner only); feature sections cover `v1.1.0`–`v2.8.1` minus the seven-release gap noted above.
 
 ## Before you start
 
