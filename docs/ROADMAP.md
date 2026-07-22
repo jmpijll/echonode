@@ -397,6 +397,118 @@ Proposed by the owner directly (2026-07-19): before any public beta or release o
 
 **Second follow-up, same session**: the owner then said "Pick them all up right now" — all three harder findings got real code changes, not just options on paper. The over-correction fix (option 1 of 3, the one live-tested against all 3 known cases) is now applied: `VocabularyBooster.rescore` uses `minSimilarity: max(0.70, vocabConfig.minSimilarity)` and `VocabularyRescorer.Config(spotterRescueEnabled: false)`. The Spanish+Nemotron empty-output bug got a diagnostic safety net (`NemotronStreamingEngine` now logs a warning when a session ends empty after enough audio that silence is implausible) rather than an automatic cross-engine fallback — a real design decision to hold off on the bigger, riskier fix (no reliable way to distinguish engine failure from a genuine accidental tap without a real speech-detection signal on the streaming path) until the owner wants that scoped separately. The "not fixable" Nemotron confidence limitation got its safe option applied (`HistoryRow` no longer runs the confidence highlighter against Nemotron's always-1.0 signal) plus a real, concrete upstream FluidAudio patch drafted (not submitted — opening a PR against a third-party repo is a public action needing its own explicit go-ahead). Full detail in `docs/M44-VALIDATION-REPORT.md`'s "Remediation" and "§E — Follow-through" sections.
 
+## Post-v2.8.1 roadmap: toward v3.0.0 (M45–M57)
+
+Seeded by the 2026-07-23 retrospective/brainstorm session — a full soul-searching pass over M0–M44 with the owner, covering what worked (research-first spikes, saying no in M40–M42, the M44 gauntlet), what didn't (a feedback process built around beta-tester reports that never materialized; "live-verified" drifting toward UI-only verification until M44 caught vocabulary boosting broken since `v1.10.0`; the five-engine maintenance tax that consumed most of the M33–M44 arc; `docs/HANDOFF.md` growing write-heavy and read-hostile), and a deliberate hunt for market-empty features buildable from subsystems already paid for. **Proposals, not commitments**, same as every prior arc: each milestone starts with its own research step and go/no-go, real user reports still jump the queue, and versions are assigned at implementation time per the 2026-07-19 versioning correction (feature → minor, fix → patch; some milestones here may produce no release of their own).
+
+**Standing principles for this arc, set by the owner 2026-07-23:**
+
+- **Benchmarks decide, claims follow.** No default-engine change, engine add/drop, or quality claim ships before Harness 2.0 (M46) produces the numbers for it.
+- **Prove multilingual or prune.** Every feature works across the supported languages and is gauntlet-proven to — or the language is explicitly excluded from selection. No more half-supported languages (the M21 lesson).
+- **The gauntlet is the gate for every new feature.** Hidden-gem features get research + synthetic testing first; the results decide whether each lands as **Experimental** (Settings → Experimental, M34's standing rule — used when real-use feedback should verify before a full commit), goes **straight to production**, or is **deferred** — decided per feature after testing, not up front.
+- **Testing stays synthetic for now** (owner's explicit call, 2026-07-23) — grow the scope/suite/corpus (voices, degradation profiles, real-speech corpora, length) rather than waiting on real-microphone passes, which remain the owner's own to run at their convenience.
+- **Dutch stays an engineering focus point, quietly.** Always in the proven-parity set, never the loud marketing claim — the Dutch-first market is too narrow to lead with (owner's call, 2026-07-23).
+
+### M45 — Docs restructure & agent ergonomics (version TBD, likely no release — process, not product)
+
+Moved to the front of the arc at the owner's request: this project is built and maintained by agents, so the working environment for agents is infrastructure, not housekeeping. `docs/HANDOFF.md` is ~448KB with multi-thousand-word paragraphs — a real read-cost problem for exactly the audience it exists for.
+
+- [ ] Split `docs/HANDOFF.md`: a lean current-state file (state, standing rules, next up — readable in one pass) plus an append-only history archive. Stop the per-milestone growth curve.
+- [ ] `docs/BETA-TESTING.md`: backfill the missing sections (`v2.3.0`–`v2.8.1`, M32/M34–M44) **or** formally retire the tester-facing framing — a real fork for the owner to settle inside this milestone, since no tester report has ever arrived.
+- [ ] Agent-ergonomics audit: `AGENTS.md` accuracy against current reality; every `make` target verified headless; the M44 validation harness runnable end-to-end by an agent without hand-holding; consider a `.claude/` project config (pre-approved safe commands, launch configuration) so future sessions build/run/verify with less friction; check for any other agent-hostile structure (oversized files, stale pointers).
+- [ ] README tone pass: Dutch as understated focus per the standing principle above, not a headline.
+
+### M46 — Validation Harness 2.0 (version TBD — QA infrastructure, the referee for this whole arc)
+
+M44 proved out logic and text handling; its honest, documented gap was acoustics. Most of that gap is closable without a microphone. This harness's per-engine × per-language table is what M47 and M48's decisions read from — it must land before them.
+
+- [ ] Multi-voice corpus: the existing utterances re-synthesized across the multiple `say`/Siri-tier voices macOS ships per language — speaker variation for free.
+- [ ] Degradation profiles via ffmpeg: Bluetooth-HFP narrowband (the category's #1 hardware complaint, simulated exactly), background noise beds, reverb, low gain — measuring how each engine degrades, per profile.
+- [ ] Real human speech: Mozilla Common Voice slices (CC-0, offline once fetched) in all five languages including Dutch — real voices, accents, and microphones, the thing `say` structurally can't produce. *(Size the download and confirm with the owner before fetching.)*
+- [ ] New corpus categories: code-switched speech (Dutch sentences with English technical terms — a documented category-wide weakness M44 never tested), long-form multi-minute audio (where Whisper hallucination and streaming stability actually live), expanded numbers/dates.
+- [ ] Per-engine × per-language WER tracking with a persisted baseline, and a standing **pre-tag regression gate** — the gauntlet becomes something every release runs, not a one-time event, so a regression like the M22 vocabulary-boosting bug can't survive four releases again.
+- [ ] Benchmark-only columns for candidate models: **SenseVoice** (already in the vendored FluidAudio checkout, never spiked) and **Qwen3-ASR** (Dictato ships it) — measured before any adoption question is even asked.
+- [ ] Establish the standing **model-watch practice**: any future candidate model gets an afternoon as a benchmark column; the table decides whether it earns a real spike (replacing the heavyweight one-milestone-per-model pattern of M40/M41).
+
+### M47 — Model & engine landscape: consolidate, default, add/drop (version TBD)
+
+All decisions here read from M46's table and are presented to the owner with the data before anything changes. The owner's framing (2026-07-23): research all models we could or should support — drop engines that don't fit most of our features, add ones that would make the overall matrix stronger.
+
+- [ ] Merge the two Apple Speech engines (`appleSpeech` + `appleSpeechStreaming`) into one — streaming largely supersedes batch, same underlying `DictationTranscriber`.
+- [ ] **Default-engine decision, benchmark-gated**: promote Apple Speech to the out-of-box default (zero-download first run) *only if* it lands within a pre-agreed WER margin of Parakeet on clean **and** degraded English + Dutch. The margin is defined during this milestone's research step and presented alongside the data — not hard-coded here. Existing users' selections are never touched; this is a fresh-install default only.
+- [ ] Nemotron's status (keep as-is / demote to Experimental) decided on the same data; isolate or language-gate the Spanish empty-output bug (M44 finding 3); retire the "still being refined" summary wording only if the benchmarks justify it.
+- [ ] Add/drop pass across the full candidate table (including M46's SenseVoice/Qwen3-ASR columns): every engine earns its place against the feature matrix (vocabulary, confidence, streaming, languages) or is proposed for removal.
+- [ ] **Settings-migration test** before any engine enum/default change ships — no existing user selection may be lost (VoiceInk 2.0 lost users' custom modes on upgrade; field-research item 7 has warned about this since 2026-07-19, and no migration test exists yet).
+- [ ] Revisit M44's deferred automatic cross-engine fallback (empty Nemotron output) here, where the fallback-target question has fresh data.
+
+### M48 — Language parity: prove or prune (version TBD)
+
+- [ ] A feature × language matrix (cleanup cues, AI polish, vocabulary boosting, confidence, streaming), each cell gauntlet-proven via M46.
+- [ ] M21's German/French/Spanish cue tables — unverified by any native speaker since `v1.9.0` — validated against real Common Voice speech (a false-positive hunt: a wrong cue strip is silent text corruption), finally resolving that standing flag without waiting on testers who never came.
+- [ ] Any language that fails parity gets *explicitly* reduced (e.g. transcription-only, cues disabled) or removed from selection — per the standing principle, no half-support.
+
+### M49 — Insertion-time confidence (version TBD — USP work)
+
+The M34 confidence signal, made load-bearing: no competitor tells the user *at insertion time* which words the engine wasn't sure about.
+
+- [ ] Research + design: a low-confidence marker at insertion time and/or an optional review-before-insert threshold; ships behind Settings → Experimental first.
+- [ ] Excludes Nemotron until its upstream hardcoded-1.0 confidence is fixed — the drafted FluidAudio patch (M44 finding 4, sitting unsubmitted) gets its submit/don't-submit decision here.
+
+### M50 — Second-opinion ensemble (version TBD — research-first, explicit go/no-go)
+
+Local ensemble transcription: where confidence dips on a segment, re-run just that segment through a second engine and reconcile. Nobody in the category does this; cloud apps can't afford to, and the models are already on disk.
+
+- [ ] Spike: measure the real WER delta and latency cost on the M46 corpus. Build only if the data pays — the same discipline that closed M40–M42 honestly.
+
+### M51 — Voice lock (version TBD — research-first)
+
+"Only transcribe *me*": gate capture on speaker similarity so a TV, partner, or colleague doesn't leak into the transcript. FluidAudio already ships speaker-diarization/embedding models; enrollment is a few seconds of local audio. Market-empty, deeply on-brand for privacy.
+
+- [ ] Research + prototype against the multi-voice corpus (different synthesized voices double as different speakers — M46 synergy); gauntlet results decide Experimental / production / deferred.
+
+### M52 — Ambient vocabulary (version TBD — research-first)
+
+Wispr Flow's IDE "Variable Recognition," generalized and privacy-safe: harvest proper nouns/rare words from the focused field's surrounding text (the same AX read M6's context-aware polish already does — not screenshots, nothing stored, transient per dictation) and feed them into the vocabulary-biasing layer M22/M38 already built. The deferred IDE integration becomes a free special case.
+
+- [ ] Research + prototype; gauntlet-test against documents containing known OOV terms; decide Experimental / production / deferred on results.
+
+### M53 — Live insertion (version TBD — research-first, Experimental if built)
+
+Words appear *in the document* as you speak: insert *finalized* streaming text incrementally via the existing AX path while volatile text stays in the pill — the volatile/finalized distinction both streaming engines already expose. Only Apple's built-in dictation behaves this way; no third-party local app does. Flashy, but the riskiest gem (corrections, target-field edge cases) — Experimental gate mandatory.
+
+- [ ] Research + prototype; decide on results.
+
+### M54 — Cross-language dictation (version TBD — research-first)
+
+Speak Dutch, insert English (or any supported pair): ASR → Apple's on-device Translation framework → polish → insert, fully local. Competitors only do this via cloud LLMs. Likely high real-world use for bilingual users writing in a second language all day.
+
+- [ ] Research first: Translation framework availability/quality per language pair, then prototype and gauntlet-test round-trip quality; decide Experimental / production / deferred on results.
+
+### M55 — Dictation coach (version TBD)
+
+Local speaking-trend insights over data already collected: filler-word rate over time, pace, most-corrected words ("your 'uhm' rate dropped 14% this month"). Entirely local, zero competitors, small scope, big personality — a natural extension of M18's Insights.
+
+- [ ] Design + build; gauntlet-irrelevant (pure stats over history), so the usual unit-test + live-verification bar applies instead.
+
+### M56 — Wake word (version TBD — research-first)
+
+Start dictation by voice via a tiny local keyword-spotting model — real accessibility value, and (owner, 2026-07-23) a likely prerequisite for any future voice-driven actions. The always-listening tension with the privacy story needs honest framing in the research step (local-only, opt-in, power cost measured).
+
+- [ ] Research first: KWS model candidates, power draw, false-trigger rate; prototype and decide on results.
+
+### M57 — v3.0 readiness (tag `v3.0.0`)
+
+The M14/M25-pattern closing milestone: review, not features.
+
+- [ ] Full review pass across everything shipped in M45–M56.
+- [ ] Harness 2.0 gauntlet green as a hard release gate (its first outing in that standing role).
+- [ ] README/screenshots/CHANGELOG pass; `v3.0.0` tagged on the owner's explicit go-ahead.
+
+### Beyond v3.0 (parked by the owner, 2026-07-23)
+
+- **MCP server** — EchoNode as a voice peripheral for the agent ecosystem (`transcribe_file`/`start_dictation` as MCP tools, mostly plumbing over M30's App Intents). Explicitly moved past v3.0.
+- **Voice-driven actions / dictated computer use** — deferred; future research only. The owner's own framing: viable only with a dedicated second button or wake word (M56 is the enabler), and the far-out version is a small built-in LLM agent doing dictated computer use — "something for later for sure." Voice *editing* (cursor control, "delete last sentence") stays un-pursued per the scope guard: that's Talon's territory.
+
 ### Not scheduled (blocked on a precondition)
 
 - [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); not part of the M15–M25 sequence since that precondition doesn't exist yet. Revisit alongside any repo-visibility decision.
