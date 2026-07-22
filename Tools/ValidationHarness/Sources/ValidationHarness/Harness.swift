@@ -229,10 +229,15 @@ func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugCo
 
 // MARK: - Vocabulary boosting (copied from VocabularyBooster.rescore)
 
+/// Mirrors `VocabularyBooster.rescore` exactly, including its M44 fixes:
+/// the correct CTC model directory (both bugs), `minSimilarity` raised to
+/// `max(0.70, vocabConfig.minSimilarity)`, and `spotterRescueEnabled: false`
+/// — see that function's own doc comments for why. Keeping this in sync
+/// with the real app means a future harness run validates the actual
+/// shipped behavior, not a stale pre-fix baseline.
 func rescoreWithVocabulary(
     transcript: String, tokenTimings: [TokenTiming]?, audioSamples: [Float], terms: [String], ctc: CTCVocabModel,
-    ctcModelDirectory: URL, rescorerConfig: VocabularyRescorer.Config = .default, minSimilarityOverride: Float? = nil,
-    debug: Bool = false
+    ctcModelDirectory: URL, debug: Bool = false
 ) async -> String? {
     guard let tokenTimings, !tokenTimings.isEmpty else {
         if debug {
@@ -253,22 +258,16 @@ func rescoreWithVocabulary(
             return nil
         }
         let vocabConfig = ContextBiasingConstants.rescorerConfig(forVocabSize: vocabularyTerms.count)
-        let minSimilarity = minSimilarityOverride ?? vocabConfig.minSimilarity
+        let minSimilarity = max(0.70, vocabConfig.minSimilarity)
         let vocabulary = CustomVocabularyContext(terms: vocabularyTerms, minSimilarity: minSimilarity)
         let spotResult = try await ctc.spotter.spotKeywordsWithLogProbs(audioSamples: audioSamples, customVocabulary: vocabulary)
         if debug {
             print("    [rescore debug] logProbs count: \(spotResult.logProbs.count)")
         }
         guard !spotResult.logProbs.isEmpty else { return nil }
-        // M44 finding #2: the real VocabularyBooster.rescore passes
-        // `CtcModels.defaultCacheDirectory(for:)` here too — the same wrong,
-        // FluidAudio-owned default directory as the tokenizer bug above, not
-        // wherever the CTC models were actually downloaded to. This second
-        // instance is independent of the first: even a fixed
-        // VocabularyBoostingModel would still fail here. Using the real,
-        // correct directory (passed in as `ctcModelDirectory`) instead.
         let rescorer = try await VocabularyRescorer.create(
-            spotter: ctc.spotter, vocabulary: vocabulary, config: rescorerConfig, ctcModelDirectory: ctcModelDirectory
+            spotter: ctc.spotter, vocabulary: vocabulary, config: VocabularyRescorer.Config(spotterRescueEnabled: false),
+            ctcModelDirectory: ctcModelDirectory
         )
         let output = rescorer.ctcTokenRescore(
             transcript: transcript, tokenTimings: tokenTimings, logProbs: spotResult.logProbs,
@@ -507,8 +506,27 @@ struct M44Harness {
         let (ctc, ctcRealPathBugConfirmed) = try await ctcTask
         print("  CTC vocabulary model loaded (real-app tokenizer path bug confirmed: \(ctcRealPathBugConfirmed))")
 
-        let whisper = try await whisperTask
-        print("  Whisper loaded")
+        // WhisperKit's own ArgmaxCore cache-validation layer intermittently
+        // throws `invalidMetadataError` trying to remove a stale
+        // `*.metadata` sidecar under its own `.cache/huggingface/download`
+        // tree — a different file each time, unrelated to this harness's
+        // own code (confirmed: real model files and permissions are fine).
+        // Retried a few times, but kept fully optional either way — a flaky
+        // third-party cache shouldn't block validating the other 4 engines.
+        var whisper: WhisperKit?
+        var whisperAttempts = 0
+        while whisper == nil, whisperAttempts < 3 {
+            whisperAttempts += 1
+            whisper = try? await (whisperAttempts == 1 ? whisperTask : loadWhisper())
+            if whisper == nil {
+                print("  Whisper load failed (attempt \(whisperAttempts)), retrying...")
+            }
+        }
+        if whisper != nil {
+            print("  Whisper loaded")
+        } else {
+            print("  Whisper unavailable after \(whisperAttempts) attempts — skipping it for this run")
+        }
 
         var reports: [ItemReport] = []
         for (index, item) in corpus.enumerated() {
@@ -518,14 +536,20 @@ struct M44Harness {
                 let samples = try synthesize(text: item.text, voice: item.voice, trailingSilenceSeconds: item.trailingSilenceSeconds)
 
                 var parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: item.language)
-                var whisperRun = await runWhisper(pipe: whisper, samples: samples, language: item.language, terms: [])
+                var whisperRun: EngineRun = if let pipe = whisper {
+                    await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
+                } else {
+                    EngineRun(engine: "Whisper", error: "unavailable this run (see harness log)")
+                }
                 var appleRun = await runAppleSpeech(samples: samples, language: item.language, terms: [])
                 var nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: false)
                 var appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: false)
 
                 if let terms = item.vocabularyTerms {
-                    let whisperBoosted = await runWhisper(pipe: whisper, samples: samples, language: item.language, terms: terms)
-                    whisperRun.boostedTranscript = whisperBoosted.transcript
+                    if let pipe = whisper {
+                        let whisperBoosted = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: terms)
+                        whisperRun.boostedTranscript = whisperBoosted.transcript
+                    }
                     let appleBoosted = await runAppleSpeech(samples: samples, language: item.language, terms: terms)
                     appleRun.boostedTranscript = appleBoosted.transcript
                     let appleStreamBoosted = await runAppleSpeechStreaming(

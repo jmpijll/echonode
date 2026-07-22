@@ -44,6 +44,18 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
 
     private var manager: StreamingNemotronMultilingualAsrManager?
 
+    /// M44 fix — real samples appended this session, *not* counting
+    /// `beginSession`'s own leading-silence primer. Reset per session,
+    /// checked in `finishSession()` — see that method's doc comment.
+    private var appendedSampleCount = 0
+
+    /// Below this, an empty result is unremarkable (a brief accidental tap,
+    /// well under a real utterance) — not worth a diagnostic log. Chosen
+    /// generously above `SpeechTrimming.minimumTranscribableSamples` (0.3s)
+    /// specifically so this only fires on recordings long enough that
+    /// genuine silence is implausible.
+    private nonisolated static let plausibleSpeechSampleCount = Int(1.0 * AudioTapProcessor.targetSampleRate)
+
     var isReady: Bool {
         manager != nil
     }
@@ -78,6 +90,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// `transcribe(...)` conformance below.
     func beginSession(language: DictationLanguage, terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false) async throws {
         guard let manager else { throw TranscriptionError.notReady }
+        appendedSampleCount = 0
         // Bare ISO 639-1 codes ("nl", "en", ...) resolve directly against
         // the model's own prompt dictionary — confirmed by reading the real
         // downloaded metadata.json during research, no mapping table needed.
@@ -100,6 +113,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// crossing an actor boundary (see the research doc's engineering note).
     func appendSamples(_ samples: [Float]) async throws {
         guard let manager else { throw TranscriptionError.notReady }
+        appendedSampleCount += samples.count
         _ = try await manager.process(samples: samples)
     }
 
@@ -113,12 +127,38 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// richer return type. `text` is passed through `NemotronArtifactFilter`
     /// (M37) first — a real, reproduced leaked `<unk>` token FluidAudio's own
     /// tokenizer doesn't strip, unlike the `<xx-XX>` language tags it does.
+    ///
+    /// M44 fix — a real, reproduced failure mode (`docs/M44-VALIDATION-REPORT.md`'s
+    /// "Remediation" §C): this session's own gauntlet found specific
+    /// synthesized-voice audio (isolated to one voice's acoustic
+    /// characteristics, not a language-support gap) makes Nemotron's decode
+    /// return completely empty text even though real speech was present —
+    /// silently indistinguishable from the user genuinely saying nothing,
+    /// which the streaming path always accepted as equivalent (see
+    /// `DictationOutcomeBuilder.streamingOutcome`'s own doc comment). Root
+    /// cause isn't understood well enough yet to safely auto-recover (a
+    /// blind cross-engine retry on every empty result would also fire on
+    /// completely ordinary silence-after-accidental-tap dictations) — this
+    /// logs a real, actionable diagnostic instead: only when the session
+    /// processed enough real audio that silence is implausible, so a
+    /// pattern of these in the log is a genuine signal, not noise.
     func finishSession() async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
         let (text, timings) = try await manager.finishWithTokenTimings()
         let detected = await manager.detectedLanguage()
+        let filtered = NemotronArtifactFilter.stripLeakedTokens(text)
+        if filtered.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           appendedSampleCount >= Self.plausibleSpeechSampleCount {
+            let seconds = Double(appendedSampleCount) / AudioTapProcessor.targetSampleRate
+            Log.asr.warning(
+                """
+                Nemotron returned empty text after \(seconds, format: .fixed(precision: 1), privacy: .public)s of audio — \
+                likely a real decode failure, not silence (see docs/M44-VALIDATION-REPORT.md Remediation §C)
+                """
+            )
+        }
         return Transcript(
-            text: NemotronArtifactFilter.stripLeakedTokens(text),
+            text: filtered,
             detectedLanguageCode: detected, tokenTimings: timings
         )
     }

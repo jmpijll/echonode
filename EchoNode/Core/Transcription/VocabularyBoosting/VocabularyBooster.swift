@@ -50,9 +50,26 @@ enum VocabularyBooster {
             }
             guard !vocabularyTerms.isEmpty else { return transcript }
 
+            // M44 fix — FluidAudio's own vocab-size-based default
+            // (`rescorerConfig`) treats EchoNode's usual short (<10-term)
+            // vocabulary as "small," applying its loosest similarity floor
+            // (0.50) — tuned on FluidAudio's own domain-distinct KWS
+            // benchmark, not against ordinary dictation where a short
+            // vocabulary term can phonetically resemble a common word.
+            // Live-tested against real mangled-term audio (see
+            // `docs/M44-VALIDATION-REPORT.md`'s "Remediation" §B): at the
+            // size-based default, rescoring both recovered real terms *and*
+            // replaced unrelated correct words with a vocabulary term
+            // ("for inference" → "Parakeet", "model" → "CoreML"). Raising
+            // the floor to 0.70 — never *lower* than FluidAudio's own
+            // size-based default, so a genuinely large vocabulary still
+            // gets at least its own stricter tier — eliminated every
+            // observed false positive in that test while still recovering
+            // the real terms.
             let vocabConfig = ContextBiasingConstants.rescorerConfig(forVocabSize: vocabularyTerms.count)
+            let minSimilarity = max(0.70, vocabConfig.minSimilarity)
             let vocabulary = CustomVocabularyContext(
-                terms: vocabularyTerms, minSimilarity: vocabConfig.minSimilarity
+                terms: vocabularyTerms, minSimilarity: minSimilarity
             )
 
             let spotResult = try await spotter.spotKeywordsWithLogProbs(
@@ -68,9 +85,18 @@ enum VocabularyBooster {
             // directory it's given, so this failed independently of the
             // `runPrepare()` bug above — fixing one without the other still
             // left rescoring silently inert.
+            //
+            // `spotterRescueEnabled: false` (M44 fix) — FluidAudio's own
+            // `ContextBiasingConstants.swift` documents its spotter-anchored
+            // acoustic rescue pass as "the dominant source of short-keyword
+            // over-firing" (#702) and recommends disabling it for exactly
+            // this class of vocabulary; live-tested alongside the
+            // `minSimilarity` change above, the combination (not either
+            // alone) is what fully eliminated the false positives.
             let rescorer = try await VocabularyRescorer.create(
                 spotter: spotter,
                 vocabulary: vocabulary,
+                config: VocabularyRescorer.Config(spotterRescueEnabled: false),
                 ctcModelDirectory: VocabularyBoostingModel.modelDirectory
             )
             let output = rescorer.ctcTokenRescore(
@@ -79,7 +105,7 @@ enum VocabularyBooster {
                 logProbs: spotResult.logProbs,
                 frameDuration: spotResult.frameDuration,
                 cbw: vocabConfig.cbw,
-                minSimilarity: vocabConfig.minSimilarity
+                minSimilarity: minSimilarity
             )
             return output.text
         } catch {

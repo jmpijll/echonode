@@ -29,11 +29,12 @@ struct ExperimentalSettingsTab: View {
                 Toggle("Highlight uncertain words in History", isOn: $settings.confidenceHighlightingEnabled)
                 Text(
                     """
-                    Every engine can report how confident it was about each word it heard. When this is on, words \
-                    it was unsure about are highlighted in the original transcript shown in Settings → History — \
-                    useful for spotting real recognition problems. Whisper and both Apple Speech engines do a \
-                    small amount of extra work to compute this; Parakeet and Nemotron already compute it for \
-                    other reasons, so this only changes whether it's shown.
+                    Most engines can report how confident they were about each word they heard. When this is on, \
+                    words an engine was unsure about are highlighted in the original transcript shown in \
+                    Settings → History — useful for spotting real recognition problems. Whisper and both Apple \
+                    Speech engines do a small amount of extra work to compute this; Parakeet already computes it \
+                    for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its \
+                    transcripts won't show highlights.
                     """
                 )
                 .font(.callout)

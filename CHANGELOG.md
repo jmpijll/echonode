@@ -10,7 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Vocabulary boosting (custom vocabulary correction) for Parakeet and Nemotron never actually worked — two independent directory-mismatch bugs (found via M44's validation gauntlet) meant the CTC tokenizer it depends on silently failed to load on every machine, misdiagnosed in prior sessions as a network/download issue. Both fixed.
+- Vocabulary boosting could also replace a correct word with an unrelated vocabulary term (e.g. "for inference" becoming "Parakeet") — tightened the acoustic matching threshold and disabled a FluidAudio-documented over-firing mechanism for short vocabularies; live-tested to eliminate every observed false positive while still recovering the real terms.
 - "Transcribe Audio File…" with Parakeet selected showed a raw system error instead of "No words were recognized in that file" for audio shorter than ~300ms — now shows the same friendly message the live-dictation path already used for this case.
+- Settings → Experimental's "Highlight uncertain words in History" no longer runs against Nemotron transcripts — Nemotron's confidence signal is a hardcoded constant in FluidAudio's own code, not a real per-word measurement, so the highlighter could never have found anything for it; the description text and its Dutch translation were also corrected to stop claiming otherwise.
+
+### Changed
+
+- Nemotron now logs a diagnostic warning (not user-visible) when it returns an empty transcript after processing enough audio that genuine silence is implausible — a real, reproduced failure mode found via M44's validation gauntlet (isolated to specific synthesized-voice audio, not a language-support gap). Root cause isn't understood well enough yet for an automatic fix.
 
 ## [2.8.0] - 2026-07-21
 
