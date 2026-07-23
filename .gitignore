@@ -63,3 +63,10 @@ Tools/ValidationHarness/sensevoice-report.json
 Tools/ValidationHarness/sensevoice.log
 Tools/ValidationHarness/validate.log
 Tools/Qwen3Bench/qwen3-report-*.json
+Tools/ValidationHarness/whisper-*-report.json
+Tools/ValidationHarness/whisper-v3.log
+Tools/Qwen3Bench/omni-report*.json
+Tools/Qwen3Bench/omni.log
+Tools/Qwen3Bench/canary-report.json
+Tools/Qwen3Bench/cohere-report.json
+Tools/Qwen3Bench/cohere4-report.json

@@ -25,6 +25,14 @@ let package = Package(
             dependencies: [
                 .product(name: "Qwen3ASR", package: "speech-swift")
             ]
+        ),
+        // M47: Meta Omnilingual ASR (CTC-300M CoreML) candidate column —
+        // same manifest in, same record shape out.
+        .executableTarget(
+            name: "OmniBench",
+            dependencies: [
+                .product(name: "OmnilingualASR", package: "speech-swift")
+            ]
         )
     ]
 )

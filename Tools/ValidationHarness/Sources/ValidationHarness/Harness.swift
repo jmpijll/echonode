@@ -523,6 +523,64 @@ struct Harness {
                 options.fleursSamplePerLanguage = Int(args[index + 1])
             }
             try await runBench(options: options)
+        case "whisper-variant":
+            // M47 candidate column: run the full manifest through an
+            // arbitrary WhisperKit model variant (e.g. "large-v3" to answer
+            // "is the shipped turbo costing accuracy?"). Same record shape;
+            // report lands in whisper-<variant>-report.json.
+            guard args.count >= 2 else {
+                print("Usage: ValidationHarness whisper-variant <variant>")
+                exit(1)
+            }
+            let variant = args[1]
+            let manifest2URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("bench-manifest.json")
+            struct MItem2: Codable {
+                let id: String
+                let audio: String
+                let language: String
+                let profile: String
+                let source: String
+                let category: String?
+                let reference: String
+            }
+            let items2 = try JSONDecoder().decode([MItem2].self, from: Data(contentsOf: manifest2URL))
+            print("Whisper variant column [\(variant)] — \(items2.count) items")
+            let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+            let folder = try await WhisperKit.download(variant: variant, downloadBase: modelsRoot) { _ in }
+            let pipe = try await WhisperKit(
+                WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false))
+            print("Model ready.")
+            var variantRecords: [BenchRecord] = []
+            for (index, item) in items2.enumerated() {
+                if index % 25 == 0 { print("[\(index + 1)/\(items2.count)] \(item.id)") }
+                let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
+                let run = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
+                variantRecords.append(BenchRecord(
+                    engine: "Whisper-\(variant)*", id: item.id, language: item.language, profile: item.profile,
+                    source: item.source, category: item.category ?? "unknown",
+                    wer: run.error == nil ? WER.compute(reference: item.reference, hypothesis: run.transcript) : 1.0,
+                    elapsedSeconds: run.elapsedSeconds, transcript: run.transcript, error: run.error
+                ))
+            }
+            var variantSums: [String: (Double, Int)] = [:]
+            for r in variantRecords where r.error == nil {
+                let key = "\(r.engine)|\(r.language)|\(r.profile)"
+                let entry = variantSums[key] ?? (0, 0)
+                variantSums[key] = (entry.0 + r.wer, entry.1 + 1)
+            }
+            print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
+            for (key, value) in variantSums.sorted(by: { $0.key < $1.key }) {
+                let parts = key.split(separator: "|")
+                print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
+            }
+            printCategoryTable(variantRecords)
+            let variantEncoder = JSONEncoder()
+            variantEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try variantEncoder.encode(variantRecords).write(
+                to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                    .appendingPathComponent("whisper-\(variant)-report.json"))
+            print("Report written to whisper-\(variant)-report.json")
         case "sensevoice":
             // Standalone retry for the SenseVoice column (its model download
             // stalled behind HF rate-limiting during the first full bench).
