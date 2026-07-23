@@ -549,11 +549,14 @@ struct Harness {
             let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
             let folder = try await WhisperKit.download(variant: variant, downloadBase: modelsRoot) { _ in }
             let pipe = try await WhisperKit(
-                WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false))
+                WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false)
+            )
             print("Model ready.")
             var variantRecords: [BenchRecord] = []
             for (index, item) in items2.enumerated() {
-                if index % 25 == 0 { print("[\(index + 1)/\(items2.count)] \(item.id)") }
+                if index % 25 == 0 {
+                    print("[\(index + 1)/\(items2.count)] \(item.id)")
+                }
                 let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
                 let run = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
                 variantRecords.append(BenchRecord(
@@ -579,7 +582,8 @@ struct Harness {
             variantEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             try variantEncoder.encode(variantRecords).write(
                 to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                    .appendingPathComponent("whisper-\(variant)-report.json"))
+                    .appendingPathComponent("whisper-\(variant)-report.json")
+            )
             print("Report written to whisper-\(variant)-report.json")
         case "sensevoice":
             // Standalone retry for the SenseVoice column (its model download
