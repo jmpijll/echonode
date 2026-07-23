@@ -861,3 +861,16 @@ The release pipeline's signing/notarization path has never run with real secrets
 ## What's next
 
 There's no scheduled M10. Watch for real-world reports and treat each as its own small phase (see "Next up" above) — check back in `docs/HANDOFF.md` for whatever the most recent fix pass found, since that's now the live record of open issues rather than a roadmap.
+
+---
+
+## Built in M46 (2026-07-23, no release): Validation Harness 2.0 — the arc's referee
+
+Appended per M45's convention: short history entry here, lean state in `HANDOFF.md`, findings in `docs/M46-BENCH-REPORT.md`.
+
+- **Corpus**: 448 items — M44's 59-item base + code-switched nl/en + ~1-min long-form + spoken-amounts items, a 48-item multi-voice matrix (runtime voice discovery via `say -v ?` parsing, since display names localize per machine), 36 ffmpeg-degraded items (HFP/noise/reverb/low-gain), and 300 FLEURS real-speech clips sampled deterministically (SplitMix64, fixed seed) from the full 3,462-clip/5-language download (owner-approved, ~1.2GB, `.corpus/` gitignored).
+- **WER + baseline + gate**: word-level Levenshtein WER (diacritics preserved); 175-cell `baseline.json` checked in; `make validate` = the pre-tag regression gate (synthetic clean subset, exit 2 on regression beyond max(+3pts, 1.5×) tolerance).
+- **Candidate columns**: SenseVoice (via our own pinned FluidAudio — en-only for our matrix, 7.6% FLEURS, no slot) and Qwen3-ASR 0.6B-4bit (via `speech-swift` in the isolated `Tools/Qwen3Bench/` sandbox — en 4.2% tying Whisper, nl 19.4% ruling it out; 1.7B re-run is one command if M47 wants it).
+- **Findings that feed M47/M48** (full report: `docs/M46-BENCH-REPORT.md`): zero-download default switch not supported by data; M44 Spanish bug reframed as synthetic-voice artifact; Whisper best at code-switching; Parakeet uniquely robust on very-short utterances; Apple Speech's streaming path measurably worse than its batch path on real speech (merge design implication).
+- **Gotchas that cost time, for the next candidate-model column**: `swift build` cannot compile MLX's Metal kernels — use `xcodebuild -skipPackagePluginValidation` and the Metal Toolchain component (`xcodebuild -downloadComponent MetalToolchain`, 688MB, installed this session; flagged to the owner — a probe command that turned out to download immediately). HF rate-limits aggressively during bulk fetches: FluidAudio's model downloader has no timeout of its own (a 180s bound + skip is now in the harness), and per-file 429-backoff went into the FLEURS fetcher. Swift `print` to a redirected log is block-buffered — `setvbuf(stdout, nil, _IOLBF, 0)` or an hour-long run shows an empty log.
+- **Environment note**: the Metal Toolchain component (Xcode 26 separate download) is now installed on this machine; any future MLX compile needs it.

@@ -489,128 +489,270 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
 // MARK: - Orchestration
 
 @main
-struct M44Harness {
+struct Harness {
     static func main() async throws {
-        print("M44 validation gauntlet — \(corpus.count) corpus items")
-        print("Loading models (reusing this machine's already-downloaded weights)...")
-
-        async let parakeetTask = loadParakeet()
-        async let whisperTask = loadWhisper()
-        async let nemotronTask = loadNemotron()
-        async let ctcTask = loadCTCVocabModel()
-
-        let parakeet = try await parakeetTask
-        print("  Parakeet loaded")
-        let nemotron = try await nemotronTask
-        print("  Nemotron loaded")
-        let (ctc, ctcRealPathBugConfirmed) = try await ctcTask
-        print("  CTC vocabulary model loaded (real-app tokenizer path bug confirmed: \(ctcRealPathBugConfirmed))")
-
-        // WhisperKit's own ArgmaxCore cache-validation layer intermittently
-        // throws `invalidMetadataError` trying to remove a stale
-        // `*.metadata` sidecar under its own `.cache/huggingface/download`
-        // tree — a different file each time, unrelated to this harness's
-        // own code (confirmed: real model files and permissions are fine).
-        // Retried a few times, but kept fully optional either way — a flaky
-        // third-party cache shouldn't block validating the other 4 engines.
-        var whisper: WhisperKit?
-        var whisperAttempts = 0
-        while whisper == nil, whisperAttempts < 3 {
-            whisperAttempts += 1
-            whisper = try? await (whisperAttempts == 1 ? whisperTask : loadWhisper())
-            if whisper == nil {
-                print("  Whisper load failed (attempt \(whisperAttempts)), retrying...")
+        // Line-buffer stdout even when redirected to a log file, so long
+        // background runs show live progress instead of block-buffered
+        // silence (observed: an hour-long bench with an empty log).
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let args = Array(CommandLine.arguments.dropFirst())
+        switch args.first {
+        case "m44":
+            try await runM44Gauntlet()
+        case "fetch-fleurs":
+            try await Fleurs.fetch(languages: ["en", "nl", "de", "fr", "es"])
+            print("FLEURS fetch complete.")
+        case "bench":
+            var options = BenchOptions()
+            if args.contains("--smoke") {
+                options.smoke = true
             }
-        }
-        if whisper != nil {
-            print("  Whisper loaded")
-        } else {
-            print("  Whisper unavailable after \(whisperAttempts) attempts — skipping it for this run")
-        }
-
-        var reports: [ItemReport] = []
-        for (index, item) in corpus.enumerated() {
-            print("[\(index + 1)/\(corpus.count)] \(item.id) (\(item.language)/\(item.category.rawValue))")
-            var report = ItemReport(id: item.id, language: item.language, category: item.category.rawValue, inputText: item.text)
-            do {
-                let samples = try synthesize(text: item.text, voice: item.voice, trailingSilenceSeconds: item.trailingSilenceSeconds)
-
-                var parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: item.language)
-                var whisperRun: EngineRun = if let pipe = whisper {
-                    await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
-                } else {
-                    EngineRun(engine: "Whisper", error: "unavailable this run (see harness log)")
-                }
-                var appleRun = await runAppleSpeech(samples: samples, language: item.language, terms: [])
-                var nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: false)
-                var appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: false)
-
-                if let terms = item.vocabularyTerms {
-                    if let pipe = whisper {
-                        let whisperBoosted = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: terms)
-                        whisperRun.boostedTranscript = whisperBoosted.transcript
-                    }
-                    let appleBoosted = await runAppleSpeech(samples: samples, language: item.language, terms: terms)
-                    appleRun.boostedTranscript = appleBoosted.transcript
-                    let appleStreamBoosted = await runAppleSpeechStreaming(
-                        samples: samples,
-                        language: item.language,
-                        terms: terms,
-                        chunked: false
-                    )
-                    appleStreamRun.boostedTranscript = appleStreamBoosted.transcript
-
-                    let parakeetTimings = try? await { () -> [TokenTiming] in
-                        var state = try await TdtDecoderState(decoderLayers: parakeet.decoderLayerCount)
-                        let hint = Language(rawValue: item.language)
-                        return try await parakeet.transcribe(samples, decoderState: &state, language: hint).tokenTimings ?? []
-                    }()
-                    if let parakeetTimings {
-                        parakeetRun.boostedTranscript = await rescoreWithVocabulary(
-                            transcript: parakeetRun.transcript, tokenTimings: parakeetTimings, audioSamples: samples, terms: terms,
-                            ctc: ctc, ctcModelDirectory: ctc.directory
-                        )
-                    }
-                    let (nemotronRaw, nemotronTimings) = await (try? { () -> (String, [TokenTiming]) in
-                        await nemotron.setLanguage(item.language)
-                        await nemotron.reset()
-                        let silenceCount = Int(0.35 * sampleRate)
-                        _ = try await nemotron.process(samples: [Float](repeating: 0, count: silenceCount))
-                        _ = try await nemotron.process(samples: samples)
-                        return try await nemotron.finishWithTokenTimings()
-                    }()) ?? (nil, nil)
-                    if let nemotronRaw, let nemotronTimings {
-                        nemotronRun.boostedTranscript = await rescoreWithVocabulary(
-                            transcript: NemotronArtifactFilter.stripLeakedTokens(nemotronRaw), tokenTimings: nemotronTimings,
-                            audioSamples: samples, terms: terms, ctc: ctc, ctcModelDirectory: ctc.directory
-                        )
-                    }
-                }
-
-                if item.testChunkedStreaming {
-                    let nemotronChunked = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: true)
-                    nemotronRun.chunkedTranscript = nemotronChunked.transcript
-                    let appleStreamChunked = await runAppleSpeechStreaming(
-                        samples: samples,
-                        language: item.language,
-                        terms: [],
-                        chunked: true
-                    )
-                    appleStreamRun.chunkedTranscript = appleStreamChunked.transcript
-                }
-
-                report.runs = [parakeetRun, whisperRun, appleRun, nemotronRun, appleStreamRun]
-            } catch {
-                report.runs = [EngineRun(engine: "ALL", error: "\(error)")]
+            if args.contains("--write-baseline") {
+                options.writeBaseline = true
             }
-            reports.append(report)
-        }
+            if args.contains("--no-fleurs") {
+                options.includeFleurs = false
+            }
+            if args.contains("--no-sensevoice") {
+                options.includeSenseVoice = false
+            }
+            if args.contains("--exhaustive-fleurs") {
+                options.fleursSamplePerLanguage = nil
+            }
+            if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
+                options.fleursSamplePerLanguage = Int(args[index + 1])
+            }
+            try await runBench(options: options)
+        case "sensevoice":
+            // Standalone retry for the SenseVoice column (its model download
+            // stalled behind HF rate-limiting during the first full bench).
+            // English items only — the model is zh/en/ja/ko/yue.
+            let manifestURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("bench-manifest.json")
+            struct MItem: Codable {
+                let id: String
+                let audio: String
+                let language: String
+                let profile: String
+                let source: String
+                let category: String?
+                let reference: String
+            }
+            let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: manifestURL))
+                .filter { $0.language == "en" }
+            print("SenseVoice column — \(items.count) English items")
+            let sense = try await loadSenseVoice()
+            print("Model ready.")
+            var records: [BenchRecord] = []
+            for (index, item) in items.enumerated() {
+                if index % 25 == 0 {
+                    print("[\(index + 1)/\(items.count)] \(item.id)")
+                }
+                let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
+                let (text, elapsed, error) = await runSenseVoice(manager: sense, samples: samples)
+                records.append(BenchRecord(
+                    engine: "SenseVoice*", id: item.id, language: item.language, profile: item.profile,
+                    source: item.source, category: item.category ?? "unknown",
+                    wer: error == nil ? WER.compute(reference: item.reference, hypothesis: text) : 1.0,
+                    elapsedSeconds: elapsed, transcript: text, error: error
+                ))
+            }
+            var sums: [String: (Double, Int)] = [:]
+            for r in records where r.error == nil {
+                let key = "\(r.engine)|\(r.language)|\(r.profile)"
+                let entry = sums[key] ?? (0, 0)
+                sums[key] = (entry.0 + r.wer, entry.1 + 1)
+            }
+            print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
+            for (key, value) in sums.sorted(by: { $0.key < $1.key }) {
+                let parts = key.split(separator: "|")
+                print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
+            }
+            printCategoryTable(records)
+            let senseEncoder = JSONEncoder()
+            senseEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try senseEncoder.encode(records).write(
+                to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                    .appendingPathComponent("sensevoice-report.json")
+            )
+            print("Report written to sensevoice-report.json")
+        case "export-manifest":
+            // Writes the bench task list (absolute audio paths + references)
+            // for external candidate-model columns (Tools/Qwen3Bench) to
+            // consume — same items, same references, so WER merges honestly.
+            var options = BenchOptions()
+            if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
+                options.fleursSamplePerLanguage = Int(args[index + 1])
+            }
+            let tasks = try buildBenchTasks(options: options)
+            struct ManifestItem: Codable {
+                let id: String
+                let audio: String
+                let language: String
+                let profile: String
+                let source: String
+                let category: String
+                let reference: String
+            }
+            let items = tasks.map {
+                ManifestItem(
+                    id: $0.id, audio: $0.audioURL.path, language: $0.language,
+                    profile: $0.profile, source: $0.source, category: $0.category, reference: $0.reference
+                )
+            }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("bench-manifest.json")
+            try encoder.encode(items).write(to: url)
+            print("Manifest written: \(items.count) items → bench-manifest.json")
+        case "regression":
+            var options = BenchOptions()
+            options.regressionOnly = true
+            options.includeFleurs = false
+            options.includeMultiVoice = false
+            options.includeDegraded = false
+            options.includeSenseVoice = false
+            try await runBench(options: options)
+        default:
+            print("""
+            ValidationHarness — EchoNode's engine gauntlet (M44) + WER benchmark (M46)
 
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(reports)
-        let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("m44-report.json")
-        try data.write(to: outputURL)
-        print("\nDone. Report written to \(outputURL.path)")
+            Usage: swift run -c release ValidationHarness <mode>
+              m44                    Legacy M44 gauntlet (transcript collection, vocabulary/chunked probes)
+              fetch-fleurs           Download the FLEURS real-speech corpus (5 languages, ~1.2GB, one-time)
+              bench                  Full WER benchmark: engines × languages × profiles
+                --smoke              Tiny subset (2 clean items/language, no extras) to validate the pipeline
+                --write-baseline     Persist this run's aggregates as baseline.json
+                --fleurs-sample N    FLEURS clips per language (default 60)
+                --exhaustive-fleurs  Use every downloaded FLEURS clip
+                --no-fleurs / --no-sensevoice
+              regression             Pre-tag gate: synthetic clean subset vs baseline.json (exit 2 on fail)
+            """)
+        }
     }
+}
+
+func runM44Gauntlet() async throws {
+    print("M44 validation gauntlet — \(corpus.count) corpus items")
+    print("Loading models (reusing this machine's already-downloaded weights)...")
+
+    async let parakeetTask = loadParakeet()
+    async let whisperTask = loadWhisper()
+    async let nemotronTask = loadNemotron()
+    async let ctcTask = loadCTCVocabModel()
+
+    let parakeet = try await parakeetTask
+    print("  Parakeet loaded")
+    let nemotron = try await nemotronTask
+    print("  Nemotron loaded")
+    let (ctc, ctcRealPathBugConfirmed) = try await ctcTask
+    print("  CTC vocabulary model loaded (real-app tokenizer path bug confirmed: \(ctcRealPathBugConfirmed))")
+
+    // WhisperKit's own ArgmaxCore cache-validation layer intermittently
+    // throws `invalidMetadataError` trying to remove a stale
+    // `*.metadata` sidecar under its own `.cache/huggingface/download`
+    // tree — a different file each time, unrelated to this harness's
+    // own code (confirmed: real model files and permissions are fine).
+    // Retried a few times, but kept fully optional either way — a flaky
+    // third-party cache shouldn't block validating the other 4 engines.
+    var whisper: WhisperKit?
+    var whisperAttempts = 0
+    while whisper == nil, whisperAttempts < 3 {
+        whisperAttempts += 1
+        whisper = try? await (whisperAttempts == 1 ? whisperTask : loadWhisper())
+        if whisper == nil {
+            print("  Whisper load failed (attempt \(whisperAttempts)), retrying...")
+        }
+    }
+    if whisper != nil {
+        print("  Whisper loaded")
+    } else {
+        print("  Whisper unavailable after \(whisperAttempts) attempts — skipping it for this run")
+    }
+
+    var reports: [ItemReport] = []
+    for (index, item) in corpus.enumerated() {
+        print("[\(index + 1)/\(corpus.count)] \(item.id) (\(item.language)/\(item.category.rawValue))")
+        var report = ItemReport(id: item.id, language: item.language, category: item.category.rawValue, inputText: item.text)
+        do {
+            let samples = try synthesize(text: item.text, voice: item.voice, trailingSilenceSeconds: item.trailingSilenceSeconds)
+
+            var parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: item.language)
+            var whisperRun: EngineRun = if let pipe = whisper {
+                await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
+            } else {
+                EngineRun(engine: "Whisper", error: "unavailable this run (see harness log)")
+            }
+            var appleRun = await runAppleSpeech(samples: samples, language: item.language, terms: [])
+            var nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: false)
+            var appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: item.language, terms: [], chunked: false)
+
+            if let terms = item.vocabularyTerms {
+                if let pipe = whisper {
+                    let whisperBoosted = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: terms)
+                    whisperRun.boostedTranscript = whisperBoosted.transcript
+                }
+                let appleBoosted = await runAppleSpeech(samples: samples, language: item.language, terms: terms)
+                appleRun.boostedTranscript = appleBoosted.transcript
+                let appleStreamBoosted = await runAppleSpeechStreaming(
+                    samples: samples,
+                    language: item.language,
+                    terms: terms,
+                    chunked: false
+                )
+                appleStreamRun.boostedTranscript = appleStreamBoosted.transcript
+
+                let parakeetTimings = try? await { () -> [TokenTiming] in
+                    var state = try await TdtDecoderState(decoderLayers: parakeet.decoderLayerCount)
+                    let hint = Language(rawValue: item.language)
+                    return try await parakeet.transcribe(samples, decoderState: &state, language: hint).tokenTimings ?? []
+                }()
+                if let parakeetTimings {
+                    parakeetRun.boostedTranscript = await rescoreWithVocabulary(
+                        transcript: parakeetRun.transcript, tokenTimings: parakeetTimings, audioSamples: samples, terms: terms,
+                        ctc: ctc, ctcModelDirectory: ctc.directory
+                    )
+                }
+                let (nemotronRaw, nemotronTimings) = await (try? { () -> (String, [TokenTiming]) in
+                    await nemotron.setLanguage(item.language)
+                    await nemotron.reset()
+                    let silenceCount = Int(0.35 * sampleRate)
+                    _ = try await nemotron.process(samples: [Float](repeating: 0, count: silenceCount))
+                    _ = try await nemotron.process(samples: samples)
+                    return try await nemotron.finishWithTokenTimings()
+                }()) ?? (nil, nil)
+                if let nemotronRaw, let nemotronTimings {
+                    nemotronRun.boostedTranscript = await rescoreWithVocabulary(
+                        transcript: NemotronArtifactFilter.stripLeakedTokens(nemotronRaw), tokenTimings: nemotronTimings,
+                        audioSamples: samples, terms: terms, ctc: ctc, ctcModelDirectory: ctc.directory
+                    )
+                }
+            }
+
+            if item.testChunkedStreaming {
+                let nemotronChunked = await runNemotron(manager: nemotron, samples: samples, language: item.language, chunked: true)
+                nemotronRun.chunkedTranscript = nemotronChunked.transcript
+                let appleStreamChunked = await runAppleSpeechStreaming(
+                    samples: samples,
+                    language: item.language,
+                    terms: [],
+                    chunked: true
+                )
+                appleStreamRun.chunkedTranscript = appleStreamChunked.transcript
+            }
+
+            report.runs = [parakeetRun, whisperRun, appleRun, nemotronRun, appleStreamRun]
+        } catch {
+            report.runs = [EngineRun(engine: "ALL", error: "\(error)")]
+        }
+        reports.append(report)
+    }
+
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+    let data = try encoder.encode(reports)
+    let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("m44-report.json")
+    try data.write(to: outputURL)
+    print("\nDone. Report written to \(outputURL.path)")
 }

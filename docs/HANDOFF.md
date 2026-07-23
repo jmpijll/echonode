@@ -2,7 +2,7 @@
 
 Read this first if you are picking up development. It captures the current state, the standing rules, and exactly what to do next — and it is deliberately short enough to read in one pass. The full milestone-by-milestone history (every "Built in Mxx" section) lives in [`HANDOFF-ARCHIVE.md`](HANDOFF-ARCHIVE.md); implementation facts, known gotchas, and latent items live in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md). Any pointer elsewhere in the docs to a "Built in …" or "Fixed in …" section resolves in the archive.
 
-**Last updated:** 2026-07-23, during M45 (docs restructure & agent ergonomics) — the first milestone of the M45–M57 road to `v3.0.0`.
+**Last updated:** 2026-07-23, after M46 (Validation Harness 2.0) — the M45–M57 arc's referee is live: 448-item corpus (synthetic + multi-voice + degraded + FLEURS real speech), WER benchmarking, a 175-cell checked-in baseline, the `make validate` pre-tag gate, and two candidate-model columns run to completion. **Read [`M46-BENCH-REPORT.md`](M46-BENCH-REPORT.md) before making any engine or language decision** — it pre-answers two M47 questions (no default switch; the M44 Spanish bug is a synthetic-voice artifact).
 
 ## Where things stand
 
@@ -31,15 +31,15 @@ Both `CI` and `Release` workflows are **disabled** (`disabled_manually`, since 2
 7. **Every user-facing string ships with `en` + `nl` entries in the same commit** — and the Dutch must be native-register, not literal (see the archive's v1.5.1 section for the register rules).
 8. **The M45–M57 arc's own principles** (set 2026-07-23, listed in `ROADMAP.md`): benchmarks decide claims; prove multilingual or prune; the gauntlet gates every new feature into Experimental / production / deferred; testing stays synthetic for now (real-mic passes are the owner's own); Dutch is a quiet engineering focus, not a marketing headline.
 
-## Next up: finish M45, then M46 (Validation Harness 2.0)
+## Next up: M47 (engine consolidation & default decision)
 
-The **M45–M57 road to `v3.0.0`** is the plan of record — see `ROADMAP.md`'s "Post-v2.8.1 roadmap" section for all thirteen milestones and their rationale. M46 (Harness 2.0) must land before M47 (engine consolidation & default decision) and M48 (language parity), since both read from its benchmark table. M43 stays deferred until a real user report triggers it.
+The **M45–M57 road to `v3.0.0`** is the plan of record — see `ROADMAP.md`'s "Post-v2.8.1 roadmap" section. M45 and M46 are done; **M47 is next**, and its evidence base already exists in `M46-BENCH-REPORT.md`: merge the two Apple Speech engines (keep the batch path for file transcription — the streaming path measured worse on real speech), keep Parakeet as default (the zero-download switch failed its benchmark test), settle Nemotron's status with the Spanish finding reframed, decide whether Qwen3-ASR 1.7B earns a full spike (`Tools/Qwen3Bench`, one command), and ship the settings-migration test before any engine enum change. M43 stays deferred until a real user report triggers it. Re-run `make validate` before any tag (standing gate as of M46).
 
 **Standing flags carried into this arc** (each resolves inside a scheduled milestone — don't re-discover them as new):
 
 - **M21's German/French/Spanish cue tables are still unverified by any native speaker** — a wrong cue strip is silent text corruption. Resolution scheduled: M48 validates them against real Common Voice speech.
 - **Real-microphone verification** of the M25 streaming-race/decoder-state fixes, M26's silence-priming fix, and M24's spoken Code-category path has never happened (no session has a mic). These remain the owner's own to run at their convenience; treat any fresh report of dropped words in Nemotron streaming as this resurfacing.
-- **Nemotron + explicit Spanish can produce empty transcripts** (M44 finding 3, root cause not isolated — one specific voice's audio implicated, not Spanish per se). A diagnostic log warning is in place; the bigger auto-fallback fix is deliberately deferred to M47.
+- **Nemotron + explicit Spanish empty transcripts (M44 finding 3) — reframed by M46 at scale**: Nemotron scores 6.4% WER on real Spanish speech (its best FLEURS language); the catastrophic failures are specific to synthesized Mónica-voice audio (Parakeet shows the same signature). A synthetic-audio artifact class, not a language gate. Diagnostic log warning remains; auto-fallback decision still lives in M47, at lower severity.
 - **Nemotron's per-word confidence is hardcoded to 1.0 upstream** (FluidAudio); the confidence highlighter skips it. A concrete upstream patch is drafted in a prior session's scratchpad — submitting it is a public action needing the owner's explicit go-ahead (decision point scheduled in M49).
 - **M29's standing-instruction limits**: an adversarial user instruction can override the language rule (documented, probabilistic ceiling). If a user reports mistranslation with a standing instruction set, it's this.
 - **Shortcut-recorder Dutch-placeholder truncation** (M13): upstream `KeyboardShortcuts` limitation, no workaround found yet.

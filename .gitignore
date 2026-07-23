@@ -45,6 +45,20 @@ Models/
 # M44 validation harness output (Tools/ValidationHarness) — regenerate via
 # `swift run`, never commit a stale snapshot
 Tools/ValidationHarness/m44-report.json
+# M46 Harness 2.0: generated/downloaded audio and per-run reports stay local.
+# baseline.json is deliberately NOT ignored — the regression gate diffs against it.
+Tools/ValidationHarness/.corpus/
+Tools/ValidationHarness/bench-report.json
+Tools/ValidationHarness/regression-report.json
+Tools/Qwen3Bench/qwen3-report.json
+Tools/ValidationHarness/bench-manifest.json
+Tools/ValidationHarness/bench.log
+Tools/Qwen3Bench/qwen3.log
+Tools/Qwen3Bench/xcodebuild.log
+Tools/Qwen3Bench/.xcodebuild/
+Tools/ValidationHarness/sensevoice-report.json
 
 # Cursor local state — the original plan is preserved at docs/ORIGINAL_PLAN.md
 .cursor/
+Tools/ValidationHarness/sensevoice.log
+Tools/ValidationHarness/validate.log

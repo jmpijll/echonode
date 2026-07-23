@@ -1,4 +1,4 @@
-.PHONY: generate build test lint format release-local
+.PHONY: generate build test lint format release-local validate
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 
@@ -22,6 +22,14 @@ lint:
 
 format:
 	swiftformat .
+
+# M46's pre-tag regression gate: runs the synthetic clean subset through all
+# five engines and diffs mean WER per engine × language against the checked-in
+# baseline (Tools/ValidationHarness/baseline.json). Fails (exit 2) on any
+# cell regressing beyond tolerance. Needs this machine's downloaded models —
+# never part of CI or `make test`. Run before tagging any release.
+validate:
+	cd Tools/ValidationHarness && swift run -c release ValidationHarness regression
 
 # Builds, signs, (optionally) notarizes, packages, and publishes a release
 # DMG locally — for use while .github/workflows/release.yml is paused (see

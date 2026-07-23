@@ -27,6 +27,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make lint` | `swiftlint --strict` + `swiftformat --lint .` |
 | `make format` | Apply SwiftFormat to the whole repo |
+| `make validate` | M46's pre-tag regression gate: the synthetic clean corpus through all five engines, mean WER per engine × language diffed against `Tools/ValidationHarness/baseline.json` (exit 2 on regression). Needs this machine's downloaded models — local only, never CI. Run before tagging. |
 | `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). Used while `.github/workflows/release.yml` is paused (see `docs/HANDOFF.md`). |
 
 ## Commit conventions
