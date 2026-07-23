@@ -19,14 +19,15 @@
 | Qwen/Qwen3-ASR (0.6B/1.7B) | 1.6M+1.3M | **Measured, M46 sweep** — 1.7B-8bit is Whisper-class+ everywhere; standing M47 adoption question |
 | openai/whisper-large-v3 (full) | 6.1M | **Measured** (as same-gen 626MB quant — full fp16 is ~4GB, over disk budget): en 4.2 / nl 6.7 / de 5.1 / fr 7.7 / es 3.9 — **turbo costs us nothing** (matches shipped turbo within noise), *and* the 626MB quant matches our 1.5GB turbo → a ~60% Whisper disk cut is on the table |
 | facebook/omnilingual-asr CTC-300M | — | **Measured**: fleurs en 17.7 / nl 26.0 / de 21.3 / fr 25.6 / es 14.3 — 2–4× behind shipped engines; breadth (1,600+ langs) not depth. No slot. *The* candidate if long-tail language support is ever requested |
-| CohereLabs/cohere-transcribe-03-2026 | 1.2M | **Unmeasurable locally (for now)**: official repo is gated (needs an HF account); both community MLX conversions (8-bit, 4-bit) produce degenerate multilingual token salad (500–800% WER — conversion/runner defect, NOT a model verdict). Re-audition trigger: a working local path (the 11.8k-download community CoreML conversions suggest one may exist or emerge) |
+| CohereLabs/cohere-transcribe-03-2026 | 1.2M | **Measured at reference quality (2026-07-24, gate opened + HF token)** — and it's excellent: en 4.8 / **nl 7.1** / de **3.5** / fr **5.0** / es 4.5, clean verified transcripts. Beats our shipped Whisper on de/fr, competitive everywhere. The earlier "500–800% token salad" was entirely a broken *community MLX conversion*, not the model. Verdict: a genuine strong contender — but **no working local Swift/CoreML path today** (official is transformers/torch; community conversions defective). Same status Qwen3 had pre-speech-swift: adopt-if-a-working-local-runtime-appears, not a today-option. Apache-2.0, 14 langs |
 | nvidia/canary-1b-v2 | 82k | **Measured** (bf16 via the `canary-mlx` pip runner; the Mediform q8 conversion is incompatible with that runner): Whisper-turbo-class overall — en 4.6 / nl 7.7 / de 5.6 / fr 7.4 / es 4.8, 448/448 clean. Genuinely good, but it beats the shipped Whisper nowhere and trails Qwen3-1.7B in 4/5 languages — no slot on quality; would also be a new runtime (MLX python or a from-scratch Swift port). CC-BY-4.0, 25 langs — the strongest "bench again if circumstances change" candidate after Qwen3 |
 | SenseVoice (FluidAudio) | — | **Measured, M46**: en-only overlap, outclassed. No slot |
 | mistralai/Voxtral-Mini-Realtime | 2.0M | **Previously measured (M40)**: 22.8s to first partial, mid-utterance hangs, ~5GB RAM — verdict stands, no re-test |
 | microsoft/VibeVoice-ASR | 691k | Excluded: 9B params — no 16GB-Mac path (MIT, nl ✓ otherwise; revisit only if small variants appear) |
 | facebook/seamless-m4t-v2-large | 195k | Excluded: **CC-BY-NC** — unadoptable |
 | facebook/mms-1b-all | 286k | Excluded: **CC-BY-NC** — unadoptable |
-| ai-sage/GigaAM-Multilingual, UsefulSensors/moonshine-streaming, bosonai/higgs-audio-v3-stt, ibm-granite/granite-speech-3.3, google/medasr | — | Excluded: no Dutch |
+| AutoArk-AI/ARK-ASR-3B & 0.6B | 7k+2k | **Measured (2026-07-24)** — see the ARK-family section below. Verdict: competitive raw WER on the languages it gets right, but **unreliable per-language output control** (Dutch→German, German→English translation depending on model size and prompt) disqualifies it for a language-selectable dictation app. No adoptable local path (3B OOMs at fp32; 0.6B has an official INT8 ONNX but doesn't beat the shipped stack). Apache-2.0, 19 langs incl. Dutch |
+| ai-sage/GigaAM-Multilingual, UsefulSensors/moonshine-streaming, bosonai/higgs-audio-v3-stt, ibm-granite/granite-speech-3.3, google/medasr, parakeet-tdt/ctc-1.1b, canary-qwen-2.5b, kotoba-whisper, GigaAM-v3 | — | Excluded: no Dutch (the parakeet-1.1b/canary-qwen/kotoba/GigaAM lines are English- or single-language-only) |
 | gpt-4o-transcribe, ElevenLabs Scribe, Cohere API | — | Excluded: cloud-only — violates "nothing ever leaves your Mac" |
 
 ## Measured columns — FLEURS real speech, mean WER
@@ -42,14 +43,38 @@
 | Apple Speech (shipped) | 11.4% | 16.8% | 15.4% | 16.8% | 8.0% | zero download |
 | Omnilingual CTC-300M | 17.7% | 26.0% | 21.3% | 25.6% | 14.3% | 1,600+ langs |
 | SenseVoice | 7.6% | — | — | — | — | en-only overlap |
-| Cohere Transcribe 2B | ✗ | ✗ | ✗ | ✗ | ✗ | broken conversions, see above |
+| **Cohere Transcribe 2B (official)** | 4.8% | 7.1% | **3.5%** | **5.0%** | 4.5% | reference weights; strong, no local Swift path yet |
+| ARK-ASR-0.6B (best-lang) | 5.3% | ~ | 7.2% | 11.1% | ~ | `~` = unreliable output language, see below |
+| ARK-ASR-3B fp16 (best-lang) | 4.5% | 7.6%† | ✗ | ✗ | 17.4% | †nl OK when conditioned; de/fr got *translated to English* |
+
+## The ARK-ASR family (2026-07-24 deep-dive)
+
+Prompted by the owner's note that the 3B might need a smaller/quantized sibling. Full family: **ARK-ASR-3B** (8GB safetensors), **ARK-ASR-0.6B** (2.6GB safetensors), **ark-asr-0.6b-int8-onnx** (1.8GB, the only official Apple-Silicon-runnable form), a community **ark-asr-3b-GGUF** (22GB, needs a multimodal llama.cpp runtime — not driven), and **Audio8-ASR-0.1B / iOS-ANE** (excluded: CC-BY-NC, no Dutch).
+
+Benchmarked 0.6B and 3B via transformers (FLEURS, 40/lang). Findings:
+
+- **Raw accuracy is competitive but not leading**: on languages it transcribes correctly, ARK-0.6B lands en 5.3 / de 7.2 / fr 11.1 and the 3B en 4.5 — respectable, but *below* the shipped Whisper turbo (en 4.4 / de 4.7 / fr 7.2) and Qwen3-1.7B everywhere.
+- **The disqualifier is language control, not WER**: ARK is a Qwen-audio-style speech-LLM steered by a text prompt, and its per-language output is unreliable. With no language hint it renders Dutch audio as *German*; with an explicit "transcribe in Dutch" hint the 3B fixes Dutch but then *translates* German and French audio to English — and the 0.6B and 3B behave differently from each other on the same prompt. For a dictation app where the user selects their language and expects verbatim same-language output, unreliable language control is disqualifying independent of accuracy.
+- **The 3B has no viable local path on 16GB**: OOMs in float32 (~12GB weights), and float16 both needs input-dtype hackery and appears to shift its translate/transcribe behavior. The 0.6B's INT8 ONNX is the only genuinely deployable ARK form — but the 0.6B model doesn't beat our stack, so the deployable form isn't worth deploying.
+
+**Verdict: no slot.** Re-audition only if ARK ships a version with deterministic language locking (a real API flag, not prompt-steering) *and* a Dutch WER that beats the shipped stack.
 
 ## What this closes
 
 1. **The Whisper-turbo question is closed**: full v3 architecture buys nothing over the shipped turbo on this corpus. Bonus finding: the 626MB quantized variant matches the 1.5GB turbo — an M47 implementation candidate (verify confidence-signal + prompt-token behavior on the quant before switching).
 2. **The current engine selection contains no obviously-bad picks** at their roles: Parakeet (speed+robustness), Whisper (accuracy ceiling among shipped), Nemotron (multilingual streaming), Apple Speech (zero-download tier). The one genuine outside challenger is **Qwen3-ASR 1.7B-8bit** (M46 finding, confirmed in context here).
 3. **Nothing obviously good was missed** among Dutch-capable, locally-runnable, adoptable-license models — the sweep covered every trending/high-download candidate meeting the criteria; the rest fail on hard grounds (language, license, size, cloud, runtime).
-4. **Standing re-audition triggers** (not scheduled work): a working local Cohere Transcribe path; a small VibeVoice-ASR variant; any future model via the model-watch practice (one afternoon, one column).
+4. **Standing re-audition triggers** (not scheduled work): a working local Swift/CoreML path for **Cohere Transcribe** (now confirmed a genuinely strong model, ref-quality en 4.8 / nl 7.1 / de 3.5 / fr 5.0 / es 4.5 — only the runtime is missing, exactly Qwen3's pre-speech-swift situation); a small VibeVoice-ASR variant; a deterministic-language-locking ARK release; any future model via the model-watch practice (one afternoon, one column).
+
+## 2026-07-24 token-enabled round — what it added
+
+The owner supplied an HF token to unblock gated repos and asked to re-sweep for anything missed. Result: the earlier sweep was sound (no qualifying model was skipped), and two things sharpened:
+
+- **Cohere Transcribe was wrongly written off.** The first sweep saw only broken community MLX conversions (token salad) and marked it unmeasurable. The official reference weights are excellent (above) — reclassified from "excluded/broken" to "strong contender blocked only on a local runtime." This is the round's real payoff.
+- **The ARK family got a full, fair evaluation** (0.6B + 3B, language-conditioned) — and the "smaller/quantized sibling" hypothesis was tested directly: the 0.6B doesn't rescue ARK's case, and the disqualifier turned out to be language-control reliability, not size or quantization.
+- **Sweep breadth re-confirmed**: trending, most-downloaded, recently-created, and Dutch-language-filtered API queries all checked; the only new Dutch-capable trending entrant was ARK, now evaluated. No hidden gem remains unexamined.
+
+Three harness-driver bugs were found and fixed during this round (list-vs-string decode, fp16 input-cast, prompt language-conditioning) — real lessons, each now correct in the checked-in `Tools/ValidationHarness/scripts/`.
 
 ## Ops learnings (for the next sweep)
 
