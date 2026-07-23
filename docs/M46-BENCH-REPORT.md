@@ -62,7 +62,18 @@ The harness's first full run — and the arc's referee is now real: per-engine �
 
 **SenseVoice** (FluidAudio's own module, zh/en/ja/ko/yue → English column only) — **109 English items.** FLEURS en 7.6%, degraded tiers 7–12%, true-clean synthetic 0%. Verdict: solid but **outclassed on its only overlapping language** by Whisper (4.4%), Parakeet (4.7%), and the Qwen3 column (4.2%) — and it covers none of the app's other four languages. Does not earn a slot; column retained in the harness for future model-watch comparison at near-zero cost. (Its en-only jargon cell (17%) looks better than the shipped engines' pooled jargon cells, but those pool five languages — not directly comparable.)
 
-**Qwen3-ASR 0.6B-4bit** (via the `speech-swift` SPM package, MLX runtime, 52 languages) — **full 448-item run, 0 errors, median 0.35s/clip.** FLEURS WER: **en 4.2% (ties Whisper large-v3-turbo)**, es 7.8%, de 8.9%, fr 13.0%, **nl 19.4%**. Verdict: astonishing English for a 0.6B 4-bit model and very fast — but Dutch is 2.3× worse than Parakeet, which for this app's primary language rules out the 0.6B as an engine candidate on quality. The open M47 question is whether the 1.7B-8bit variant closes the Dutch gap; that's now a cheap, scripted re-run (`Qwen3Bench <manifest> aufklarer/Qwen3-ASR-1.7B-MLX-8bit`). Notable regardless of numbers: the Swift-package path Voxtral lacked (M40's dealbreaker) exists and builds — but only under `xcodebuild` with the Metal Toolchain component installed (`swift build` cannot compile MLX's Metal kernels; discovered and documented this run). Runtime cost of adoption would be EchoNode's first MLX dependency — the same class of decision M40 declined, now with much better evidence on the other side of the scale.
+**Qwen3-ASR — three variants, full 448-item runs each, 0 errors across all 1,344 transcriptions** (via the `speech-swift` SPM package, MLX runtime, 52 languages; owner-directed follow-up after the 0.6B-4bit result, models downloaded → measured → deleted in rotation to respect disk limits):
+
+| FLEURS WER | 0.6B-4bit (~0.7GB) | 0.6B-8bit (~1.0GB) | **1.7B-8bit (~2.5GB)** | Best shipped engine |
+| --- | --- | --- | --- | --- |
+| en | 4.2% | 4.5% | **3.9%** | Whisper 4.4% |
+| nl | 19.4% | 14.3% | **7.3%** | Whisper 6.7% (Parakeet 8.5%) |
+| de | 8.9% | 6.3% | **3.9%** | Whisper 4.7% |
+| fr | 13.0% | 10.3% | **4.6%** | Whisper 7.2% |
+| es | 7.8% | 5.9% | **4.5%** | Whisper 4.2% |
+| median s/clip | 0.35 | 0.44 | 1.15 | Whisper 0.78 / Parakeet 0.09 |
+
+**Verdict, sharpened by the variant sweep:** the 0.6B's Dutch weakness was *model size*, not quantization (8-bit recovered only 19.4→14.3). The **1.7B-8bit is Whisper-class or better in every language this app ships** — outright best in en/de/fr, within noise of Whisper in es, and ahead of the default engine (Parakeet) in nl. Costs for M47 to weigh: 2.5GB disk (vs Whisper's ~1.5GB), ~1.5× Whisper's per-clip latency (still ~10× faster than real time on 1-minute audio), 16GB-RAM headroom on this machine class, and EchoNode's first MLX runtime dependency — the same class of decision M40 declined for Voxtral, but with the evidence now firmly on the other side: a real Swift package, zero errors across 1,344 transcriptions, and benchmark-leading accuracy. `speech-swift` also ships a Qwen3 `StreamingASR` path, unmeasured here — if M47 takes the adoption question seriously, streaming viability is the first thing to spike. Build gotcha for any future run: MLX needs `xcodebuild` + the Metal Toolchain component (`swift build` cannot compile Metal kernels). No Qwen3 model is left resident — each re-run is one command (`Qwen3Bench <manifest> <modelId>`).
 
 ## Infrastructure delivered (M46)
 

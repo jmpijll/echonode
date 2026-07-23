@@ -62,3 +62,4 @@ Tools/ValidationHarness/sensevoice-report.json
 .cursor/
 Tools/ValidationHarness/sensevoice.log
 Tools/ValidationHarness/validate.log
+Tools/Qwen3Bench/qwen3-report-*.json
