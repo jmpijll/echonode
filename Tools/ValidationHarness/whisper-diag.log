@@ -1,0 +1,13 @@
+=== transcript ===
+the quick brown fox jumps over the lazy dog.
+=== segments ===
+segment text=<|startoftranscript|><|en|><|transcribe|><|0.00|> the quick brown fox jumps over the lazy dog.<|2.42|><|endoftext|> words=9
+  word= the prob=0.48 start=0.02 end=0.04
+  word= quick prob=1.0 start=0.04 end=0.3
+  word= brown prob=0.99 start=0.3 end=0.62
+  word= fox prob=0.99 start=0.62 end=0.94
+  word= jumps prob=0.99 start=0.94 end=1.26
+  word= over prob=0.99 start=1.26 end=1.54
+  word= the prob=0.99 start=1.54 end=1.72
+  word= lazy prob=0.99 start=1.72 end=1.96
+  word= dog. prob=1.0 start=1.96 end=2.3
