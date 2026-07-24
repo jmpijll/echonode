@@ -76,3 +76,4 @@ Tools/Qwen3Bench/ark*.json
 Tools/ValidationHarness/whisper-turbo632.log
 Tools/ValidationHarness/whisper-shipped.log
 Tools/ValidationHarness/whisper-shortname.log
+Tools/ValidationHarness/whisper-diag.log
