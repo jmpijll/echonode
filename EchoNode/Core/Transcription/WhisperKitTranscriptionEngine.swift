@@ -8,8 +8,14 @@ import WhisperKit
 /// The model (~1.5 GB) downloads lazily on first use into
 /// `ModelStorage.appSupportDirectory/Models`, alongside the other backends.
 actor WhisperKitTranscriptionEngine: TranscriptionEngine {
-    /// Argmax's recommended maximum-accuracy variant for Apple platforms.
-    private static let modelVariant = "large-v3-v20240930_turbo"
+    /// Argmax's `large-v3-turbo`, quantized (`_632MB`). **M47 (2026-07-24)**
+    /// switched from the full-precision `large-v3-v20240930_turbo` (~1.5 GB)
+    /// after verifying via `Tools/ValidationHarness` that this quant produces
+    /// byte-identical transcripts at ~40% the disk — same WER, and the
+    /// confidence signal (`wordTimestamps`, M34) and vocabulary prompt-tokens
+    /// (M22/M38, tokenizer-level) are unchanged because the model output and
+    /// bundled tokenizer are identical. See `docs/M47-MODEL-LANDSCAPE.md`.
+    private static let modelVariant = "large-v3-v20240930_turbo_632MB"
 
     private var pipe: WhisperKit?
     /// The real folder `WhisperKit.download` resolved and downloaded into —

@@ -73,3 +73,6 @@ Tools/Qwen3Bench/cohere4-report.json
 Tools/Qwen3Bench/xcodebuild-omni.log
 Tools/Qwen3Bench/cohere-official-report.json
 Tools/Qwen3Bench/ark*.json
+Tools/ValidationHarness/whisper-turbo632.log
+Tools/ValidationHarness/whisper-shipped.log
+Tools/ValidationHarness/whisper-shortname.log

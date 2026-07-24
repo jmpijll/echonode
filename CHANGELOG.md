@@ -13,6 +13,7 @@ M47 engine consolidation (in progress) — informed by the M46/M47 benchmark swe
 
 - The two former Apple Speech engines are now one "Apple Speech": it streams your words live as you dictate and uses the batch path for file transcription — one engine to choose, not two. A previously-selected "Apple Speech (Streaming)" migrates to it automatically.
 - Nemotron is now an experimental engine: it still works and stays selected for anyone using it, but it's hidden from the engine picker by default (reveal it via Settings → Transcription → "Show experimental engines"). Now that Apple Speech also streams, Nemotron is no longer the only live-streaming option, and it's the least accurate engine on real speech. No existing selection is lost.
+- The Whisper engine now uses a quantized build of the same large-v3-turbo model — about 40% the download size (~650 MB instead of ~1.5 GB) with byte-identical transcription output, verified across a 448-sample benchmark. Whisper users get the smaller download automatically the next time the model is fetched.
 
 ## [2.8.1] - 2026-07-22
 
