@@ -11,18 +11,33 @@ struct ModelsSettingsTab: View {
             // radio-group picker above these same cards duplicated the
             // choice in two places and made the whole tab read as two
             // disconnected controls (pick here, then read about it below).
-            Section {
-                // Experimental engines (M47: Nemotron) appear only when
-                // revealed below or currently selected — see `selectableEngines`.
-                ForEach(settings.selectableEngines, id: \.self) { kind in
-                    EngineCard(kind: kind)
+            // Grouped into "Live text" / "Best quality" (M47 follow-up) —
+            // a soft filter only: both groups always show every matching
+            // engine, `preferLiveTextEngines` just orders which comes first.
+            ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in
+                Section {
+                    ForEach(group.engines, id: \.self) { kind in
+                        EngineCard(kind: kind)
+                    }
+                } header: {
+                    Text(group.isLive ? "Live text" : "Best quality")
+                } footer: {
+                    if group.engines.contains(where: { !$0.supports(.noDownload) }) {
+                        Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
                 }
-            } header: {
-                Text("Transcription mode")
+            }
+
+            Section {
+                Toggle("Show live-text engines first", isOn: $settings.preferLiveTextEngines)
             } footer: {
-                Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+                Text(
+                    "Every engine here already works for regular dictation — this only changes which group you see first."
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
 
             Section {

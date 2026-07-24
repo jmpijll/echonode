@@ -160,13 +160,22 @@ struct EngineStepView: View {
             // step, so this row list is the one part of the window most
             // likely to need more room than it's given.
             ScrollView {
-                VStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
                     // Experimental engines (M47: Nemotron) aren't offered in
                     // onboarding — a first-time user picks from the default
                     // set; they can reveal experimental ones later in Settings.
-                    ForEach(settings.selectableEngines, id: \.self) { kind in
-                        EngineChoiceRow(kind: kind, isSelected: settings.transcriptionEngine == kind) {
-                            settings.transcriptionEngine = kind
+                    // Same grouping/ordering as Settings → Transcription and
+                    // the menu bar (`groupedSelectableEngines`) — streaming is
+                    // a picker-organization preference, not a requirement.
+                    ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in
+                        Text(group.isLive ? "Live text" : "Best quality")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 4)
+                        ForEach(group.engines, id: \.self) { kind in
+                            EngineChoiceRow(kind: kind, isSelected: settings.transcriptionEngine == kind) {
+                                settings.transcriptionEngine = kind
+                            }
                         }
                     }
                 }

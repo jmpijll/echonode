@@ -157,14 +157,21 @@ struct MenuBarView: View {
     /// pattern as `languageMenu` below.
     private var engineMenu: some View {
         Menu("Engine") {
-            ForEach(dependencies.settings.selectableEngines, id: \.self) { kind in
-                Button {
-                    dependencies.settings.transcriptionEngine = kind
-                } label: {
-                    if dependencies.settings.transcriptionEngine == kind {
-                        Label(kind.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(kind.displayName)
+            // Same grouping/ordering as Settings → Transcription
+            // (`groupedSelectableEngines`) — a `Section` per group gives a
+            // native divider + header in the dropdown.
+            ForEach(dependencies.settings.groupedSelectableEngines, id: \.isLive) { group in
+                Section(group.isLive ? String(localized: "Live text") : String(localized: "Best quality")) {
+                    ForEach(group.engines, id: \.self) { kind in
+                        Button {
+                            dependencies.settings.transcriptionEngine = kind
+                        } label: {
+                            if dependencies.settings.transcriptionEngine == kind {
+                                Label(kind.displayName, systemImage: "checkmark")
+                            } else {
+                                Text(kind.displayName)
+                            }
+                        }
                     }
                 }
             }

@@ -70,6 +70,44 @@ struct SettingsStoreTests {
         #expect(store.selectableEngines.contains(.appleSpeech))
     }
 
+    // MARK: - M47 follow-up: streaming as a picker-organization preference
+
+    /// Streaming is never a requirement for an engine to be pickable —
+    /// `groupedSelectableEngines` is a soft filter: both groups always
+    /// contain every matching engine, regardless of `preferLiveTextEngines`.
+    @Test func groupedEnginesNeverHidesEitherGroup() throws {
+        let store = SettingsStore(defaults: makeDefaults())
+        store.showExperimentalEngines = true // reveal Nemotron too, for a full check
+
+        for preferLive in [false, true] {
+            store.preferLiveTextEngines = preferLive
+            let groups = store.groupedSelectableEngines
+            #expect(groups.count == 2)
+            let live = try #require(groups.first { $0.isLive }).engines
+            let quality = try #require(groups.first { !$0.isLive }).engines
+            #expect(Set(live).isSubset(of: Set(TranscriptionEngineKind.allCases.filter(\.isStreaming))))
+            #expect(Set(quality) == Set(store.selectableEngines.filter { !$0.isStreaming }))
+            #expect(Set(live).union(quality) == Set(store.selectableEngines))
+        }
+    }
+
+    /// `preferLiveTextEngines` only reorders the two groups, never their contents.
+    @Test func preferLiveTextEnginesOnlyReordersGroups() {
+        let store = SettingsStore(defaults: makeDefaults())
+
+        store.preferLiveTextEngines = false
+        #expect(store.groupedSelectableEngines.map(\.isLive) == [false, true])
+
+        store.preferLiveTextEngines = true
+        #expect(store.groupedSelectableEngines.map(\.isLive) == [true, false])
+    }
+
+    /// Off by default — matches the app's existing engine-selection default (Parakeet, non-streaming).
+    @Test func preferLiveTextEnginesOffByDefault() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.preferLiveTextEngines)
+    }
+
     @Test func hotkeyDefaultsAreHoldToTalkWithFnEnabled() {
         let store = SettingsStore(defaults: makeDefaults())
         #expect(store.fnKeyMode == .pushToTalk)

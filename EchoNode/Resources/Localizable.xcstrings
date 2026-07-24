@@ -497,6 +497,22 @@
         }
       }
     },
+    "Best quality": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best quality"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beste kwaliteit"
+          }
+        }
+      }
+    },
     "Browse for App…": {
       "localizations": {
         "en": {
@@ -1549,6 +1565,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Engine"
+          }
+        }
+      }
+    },
+    "Every engine here already works for regular dictation — this only changes which group you see first.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every engine here already works for regular dictation — this only changes which group you see first."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elke engine hier werkt al voor gewoon dicteren — dit verandert alleen welke groep je als eerste ziet."
           }
         }
       }
@@ -3389,6 +3421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Experimentele engines tonen"
+          }
+        }
+      }
+    },
+    "Show live-text engines first": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show live-text engines first"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-tekstengines eerst tonen"
           }
         }
       }
