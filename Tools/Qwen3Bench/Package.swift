@@ -33,6 +33,15 @@ let package = Package(
             dependencies: [
                 .product(name: "OmnilingualASR", package: "speech-swift")
             ]
+        ),
+        // M47 owner-directed spike: is Qwen3-ASR's shipped "StreamingASR"
+        // (VAD-guided segmentation + periodic re-transcription) reliable
+        // enough on real dictation-length audio to justify a 6th engine?
+        .executableTarget(
+            name: "Qwen3StreamSpike",
+            dependencies: [
+                .product(name: "Qwen3ASR", package: "speech-swift")
+            ]
         )
     ]
 )

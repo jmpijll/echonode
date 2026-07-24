@@ -77,3 +77,6 @@ Tools/ValidationHarness/whisper-turbo632.log
 Tools/ValidationHarness/whisper-shipped.log
 Tools/ValidationHarness/whisper-shortname.log
 Tools/ValidationHarness/whisper-diag.log
+Tools/Qwen3Bench/xcodebuild-stream.log
+Tools/Qwen3Bench/stream-spike.log
+Tools/Qwen3Bench/xcodebuild-stream2.log
