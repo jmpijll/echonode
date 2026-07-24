@@ -80,3 +80,4 @@ Tools/ValidationHarness/whisper-diag.log
 Tools/Qwen3Bench/xcodebuild-stream.log
 Tools/Qwen3Bench/stream-spike.log
 Tools/Qwen3Bench/xcodebuild-stream2.log
+Tools/ValidationHarness/cohere-native.log

@@ -523,6 +523,107 @@ struct Harness {
                 options.fleursSamplePerLanguage = Int(args[index + 1])
             }
             try await runBench(options: options)
+        case "cohere-native":
+            // Verification spike for FluidAudio's own first-party Cohere
+            // Transcribe pipeline (v0.15.5 — the exact version this app
+            // ships), discovered while investigating the M47 Cohere-adapter
+            // follow-up. Downloads FluidInference/cohere-transcribe-03-2026-
+            // coreml/q8 (pre-compiled, first-party — NOT the third-party
+            // conversion the earlier from-scratch spike used) and runs it
+            // against real audio via CoherePipeline.transcribeLong.
+            let baseDir = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+            print("Downloading FluidInference/cohere-transcribe-03-2026-coreml/q8 (this may take a while for the ~1GB encoder)...")
+            try await ModelHub.download(.cohereTranscribeCoreml, to: baseDir) { progress in
+                // Deliberately no per-callback print here — progress resets
+                // per-file, so logging every callback floods the log with
+                // "0%" at the start of each new file. A start/whole-download
+                // completion message is enough for this diagnostic.
+                _ = progress
+            }
+            print("Download complete.")
+            let modelsDir = baseDir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
+            print("Loading models from \(modelsDir.path)...")
+            // .cpuAndGPU, not .cpuAndNeuralEngine: ANE compilation of this
+            // model needs several GB of scratch space under
+            // ~/Library/Caches/.../com.apple.e5rt.e5bundlecache (hit a real
+            // disk-full here with 7GB free) — the same class of ANE
+            // cold-compile cost the third-party conversion's own benchmark
+            // JSON documented. Revisit ANE vs GPU as a real compute-unit
+            // decision once transcript quality itself is verified.
+            let cohereModels = try await CoherePipeline.loadModels(
+                encoderDir: modelsDir, decoderDir: modelsDir, vocabDir: modelsDir, computeUnits: .cpuAndGPU
+            )
+            print("Loaded. decoderVariant=\(cohereModels.decoderVariant)")
+            let cpipeline = CoherePipeline()
+
+            let testSet: [(String, String, CohereAsrConfig.Language)] = [
+                ("The quick brown fox jumps over the lazy dog near the riverbank this morning.", "Samantha", .english),
+                ("Dit is een echte test van de nieuwe spraakherkenning in het Nederlands.", "Xander", .dutch),
+                ("Dies ist ein kurzer deutscher Testsatz für automatische Spracherkennung.", "Anna", .german)
+            ]
+            for (text, voice, language) in testSet {
+                let samples = try synthesize(text: text, voice: voice, trailingSilenceSeconds: 0)
+                let start = Date()
+                let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: language)
+                print("[\(language)] (\(Date().timeIntervalSince(start))s): \(result.text)")
+            }
+
+            // Long-form: exercise transcribeLong's >35s chunking + merge path
+            // for real (the earlier en-multi-1 test was only ~13s — pass-
+            // through, never touching the chunk/merge code at all). Reuse
+            // the M46 harness's cached ~60s long-form clips.
+            for (id, voice, language) in [("lf-en-1", "Samantha", CohereAsrConfig.Language.english), ("lf-nl-1", "Xander", .dutch)] {
+                let path = FileManager.default.currentDirectoryPath + "/.corpus/synth/\(id.replacingOccurrences(of: "-", with: "_"))__\(voice).wav"
+                guard FileManager.default.fileExists(atPath: path) else {
+                    print("\n(\(id) not cached — run the main bench corpus first to generate it)")
+                    continue
+                }
+                let longSamples = try loadSamples(from: URL(fileURLWithPath: path))
+                print(
+                    "\nLong-form chunking test: \(id), \(Double(longSamples.count) / sampleRate)s audio (>35s exercises real chunk+merge)"
+                )
+                let start = Date()
+                let longResult = try await cpipeline.transcribeLong(audio: longSamples, models: cohereModels, language: language)
+                print("transcribeLong (\(Date().timeIntervalSince(start))s): \(longResult.text)")
+            }
+
+            // Real accuracy check for this specific q8 FluidAudio-hosted
+            // variant (distinct precision from the earlier 4-bit third-party
+            // adapter) — 10 real FLEURS clips per language.
+            let manifestPath = FileManager.default.currentDirectoryPath + "/bench-manifest.json"
+            if FileManager.default.fileExists(atPath: manifestPath) {
+                struct MItem: Decodable { let id: String
+                    let audio: String
+                    let language: String
+                    let source: String
+                    let reference: String
+                }
+                let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: URL(fileURLWithPath: manifestPath)))
+                var byLang: [String: [MItem]] = [:]
+                for item in items where item.source == "fleurs" {
+                    byLang[item.language, default: []].append(item)
+                }
+                let langMap: [String: CohereAsrConfig.Language] = [
+                    "en": .english,
+                    "nl": .dutch,
+                    "de": .german,
+                    "fr": .french,
+                    "es": .spanish
+                ]
+                print("\n=== Cohere (FluidAudio q8) — FLEURS WER ===")
+                for (code, cLang) in langMap.sorted(by: { $0.key < $1.key }) {
+                    guard let clips = byLang[code]?.prefix(10) else { continue }
+                    var totalWER = 0.0
+                    var count = 0
+                    for clip in clips {
+                        let samples = try loadSamples(from: URL(fileURLWithPath: clip.audio))
+                        let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: cLang)
+                        totalWER += WER.compute(reference: clip.reference, hypothesis: result.text)
+                        count += 1
+                    }
+                    print("\(code): \(String(format: "%.1f%%", totalWER / Double(count) * 100)) (n=\(count))")
+                }
+            }
         case "whisper-variant":
             // M47 candidate column: run the full manifest through an
             // arbitrary WhisperKit model variant (e.g. "large-v3" to answer
