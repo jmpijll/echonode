@@ -49,8 +49,7 @@ struct ModelManagerTests {
             parakeet: parakeet,
             whisper: FakeEngine(),
             nemotronStreaming: FakeEngine(),
-            appleSpeech: FakeEngine(),
-            appleSpeechStreaming: FakeEngine()
+            appleSpeech: FakeEngine()
         )
     }
 

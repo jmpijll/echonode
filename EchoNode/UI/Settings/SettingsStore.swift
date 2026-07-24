@@ -22,12 +22,10 @@ import Observation
         static let whisperModelReady = "whisperModelReady"
         static let nemotronStreamingModelReady = "nemotronStreamingModelReady"
         static let appleSpeechModelReady = "appleSpeechModelReady"
-        static let appleSpeechStreamingModelReady = "appleSpeechStreamingModelReady"
         static let parakeetModelDirectoryPath = "parakeetModelDirectoryPath"
         static let whisperModelDirectoryPath = "whisperModelDirectoryPath"
         static let nemotronStreamingModelDirectoryPath = "nemotronStreamingModelDirectoryPath"
         static let appleSpeechModelDirectoryPath = "appleSpeechModelDirectoryPath"
-        static let appleSpeechStreamingModelDirectoryPath = "appleSpeechStreamingModelDirectoryPath"
         static let cleanupIntensity = "cleanupIntensity"
         static let toneByCategory = "toneByCategory"
         static let scratchpadText = "scratchpadText"
@@ -43,6 +41,7 @@ import Observation
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
         static let confidenceHighlightingEnabled = "confidenceHighlightingEnabled"
         static let standingInstruction = "standingInstruction"
+        static let showExperimentalEngines = "showExperimentalEngines"
     }
 
     private let defaults: UserDefaults
@@ -77,6 +76,23 @@ import Observation
     /// Which ASR backend transcribes dictation (ADR 0002: Parakeet v3 default).
     var transcriptionEngine: TranscriptionEngineKind {
         didSet { defaults.set(transcriptionEngine.rawValue, forKey: Keys.transcriptionEngine) }
+    }
+
+    /// Whether experimental engines (M47: Nemotron) appear in the engine
+    /// pickers. Off by default; the picker still shows an experimental engine
+    /// that's *currently selected* regardless, so a demotion never hides a
+    /// user's active choice.
+    var showExperimentalEngines: Bool {
+        didSet { defaults.set(showExperimentalEngines, forKey: Keys.showExperimentalEngines) }
+    }
+
+    /// Engines to offer in the pickers (Settings → Transcription, onboarding,
+    /// menu bar): every non-experimental engine, plus any experimental one
+    /// that's revealed or currently selected (M47 — Nemotron is experimental).
+    var selectableEngines: [TranscriptionEngineKind] {
+        TranscriptionEngineKind.allCases.filter { kind in
+            !kind.isExperimental || showExperimentalEngines || kind == transcriptionEngine
+        }
     }
 
     /// Manual language override; `.auto` lets the engine detect it.
@@ -237,8 +253,13 @@ import Observation
         mouseButtonMode = defaults.string(forKey: Keys.mouseButtonMode).flatMap(HotkeyMode.init)
             ?? legacyHotkeyMode ?? .pushToTalk
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
-        transcriptionEngine = defaults.string(forKey: Keys.transcriptionEngine)
-            .flatMap(TranscriptionEngineKind.init) ?? .parakeet
+        let resolvedEngine = defaults.string(forKey: Keys.transcriptionEngine)
+            .flatMap(TranscriptionEngineKind.init(persisted:)) ?? .parakeet
+        transcriptionEngine = resolvedEngine
+        // Reveal experimental engines if the stored preference says so, or
+        // (migration) if the user already has one selected — a demotion must
+        // never make a user's active engine vanish from the picker.
+        showExperimentalEngines = defaults.bool(forKey: Keys.showExperimentalEngines) || resolvedEngine.isExperimental
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
@@ -297,7 +318,6 @@ import Observation
         case .whisper: Keys.whisperModelReady
         case .nemotronStreaming: Keys.nemotronStreamingModelReady
         case .appleSpeech: Keys.appleSpeechModelReady
-        case .appleSpeechStreaming: Keys.appleSpeechStreamingModelReady
         }
     }
 
@@ -319,7 +339,6 @@ import Observation
         case .whisper: Keys.whisperModelDirectoryPath
         case .nemotronStreaming: Keys.nemotronStreamingModelDirectoryPath
         case .appleSpeech: Keys.appleSpeechModelDirectoryPath
-        case .appleSpeechStreaming: Keys.appleSpeechStreamingModelDirectoryPath
         }
     }
 }

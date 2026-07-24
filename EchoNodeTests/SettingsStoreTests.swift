@@ -36,6 +36,40 @@ struct SettingsStoreTests {
         #expect(defaults.bool(forKey: SettingsStore.Keys.hasCompletedOnboarding))
     }
 
+    // MARK: - M47 engine-merge migration (M47-0)
+
+    /// A user who had selected the retired `appleSpeechStreaming` engine lands
+    /// on the merged `appleSpeech` after upgrade — never silently on Parakeet.
+    @Test func retiredAppleStreamingSelectionMigratesToAppleSpeech() {
+        let defaults = makeDefaults()
+        defaults.set("appleSpeechStreaming", forKey: SettingsStore.Keys.transcriptionEngine)
+
+        let store = SettingsStore(defaults: defaults)
+
+        #expect(store.transcriptionEngine == .appleSpeech)
+    }
+
+    /// A user on the now-experimental Nemotron keeps it selected *and* has it
+    /// revealed in the picker — a demotion must not hide an active choice.
+    @Test func existingExperimentalEngineSelectionStaysVisible() {
+        let defaults = makeDefaults()
+        defaults.set(TranscriptionEngineKind.nemotronStreaming.rawValue, forKey: SettingsStore.Keys.transcriptionEngine)
+
+        let store = SettingsStore(defaults: defaults)
+
+        #expect(store.transcriptionEngine == .nemotronStreaming)
+        #expect(store.showExperimentalEngines)
+        #expect(store.selectableEngines.contains(.nemotronStreaming))
+    }
+
+    /// A fresh install hides experimental engines from the picker by default.
+    @Test func experimentalEnginesHiddenByDefault() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.showExperimentalEngines)
+        #expect(!store.selectableEngines.contains(.nemotronStreaming))
+        #expect(store.selectableEngines.contains(.appleSpeech))
+    }
+
     @Test func hotkeyDefaultsAreHoldToTalkWithFnEnabled() {
         let store = SettingsStore(defaults: makeDefaults())
         #expect(store.fnKeyMode == .pushToTalk)

@@ -1,25 +1,50 @@
 /// The selectable ASR backends (ADR 0002; `.nemotronStreaming` added v1.2;
-/// `.appleSpeech` added M23; `.appleSpeechStreaming` added M39).
+/// `.appleSpeech` added M23). **M47 (2026-07-24)** merged the two former
+/// Apple Speech engines — a batch `.appleSpeech` and a streaming
+/// `.appleSpeechStreaming` — into this single `.appleSpeech`, which now
+/// streams for live dictation (`isStreaming`) and uses the batch path for
+/// file transcription; a persisted `"appleSpeechStreaming"` selection
+/// migrates forward via `init(persisted:)`.
 nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeet
     case whisper
-    /// Live streaming transcription (v1.2) — opt-in, not the default:
-    /// Parakeet stays the out-of-the-box choice. See `docs/RESEARCH.md`'s
-    /// v1.2 entry for why this engine and not FluidAudio's sliding-window
-    /// pseudo-streamer.
+    /// Nemotron 3.5 Multilingual streaming (v1.2). **Demoted to an
+    /// experimental tier in M47** (`isExperimental`) now that Apple Speech
+    /// also streams — kept, not dropped, for non-Apple multilingual
+    /// streaming. See `docs/RESEARCH.md`'s v1.2 entry for why this engine
+    /// and not FluidAudio's sliding-window pseudo-streamer.
     case nemotronStreaming
     /// Apple's on-device `DictationTranscriber` (M23) — built into macOS 26,
-    /// no EchoNode-managed download. See `AppleSpeechTranscriptionEngine`'s
-    /// doc comment for why this is `DictationTranscriber`, not the more
-    /// commonly-discussed `SpeechTranscriber` (which has no Dutch support).
+    /// no EchoNode-managed download. Streams live via `SpeechAnalyzer`'s
+    /// buffer-sequence path (the former `.appleSpeechStreaming`, M39, folded
+    /// in here by M47) and transcribes files via the batch path. See
+    /// `AppleSpeechTranscriptionEngine`'s doc comment for why this is
+    /// `DictationTranscriber`, not the more commonly-discussed
+    /// `SpeechTranscriber` (which has no Dutch support).
     case appleSpeech
-    /// The same `DictationTranscriber`, fed live via `SpeechAnalyzer`'s
-    /// buffer-sequence path instead of a finished file (M39) — a second,
-    /// independent streaming engine alongside `nemotronStreaming`. See
-    /// `AppleSpeechStreamingTranscriptionEngine`'s doc comment and
-    /// `docs/RESEARCH.md`'s M39 entry for why this needed its own case
-    /// rather than folding into `.appleSpeech`.
-    case appleSpeechStreaming
+
+    /// Raw values of cases retired by a merge → their current replacement,
+    /// so a persisted engine selection is migrated forward instead of
+    /// silently lost (VoiceInk 2.0's own upgrade lost users' modes this way).
+    private static let retiredRawValues: [String: String] = [
+        "appleSpeechStreaming": "appleSpeech" // M47: two Apple engines merged
+    ]
+
+    /// Decodes a persisted `rawValue`, migrating any retired case forward.
+    /// Use this — not `init(rawValue:)` — everywhere an engine selection is
+    /// read back from storage (`SettingsStore`, `AppOverrideStore`), so a
+    /// user who selected a since-merged engine keeps a working choice.
+    init?(persisted rawValue: String) {
+        self.init(rawValue: Self.retiredRawValues[rawValue] ?? rawValue)
+    }
+
+    /// Engines demoted to the experimental tier (M47): shown in the main
+    /// engine pickers only when the user opts in (Settings → Experimental)
+    /// or already has one selected. Not the same as "unsupported" — an
+    /// experimental engine works, it just isn't offered by default.
+    var isExperimental: Bool {
+        self == .nemotronStreaming
+    }
 
     /// A clean, user-facing version of the underlying model's identity —
     /// deliberately *not* a vague adjective ("Fast", "Instant", "Live") now
@@ -33,7 +58,6 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .whisper: String(localized: "Whisper")
         case .nemotronStreaming: String(localized: "Nemotron")
         case .appleSpeech: String(localized: "Apple Speech")
-        case .appleSpeechStreaming: String(localized: "Apple Speech (Streaming)")
         }
     }
 
@@ -59,17 +83,13 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
             """)
         case .nemotronStreaming:
             String(localized: """
-            Streams your words onto the screen as you speak, across 100+ languages including Dutch. Still \
-            being refined — expect occasional rough edges.
+            Streams your words onto the screen as you speak, across 100+ languages including Dutch. An \
+            experimental engine — enable it in Settings → Experimental.
             """)
         case .appleSpeech:
             String(localized: """
-            Apple's built-in on-device speech engine. Nothing to download — ready the moment you install EchoNode.
-            """)
-        case .appleSpeechStreaming:
-            String(localized: """
-            Apple's built-in speech engine, streamed live so your words appear as you speak. New — not yet \
-            tested with real speech.
+            Apple's built-in on-device speech engine — nothing to download, ready the moment you install \
+            EchoNode, and your words appear live as you speak.
             """)
         }
     }
@@ -82,7 +102,6 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .whisper: "Whisper large-v3-turbo"
         case .nemotronStreaming: "Nemotron 3.5 Streaming Multilingual"
         case .appleSpeech: "Apple Speech (on-device)"
-        case .appleSpeechStreaming: "Apple Speech (on-device, streaming)"
         }
     }
 
@@ -92,7 +111,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     /// this rather than naming a specific engine, so a future streaming
     /// engine doesn't need a change there too.
     var isStreaming: Bool {
-        self == .nemotronStreaming || self == .appleSpeechStreaming
+        self == .nemotronStreaming || self == .appleSpeech
     }
 
     /// Whether this engine supports a given `EngineFeature` today — drives
@@ -101,7 +120,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     func supports(_ feature: EngineFeature) -> Bool {
         switch feature {
         case .live: isStreaming
-        case .noDownload: self == .appleSpeech || self == .appleSpeechStreaming
+        case .noDownload: self == .appleSpeech
         // Every engine has some form of this today (M22/M38 extended
         // vocabulary boosting to all four original engines; M34 extended
         // per-word confidence the same way) — genuinely universal, not an

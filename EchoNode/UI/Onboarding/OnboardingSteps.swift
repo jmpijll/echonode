@@ -161,7 +161,10 @@ struct EngineStepView: View {
             // likely to need more room than it's given.
             ScrollView {
                 VStack(spacing: 6) {
-                    ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
+                    // Experimental engines (M47: Nemotron) aren't offered in
+                    // onboarding — a first-time user picks from the default
+                    // set; they can reveal experimental ones later in Settings.
+                    ForEach(settings.selectableEngines, id: \.self) { kind in
                         EngineChoiceRow(kind: kind, isSelected: settings.transcriptionEngine == kind) {
                             settings.transcriptionEngine = kind
                         }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+M47 engine consolidation (in progress) — informed by the M46/M47 benchmark sweeps (`docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`).
+
+### Changed
+
+- The two former Apple Speech engines are now one "Apple Speech": it streams your words live as you dictate and uses the batch path for file transcription — one engine to choose, not two. A previously-selected "Apple Speech (Streaming)" migrates to it automatically.
+- Nemotron is now an experimental engine: it still works and stays selected for anyone using it, but it's hidden from the engine picker by default (reveal it via Settings → Transcription → "Show experimental engines"). Now that Apple Speech also streams, Nemotron is no longer the only live-streaming option, and it's the least accurate engine on real speech. No existing selection is lost.
+
 ## [2.8.1] - 2026-07-22
 
 M44, "Comprehensive synthetic-sample validation gate" — patch release: real bugs found and fixed, no new capability.

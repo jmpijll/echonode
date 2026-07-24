@@ -35,7 +35,7 @@ import SwiftData
     ) -> TranscriptionEngineKind {
         guard let appOverride = fetch(bundleID) else { return fallback }
         if let siteRule = matchingURLOverride(appOverride, url: url), let raw = siteRule.transcriptionEngine {
-            return TranscriptionEngineKind(rawValue: raw) ?? fallback
+            return TranscriptionEngineKind(persisted: raw) ?? fallback
         }
         guard let raw = appOverride.transcriptionEngine else { return fallback }
         return TranscriptionEngineKind(rawValue: raw) ?? fallback

@@ -9,13 +9,14 @@ import Testing
 struct TranscriptionEngineKindTests {
     @Test func onlyStreamingEnginesSupportLive() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.supports(.live) == (kind == .nemotronStreaming || kind == .appleSpeechStreaming))
+            // M47: Apple Speech now streams (the merged engine), alongside Nemotron.
+            #expect(kind.supports(.live) == (kind == .nemotronStreaming || kind == .appleSpeech))
         }
     }
 
-    @Test func onlyAppleSpeechEnginesSupportNoDownload() {
+    @Test func onlyAppleSpeechSupportsNoDownload() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.supports(.noDownload) == (kind == .appleSpeech || kind == .appleSpeechStreaming))
+            #expect(kind.supports(.noDownload) == (kind == .appleSpeech))
         }
     }
 
@@ -32,20 +33,40 @@ struct TranscriptionEngineKindTests {
         }
     }
 
-    /// Locale-independent (see `DictationLanguageTests`'s own note on why):
-    /// what matters is that the two Apple Speech entries — sharing a vendor,
-    /// unlike every other pair — never collide, whatever language the
-    /// String Catalog resolves to.
-    @Test func appleSpeechVariantsHaveDistinctNames() {
-        #expect(TranscriptionEngineKind.appleSpeech.displayName != TranscriptionEngineKind.appleSpeechStreaming.displayName)
-        #expect(TranscriptionEngineKind.appleSpeech.technicalName != TranscriptionEngineKind.appleSpeechStreaming.technicalName)
-    }
-
     @Test func everyEngineHasNonEmptyDisplayNameAndSummary() {
         for kind in TranscriptionEngineKind.allCases {
             #expect(!kind.displayName.isEmpty)
             #expect(!kind.summary.isEmpty)
             #expect(!kind.technicalName.isEmpty)
+        }
+    }
+
+    // MARK: - M47 engine-merge migration (M47-0)
+
+    /// The retired `appleSpeechStreaming` selection must migrate forward to
+    /// the merged `appleSpeech` — a persisted choice is never silently lost.
+    @Test func retiredAppleStreamingRawValueMigratesForward() {
+        #expect(TranscriptionEngineKind(persisted: "appleSpeechStreaming") == .appleSpeech)
+    }
+
+    /// Every still-current raw value decodes to itself through `persisted:`.
+    @Test func currentRawValuesRoundTripThroughPersisted() {
+        for kind in TranscriptionEngineKind.allCases {
+            #expect(TranscriptionEngineKind(persisted: kind.rawValue) == kind)
+        }
+    }
+
+    /// A genuinely unknown raw value still yields nil (so the caller's
+    /// `?? .parakeet` fallback fires) — migration must not swallow garbage.
+    @Test func unknownRawValueStaysNil() {
+        #expect(TranscriptionEngineKind(persisted: "someFutureEngine") == nil)
+    }
+
+    /// Nemotron is the only experimental engine (M47 demotion); the shipped
+    /// defaults are not.
+    @Test func onlyNemotronIsExperimental() {
+        for kind in TranscriptionEngineKind.allCases {
+            #expect(kind.isExperimental == (kind == .nemotronStreaming))
         }
     }
 }

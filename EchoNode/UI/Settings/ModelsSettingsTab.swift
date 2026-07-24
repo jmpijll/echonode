@@ -2,14 +2,19 @@ import SwiftUI
 
 /// Transcription mode selection and downloads.
 struct ModelsSettingsTab: View {
+    @Environment(AppDependencies.self) private var dependencies
+
     var body: some View {
+        @Bindable var settings = dependencies.settings
         Form {
             // Selection lives on each card itself (M39 fix) — a separate
             // radio-group picker above these same cards duplicated the
             // choice in two places and made the whole tab read as two
             // disconnected controls (pick here, then read about it below).
             Section {
-                ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
+                // Experimental engines (M47: Nemotron) appear only when
+                // revealed below or currently selected — see `selectableEngines`.
+                ForEach(settings.selectableEngines, id: \.self) { kind in
                     EngineCard(kind: kind)
                 }
             } header: {
@@ -18,6 +23,19 @@ struct ModelsSettingsTab: View {
                 Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Show experimental engines", isOn: $settings.showExperimentalEngines)
+            } footer: {
+                Text(
+                    """
+                    Experimental engines work but aren't offered by default while they're still being evaluated. \
+                    Nemotron (live multilingual streaming) is one.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

@@ -157,7 +157,7 @@ struct MenuBarView: View {
     /// pattern as `languageMenu` below.
     private var engineMenu: some View {
         Menu("Engine") {
-            ForEach(TranscriptionEngineKind.allCases, id: \.self) { kind in
+            ForEach(dependencies.settings.selectableEngines, id: \.self) { kind in
                 Button {
                     dependencies.settings.transcriptionEngine = kind
                 } label: {

@@ -117,7 +117,7 @@ private struct AppOverrideRow: View {
 
     private var transcriptionEngineBinding: Binding<TranscriptionEngineKind?> {
         Binding(
-            get: { override.transcriptionEngine.flatMap(TranscriptionEngineKind.init) },
+            get: { override.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:)) },
             set: { newValue in store.update(bundleID: override.bundleID) { $0.transcriptionEngine = newValue?.rawValue } }
         )
     }
@@ -191,7 +191,7 @@ private struct URLOverrideRow: View {
 
     private var transcriptionEngineBinding: Binding<TranscriptionEngineKind?> {
         Binding(
-            get: { rule.transcriptionEngine.flatMap(TranscriptionEngineKind.init) },
+            get: { rule.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:)) },
             set: { newValue in
                 store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.transcriptionEngine = newValue?.rawValue }
             }

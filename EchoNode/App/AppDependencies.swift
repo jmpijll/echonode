@@ -95,6 +95,12 @@ private struct Stores {
         // ModelManager's prepare/download/status/removeDownload machinery
         // and the coordinator's live-session calls stay in sync (v1.2;
         // M39 for the second streaming engine).
+        // M47: one `.appleSpeech` engine, two instances by role — a batch
+        // `AppleSpeechTranscriptionEngine` in ModelManager (file
+        // transcription) and a streaming `AppleSpeechStreamingTranscription
+        // Engine` in the controller (live dictation). Both back the same
+        // OS `DictationTranscriber`; the split is which feeding mode each
+        // dictation path needs, not two separate engines to the user.
         let nemotronStreaming = NemotronStreamingEngine()
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
         modelManager = ModelManager(
@@ -102,11 +108,10 @@ private struct Stores {
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine(),
             nemotronStreaming: nemotronStreaming,
-            appleSpeech: AppleSpeechTranscriptionEngine(),
-            appleSpeechStreaming: appleSpeechStreaming
+            appleSpeech: AppleSpeechTranscriptionEngine()
         )
         let streamingController = StreamingDictationController(
-            engines: [.nemotronStreaming: nemotronStreaming, .appleSpeechStreaming: appleSpeechStreaming],
+            engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
             appState: appState
         )
         modelContainer = Self.makeModelContainer()

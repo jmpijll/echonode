@@ -123,7 +123,9 @@ private struct HistoryRow: View {
         if entry.duration > 0 {
             parts.append("\(entry.duration.formatted(.number.precision(.fractionLength(1))))s")
         }
-        if let engine = TranscriptionEngineKind(rawValue: entry.engine) {
+        // `persisted:` so a pre-M47 "appleSpeechStreaming" history entry still
+        // renders as "Apple Speech" rather than losing its badge after the merge.
+        if let engine = TranscriptionEngineKind(persisted: entry.engine) {
             parts.append(engine.displayName)
         }
         return parts.joined(separator: " · ")
