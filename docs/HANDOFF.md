@@ -33,7 +33,15 @@ Both `CI` and `Release` workflows are **disabled** (`disabled_manually`, since 2
 
 ## Next up: M47 (engine consolidation & default decision) — research phase done, decisions pending
 
-**M47's model-landscape research is complete (2026-07-23)** — see [`M47-MODEL-LANDSCAPE.md`](M47-MODEL-LANDSCAPE.md): the full HF trending/downloads field was swept, every Dutch-capable locally-runnable adoptable-license candidate benchmarked on the M46 manifest. Net: the current selection contains no bad picks; the only outside challenger is Qwen3-ASR 1.7B-8bit; Canary-1b-v2 is good but beats nothing we ship; a free ~60% Whisper disk cut (626MB quant ≈ turbo accuracy) is on the table; Cohere Transcribe is unmeasurable locally for now. What remains of M47 is the *decisions and implementation*: Apple engine merge, Nemotron status, Qwen3 adoption question (streaming spike first), the Whisper-variant switch, settings-migration test.
+**M47's research is complete and the owner made all five build decisions (2026-07-24)** — see the M47 entry in `ROADMAP.md` for each decision with its data, and `M47-MODEL-LANDSCAPE.md` / `M46-BENCH-REPORT.md` for the evidence. The build queue, in order:
+
+1. **Settings-migration test first** (prerequisite — the next two both change `TranscriptionEngineKind`).
+2. **Merge the two Apple Speech engines** into one (`appleSpeech`, streaming live + batch for files). Picker 5→4.
+3. **Demote Nemotron to Settings → Experimental** (kept, not dropped; retire "still being refined" wording).
+4. **Whisper: verify the 626 MB quant preserves confidence + vocabulary prompt-tokens, then switch** from turbo (~900 MB saved, zero accuracy cost). Keep turbo if verification fails.
+5. **Qwen3-ASR 1.7B-8bit: spike speech-swift's `StreamingASR`** on real audio; greenlight as a 6th engine (first MLX dependency) only if streaming is reliable, else park.
+
+Default stays Parakeet (the zero-download switch failed its benchmark). Cohere Transcribe and a language-locking ARK release are standing re-audition triggers, not build work. No tag until the owner asks.
 
 The **M45–M57 road to `v3.0.0`** is the plan of record — see `ROADMAP.md`'s "Post-v2.8.1 roadmap" section. M45 and M46 are done; **M47 is next**, and its evidence base already exists in `M46-BENCH-REPORT.md`: merge the two Apple Speech engines (keep the batch path for file transcription — the streaming path measured worse on real speech), keep Parakeet as default (the zero-download switch failed its benchmark test), settle Nemotron's status with the Spanish finding reframed, weigh the now-measured Qwen3-ASR 1.7B-8bit adoption question (Whisper-class-or-better in *every* shipped language — en 3.9/nl 7.3/de 3.9/fr 4.6/es 4.5 FLEURS WER, 0 errors across 1,344 transcriptions; costs: 2.5GB, ~1.5× Whisper latency, first MLX dependency — spike its streaming path first if pursued), and ship the settings-migration test before any engine enum change. M43 stays deferred until a real user report triggers it. Re-run `make validate` before any tag (standing gate as of M46).
 
