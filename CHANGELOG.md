@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 M47 engine consolidation (in progress) — informed by the M46/M47 benchmark sweeps (`docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`).
 
+### Fixed
+
+- German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.
+
 ### Changed
 
 - The two former Apple Speech engines are now one "Apple Speech": it streams your words live as you dictate and uses the batch path for file transcription — one engine to choose, not two. A previously-selected "Apple Speech (Streaming)" migrates to it automatically.

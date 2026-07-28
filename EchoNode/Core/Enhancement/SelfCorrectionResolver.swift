@@ -15,9 +15,6 @@ nonisolated enum SelfCorrectionResolver {
     private static let dutchCuePhrases = [
         "nee wacht", "ik bedoel", "of eigenlijk", "beter gezegd", "sorry ik bedoel", "anders gezegd"
     ]
-    private static let germanCuePhrases = [
-        "nein warte", "ich meine", "oder eigentlich", "besser gesagt", "entschuldigung ich meine", "anders gesagt"
-    ]
     private static let frenchCuePhrases = [
         "non attends", "je veux dire", "ou plutôt", "pardon je veux dire", "autrement dit"
     ]
@@ -27,7 +24,32 @@ nonisolated enum SelfCorrectionResolver {
 
     private static let englishRegex = makeRegex(englishCuePhrases)
     private static let dutchRegex = makeRegex(dutchCuePhrases)
-    private static let germanRegex = makeRegex(germanCuePhrases)
+    /// German (M21, hardened M48): plain "ich meine" collides with the very
+    /// common possessive "meine" ("my") under normal German word order — a
+    /// fronted clause element inverts subject and verb so "ich" directly
+    /// precedes "meine [noun]" ("dann werde ich meine Hose anziehen" = "then
+    /// I'll put on my pants"), which `SelfCorrectionResolver` would silently
+    /// truncate. Validated against 39k real Common Voice sentences (M48):
+    /// 79% of raw "ich meine" hits were this collision, and every genuine
+    /// correction use was clause-initial. Fix: bare "ich meine" only fires
+    /// at a real clause boundary (start of text, or right after `.`/`,`).
+    /// "nein warte ich meine X" (a natural spoken correction chain, no
+    /// punctuation between the two cues) still works because "nein warte"
+    /// is extended to optionally swallow a following "ich meine" as part of
+    /// the same match — see `docs/M48-LANGUAGE-PARITY-REPORT.md`.
+    private static let germanRegex: NSRegularExpression = {
+        let pattern =
+            "\\bnein warte\\b(?:,?\\s+ich meine\\b)?"
+                + "|\\boder eigentlich\\b"
+                + "|\\bbesser gesagt\\b"
+                + "|\\bentschuldigung ich meine\\b"
+                + "|\\banders gesagt\\b"
+                + "|(?:^|(?<=[.,]\\s))ich meine\\b"
+        // The pattern is a fixed literal alternation, so it is always valid.
+        // swiftlint:disable:next force_try
+        return try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
+    }()
+
     private static let frenchRegex = makeRegex(frenchCuePhrases)
     private static let spanishRegex = makeRegex(spanishCuePhrases)
     private static let combinedRegex = makeRegex(englishCuePhrases + dutchCuePhrases)

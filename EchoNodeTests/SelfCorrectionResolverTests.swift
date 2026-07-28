@@ -59,6 +59,31 @@ struct SelfCorrectionResolverTests {
         #expect(SelfCorrectionResolver.resolve(text, language: .german) == text)
     }
 
+    // MARK: - German "ich meine" possessive collision (M48)
+
+    @Test func germanCueFiresAtTheStartOfAnUtterance() {
+        let result = SelfCorrectionResolver.resolve("Ich meine, das muss nicht sein", language: .german)
+        #expect(result == "das muss nicht sein")
+    }
+
+    @Test func germanCueFiresRightAfterASentenceBoundary() {
+        let result = SelfCorrectionResolver.resolve("Ruf Tom an. Ich meine, ruf Emma an", language: .german)
+        #expect(result == "ruf Emma an")
+    }
+
+    @Test func germanCueDoesNotFireOnThePossessiveMeineMidClause() {
+        // "ich meine" here is grammatically "I [verb] my [noun]" (inverted
+        // word order after a fronted "dann"), not the discourse marker —
+        // stripping it would silently delete the whole sentence.
+        let text = "Dann werde ich meine graue Hose anziehen"
+        #expect(SelfCorrectionResolver.resolve(text, language: .german) == text)
+    }
+
+    @Test func germanCueDoesNotFireOnThePossessiveMeineAfterAWhQuestion() {
+        let text = "Wie kann ich meine eigene Intelligenz fördern?"
+        #expect(SelfCorrectionResolver.resolve(text, language: .german) == text)
+    }
+
     // MARK: - French (M21)
 
     @Test func keepsOnlyWhatFollowsAFrenchCue() {
