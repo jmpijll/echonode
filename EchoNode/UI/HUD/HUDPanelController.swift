@@ -32,6 +32,19 @@ import SwiftUI
         panel.orderFrontRegardless()
     }
 
+    /// M49's low-confidence review state — its own size call (not another
+    /// `expanded` case) since the review content (highlighted text + two
+    /// buttons) needs meaningfully more room than either existing size.
+    /// Still the same non-activating panel as every other HUD state — see
+    /// this type's own doc comment on why that matters, and
+    /// `DictationCoordinator.awaitLowConfidenceReview`'s doc comment for
+    /// what specifically depends on it never stealing key focus here.
+    func showReview() {
+        let panel = panel ?? makePanel()
+        position(panel, size: RecordingHUDMetrics.reviewSize)
+        panel.orderFrontRegardless()
+    }
+
     func hide() {
         panel?.orderOut(nil)
     }

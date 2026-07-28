@@ -1,3 +1,4 @@
+import FluidAudio
 import Observation
 
 /// Central observable app state, owning the dictation phase state machine.
@@ -18,6 +19,30 @@ import Observation
     /// and the HUD already use — avoids any construction-order problem
     /// (`HUDPanelController` is built before `DictationCoordinator` exists).
     var liveTranscript: String = ""
+
+    /// The raw transcript + confidence to show while `phase ==
+    /// .reviewingLowConfidence` (M49) — `RecordingHUDView` reads these
+    /// directly, the same way it already reads `liveTranscript`. Empty/`nil`
+    /// at every other phase; `DictationCoordinator` sets them right before
+    /// transitioning into the review phase and clears them right after.
+    var reviewRawTranscript: String = ""
+    var reviewTokenTimings: [TokenTiming] = []
+
+    /// Set only while `phase == .reviewingLowConfidence`; the HUD's
+    /// Insert/Discard buttons call this directly (`true` = insert, `false`
+    /// = discard) to resume `DictationCoordinator`'s awaiting continuation.
+    /// A plain closure rather than routing through `transition(to:)` since
+    /// this carries a decision, not a phase — the phase transition itself
+    /// still happens in the coordinator, after the decision resolves.
+    var reviewDecisionHandler: ((Bool) -> Void)?
+
+    /// Set for a brief window right after inserting (M49's passive marker)
+    /// when the transcript had a word below the confidence threshold and
+    /// the marker toggle is on — `RecordingHUDView` swaps in a warning
+    /// icon/label for that window instead of the usual "Typing…" spinner.
+    /// `DictationCoordinator` recomputes this fresh for every dictation
+    /// (never left over from a previous one).
+    var lastInsertionFlaggedLowConfidence = false
 
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.

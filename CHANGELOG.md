@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 M47 engine consolidation (in progress) — informed by the M46/M47 benchmark sweeps (`docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`).
 
+### Added
+
+- Settings → Experimental gained two new toggles, both off by default: "Flag uncertain words after inserting" briefly flashes a warning in the floating pill right after a dictation with uncertain words is typed — purely informational, never delays anything. "Review uncertain dictations before inserting" pauses insertion instead, showing the raw transcript with uncertain words highlighted and waiting for you to choose Insert Anyway or Discard (a click, not a keyboard shortcut) before anything is typed. Nemotron transcripts never trigger either one — its confidence signal isn't reliable enough yet, same reason it's skipped in the existing History highlight.
+
 ### Fixed
 
 - German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.

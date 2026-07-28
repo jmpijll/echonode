@@ -1361,6 +1361,22 @@
         }
       }
     },
+    "Discard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Negeren"
+          }
+        }
+      }
+    },
     "Download": {
       "localizations": {
         "en": {
@@ -1713,6 +1729,22 @@
         }
       }
     },
+    "Flag uncertain words after inserting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flag uncertain words after inserting"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onzekere woorden markeren na het invoegen"
+          }
+        }
+      }
+    },
     "Flags words it wasn't confident about, visible in History.": {
       "localizations": {
         "en": {
@@ -1965,6 +1997,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Invoerapparaat"
+          }
+        }
+      }
+    },
+    "Insert Anyway": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insert Anyway"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toch invoegen"
           }
         }
       }
@@ -2337,18 +2385,18 @@
         }
       }
     },
-    "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and both Apple Speech engines do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights.": {
+    "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and both Apple Speech engines do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights."
+            "value": "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De meeste engines kunnen aangeven hoe zeker ze waren van elk woord dat ze hoorden. Als dit is ingeschakeld, worden woorden waar een engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en beide Apple Speech-engines doen hiervoor een klein beetje extra werk; Parakeet berekent dit al om andere redenen. Nemotron levert momenteel geen betrouwbaar signaal per woord, dus bij die transcripten verschijnen geen markeringen."
+            "value": "De meeste engines kunnen aangeven hoe zeker ze waren van elk woord dat ze hoorden. Als dit is ingeschakeld, worden woorden waar een engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en Apple Speech doen hiervoor een klein beetje extra werk; Parakeet berekent dit al om andere redenen. Nemotron levert momenteel geen betrouwbaar signaal per woord, dus bij die transcripten verschijnen geen markeringen."
           }
         }
       }
@@ -3121,6 +3169,38 @@
         }
       }
     },
+    "Review before inserting…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review before inserting…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleren voor het invoegen…"
+          }
+        }
+      }
+    },
+    "Review uncertain dictations before inserting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review uncertain dictations before inserting"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onzekere dictaten controleren voordat ze worden ingevoegd"
+          }
+        }
+      }
+    },
     "Save a rewrite instruction once, then apply it to any selected text from the menu bar's Transforms submenu — no need to speak it every time.": {
       "localizations": {
         "en": {
@@ -3485,6 +3565,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Regels per site"
+          }
+        }
+      }
+    },
+    "Some words may be wrong — review before inserting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some words may be wrong — review before inserting"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommige woorden kunnen onjuist zijn — controleer voor het invoegen"
+          }
+        }
+      }
+    },
+    "Some words uncertain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some words uncertain"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sommige woorden onzeker"
           }
         }
       }
@@ -4237,6 +4349,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Welkom bij EchoNode"
+          }
+        }
+      }
+    },
+    "When a dictation has uncertain words, insertion pauses so you can review the uncertain words and choose Insert Anyway or Discard before anything is typed. Trades hands-free speed for a safety net, so it's off by default.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a dictation has uncertain words, insertion pauses so you can review the uncertain words and choose Insert Anyway or Discard before anything is typed. Trades hands-free speed for a safety net, so it's off by default."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als een dictaat onzekere woorden bevat, wordt het invoegen gepauzeerd zodat je de onzekere woorden kunt bekijken en kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Dit ruilt handsfree snelheid in voor een vangnet, en staat daarom standaard uit."
+          }
+        }
+      }
+    },
+    "When a dictation has uncertain words, you'll see a brief warning right after it's inserted — purely informational, never delays or blocks insertion itself.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a dictation has uncertain words, you'll see a brief warning right after it's inserted — purely informational, never delays or blocks insertion itself."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als een dictaat onzekere woorden bevat, zie je meteen na het invoegen kort een waarschuwing — puur informatief, dit stelt het invoegen zelf nooit uit en blokkeert het ook niet."
           }
         }
       }

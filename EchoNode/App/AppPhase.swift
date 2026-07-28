@@ -6,6 +6,14 @@ nonisolated enum AppPhase: String, CaseIterable {
     case idle
     case recording
     case transcribing
+    /// A pause between transcription and insertion (M49, Settings →
+    /// Experimental) — only entered when the "review before inserting"
+    /// toggle is on and the transcript actually has a word below the
+    /// confidence threshold. The floating HUD shows the raw transcript with
+    /// uncertain words highlighted and waits for an explicit Insert/Discard
+    /// choice; every other dictation skips this phase entirely (`.transcribing`
+    /// → `.inserting` directly, unchanged from before this milestone).
+    case reviewingLowConfidence
     case inserting
     /// Foundation Models producing a result with no capture step at all
     /// (M16, Transforms) — deliberately distinct from `.transcribing`,
@@ -27,6 +35,7 @@ nonisolated enum AppPhase: String, CaseIterable {
         case .idle: String(localized: "Ready")
         case .recording: String(localized: "Recording…")
         case .transcribing: String(localized: "Transcribing…")
+        case .reviewingLowConfidence: String(localized: "Review before inserting…")
         case .inserting: String(localized: "Typing…")
         case .generating: String(localized: "Applying transform…")
         case .transcribingFile: String(localized: "Transcribing file…")
@@ -43,13 +52,22 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// file transcription (M17) takes the simplest path of all: idle →
     /// transcribingFile → idle — no insertion step, since the result goes
     /// to a sibling text file and the clipboard, never into any app.
+    /// `reviewingLowConfidence` (M49) is an optional detour between
+    /// transcribing and inserting: `.transcribing` → `.reviewingLowConfidence`
+    /// → `.inserting` (confirmed) or → `.idle` (discarded) — never reachable
+    /// from `.recording`/`.generating`/`.transcribingFile` directly, matching
+    /// how only a real transcription result can have confidence data to
+    /// review in the first place.
     func canTransition(to next: AppPhase) -> Bool {
         switch (self, next) {
         case (.idle, .recording),
              (.recording, .transcribing),
              (.recording, .idle),
              (.transcribing, .inserting),
+             (.transcribing, .reviewingLowConfidence),
              (.transcribing, .idle),
+             (.reviewingLowConfidence, .inserting),
+             (.reviewingLowConfidence, .idle),
              (.inserting, .idle),
              (.idle, .generating),
              (.generating, .inserting),

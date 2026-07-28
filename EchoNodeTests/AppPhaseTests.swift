@@ -63,4 +63,22 @@ struct AppPhaseTests {
     func displayNamesAreNonEmpty(phase: AppPhase) {
         #expect(!phase.displayName.isEmpty)
     }
+
+    // MARK: - Low-confidence review detour (M49)
+
+    @Test func lowConfidenceReviewDetourIsAllowed() {
+        #expect(AppPhase.transcribing.canTransition(to: .reviewingLowConfidence))
+        #expect(AppPhase.reviewingLowConfidence.canTransition(to: .inserting), "confirming review proceeds to insertion")
+        #expect(AppPhase.reviewingLowConfidence.canTransition(to: .idle), "discarding review skips insertion")
+    }
+
+    @Test func lowConfidenceReviewIsUnreachableFromOtherPaths() {
+        #expect(!AppPhase.recording.canTransition(to: .reviewingLowConfidence))
+        #expect(!AppPhase.generating.canTransition(to: .reviewingLowConfidence))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .reviewingLowConfidence))
+        #expect(!AppPhase.idle.canTransition(to: .reviewingLowConfidence))
+        #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .recording))
+        #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .transcribing))
+        #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .generating))
+    }
 }

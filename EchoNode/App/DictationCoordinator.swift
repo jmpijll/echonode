@@ -12,15 +12,15 @@ import Observation
     private let audio: AudioCaptureService
     private let hud: HUDPanelController
     private let modelManager: ModelManager
-    private let insertion: InsertionService
-    private let history: HistoryStore
+    let insertion: InsertionService
+    let history: HistoryStore
     private let appOverrides: AppOverrideStore
     /// The "captured samples → outcome" stage (VAD trim, override
     /// resolution, transcription, M22 boosting, enhancement) — extracted
     /// out of this class (M25 review), the same file-length reasoning that
     /// previously extracted `StreamingDictationController` (v1.2) and
     /// `DictationEnhancer` (M19); see its own doc comment.
-    private let transcriber: DictationOutcomeBuilder
+    let transcriber: DictationOutcomeBuilder
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
     /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
@@ -30,6 +30,9 @@ import Observation
     private let hotkeyMonitor: HotkeyMonitorController
     /// M32 — how long each hotkey source has been held, for `.hybrid` mode.
     private let pressTracker = HotkeyPressTracker()
+    /// M49 — the low-confidence marker/review-before-insert feature; see
+    /// its own doc comment for why it's a separate type.
+    private let confidenceReviewGate: LowConfidenceReviewGate
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -102,6 +105,7 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
+        confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
     }
 
@@ -169,7 +173,7 @@ import Observation
 
     /// Every `lastOutcome` write goes through here so the staleness
     /// timestamp can never drift out of sync with it (M11).
-    private func setOutcome(_ outcome: CaptureOutcome) {
+    func setOutcome(_ outcome: CaptureOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
     }
@@ -246,7 +250,7 @@ import Observation
             do {
                 let terms = transcriber.currentVocabularyTerms
                 let onSamples = try await streamingController.begin(
-                    language: language, terms: terms, includeWordConfidence: settings.confidenceHighlightingEnabled, using: engine
+                    language: language, terms: terms, includeWordConfidence: settings.needsWordConfidence, using: engine
                 )
                 // Re-check after the await (M25 review fix): `endDictation`
                 // itself waits for this task, but `abortIfActive` (the Quit
@@ -342,59 +346,34 @@ import Observation
         clearActiveStreamingSession()
         setOutcome(outcome)
 
+        appState.lastInsertionFlaggedLowConfidence = false
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
-            appState.transition(to: .inserting)
-            await insertAndRecord(capture, targeting: bundleID, element: focusedElement)
+            let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
+            let shouldInsert = if settings.reviewLowConfidenceBeforeInsertEnabled, hasLowConfidence {
+                await confidenceReviewGate.awaitDecision(for: capture)
+            } else {
+                true
+            }
+
+            if shouldInsert {
+                appState.transition(to: .inserting)
+                await insertAndRecord(capture, targeting: bundleID, element: focusedElement)
+                if settings.insertionConfidenceMarkerEnabled, hasLowConfidence {
+                    await confidenceReviewGate.showMarkerBriefly()
+                }
+            } else {
+                // Discarded: skip insertion, but the transcript still lands
+                // in History so it isn't lost — same reasoning as an
+                // insertion-failure path already uses.
+                recordOnly(capture, targeting: bundleID)
+            }
         }
 
         // Hide before the phase transition (M13) — see the same note on
         // `abortIfActive()`.
         hud.hide()
         appState.transition(to: .idle)
+        appState.lastInsertionFlaggedLowConfidence = false
         isDictating = false
-    }
-
-    /// Inserts the transcript into the frontmost app and records a history
-    /// entry. Insertion failure is logged, not fatal — the text still lands
-    /// in history so it isn't lost, and the user can copy it from there.
-    private func insertAndRecord(_ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?) async {
-        if !capture.transcript.isEmpty {
-            let method = await insertion.insert(capture.transcript, targeting: bundleID, element: element)
-            if method == nil {
-                Log.insertion.warning("Could not insert dictated text into the focused app")
-            }
-        }
-        if capture.shouldPressEnter {
-            insertion.pressReturnKey()
-        }
-        guard !capture.transcript.isEmpty else { return }
-        history.record(
-            text: capture.transcript,
-            rawText: capture.rawTranscript,
-            targetAppBundleID: bundleID,
-            duration: capture.duration,
-            engine: capture.engine.rawValue,
-            tokenTimings: capture.tokenTimings
-        )
-    }
-
-    /// Transcribes a recording recovered via `RecordingRecovery` at launch
-    /// (M15) and files it straight to History — never `insertAndRecord`,
-    /// since there's no real "frontmost app" to target right after a fresh
-    /// launch. Reuses `transcribeOutcome` as-is with no target app context,
-    /// then surfaces `.recovered` (not `.transcribed`) via the normal menu
-    /// bar status line rather than a launch-time dialog.
-    func recoverPendingRecording(_ samples: [Float]) async {
-        let outcome = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
-        guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
-        history.record(
-            text: capture.transcript,
-            rawText: capture.rawTranscript,
-            targetAppBundleID: nil,
-            duration: capture.duration,
-            engine: capture.engine.rawValue,
-            tokenTimings: capture.tokenTimings
-        )
-        setOutcome(.recovered(capture))
     }
 }

@@ -58,7 +58,7 @@ final class DictationOutcomeBuilder {
             let terms = currentVocabularyTerms
             var transcript = try await modelManager.transcribe(
                 trimmed, language: language, using: engine, terms: terms,
-                includeWordConfidence: settings.confidenceHighlightingEnabled
+                includeWordConfidence: settings.needsWordConfidence
             )
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             transcript = withDetectedLanguage(transcript)

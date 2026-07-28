@@ -307,4 +307,25 @@ struct SettingsStoreTests {
         let reloaded = SettingsStore(defaults: defaults)
         #expect(reloaded.whisperModeEnabled)
     }
+
+    // MARK: - M49 needsWordConfidence
+
+    @Test func needsWordConfidenceIsFalseWhenEveryConsumerIsOff() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.needsWordConfidence)
+    }
+
+    @Test func needsWordConfidenceIsTrueIfAnySingleConsumerIsOn() {
+        let historyOnly = SettingsStore(defaults: makeDefaults())
+        historyOnly.confidenceHighlightingEnabled = true
+        #expect(historyOnly.needsWordConfidence)
+
+        let markerOnly = SettingsStore(defaults: makeDefaults())
+        markerOnly.insertionConfidenceMarkerEnabled = true
+        #expect(markerOnly.needsWordConfidence)
+
+        let reviewOnly = SettingsStore(defaults: makeDefaults())
+        reviewOnly.reviewLowConfidenceBeforeInsertEnabled = true
+        #expect(reviewOnly.needsWordConfidence)
+    }
 }

@@ -31,10 +31,33 @@ struct ExperimentalSettingsTab: View {
                     """
                     Most engines can report how confident they were about each word they heard. When this is on, \
                     words an engine was unsure about are highlighted in the original transcript shown in \
-                    Settings → History — useful for spotting real recognition problems. Whisper and both Apple \
-                    Speech engines do a small amount of extra work to compute this; Parakeet already computes it \
-                    for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its \
-                    transcripts won't show highlights.
+                    Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech \
+                    do a small amount of extra work to compute this; Parakeet already computes it for other \
+                    reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts \
+                    won't show highlights.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Flag uncertain words after inserting", isOn: $settings.insertionConfidenceMarkerEnabled)
+                Text(
+                    """
+                    When a dictation has uncertain words, you'll see a brief warning right after it's inserted — \
+                    purely informational, never delays or blocks insertion itself.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+
+                Toggle("Review uncertain dictations before inserting", isOn: $settings.reviewLowConfidenceBeforeInsertEnabled)
+                Text(
+                    """
+                    When a dictation has uncertain words, insertion pauses so you can review the uncertain words \
+                    and choose Insert Anyway or Discard before anything is typed. Trades hands-free speed for a \
+                    safety net, so it's off by default.
                     """
                 )
                 .font(.callout)

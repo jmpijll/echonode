@@ -40,6 +40,8 @@ import Observation
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
         static let confidenceHighlightingEnabled = "confidenceHighlightingEnabled"
+        static let insertionConfidenceMarkerEnabled = "insertionConfidenceMarkerEnabled"
+        static let reviewLowConfidenceBeforeInsertEnabled = "reviewLowConfidenceBeforeInsertEnabled"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
         static let preferLiveTextEngines = "preferLiveTextEngines"
@@ -248,6 +250,33 @@ import Observation
         }
     }
 
+    /// M49, Settings → Experimental — passive/informational: the HUD briefly
+    /// flags an inserted dictation whose raw transcript had a low-confidence
+    /// word. Never blocks/delays insertion — see the gate below for that.
+    var insertionConfidenceMarkerEnabled: Bool {
+        didSet {
+            defaults.set(insertionConfidenceMarkerEnabled, forKey: Keys.insertionConfidenceMarkerEnabled)
+        }
+    }
+
+    /// M49, Settings → Experimental — pauses insertion for a low-confidence
+    /// dictation, showing the highlighted raw transcript and waiting for an
+    /// explicit Insert/Discard choice. Off by default: real hands-free-speed
+    /// cost most dictation doesn't need. Nemotron's hardcoded-1.0 confidence
+    /// means this never triggers for it, same as the History highlight.
+    var reviewLowConfidenceBeforeInsertEnabled: Bool {
+        didSet {
+            defaults.set(reviewLowConfidenceBeforeInsertEnabled, forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
+        }
+    }
+
+    /// The OR of every consumer that needs per-word confidence computed —
+    /// the History highlight and both M49 toggles above each independently
+    /// need it, so `includeWordConfidence` can't key off just one of them.
+    var needsWordConfidence: Bool {
+        confidenceHighlightingEnabled || insertionConfidenceMarkerEnabled || reviewLowConfidenceBeforeInsertEnabled
+    }
+
     /// M29 — a persistent, user-authored style preference appended to every
     /// AI-polish call, e.g. "never use em dashes" or "always write numbers
     /// as digits" (Aqua Voice's most user-praised differentiator). Empty by
@@ -300,6 +329,8 @@ import Observation
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
         confidenceHighlightingEnabled = defaults.bool(forKey: Keys.confidenceHighlightingEnabled)
+        insertionConfidenceMarkerEnabled = defaults.bool(forKey: Keys.insertionConfidenceMarkerEnabled)
+        reviewLowConfidenceBeforeInsertEnabled = defaults.bool(forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 

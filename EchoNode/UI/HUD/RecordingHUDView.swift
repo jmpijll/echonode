@@ -14,6 +14,32 @@ struct RecordingHUDView: View {
     @State private var levelHistory = [Float](repeating: 0, count: barCount)
 
     var body: some View {
+        Group {
+            if appState.phase == .reviewingLowConfidence {
+                // A taller panel with real controls (M49) reads better as a
+                // rounded rectangle than the pill's usual capsule — a
+                // capsule at this height/width would look like an odd oval,
+                // not a natural container for two buttons.
+                reviewContent
+                    .padding(14)
+                    .frame(width: RecordingHUDMetrics.reviewSize.width, height: RecordingHUDMetrics.reviewSize.height)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
+            } else {
+                pillContent
+                    .padding(.horizontal, 14)
+                    .frame(width: currentSize.width, height: currentSize.height)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+            }
+        }
+        .onChange(of: audio.level) { _, newLevel in
+            levelHistory.removeFirst()
+            levelHistory.append(newLevel)
+        }
+    }
+
+    private var pillContent: some View {
         HStack(spacing: 8) {
             switch appState.phase {
             case .recording where !appState.liveTranscript.isEmpty:
@@ -33,11 +59,21 @@ struct RecordingHUDView: View {
                 Image(systemName: "mic.fill")
                     .foregroundStyle(.red)
                 waveform
-            case .idle, .transcribing, .inserting, .generating, .transcribingFile:
-                // `.generating` (M16, Transforms) and `.transcribingFile`
-                // (M17, file transcription) never actually reach this view in
-                // practice — the HUD panel is never shown for either — but
-                // the switch must stay exhaustive.
+            case .inserting where appState.lastInsertionFlaggedLowConfidence:
+                // M49's passive marker — purely informational, never blocks
+                // or delays anything beyond this brief flash (see
+                // `DictationCoordinator.insertAndRecord`'s doc comment).
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Text("Some words uncertain")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence:
+                // `.generating` (M16, Transforms), `.transcribingFile` (M17,
+                // file transcription), and `.reviewingLowConfidence` (M49,
+                // handled by `reviewContent` above) never actually reach
+                // this branch in practice — but the switch must stay
+                // exhaustive.
                 ProgressView()
                     .controlSize(.small)
                 Text(appState.phase.displayName)
@@ -45,13 +81,39 @@ struct RecordingHUDView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(width: currentSize.width, height: currentSize.height)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
-        .onChange(of: audio.level) { _, newLevel in
-            levelHistory.removeFirst()
-            levelHistory.append(newLevel)
+    }
+
+    /// M49: the raw transcript with uncertain words highlighted (the same
+    /// highlight History already uses), plus an explicit Insert/Discard
+    /// choice. Mouse-only by design — this panel deliberately never becomes
+    /// key (see `HUDPanelController.showReview`'s doc comment), so there's
+    /// no reliable way to wire a keyboard shortcut here without risking the
+    /// exact focus-stealing this app's HUD is built to avoid.
+    private var reviewContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text("Some words may be wrong — review before inserting")
+                    .font(.callout)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
+            ScrollView {
+                Text(ConfidenceHighlighter.highlighted(appState.reviewRawTranscript, tokenTimings: appState.reviewTokenTimings))
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                Spacer()
+                Button("Discard") {
+                    appState.reviewDecisionHandler?(false)
+                }
+                Button("Insert Anyway") {
+                    appState.reviewDecisionHandler?(true)
+                }
+                .buttonStyle(.borderedProminent)
+            }
         }
     }
 
@@ -91,4 +153,7 @@ nonisolated enum RecordingHUDMetrics {
     /// not something that grows further as the live transcript lengthens
     /// (the text itself scrolls via `.truncationMode(.head)` instead).
     static let expandedSize = CGSize(width: 380, height: 64)
+    /// M49's low-confidence review state — room for a few lines of
+    /// highlighted transcript plus the Insert/Discard buttons.
+    static let reviewSize = CGSize(width: 380, height: 180)
 }
