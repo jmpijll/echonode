@@ -56,9 +56,36 @@ Word-boundary hits in real text were rare and, on inspection, matched the design
 
 Zero hits across all three corpora for any of the six enter-command phrases (`drücke enter`, `appuie sur entrée`, `presiona intro`, etc.) — multi-word, imperative-mood commands don't occur in ordinary declarative prose. No action needed.
 
-## Verdict
+## Verdict — cleanup cue tables
 
 - **Confirmed, real bug: German self-correction's `"ich meine"` cue — fixed.** Was silently truncating real dictated sentences containing the possessive "meine [noun]" (79% of raw hits in the validation corpus). Fixed by requiring a real clause boundary before bare "ich meine" fires; 0/33 false positives and all genuine corrections still work after the fix, 4 new tests, 367 total.
 - **No action needed:** filler-word tables (all three languages), enter-command tables (all three languages), French/Spanish self-correction tables.
 - **Residual, unquantifiable from text alone:** German/French/Spanish list-ordinal double-triggering across a multi-sentence dictation (narrated sequences). Carried forward as a real-mic verification item alongside the other standing mic-verification flags already in `docs/HANDOFF.md`, rather than claimed proven or disproven here.
 - **M21's standing flag** ("German/French/Spanish cue tables unverified by any native speaker") is resolved for the parts real text *can* verify: three of four cue tables are now evidence-clean, and the fourth has a specific, well-characterized, fixable bug instead of a generic "unverified" risk.
+
+## The rest of the feature × language matrix
+
+`ROADMAP.md`'s M48 entry calls for a feature × language matrix across cleanup cues (above), AI polish, vocabulary boosting, confidence, and streaming. Checked each remaining feature's actual code for language-specific branching before deciding what needed a new live test:
+
+- **Vocabulary boosting** (`VocabularyBooster.swift`) has no language branching at all — it rescores CTC tokens acoustically, independent of language, and M44 already found and fixed its two real bugs generically (not per-language). No new per-language risk to test; the mechanism doesn't distinguish languages in the first place.
+- **Confidence** (`ConfidenceHighlighter.swift`) is likewise language-agnostic — it consumes whatever per-word confidence the engine emits. Already live-verified across all 5 shipped languages as part of M47-3's re-verification (20/20 real FLEURS clips produced valid 0.70–1.0 confidence ranges in en/nl/de/fr/es).
+- **Streaming** has no language-specific code path either (`StreamingTranscriptionEngine`'s protocol is language-blind); its actual per-language quality is an ASR-accuracy question, and that's exactly what M46's FLEURS benchmark already measured per language, per engine, including both streaming engines.
+- **AI polish** (`PolishPromptBuilder.swift` + `FoundationModelsPolisher.swift`) is the one feature here that's genuinely untested per-language: it relies on the on-device Foundation Models model's own multilingual instruction-following, not a hardcoded table, so the real question is how reliably the model actually behaves for German/French/Spanish input — answerable only by calling the real model, live, the same way M29 did for English. Done as a standalone spike (Foundation Models is callable directly from a `swift` script, no mic needed — text in, text out): replicated `PolishPromptBuilder`'s exact instructions/prompt strings for the "certain language" configuration and ran them against the real on-device model.
+  - **Language preservation and de/fr/es-specific casing/punctuation**: clean across 6 varied de/fr/es inputs (declaratives, questions, one still-disfluent input to confirm polish doesn't try to redo the cue tables' job) — correct target language every time, correct German noun capitalization, correct French/Spanish inverted punctuation (`¿…?`).
+  - **The "never answer, just reword" guardrail — a real, reproducible, language-skewed weakness.** Simple arithmetic questions ("how much is two plus two", localized) were used as the adversarial case, since M29 already established this exact instruction class ("don't act as a helpful assistant") is where the on-device model is most prone to slipping. Results across small repeated-run samples per language:
+
+    | Language | Answered instead of reworded |
+    | --- | --- |
+    | English | 0/3 |
+    | German | 0/3 |
+    | Dutch | 0/3 |
+    | French | 2/3 |
+    | Spanish | 2/5 |
+
+    Small samples, so treat the exact ratios loosely, but the direction is consistent across two independent test sentences and matches this project's existing framing (M29: "probabilistic, not guaranteed" for this exact instruction). New information from this spike: the unreliability isn't evenly spread across languages — French and Spanish are visibly worse than English/German/Dutch at holding this specific guardrail. No fix attempted here — M29 already found that even a dedicated, more strongly-worded rule aimed at a similar leak didn't reliably close it, so a prompt tweak isn't assumed to help without its own live evidence, and this is a model-reliability ceiling, not a code bug.
+
+### Verdict — full matrix
+
+- **Vocabulary boosting, confidence, streaming**: already fully covered by existing generic (vocabulary/confidence) or per-language (streaming, via M46) validation — no gap, no new work needed.
+- **AI polish**: language preservation and de/fr/es formatting are solid; the "don't answer questions" guardrail is a real, pre-existing, now language-quantified weakness, worse for French/Spanish than English/German/Dutch. Carried forward as a standing flag (below), not fixed — same category as M29's existing, accepted ceiling.
+- **No language gets reduced or removed.** Nothing found here clears the bar for "fails parity" in `ROADMAP.md`'s sense (transcription-only, cues disabled, etc.) — every language's cleanup pipeline, vocabulary boosting, confidence, and streaming work correctly; AI polish's guardrail weakness is a matter of degree already covered by the feature's existing "probabilistic, not guaranteed" framing, not a language-specific failure to gate on.

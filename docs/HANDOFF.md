@@ -31,11 +31,15 @@ Both `CI` and `Release` workflows are **disabled** (`disabled_manually`, since 2
 7. **Every user-facing string ships with `en` + `nl` entries in the same commit** — and the Dutch must be native-register, not literal (see the archive's v1.5.1 section for the register rules).
 8. **The M45–M57 arc's own principles** (set 2026-07-23, listed in `ROADMAP.md`): benchmarks decide claims; prove multilingual or prune; the gauntlet gates every new feature into Experimental / production / deferred; testing stays synthetic for now (real-mic passes are the owner's own); Dutch is a quiet engineering focus, not a marketing headline.
 
-## Next up: M48 continues — feature × language matrix and any parity-driven reductions
+## Next up: M48 is done — v3.0.0 arc continues at M49
 
-M47 (below) is fully closed. **M48's cue-table validation (the highest-value, most tractable slice) is done**: German/French/Spanish filler-word, self-correction, list-ordinal, and enter-command cleanup tables were run against 148k real Common Voice sentences; one real bug (German `"ich meine"` silently truncating sentences) was found and fixed, the other three tables came back clean. See `docs/M48-LANGUAGE-PARITY-REPORT.md`.
+**M48 (Language parity: prove or prune) is fully complete (2026-07-28).** M47 (below) closed 2026-07-24.
 
-**Still open in M48:** the feature × language matrix (AI polish, vocabulary boosting, confidence, streaming — each cell gauntlet-proven via M46, per `ROADMAP.md`), and reducing/removing any language that fails parity. Neither has been started.
+- Cue tables (German/French/Spanish filler-word, self-correction, list-ordinal, enter-command) validated against 148k real Common Voice sentences: one real bug found and fixed (German `"ich meine"` silently truncating sentences), the other three tables came back clean.
+- Feature × language matrix: vocabulary boosting, confidence, and streaming have no language-specific risk to test (checked directly — no per-language code branching, already covered by existing generic/M46/M47-3 validation). AI polish's language preservation is solid for de/fr/es; its existing "never answer" guardrail (already known probabilistic, M29) turned out measurably worse for French/Spanish than English/German/Dutch on adversarial questions — a real, quantified, but small-sample finding, not fixed (no evidence a prompt tweak would help, per M29's own prior attempt at a similar leak).
+- No language reduction/removal — nothing found clears the "fails parity" bar.
+
+Full detail and methodology for both passes: `docs/M48-LANGUAGE-PARITY-REPORT.md`. **M49 (Insertion-time confidence) is next per `ROADMAP.md`.** No tag until the owner asks.
 
 ### M47 recap (fully closed, 2026-07-24)
 
@@ -69,6 +73,7 @@ The **M45–M57 road to `v3.0.0`** is the plan of record — see `ROADMAP.md`'s 
 - **Nemotron + explicit Spanish empty transcripts (M44 finding 3) — reframed by M46 at scale**: Nemotron scores 6.4% WER on real Spanish speech (its best FLEURS language); the catastrophic failures are specific to synthesized Mónica-voice audio (Parakeet shows the same signature). A synthetic-audio artifact class, not a language gate. Diagnostic log warning remains; auto-fallback decision still lives in M47, at lower severity.
 - **Nemotron's per-word confidence is hardcoded to 1.0 upstream** (FluidAudio); the confidence highlighter skips it. A concrete upstream patch is drafted in a prior session's scratchpad — submitting it is a public action needing the owner's explicit go-ahead (decision point scheduled in M49).
 - **M29's standing-instruction limits**: an adversarial user instruction can override the language rule (documented, probabilistic ceiling). If a user reports mistranslation with a standing instruction set, it's this.
+- **AI polish's "never answer, just reword" guardrail is measurably less reliable for French/Spanish than English/German/Dutch (M48, 2026-07-28)** — live-tested against the real on-device model with adversarial arithmetic questions: answered instead of reworded 0/3 (en/de/nl) vs 2/3 (fr) / 2/5 (es). Small samples; same probabilistic-ceiling class as the M29 finding above, not fixed (no evidence a prompt change would help). If a user reports a dictated French or Spanish question getting answered instead of transcribed, this is why.
 - **Shortcut-recorder Dutch-placeholder truncation** (M13): upstream `KeyboardShortcuts` limitation, no workaround found yet.
 - **`confidenceHighlightingEnabled` is on** in the owner's real defaults (left from M34's verification; documented default is off). Harmless; owner can toggle it in Settings → Experimental.
 - **`docs/BETA-TESTING.md` is retired** (owner's call, M45): no tester loop ever materialized. The per-milestone update obligation is gone. Revive only when real testers exist.
