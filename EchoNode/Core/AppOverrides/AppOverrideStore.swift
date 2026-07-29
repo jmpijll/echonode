@@ -38,7 +38,17 @@ import SwiftData
             return TranscriptionEngineKind(persisted: raw) ?? fallback
         }
         guard let raw = appOverride.transcriptionEngine else { return fallback }
-        return TranscriptionEngineKind(rawValue: raw) ?? fallback
+        // `persisted:` (not `rawValue:`), matching the site-rule branch above —
+        // a real bug found in the M57 review: M47's own migration commit fixed
+        // the site-rule branch to carry a retired engine selection (e.g. the
+        // pre-merge "appleSpeechStreaming") forward, but missed this app-level
+        // branch. A user with a per-app override set to that retired value
+        // would silently fall back to the global default at dictation time —
+        // while Settings' own picker binding (`AppOverridesSettingsTab
+        // .transcriptionEngineBinding`, already `persisted:`-aware) kept
+        // showing it correctly, so the override looked intact but silently
+        // stopped applying.
+        return TranscriptionEngineKind(persisted: raw) ?? fallback
     }
 
     func language(forBundleID bundleID: String?, url: String? = nil, fallback: DictationLanguage) -> DictationLanguage {

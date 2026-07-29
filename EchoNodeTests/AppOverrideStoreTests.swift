@@ -62,6 +62,22 @@ struct AppOverrideStoreTests {
         #expect(store.transcriptionEngine(forBundleID: "com.apple.mail", fallback: .parakeet) == .whisper)
     }
 
+    /// A real bug found in the M57 review: `transcriptionEngine`'s app-level
+    /// branch used `TranscriptionEngineKind(rawValue:)` instead of
+    /// `(persisted:)`, unlike the site-rule branch a few lines below it
+    /// (fixed by M47's own migration commit) — so a per-app override set to
+    /// a since-retired engine (the pre-M47 "appleSpeechStreaming") silently
+    /// fell back to the global default at dictation time, even though
+    /// Settings' own picker binding kept showing the override correctly.
+    @Test func transcriptionEngineOverrideMigratesARetiredRawValue() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+
+        store.update(bundleID: "com.apple.mail") { $0.transcriptionEngine = "appleSpeechStreaming" }
+
+        #expect(store.transcriptionEngine(forBundleID: "com.apple.mail", fallback: .parakeet) == .appleSpeech)
+    }
+
     @Test func languageOverrideToASpecificLanguageWins() throws {
         let container = try makeContainer()
         let store = AppOverrideStore(context: container.mainContext)

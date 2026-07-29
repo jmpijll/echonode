@@ -78,30 +78,46 @@ struct DictationCoachInsights {
         let currentEntries = counted.filter { $0.timestamp >= currentWindowStart }
         let previousEntries = counted.filter { $0.timestamp >= previousWindowStart && $0.timestamp < currentWindowStart }
 
+        // Detected once per entry, not once per stat (a real efficiency bug
+        // found in the M57 review): `detectedLanguage` builds a fresh
+        // `NLLanguageRecognizer` per call, and every entry in `counted` was
+        // otherwise re-detected up to three times per `compute()` call
+        // (filler rate, self-correction rate, and the all-time corrected-
+        // words list) — recomputed on every SwiftUI render of the Insights
+        // tab, since `InsightsSettingsTab.coach` is a plain computed
+        // property with no caching of its own.
+        let languages = Dictionary(uniqueKeysWithValues: counted.map { (ObjectIdentifier($0), detectedLanguage($0.rawText)) })
+
         return DictationCoachInsights(
-            fillerWordRate: rate(current: currentEntries, previous: previousEntries, metric: fillerWordCount),
-            selfCorrectionRate: rate(current: currentEntries, previous: previousEntries, metric: selfCorrectionCount),
+            fillerWordRate: rate(current: currentEntries, previous: previousEntries, languages: languages, metric: fillerWordCount),
+            selfCorrectionRate: rate(
+                current: currentEntries, previous: previousEntries, languages: languages, metric: selfCorrectionCount
+            ),
             pace: Trend(
                 current: wordsPerMinute(currentEntries),
                 previous: previousEntries.isEmpty ? nil : wordsPerMinute(previousEntries)
             ),
-            topCorrectedWords: correctedWordCounts(in: counted)
+            topCorrectedWords: correctedWordCounts(in: counted, languages: languages)
         )
     }
 
     private static func rate(
-        current: [DictationHistoryEntry], previous: [DictationHistoryEntry], metric: (DictationHistoryEntry) -> Int
+        current: [DictationHistoryEntry], previous: [DictationHistoryEntry], languages: [ObjectIdentifier: EnhancementLanguage],
+        metric: (DictationHistoryEntry, EnhancementLanguage) -> Int
     ) -> Trend {
         Trend(
-            current: perHundredWords(current, metric: metric),
-            previous: previous.isEmpty ? nil : perHundredWords(previous, metric: metric)
+            current: perHundredWords(current, languages: languages, metric: metric),
+            previous: previous.isEmpty ? nil : perHundredWords(previous, languages: languages, metric: metric)
         )
     }
 
-    private static func perHundredWords(_ entries: [DictationHistoryEntry], metric: (DictationHistoryEntry) -> Int) -> Double {
+    private static func perHundredWords(
+        _ entries: [DictationHistoryEntry], languages: [ObjectIdentifier: EnhancementLanguage],
+        metric: (DictationHistoryEntry, EnhancementLanguage) -> Int
+    ) -> Double {
         let totalWords = entries.reduce(0) { $0 + wordCount(in: $1.rawText) }
         guard totalWords > 0 else { return 0 }
-        let totalMetric = entries.reduce(0) { $0 + metric($1) }
+        let totalMetric = entries.reduce(0) { $0 + metric($1, languages[ObjectIdentifier($1)] ?? .unknown) }
         return Double(totalMetric) / Double(totalWords) * 100
     }
 
@@ -112,18 +128,21 @@ struct DictationCoachInsights {
         return Double(totalWords) / (totalDuration / 60)
     }
 
-    private static func fillerWordCount(_ entry: DictationHistoryEntry) -> Int {
-        FillerWordRemover.count(in: entry.rawText, language: detectedLanguage(entry.rawText))
+    private static func fillerWordCount(_ entry: DictationHistoryEntry, language: EnhancementLanguage) -> Int {
+        FillerWordRemover.count(in: entry.rawText, language: language)
     }
 
-    private static func selfCorrectionCount(_ entry: DictationHistoryEntry) -> Int {
-        SelfCorrectionResolver.correctedWords(in: entry.rawText, language: detectedLanguage(entry.rawText)).count
+    private static func selfCorrectionCount(_ entry: DictationHistoryEntry, language: EnhancementLanguage) -> Int {
+        SelfCorrectionResolver.correctedWords(in: entry.rawText, language: language).count
     }
 
-    private static func correctedWordCounts(in entries: [DictationHistoryEntry]) -> [CorrectedWord] {
+    private static func correctedWordCounts(
+        in entries: [DictationHistoryEntry], languages: [ObjectIdentifier: EnhancementLanguage]
+    ) -> [CorrectedWord] {
         var counts: [String: Int] = [:]
         for entry in entries {
-            for word in SelfCorrectionResolver.correctedWords(in: entry.rawText, language: detectedLanguage(entry.rawText)) {
+            let language = languages[ObjectIdentifier(entry)] ?? .unknown
+            for word in SelfCorrectionResolver.correctedWords(in: entry.rawText, language: language) {
                 counts[word, default: 0] += 1
             }
         }

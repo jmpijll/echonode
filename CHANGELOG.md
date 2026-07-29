@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-M47 engine consolidation (in progress) — informed by the M46/M47 benchmark sweeps (`docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`).
+The M45–M57 arc toward `v3.0.0` — engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). M50 (second-opinion ensemble), M52 (ambient vocabulary, beyond the real Whisper bug it found and fixed below), M53 (live insertion), and M56 (wake word) were researched and deferred, not built — see `docs/ROADMAP.md` for why.
 
 ### Added
 
@@ -20,6 +20,8 @@ M47 engine consolidation (in progress) — informed by the M46/M47 benchmark swe
 
 - German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.
 - Whisper engine with any saved vocabulary term (Settings → Vocabulary): dictation would silently produce nothing — no error, no text inserted — because of a bug in the underlying WhisperKit library's vocabulary-hint mechanism. Found while researching M52 (`docs/M52-AMBIENT-VOCAB-REPORT.md`); fixed by disabling that hint for Whisper until the upstream bug is resolved, so Whisper dictation with saved vocabulary works normally again (without the hint — the "Custom vocabulary" badge on Whisper's Settings row now reflects that honestly). Parakeet, Nemotron, and both Apple Speech engines were never affected.
+- A per-app override (Settings → Per-App Settings) set to a since-retired transcription engine (the pre-M47 "Apple Speech (Streaming)") silently stopped applying at dictation time — falling back to the global default engine instead — even though the Settings picker itself kept showing the override correctly. Found in the M57 review; fixed to migrate forward the same way a matching per-site rule already did.
+- Turning on both "Only transcribe my voice" and "Review uncertain dictations before inserting" (both Settings → Experimental): a dictation that triggered *both* a voice mismatch and a low-confidence warning, and was inserted anyway from the voice-mismatch prompt, could show a second, broken review panel — a blank warning with no transcript to review, instead of the actual uncertain-words review it was supposed to show. Found in the M57 review; fixed so a voice-mismatch review (either outcome) is always the only review a given dictation shows, matching the original design intent.
 
 ### Changed
 
@@ -27,6 +29,7 @@ M47 engine consolidation (in progress) — informed by the M46/M47 benchmark swe
 - Nemotron is now an experimental engine: it still works and stays selected for anyone using it, but it's hidden from the engine picker by default (reveal it via Settings → Transcription → "Show experimental engines"). Now that Apple Speech also streams, Nemotron is no longer the only live-streaming option, and it's the least accurate engine on real speech. No existing selection is lost.
 - The Whisper engine now uses a quantized build of the same large-v3-turbo model — about 40% the download size (~650 MB instead of ~1.5 GB) with byte-identical transcription output, verified across a 448-sample benchmark. Whisper users get the smaller download automatically the next time the model is fetched.
 - Settings → Transcription (and onboarding, and the menu bar's Engine submenu) now group engines into "Live text" and "Best quality" instead of one flat list, with a "Show live-text engines first" toggle to pick which group you see first. Every engine already worked for regular dictation regardless of whether it streams — this is purely about making that clearer, not a new restriction.
+- Settings → Insights' Coach section no longer re-detects each history entry's language up to three times per render — found in the M57 review; same numbers, less redundant work opening the tab with a lot of history.
 
 ## [2.8.1] - 2026-07-22
 
