@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-The M45–M57 arc toward `v3.0.0` — engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). M50 (second-opinion ensemble), M52 (ambient vocabulary, beyond the real Whisper bug it found and fixed below), M53 (live insertion), and M56 (wake word) were researched and deferred, not built — see `docs/ROADMAP.md` for why.
+## [3.0.0] - 2026-07-29
+
+M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See `docs/ROADMAP.md`'s "Post-v2.8.1 roadmap" section and `docs/REVIEW-2026-07-29.md` for full detail.
 
 ### Added
 
