@@ -169,7 +169,12 @@ func loadParakeet() async throws -> AsrManager {
 
 func loadWhisper() async throws -> WhisperKit {
     let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
-    let modelFolder = try await WhisperKit.download(variant: "large-v3-v20240930_turbo", downloadBase: modelsRoot) { _ in }
+    // Matches WhisperKitTranscriptionEngine.modelVariant exactly (M47-3's
+    // quant switch) — stale here until now (M50), harmlessly: M47-3 already
+    // verified byte-identical transcripts between the two variants, so no
+    // prior WER number is affected, but this was downloading/keeping the
+    // superseded ~1.5GB model instead of the ~650MB one the app actually ships.
+    let modelFolder = try await WhisperKit.download(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) { _ in }
     return try await WhisperKit(WhisperKitConfig(modelFolder: modelFolder.path, verbose: false, logLevel: .none, download: false))
 }
 
@@ -502,6 +507,12 @@ struct Harness {
         case "fetch-fleurs":
             try await Fleurs.fetch(languages: ["en", "nl", "de", "fr", "es"])
             print("FLEURS fetch complete.")
+        case "ensemble":
+            var samplePerLanguage = 30
+            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
+                samplePerLanguage = value
+            }
+            try await runEnsembleSpike(samplePerLanguage: samplePerLanguage)
         case "bench":
             var options = BenchOptions()
             if args.contains("--smoke") {
@@ -791,6 +802,8 @@ struct Harness {
                 --exhaustive-fleurs  Use every downloaded FLEURS clip
                 --no-fleurs / --no-sensevoice
               regression             Pre-tag gate: synthetic clean subset vs baseline.json (exit 2 on fail)
+              ensemble               M50 spike: Parakeet baseline, re-run low-confidence segments via Whisper, reconcile
+                --sample N           FLEURS clips per language (default 30)
             """)
         }
     }
