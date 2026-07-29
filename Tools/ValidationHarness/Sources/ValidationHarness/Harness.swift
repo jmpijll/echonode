@@ -521,6 +521,43 @@ struct Harness {
                 samplePerLanguage = value
             }
             try await runVoiceLockFleursSpike(samplePerLanguage: samplePerLanguage)
+        case "ambient-vocab":
+            try await runAmbientVocabSpike()
+        case "whisper-prompt-debug":
+            // Standalone repro for a real bug found while building the M52
+            // ambient-vocab spike above: `WhisperKitTranscriptionEngine.
+            // transcribe()`'s `options.promptTokens` (M22's Whisper
+            // vocabulary-boosting mechanism) makes `pipe.transcribe` return
+            // an EMPTY transcript — no thrown error, `noSpeechProb` still
+            // 0.0 — for every non-empty term list tried, including the
+            // app's own `sharedVocabularyTerms` reproduced here byte-for-
+            // byte. `wordTimestamps` is not the cause (tried both). Confirms
+            // this is a standing bug in shipped M22 functionality, not
+            // something new the M52 corpus introduced — silently drops the
+            // whole dictation for anyone using Whisper + saved vocabulary
+            // terms together (`DictationCoordinator.swift`'s insertion gate
+            // skips on an empty transcript). Left in as a fast repro for
+            // whoever picks up the fix.
+            let pipe = try await loadWhisper()
+            print("Whisper loaded")
+            let samples = try synthesize(
+                text: "I'm testing whether EchoNode's FluidAudio engine can run inside a Kubernetes cluster using CoreML for inference.",
+                voice: "Samantha", trailingSilenceSeconds: 0.3
+            )
+            for terms in [[], sharedVocabularyTerms] {
+                var options = DecodingOptions(language: "en", detectLanguage: false)
+                if !terms.isEmpty, let tokenizer = pipe.tokenizer {
+                    let promptText = terms.joined(separator: ", ")
+                    let encoded = tokenizer.encode(text: " " + promptText)
+                    let filtered = encoded.filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+                    print("  promptText='\(promptText)' filtered=\(filtered)")
+                    options.promptTokens = filtered
+                }
+                let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
+                for (i, r) in results.enumerated() {
+                    print("  segment[\(i)] text='\(r.text)' noSpeechProb=\(r.segments.map(\.noSpeechProb))")
+                }
+            }
         case "bench":
             var options = BenchOptions()
             if args.contains("--smoke") {
@@ -815,6 +852,8 @@ struct Harness {
               voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
               voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
                 --sample N           FLEURS clips per language (default 20)
+              ambient-vocab          M52 spike: extract candidate terms from document text, measure real recovery via boosting
+              whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
             """)
         }
     }
