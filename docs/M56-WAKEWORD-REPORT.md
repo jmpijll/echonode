@@ -1,10 +1,10 @@
-# M56 — Wake word: research round 1
+# M56 — Wake word: research + defer decision
 
-**Date:** 2026-07-29 · **Method:** real license text, real vendor pricing pages, real Apple documentation/forum reports, and this app's own already-shipped audio/VAD code — no model was trained and no code was written this round. Per `ROADMAP.md`'s M56 entry: "Research first: KWS model candidates, power draw, false-trigger rate; prototype and decide on results."
+**Date:** 2026-07-29, research and the defer decision both, same day · **Method:** real license text, real vendor pricing pages, real Apple documentation/forum reports, and this app's own already-shipped audio/VAD code — no model was trained and no code was written. Per `ROADMAP.md`'s M56 entry: "Research first: KWS model candidates, power draw, false-trigger rate; prototype and decide on results."
 
 The idea: start dictation by voice via a tiny local keyword-spotting (KWS) model, instead of only the hotkey. Real accessibility value, and (owner, 2026-07-23) a likely prerequisite for any future voice-driven actions. The roadmap itself flagged the core tension up front: always-listening sits in real friction with EchoNode's whole privacy story ("nothing ever leaves your Mac" is about *content*, but a wake word needs the mic open *continuously*, which is a different kind of exposure) — this round's job was to find out what that tension actually costs, in real terms, not to assume it away.
 
-**Verdict: no clear winner among the three real candidate paths — each carries a genuine cost (money, engineering effort, or unproven accuracy), and the platform itself imposes two unavoidable, previously-unmeasured costs (a permanent privacy-indicator light, and no idle sleep) that apply no matter which model is picked.** This round surfaces the real tradeoffs; §5 lays out the fork for the owner to pick before any prototype gets built, per the standing "design forks get asked about" rule.
+**Verdict: deferred, not built.** No clear winner among the three real candidate paths — each carries a genuine cost (money, engineering effort, or unproven accuracy), and the platform itself imposes two unavoidable, previously-unmeasured costs (a permanent privacy-indicator light, and no idle sleep) that apply no matter which model is picked. Research surfaced the real tradeoffs (§1–§4); §5 laid out the fork; the owner's explicit call, same day, was to defer rather than take on any of the three paths' real costs — see §5's decision note.
 
 ## 1. Model candidates — three real options, three real costs
 
@@ -69,4 +69,4 @@ Per the standing rule that design forks get asked about before code is written: 
 
 No recommendation is asserted here on which of the three to take — each has a real cost class the other two don't share (money is ruled out already; the remaining two trade "engineering effort + license risk" against "data-collection burden + unknown accuracy," and deferring entirely is a legitimate option matching M50/M52/M53's own "no shame in a real no" precedent in this same arc.
 
-**M56 stays open pending the owner's choice of path** (or a decision to defer, matching M52/M53's precedent). No prototype was built this round.
+**Decision: defer (2026-07-29, owner's explicit call, same day as round 1) — matching M50/M52/M53's precedent.** No path was picked from the three-way fork above; the owner chose not to spend real engineering effort (money on Porcupine, a from-scratch CoreML port for openWakeWord, or personal training-data recording for Create ML) against a feature whose two platform-level costs (§2 — the permanent privacy indicator, no idle sleep while listening) apply no matter which model would have been chosen. Not a "never" — the fork, the cost table, and the two platform findings above stay as the concrete reopening reference if a future round wants to revisit any of the three paths.
