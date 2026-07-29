@@ -47,6 +47,11 @@ private struct Stores {
     /// `dictation` and its Settings tab" reasoning as `vocabularyBoosting`.
     let voiceLockModel = VoiceLockModel()
     let voiceEnrollment = VoiceEnrollmentStore()
+    /// M54 — cross-language dictation's runtime translator, headless (no
+    /// download/prepare lifecycle to track here; see `CrossLanguagePreparationRow`
+    /// for the one place that needs SwiftUI to trigger a first-time
+    /// language-pack download).
+    let dictationTranslator = DictationTranslator()
     let modelContainer: ModelContainer
     /// Grouped into one struct (rather than 5 separate stored properties
     /// each assigned in `init`) purely to keep `init`'s body under
@@ -130,7 +135,9 @@ private struct Stores {
         let insertion = InsertionService()
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
-        let enhancer = Self.makeEnhancer(stores: stores, settings: settings, polisher: foundationModelsPolisher)
+        let enhancer = Self.makeEnhancer(
+            stores: stores, settings: settings, polisher: foundationModelsPolisher, translator: dictationTranslator
+        )
 
         let transcriber = DictationOutcomeBuilder(
             settings: settings, vad: vad, modelManager: modelManager, appOverrides: stores.appOverrides,
@@ -208,13 +215,16 @@ private struct Stores {
         }
     }
 
-    private static func makeEnhancer(stores: Stores, settings: SettingsStore, polisher: FoundationModelsPolisher) -> DictationEnhancer {
+    private static func makeEnhancer(
+        stores: Stores, settings: SettingsStore, polisher: FoundationModelsPolisher, translator: DictationTranslator
+    ) -> DictationEnhancer {
         DictationEnhancer(
             dictionary: stores.dictionary,
             snippets: stores.snippets,
             appCategories: stores.appCategories,
             settings: settings,
-            polisher: polisher
+            polisher: polisher,
+            translator: translator
         )
     }
 

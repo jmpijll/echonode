@@ -737,6 +737,22 @@
         }
       }
     },
+    "Checking…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleren…"
+          }
+        }
+      }
+    },
     "Choose a Transcription Engine": {
       "localizations": {
         "en": {
@@ -2225,6 +2241,22 @@
         }
       }
     },
+    "Language pack not downloaded yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language pack not downloaded yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taalpakket nog niet gedownload"
+          }
+        }
+      }
+    },
     "Last capture failed: %@": {
       "localizations": {
         "en": {
@@ -3073,6 +3105,22 @@
         }
       }
     },
+    "Prepare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepare"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voorbereiden"
+          }
+        }
+      }
+    },
     "Press once to start recording, press again to stop.": {
       "localizations": {
         "en": {
@@ -3633,6 +3681,22 @@
         }
       }
     },
+    "Set a specific Dictation Language (not Auto-detect) to check or prepare this language pair.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set a specific Dictation Language (not Auto-detect) to check or prepare this language pair."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stel een specifieke dicteertaal in (niet Automatisch detecteren) om deze taalcombinatie te controleren of voor te bereiden."
+          }
+        }
+      }
+    },
     "Setting up speech recognition (%@) — try again in a moment.": {
       "localizations": {
         "en": {
@@ -3805,6 +3869,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sommige woorden onzeker"
+          }
+        }
+      }
+    },
+    "Speak in whatever language comes naturally, and EchoNode inserts it translated into the language below — fully on-device via Apple's Translation framework. Does nothing when you're already dictating in the target language. The first time you use a new language pair, it needs to download — tap Prepare below to do that ahead of time instead of during a dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak in whatever language comes naturally, and EchoNode inserts it translated into the language below — fully on-device via Apple's Translation framework. Does nothing when you're already dictating in the target language. The first time you use a new language pair, it needs to download — tap Prepare below to do that ahead of time instead of during a dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spreek in de taal die het beste uitkomt; EchoNode voegt het vertaald in, in de taal hieronder — volledig on-device via Apple's vertaalfunctie. Gebeurt niet als je al in de doeltaal dicteert. De eerste keer dat je een nieuwe taalcombinatie gebruikt, moet die gedownload worden — tik hieronder op Voorbereiden om dat vooraf te doen in plaats van tijdens een dictaat."
           }
         }
       }
@@ -4129,22 +4209,6 @@
         }
       }
     },
-    "This doesn't sound like your enrolled voice": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This doesn't sound like your enrolled voice"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dit klinkt niet als je geregistreerde stem"
-          }
-        }
-      }
-    },
     "This Mac doesn't support Apple Intelligence, so text is cleaned up without AI polish.": {
       "localizations": {
         "en": {
@@ -4177,6 +4241,22 @@
         }
       }
     },
+    "This doesn't sound like your enrolled voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This doesn't sound like your enrolled voice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit klinkt niet als je geregistreerde stem"
+          }
+        }
+      }
+    },
     "This frees up disk space. You can download it again anytime.": {
       "localizations": {
         "en": {
@@ -4189,6 +4269,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dit maakt schijfruimte vrij. Je kunt het model op elk moment opnieuw downloaden."
+          }
+        }
+      }
+    },
+    "This language pair isn't supported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This language pair isn't supported"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze taalcombinatie wordt niet ondersteund"
           }
         }
       }
@@ -4449,6 +4545,38 @@
         }
       }
     },
+    "Translate dictation to another language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate dictation to another language"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaat naar een andere taal vertalen"
+          }
+        }
+      }
+    },
+    "Translate into": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate into"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vertalen naar"
+          }
+        }
+      }
+    },
     "Try Again": {
       "localizations": {
         "en": {
@@ -4609,22 +4737,6 @@
         }
       }
     },
-    "Voice enrolled": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voice enrolled"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stem geregistreerd"
-          }
-        }
-      }
-    },
     "Voice Snippets": {
       "localizations": {
         "en": {
@@ -4637,6 +4749,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spraakfragmenten"
+          }
+        }
+      }
+    },
+    "Voice enrolled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice enrolled"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stem geregistreerd"
           }
         }
       }

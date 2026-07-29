@@ -39,4 +39,14 @@ nonisolated struct DictationLanguage: Hashable, Identifiable {
     static let selectable: [DictationLanguage] = [.auto] + Language.allCases
         .map { DictationLanguage(isoCode: $0.rawValue) }
         .sorted { $0.displayName < $1.displayName }
+
+    /// M54's cross-language translation target picker scope: the 5
+    /// languages this app's cleanup pipeline and AI polish are already
+    /// validated for (`EnhancementLanguage`), not the much larger set
+    /// Translation itself supports — "prove multilingual or prune," same
+    /// discipline the rest of the M45–M57 arc already applies. No `.auto`:
+    /// a translation target has to be a concrete language.
+    static let crossLanguageTargets: [DictationLanguage] = ["en", "nl", "de", "fr", "es"]
+        .map { DictationLanguage(isoCode: $0) }
+        .sorted { $0.displayName < $1.displayName }
 }

@@ -48,4 +48,22 @@ nonisolated enum EnhancementLanguage: Equatable {
         default: .other
         }
     }
+
+    /// The ISO 639-1 code for a known case, `nil` for `.unknown`/`.other` —
+    /// the inverse of `resolve`'s known-language branches. M54: cross-
+    /// language translation needs a real source-language code to hand
+    /// `Translation`; a dictation with no reliable language signal skips
+    /// translation entirely rather than guessing, same "no signal, skip
+    /// the stage" precedent `EnhancementPipeline` itself already sets for
+    /// `.unknown`/`.other`.
+    var isoCode: String? {
+        switch self {
+        case .english: "en"
+        case .dutch: "nl"
+        case .german: "de"
+        case .french: "fr"
+        case .spanish: "es"
+        case .unknown, .other: nil
+        }
+    }
 }

@@ -47,4 +47,15 @@ struct DictationLanguageTests {
     @Test func autoEnglishNameIsHumanReadable() {
         #expect(DictationLanguage.auto.englishName == "the detected language")
     }
+
+    // MARK: - crossLanguageTargets (M54)
+
+    @Test func crossLanguageTargetsAreExactlyTheFiveProvenLanguages() {
+        let codes = Set(DictationLanguage.crossLanguageTargets.compactMap(\.isoCode))
+        #expect(codes == ["en", "nl", "de", "fr", "es"])
+    }
+
+    @Test func crossLanguageTargetsNeverIncludesAuto() {
+        #expect(!DictationLanguage.crossLanguageTargets.contains(.auto))
+    }
 }

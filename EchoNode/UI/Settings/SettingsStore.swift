@@ -43,12 +43,17 @@ import Observation
         static let insertionConfidenceMarkerEnabled = "insertionConfidenceMarkerEnabled"
         static let reviewLowConfidenceBeforeInsertEnabled = "reviewLowConfidenceBeforeInsertEnabled"
         static let voiceLockEnabled = "voiceLockEnabled"
+        static let crossLanguageTranslationEnabled = "crossLanguageTranslationEnabled"
+        static let crossLanguageTargetLanguageCode = "crossLanguageTargetLanguageCode"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
         static let preferLiveTextEngines = "preferLiveTextEngines"
     }
 
-    private let defaults: UserDefaults
+    /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift`
+    /// (a separate file, split out purely to stay under SwiftLint's
+    /// file-length ceiling once M54 pushed this file over it) needs it too.
+    let defaults: UserDefaults
 
     /// Set when the user finishes (or skips) onboarding; gates the
     /// first-launch presentation of the onboarding window.
@@ -276,6 +281,27 @@ import Observation
         didSet { defaults.set(voiceLockEnabled, forKey: Keys.voiceLockEnabled) }
     }
 
+    /// M54 — "speak one language, insert another": translates the
+    /// cleaned-up (but not yet AI-polished) transcript to
+    /// `crossLanguageTargetLanguage` via Apple's on-device Translation
+    /// framework before AI polish runs. Off by default; a no-op whenever
+    /// the dictation's own language already matches the target.
+    var crossLanguageTranslationEnabled: Bool {
+        didSet { defaults.set(crossLanguageTranslationEnabled, forKey: Keys.crossLanguageTranslationEnabled) }
+    }
+
+    /// The language cross-language translation always translates *into* —
+    /// deliberately a single fixed target, not a per-source-language
+    /// mapping: M54's own framing ("speak Dutch, insert English") is one
+    /// bilingual user with one habitual target, not a general N-to-N
+    /// translation matrix. Restricted to `DictationLanguage
+    /// .crossLanguageTargets` (this app's 5 already-proven languages, not
+    /// every language Translation itself supports) — never `.auto`, since
+    /// a translation target has to be a concrete language.
+    var crossLanguageTargetLanguage: DictationLanguage {
+        didSet { defaults.set(crossLanguageTargetLanguage.isoCode, forKey: Keys.crossLanguageTargetLanguageCode) }
+    }
+
     /// M29 — a persistent, user-authored style preference appended to every
     /// AI-polish call, e.g. "never use em dashes" or "always write numbers
     /// as digits" (Aqua Voice's most user-praised differentiator). Empty by
@@ -331,6 +357,10 @@ import Observation
         insertionConfidenceMarkerEnabled = defaults.bool(forKey: Keys.insertionConfidenceMarkerEnabled)
         reviewLowConfidenceBeforeInsertEnabled = defaults.bool(forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
         voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)
+        crossLanguageTranslationEnabled = defaults.bool(forKey: Keys.crossLanguageTranslationEnabled)
+        crossLanguageTargetLanguage = DictationLanguage(
+            isoCode: defaults.string(forKey: Keys.crossLanguageTargetLanguageCode) ?? "en"
+        )
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 
@@ -354,47 +384,5 @@ import Observation
 
     func setTone(_ tone: ToneStyle, for category: AppCategory) {
         toneByCategory[category.rawValue] = tone.rawValue
-    }
-
-    /// Whether an engine's model has finished downloading in a previous
-    /// session — an optimistic cache so the Models tab doesn't show "Not
-    /// Downloaded" every launch; `prepare()` re-downloads if the files were
-    /// actually removed, so a stale `true` self-heals on next use.
-    func isModelReady(for engine: TranscriptionEngineKind) -> Bool {
-        defaults.bool(forKey: readyKey(for: engine))
-    }
-
-    func setModelReady(_ ready: Bool, for engine: TranscriptionEngineKind) {
-        defaults.set(ready, forKey: readyKey(for: engine))
-    }
-
-    private func readyKey(for engine: TranscriptionEngineKind) -> String {
-        switch engine {
-        case .parakeet: Keys.parakeetModelReady
-        case .whisper: Keys.whisperModelReady
-        case .nemotronStreaming: Keys.nemotronStreamingModelReady
-        case .appleSpeech: Keys.appleSpeechModelReady
-        }
-    }
-
-    /// The real on-disk directory a downloaded model's files live in, if
-    /// known — see `TranscriptionEngine.modelDirectory`'s doc comment for
-    /// why this needs persisting at all (only WhisperKit actually depends
-    /// on the stored value; Parakeet always derives its own and ignores it).
-    func modelDirectory(for engine: TranscriptionEngineKind) -> URL? {
-        defaults.string(forKey: directoryKey(for: engine)).map { URL(fileURLWithPath: $0) }
-    }
-
-    func setModelDirectory(_ url: URL?, for engine: TranscriptionEngineKind) {
-        defaults.set(url?.path, forKey: directoryKey(for: engine))
-    }
-
-    private func directoryKey(for engine: TranscriptionEngineKind) -> String {
-        switch engine {
-        case .parakeet: Keys.parakeetModelDirectoryPath
-        case .whisper: Keys.whisperModelDirectoryPath
-        case .nemotronStreaming: Keys.nemotronStreamingModelDirectoryPath
-        case .appleSpeech: Keys.appleSpeechModelDirectoryPath
-        }
     }
 }

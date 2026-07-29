@@ -43,4 +43,20 @@ struct EnhancementLanguageTests {
         // Italian has no cue-word table (M21 only covers German/French/Spanish).
         #expect(EnhancementLanguage.resolve(selected: DictationLanguage(isoCode: "it"), detectedCode: nil) == .other)
     }
+
+    // MARK: - isoCode (M54 — cross-language translation's source-language lookup)
+
+    @Test func isoCodeRoundTripsEveryKnownLanguage() {
+        for (language, code) in [
+            (EnhancementLanguage.english, "en"), (.dutch, "nl"), (.german, "de"), (.french, "fr"), (.spanish, "es")
+        ] {
+            #expect(language.isoCode == code)
+            #expect(EnhancementLanguage.resolve(selected: DictationLanguage(isoCode: code), detectedCode: nil) == language)
+        }
+    }
+
+    @Test func isoCodeIsNilForUnknownAndOther() {
+        #expect(EnhancementLanguage.unknown.isoCode == nil)
+        #expect(EnhancementLanguage.other.isoCode == nil)
+    }
 }

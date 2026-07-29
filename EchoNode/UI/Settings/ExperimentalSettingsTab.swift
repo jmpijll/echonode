@@ -81,6 +81,36 @@ struct ExperimentalSettingsTab: View {
                 .foregroundStyle(.secondary)
                 voiceEnrollmentRow
             }
+
+            Section {
+                Toggle("Translate dictation to another language", isOn: $settings.crossLanguageTranslationEnabled)
+                Text(
+                    """
+                    Speak in whatever language comes naturally, and EchoNode inserts it translated into the \
+                    language below — fully on-device via Apple's Translation framework. Does nothing when you're \
+                    already dictating in the target language. The first time you use a new language pair, it \
+                    needs to download — tap Prepare below to do that ahead of time instead of during a dictation.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                if settings.crossLanguageTranslationEnabled {
+                    Picker("Translate into", selection: $settings.crossLanguageTargetLanguage) {
+                        ForEach(DictationLanguage.crossLanguageTargets) { language in
+                            Text(language.displayName).tag(language)
+                        }
+                    }
+                    if let sourceCode = settings.dictationLanguage.isoCode {
+                        CrossLanguagePreparationRow(
+                            sourceCode: sourceCode, targetCode: settings.crossLanguageTargetLanguage.isoCode ?? "en"
+                        )
+                    } else {
+                        Text("Set a specific Dictation Language (not Auto-detect) to check or prepare this language pair.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .sheet(item: $enrollmentRecorder) { recorder in

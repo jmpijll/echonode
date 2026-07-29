@@ -328,4 +328,24 @@ struct SettingsStoreTests {
         reviewOnly.reviewLowConfidenceBeforeInsertEnabled = true
         #expect(reviewOnly.needsWordConfidence)
     }
+
+    // MARK: - M54 cross-language translation
+
+    @Test func crossLanguageTranslationDefaultsToOffWithEnglishTarget() {
+        let store = SettingsStore(defaults: makeDefaults())
+        #expect(!store.crossLanguageTranslationEnabled)
+        #expect(store.crossLanguageTargetLanguage.isoCode == "en")
+    }
+
+    @Test func crossLanguageSettingsPersist() {
+        let defaults = makeDefaults()
+        let store = SettingsStore(defaults: defaults)
+
+        store.crossLanguageTranslationEnabled = true
+        store.crossLanguageTargetLanguage = DictationLanguage(isoCode: "nl")
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.crossLanguageTranslationEnabled)
+        #expect(reloaded.crossLanguageTargetLanguage.isoCode == "nl")
+    }
 }

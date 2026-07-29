@@ -13,19 +13,22 @@ final class DictationEnhancer {
     private let appCategories: AppCategoryStore
     private let settings: SettingsStore
     private let polisher: FoundationModelsPolisher
+    private let translator: DictationTranslator
 
     init(
         dictionary: DictionaryStore,
         snippets: SnippetStore,
         appCategories: AppCategoryStore,
         settings: SettingsStore,
-        polisher: FoundationModelsPolisher
+        polisher: FoundationModelsPolisher,
+        translator: DictationTranslator
     ) {
         self.dictionary = dictionary
         self.snippets = snippets
         self.appCategories = appCategories
         self.settings = settings
         self.polisher = polisher
+        self.translator = translator
     }
 
     func enhanceAndPolish(
@@ -44,14 +47,30 @@ final class DictationEnhancer {
             language: enhancementLanguage,
             isCodeContext: category == .code
         )
-        let languageHint = PolishPromptBuilder.languageHint(selected: language, detectedCode: transcript.detectedLanguageCode)
+        // M54: translation runs on the *cleaned* text (filler words/self-
+        // corrections already handled) but *before* AI polish — polish
+        // needs to see, and preserve, the language the text will actually
+        // be inserted in, not the one it started as. `sourceLanguage`
+        // stays `nil` (skip translation entirely) for `.unknown`/`.other`,
+        // same as `EnhancementPipeline`'s own no-reliable-signal precedent
+        // — never guess a source language to translate from.
+        var textToPolish = enhanced.text
+        var polishLanguage = language
+        if settings.crossLanguageTranslationEnabled,
+           let sourceCode = enhancementLanguage.isoCode,
+           let targetCode = settings.crossLanguageTargetLanguage.isoCode,
+           sourceCode != targetCode {
+            textToPolish = await translator.translate(enhanced.text, from: sourceCode, to: targetCode)
+            polishLanguage = settings.crossLanguageTargetLanguage
+        }
+        let languageHint = PolishPromptBuilder.languageHint(selected: polishLanguage, detectedCode: transcript.detectedLanguageCode)
         let configuration = PolishPromptBuilder.Configuration(
             intensity: resolution.intensity,
             tone: settings.tone(for: category),
             languageHint: languageHint,
             standingInstruction: settings.standingInstruction
         )
-        let polished = await polisher.polish(enhanced.text, context: resolution.fieldContext, configuration: configuration)
+        let polished = await polisher.polish(textToPolish, context: resolution.fieldContext, configuration: configuration)
         return .transcribed(
             CapturedDictation(
                 transcript: polished,
