@@ -34,18 +34,42 @@ import NaturalLanguage
 //      Neither A nor B catches lowercase coined jargon ("echofalcon",
 //      "hypertriglyceridemia") — a structural ceiling of any
 //      capitalization-based heuristic, not a bug to fix here.
-//   2. `runAmbientVocabSpike()` — the gauntlet: for each of 6 hand-written
-//      document/dictation pairs (each pairing surrounding "document" text
-//      containing invented proper nouns with a spoken sentence that actually
-//      says some of them), extracts candidates from the document text, then
-//      compares baseline vs. ambient-boosted transcription on the real
-//      synthesized audio — Parakeet via the same `VocabularyBooster.rescore`
-//      path the app ships (mirrored in `Harness.swift`'s
-//      `rescoreWithVocabulary`), Whisper via prompt-token hints. Measures
-//      real per-target-term recovery, not just extraction quality — M44's
-//      own lesson (loose vocabulary can mangle correct words, not just fix
+//   2. `runAmbientVocabSpike()` — the gauntlet: for each document/dictation
+//      pair, extracts candidates from the document text, then compares
+//      baseline vs. ambient-boosted transcription on the real synthesized
+//      audio via Parakeet's real `VocabularyBooster.rescore` path (mirrored
+//      in `Harness.swift`'s `rescoreWithVocabulary`). Measures real
+//      per-target-term recovery, not just extraction quality — M44's own
+//      lesson (loose vocabulary can mangle correct words, not just fix
 //      wrong ones) means recovery has to be checked against real audio, not
 //      assumed from strategy B's text-only precision/recall numbers above.
+//      Whisper is out of the gauntlet as of round 2 — its vocabulary hint
+//      is disabled app-side (see `WhisperKitTranscriptionEngine.swift`'s
+//      doc comment; upstream bug `argmaxinc/argmax-oss-swift#372`), so
+//      there is nothing left to measure for it here.
+//
+// Round 2 additions (2026-07-29), on top of round 1's 6 invented English
+// cases:
+//   - Two cases (`asml-boardroom`, `randstad-hr`) built from real company
+//     facts (real executives, places, subsidiaries — pulled from each
+//     company's real public profile, not invented) rather than
+//     self-authored ones, to check whether round 1's recall/precision
+//     numbers held up against a corpus not shaped around what the
+//     extractor happens to catch.
+//   - One Dutch case (`asml-boardroom-nl`), same real ASML facts, own
+//     original Dutch prose — the project's own "quiet Dutch focus"
+//     checked directly rather than assumed. A separate, real-API-only
+//     probe (not in this file) compared the same extraction strategy
+//     against nl/de/fr/es text: nl/fr/es extract about as cleanly as
+//     English; **German does not** — German capitalizes every common
+//     noun, not just proper ones, so the capitalization signal this
+//     strategy leans on carries no information there (a German sample
+//     pulled in "Dank", "Anfrage", "Auszahlung", "Kontonummer" — ordinary
+//     nouns, not jargon — while a dictionary filter over-corrected the
+//     other way, dropping real names down to one surviving word out of a
+//     paragraph). Not fixed here — a structural, language-specific gap
+//     to carry into any build decision, not something one heuristic tweak
+//     closes.
 //
 // Run: `swift run -c release ValidationHarness ambient-vocab`
 // Output: ./m52-ambient-vocab-report.json (overwritten each run)
@@ -69,6 +93,21 @@ enum AmbientVocabExtractor {
     /// minus the stoplist above. No dictionary filter — Strategy A's own
     /// dictionary check is what suppressed real recall in the comparison
     /// that led here.
+    ///
+    /// Round 2 fix (2026-07-29): a real-world ASML/Randstad-derived corpus
+    /// exposed two bugs in the round-1 version, both from treating every
+    /// word independently even when NLTagger's own `.joinNames` had already
+    /// grouped several words into one named-entity span ("Martin van den
+    /// Brink"). The old word-by-word scan emitted that as four separate
+    /// single-word candidates ("Martin", "van", "den", "Brink") — wasting
+    /// slots on low-value connector words, and, on a document dense enough
+    /// with real names, pushing a genuine target ("Eindhoven") past the
+    /// `maxCount` cutoff entirely (silently dropped, not truncated
+    /// gracefully — the round-2 gauntlet's own `⚠️ extractor missed target
+    /// term` check caught it). Fixed by emitting each joined name span as
+    /// ONE multi-word candidate instead of fragmenting it, freeing up slots
+    /// for exactly the kind of document a real focused field is likely to
+    /// contain (several full names, not just one).
     static func candidates(from text: String, maxCount: Int = 12) -> [String] {
         guard !text.isEmpty else { return [] }
 
@@ -95,20 +134,36 @@ enum AmbientVocabExtractor {
 
         var seen: Set<String> = []
         var ordered: [String] = []
+
+        // Named spans first, as whole multi-word terms (see the fix note
+        // above), and ahead of every merely-capitalized noun below —
+        // deliberately: a real NLTagger-recognized name is higher-
+        // confidence signal than "just capitalized," so when `maxCount`
+        // forces a choice, a named entity should win the slot even if it
+        // appears later in the document than a generic capitalized noun.
+        for range in nameRanges {
+            let phrase = String(text[range])
+            guard !seen.contains(phrase) else { continue }
+            seen.insert(phrase)
+            ordered.append(phrase)
+        }
+
         lexTagger.enumerateTags(
             in: text.startIndex ..< text.endIndex, unit: .word, scheme: .lexicalClass,
             options: [.omitWhitespace, .omitPunctuation]
         ) { tag, range in
             guard let tag, tag == .noun || tag == .otherWord else { return true }
+            // Already covered by a named-entity phrase above — don't also
+            // emit its individual words as separate candidates.
+            guard !nameRanges.contains(where: { $0.overlaps(range) }) else { return true }
             let word = String(text[range])
             guard word.count >= 3, !stoplist.contains(word) else { return true }
             let isCapitalized = word.first!.isUppercase
-            let isNamed = nameRanges.contains { $0.overlaps(range) }
             let isSentenceInitial = sentenceStarts.contains { start in
                 let distance = text.distance(from: start, to: range.lowerBound)
                 return distance >= 0 && distance <= 1
             }
-            if (isCapitalized && !isSentenceInitial) || isNamed, !seen.contains(word) {
+            if isCapitalized, !isSentenceInitial, !seen.contains(word) {
                 seen.insert(word)
                 ordered.append(word)
             }
@@ -125,6 +180,12 @@ struct AmbientVocabCase {
     let documentText: String
     let spokenText: String
     let voice: String
+    let language: String
+    /// "invented" (round 1: names/companies made up by the person writing
+    /// the case, which can unconsciously favor whatever the extractor
+    /// happens to catch) vs. "real-world" (round 2: real people/places/
+    /// companies pulled from an independent source, prose still original).
+    let source: String
     /// The terms this case's audio actually says that only appear (as far
     /// as any mainstream ASR vocabulary is concerned) in the document text
     /// — what a successful ambient-vocabulary feature should recover.
@@ -132,6 +193,8 @@ struct AmbientVocabCase {
 }
 
 let ambientVocabCorpus: [AmbientVocabCase] = [
+    // MARK: Round 1 (invented English cases)
+
     AmbientVocabCase(
         id: "business-infra",
         documentText: """
@@ -141,7 +204,7 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         competitor this quarter is definitely Fabrizio's old startup, Wrenfield.
         """,
         spokenText: "Let's ping Zylotech about the Nghtly Ledger rollout before we loop in Okonkwo-Baptiste, and keep an eye on Wrenfield.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Zylotech", "Wrenfield", "Okonkwo"]
     ),
     AmbientVocabCase(
@@ -152,7 +215,7 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         disbursement. Please confirm the routing number for Cascadia Mutual by Thursday.
         """,
         spokenText: "Please loop in Jasminder Kaur and confirm the routing number with Cascadia Mutual before we close on the Groenveld estate.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Jasminder", "Cascadia", "Groenveld"]
     ),
     AmbientVocabCase(
@@ -163,7 +226,7 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         Follow up bloodwork is scheduled through Meridian Labs.
         """,
         spokenText: "Doctor Anwuli Chukwuemeka wants the bloodwork sent to Meridian Labs before the Ashfield Lipid Clinic follow up.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Chukwuemeka", "Meridian", "Ashfield"]
     ),
     AmbientVocabCase(
@@ -174,7 +237,7 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         edge region fails.
         """,
         spokenText: "Halcyon Forge just replaced CircleWeave, and Marguerite Oyelaran said the Vortexa Cloud deploy to Nairobi looks clean.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Halcyon", "Oyelaran", "Vortexa"]
     ),
     AmbientVocabCase(
@@ -185,7 +248,7 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         merger as the next catalyst.
         """,
         spokenText: "Soledad Achterberg says Brindlewood Capital's stake in Anemoi Biotech is the real story, not the Kestrelvane merger.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Achterberg", "Anemoi", "Kestrelvane"]
     ),
     AmbientVocabCase(
@@ -195,8 +258,47 @@ let ambientVocabCorpus: [AmbientVocabCase] = [
         called Glimmerset for evaluating low-resource translation at Universiteit Wyckhoff.
         """,
         spokenText: "Farshid Nassiri-Toussi presented Glimmerset at Universiteit Wyckhoff last week.",
-        voice: "Samantha",
+        voice: "Samantha", language: "en", source: "invented",
         targetTerms: ["Nassiri", "Glimmerset", "Wyckhoff"]
+    ),
+
+    // MARK: Round 2 (real-world facts, own prose — not copied from any source)
+
+    AmbientVocabCase(
+        id: "asml-boardroom",
+        documentText: """
+        The board meeting notes say Christophe Fouquet will present the latest EUV roadmap, \
+        and that Nils Andersen wants an update on the TWINSCAN production line in Veldhoven \
+        before the TSMC review call. Martin van den Brink is expected to join remotely from \
+        Eindhoven to walk through the High-NA rollout timeline.
+        """,
+        spokenText: "Christophe Fouquet is presenting the EUV roadmap, and Martin van den Brink will join the TSMC review on TWINSCAN from Eindhoven.",
+        voice: "Samantha", language: "en", source: "real-world",
+        targetTerms: ["Fouquet", "TWINSCAN", "Eindhoven"]
+    ),
+    AmbientVocabCase(
+        id: "randstad-hr",
+        documentText: """
+        Legal flagged that the Vedior integration paperwork still references old contracts, \
+        and Sander van 't Noordende asked finance to reconcile the Monster.com earn-out \
+        figures before the Diemen board review. Frits Goldschmeding's original 1960 thesis \
+        gets cited again in the anniversary deck.
+        """,
+        spokenText: "Sander van 't Noordende wants the Monster.com earn-out numbers reconciled before the Diemen board review, and legal is still stuck on the Vedior contracts.",
+        voice: "Samantha", language: "en", source: "real-world",
+        targetTerms: ["Noordende", "Diemen", "Vedior"]
+    ),
+    AmbientVocabCase(
+        id: "asml-boardroom-nl",
+        documentText: """
+        Uit de notulen blijkt dat Christophe Fouquet de nieuwste EUV-roadmap presenteert, \
+        en dat Nils Andersen een update wil over de TWINSCAN-productielijn in Veldhoven vóór \
+        het overleg met TSMC. Martin van den Brink sluit op afstand aan vanuit Eindhoven om \
+        de planning voor High-NA te bespreken.
+        """,
+        spokenText: "Christophe Fouquet presenteert de EUV-roadmap, en Martin van den Brink sluit vanuit Eindhoven aan bij het TSMC-overleg over TWINSCAN.",
+        voice: "Xander", language: "nl", source: "real-world",
+        targetTerms: ["Fouquet", "TWINSCAN", "Eindhoven"]
     )
 ]
 
@@ -215,16 +317,14 @@ func termRecovered(_ term: String, in transcript: String) -> Bool {
 
 struct AmbientVocabResult: Codable {
     let caseId: String
+    let language: String
+    let source: String
     let extractedCandidates: [String]
     let targetTerms: [String]
     let parakeetBaseline: String
     let parakeetBoosted: String
-    let whisperBaseline: String
-    let whisperBoosted: String
     let parakeetBaselineRecovered: [String]
     let parakeetBoostedRecovered: [String]
-    let whisperBaselineRecovered: [String]
-    let whisperBoostedRecovered: [String]
 }
 
 func runAmbientVocabSpike() async throws {
@@ -232,24 +332,25 @@ func runAmbientVocabSpike() async throws {
     print("Loading models (reusing this machine's already-downloaded weights)...")
 
     async let parakeetTask = loadParakeet()
-    async let whisperTask = loadWhisper()
     async let ctcTask = loadCTCVocabModel()
 
     let parakeet = try await parakeetTask
     print("  Parakeet loaded")
-    let whisper = try await whisperTask
-    print("  Whisper loaded")
     let (ctc, _) = try await ctcTask
     print("  CTC vocabulary model loaded")
 
     var results: [AmbientVocabResult] = []
 
     for (index, testCase) in ambientVocabCorpus.enumerated() {
-        print("\n[\(index + 1)/\(ambientVocabCorpus.count)] \(testCase.id)")
+        print("\n[\(index + 1)/\(ambientVocabCorpus.count)] \(testCase.id) (\(testCase.language)/\(testCase.source))")
         let candidates = AmbientVocabExtractor.candidates(from: testCase.documentText)
         print("  extracted: \(candidates.joined(separator: ", "))")
+        // Substring, not exact-equality: round 2's multi-word named-entity
+        // candidates ("Okonkwo-Baptiste") legitimately contain a target
+        // word ("Okonkwo") without matching it exactly — exact equality
+        // here would misreport a real catch as a miss.
         let missingTargets = testCase.targetTerms
-            .filter { target in !candidates.contains { $0.caseInsensitiveCompare(target) == .orderedSame } }
+            .filter { target in !candidates.contains { $0.range(of: target, options: .caseInsensitive) != nil } }
         if !missingTargets.isEmpty {
             print("  ⚠️ extractor missed target term(s) from its own document text: \(missingTargets.joined(separator: ", "))")
         }
@@ -258,50 +359,50 @@ func runAmbientVocabSpike() async throws {
 
         // Parakeet: baseline transcript, then the real CTC-rescore boost path.
         var state = try await TdtDecoderState(decoderLayers: parakeet.decoderLayerCount)
-        let parakeetResult = try await parakeet.transcribe(samples, decoderState: &state, language: nil)
+        let languageHint = Language(rawValue: testCase.language)
+        let parakeetResult = try await parakeet.transcribe(samples, decoderState: &state, language: languageHint)
         let parakeetBaseline = parakeetResult.text
         let parakeetBoosted = await rescoreWithVocabulary(
             transcript: parakeetBaseline, tokenTimings: parakeetResult.tokenTimings, audioSamples: samples,
             terms: candidates, ctc: ctc, ctcModelDirectory: ctc.directory
         ) ?? parakeetBaseline
 
-        // Whisper: baseline transcript, then the real prompt-token hint path.
-        let whisperBaselineRun = await runWhisper(pipe: whisper, samples: samples, language: "en", terms: [])
-        let whisperBoostedRun = await runWhisper(pipe: whisper, samples: samples, language: "en", terms: candidates)
-
         let result = AmbientVocabResult(
             caseId: testCase.id,
+            language: testCase.language,
+            source: testCase.source,
             extractedCandidates: candidates,
             targetTerms: testCase.targetTerms,
             parakeetBaseline: parakeetBaseline,
             parakeetBoosted: parakeetBoosted,
-            whisperBaseline: whisperBaselineRun.transcript,
-            whisperBoosted: whisperBoostedRun.transcript,
             parakeetBaselineRecovered: testCase.targetTerms.filter { termRecovered($0, in: parakeetBaseline) },
-            parakeetBoostedRecovered: testCase.targetTerms.filter { termRecovered($0, in: parakeetBoosted) },
-            whisperBaselineRecovered: testCase.targetTerms.filter { termRecovered($0, in: whisperBaselineRun.transcript) },
-            whisperBoostedRecovered: testCase.targetTerms.filter { termRecovered($0, in: whisperBoostedRun.transcript) }
+            parakeetBoostedRecovered: testCase.targetTerms.filter { termRecovered($0, in: parakeetBoosted) }
         )
         results.append(result)
 
         print("  Parakeet baseline: \(parakeetBaseline)")
         print("  Parakeet boosted:  \(parakeetBoosted)")
-        print("  Whisper baseline:  \(whisperBaselineRun.transcript)")
-        print("  Whisper boosted:   \(whisperBoostedRun.transcript)")
         print(
-            "  target recovery — Parakeet: \(result.parakeetBaselineRecovered.count)→\(result.parakeetBoostedRecovered.count)/\(testCase.targetTerms.count), Whisper: \(result.whisperBaselineRecovered.count)→\(result.whisperBoostedRecovered.count)/\(testCase.targetTerms.count)"
+            "  target recovery — Parakeet: \(result.parakeetBaselineRecovered.count)→\(result.parakeetBoostedRecovered.count)/\(testCase.targetTerms.count)"
         )
     }
 
     let totalTargets = results.reduce(0) { $0 + $1.targetTerms.count }
     let parakeetBaselineTotal = results.reduce(0) { $0 + $1.parakeetBaselineRecovered.count }
     let parakeetBoostedTotal = results.reduce(0) { $0 + $1.parakeetBoostedRecovered.count }
-    let whisperBaselineTotal = results.reduce(0) { $0 + $1.whisperBaselineRecovered.count }
-    let whisperBoostedTotal = results.reduce(0) { $0 + $1.whisperBoostedRecovered.count }
 
     print("\n=== Summary (n=\(totalTargets) target terms across \(results.count) cases) ===")
     print("Parakeet: \(parakeetBaselineTotal)/\(totalTargets) baseline → \(parakeetBoostedTotal)/\(totalTargets) ambient-boosted")
-    print("Whisper:  \(whisperBaselineTotal)/\(totalTargets) baseline → \(whisperBoostedTotal)/\(totalTargets) ambient-boosted")
+
+    for source in ["invented", "real-world"] {
+        let subset = results.filter { $0.source == source }
+        let subsetTargets = subset.reduce(0) { $0 + $1.targetTerms.count }
+        let subsetBaseline = subset.reduce(0) { $0 + $1.parakeetBaselineRecovered.count }
+        let subsetBoosted = subset.reduce(0) { $0 + $1.parakeetBoostedRecovered.count }
+        print(
+            "  \(source): \(subsetBaseline)/\(subsetTargets) baseline → \(subsetBoosted)/\(subsetTargets) boosted (\(subset.count) cases)"
+        )
+    }
 
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

@@ -1,10 +1,10 @@
 # M52 — Ambient vocabulary: research + prototype
 
-**Date:** 2026-07-29 · **Corpus:** 6 hand-built document/dictation pairs across business, real-estate/legal, medical, tech, finance, and academic domains, `say`-synthesized · **Method:** extract candidate terms from surrounding document text via `NaturalLanguage`, feed them into the existing M22/M38 vocabulary-biasing layer, measure real per-term recovery against a baseline.
+**Date:** 2026-07-29 (round 1) + 2026-07-29 (round 2, same day) · **Corpus:** round 1 — 6 hand-built document/dictation pairs across business, real-estate/legal, medical, tech, finance, and academic domains, `say`-synthesized; round 2 — 2 real-world-sourced English cases + 1 real-world-sourced Dutch case, plus a real-API multilingual extraction probe (nl/de/fr/es) · **Method:** extract candidate terms from surrounding document text via `NaturalLanguage`, feed them into the existing M22/M38 vocabulary-biasing layer, measure real per-term recovery against a baseline.
 
 The idea, per `ROADMAP.md`'s M52 entry: Wispr Flow's IDE "Variable Recognition," generalized — harvest proper nouns/rare words from the focused field's surrounding text (the same AX read M6's context-aware polish already does, `FocusedAXElement.currentFieldText`) and feed them into the vocabulary-biasing layer M22/M38 already built, so a user dictating *about* a document on screen gets its jargon recognized without manually adding it to Settings → Vocabulary.
 
-**Verdict: real, positive signal on the extraction and the Parakeet boosting path — doubled target-term recovery with zero observed regressions — but this round is thin (6 cases, English-only, synthetic `say` speech) next to M51's 424/626-trial real-speech validation, and it surfaced a severe, unrelated bug (now fixed, see below) that removes Whisper from the picture entirely. Not yet enough to call Experimental/production/deferred; see Recommendation.**
+**Verdict: real, positive signal on extraction and Parakeet boosting, but round 2 found a genuinely new regression risk (automatically-derived multi-word vocabulary terms can corrupt unrelated words, not just miss the target) alongside a structurally broken German path and unresolved multilingual/AX-read gaps. Deferred — not ready for Experimental. See Recommendation at the bottom.**
 
 ## Part 1 — candidate extraction
 
@@ -52,18 +52,56 @@ While building the gauntlet, `options.promptTokens` (`WhisperKitTranscriptionEng
 
 **Proves:** the extraction heuristic (Strategy B) finds real jargon with usable precision; feeding its output into Parakeet's existing CTC-rescoring path recovers real target words at a real rate (33%→67%) with no observed cost to words that were already correct.
 
-**Doesn't prove, and should be tracked as real limitations before any build decision:**
+**Doesn't prove, and tracked as real limitations — status after round 2 noted where it changed:**
 
-1. **Synthetic `say` audio only** — same standing caveat as every gauntlet in this arc until a real-speech pass happens; `say`'s voices don't reproduce real mic/room acoustics or real speaker variation.
-2. **Small and hand-built** — 6 cases, 18 target terms, English only, one voice. M51's own real-speech round was 424/626 trials across 5 languages before a build decision was made; this round is far thinner.
-3. **The corpus was authored knowing what Strategy B extracts** — the target terms were chosen to be words a person would plausibly say about a document containing them, but the corpus wasn't built blind to the extractor's own behavior. A more adversarial or independently-sourced corpus (real document snippets, not invented ones) would be a stronger test.
-4. **The real AX read itself (`FocusedAXElement.currentFieldText`) was never exercised** — this spike starts one step downstream, with plain strings standing in for what that read would actually return (which can include partial/truncated text, markup-stripped content, or nothing at all if the focused element exposes no `kAXValueAttribute`). End-to-end integration (extract → boost → real focused document) is unverified.
-5. **Whisper's half of the ambient-vocabulary story is currently inapplicable, not just unmeasured** — the standing flag above is now fixed by disabling Whisper's vocabulary hint entirely (pending the upstream fix), so any future ambient-vocabulary build only has three real engines (Parakeet, Nemotron, Apple Speech) to feed, not four.
-6. **No multilingual signal at all** — `NLTagger`'s `.nameType`/`.lexicalClass` schemes are English-tuned; Dutch/German/French/Spanish extraction quality is completely unknown.
+1. **Synthetic `say` audio only** — still true; same standing caveat as every gauntlet in this arc until a real-speech pass happens.
+2. **Small** — round 1 alone was 6 cases/18 targets; round 2 added 3 more cases/9 targets. Still far thinner than M51's 424/626-trial real-speech validation.
+3. **~~The corpus was authored knowing what Strategy B extracts~~ — addressed in round 2**: 2 English + 1 Dutch case built from real, independently-sourced company facts (not invented), and round 2's own extraction bug (see below) was found *because* the real-world corpus was denser and less extractor-friendly than round 1's.
+4. **The real AX read itself was attempted in round 2, partially blocked by this environment** — see round 2's own section below. Still not proven end-to-end.
+5. **Whisper's half of the ambient-vocabulary story is inapplicable, not just unmeasured** — fixed by disabling Whisper's vocabulary hint entirely (pending the upstream fix), so any future build only has three real engines (Parakeet, Nemotron, Apple Speech) to feed, not four.
+6. **~~No multilingual signal at all~~ — addressed in round 2**: nl/fr/es extract about as cleanly as English; German is structurally broken by this strategy (see below). Acoustic boosting itself remains essentially unverified multilingually (one real Dutch audio trial, no recovery).
+
+## Round 2 (2026-07-29) — real-world corpus, multilingual check, AX-read verification attempt
+
+Round 1 flagged three open questions before any build decision: the corpus was self-authored (risk of unconsciously favoring the extractor), multilingual quality was completely untested, and the real AX read was never exercised. Round 2 addresses all three directly.
+
+### Multilingual extraction — real, and language-specific
+
+Ran the same Strategy B extractor (real `NLTagger`/`NSSpellChecker`, this time with `nl_NL`/`de_DE`/`fr_FR`/`es_ES` dictionaries and `NLLanguageRecognizer` confirming correct language detection in every case) against one realistic document-style paragraph per language:
+
+- **Dutch, French, Spanish extract about as cleanly as English** — low noise, real proper nouns and jargon recovered (e.g. Dutch: `Sietske, Baltus, Vermolen, Rijkswaterstaat, Zuidasdok, Havenbedrijf, Maasvlakte, Wrenfield`; French: `Anwuli, Chukwuemeka, Clinique, Ashfield, Meridian, Ngassa, Lefèvre`).
+- **German does not work with this strategy.** German capitalizes every common noun, not just proper ones — the capitalization signal Strategy B leans on carries no information there. A realistic German paragraph pulled in `Frau, Dank, Ihre, Grundstück, Auszahlung, Sie, Kontonummer` — ordinary words, not jargon — alongside the real targets. Tried both alternatives directly: a dictionary filter (Strategy A logic) over-corrects the other way, collapsing 17 candidates down to 1 surviving word (German's spell-check dictionary knows almost every real surname/place tested, same problem as English's version of this but worse); dropping the capitalization signal entirely and relying only on NLTagger's named-entity tagging returned **zero** hits — the German name-type model didn't tag a single one of five real names/places in the sample. **German is out of scope for this extraction strategy** — not a quick fix, a different approach entirely (or exclusion) would be needed.
+
+### Real-world corpus — extraction and recovery both got harder
+
+Added three cases built from real company facts (ASML: Christophe Fouquet, Nils Andersen, Martin van den Brink, TWINSCAN, Veldhoven, Eindhoven, TSMC; Randstad NV: Sander van 't Noordende, Frits Goldschmeding, Vedior, Monster.com, Diemen — pulled from each company's own public profile, not invented) plus one Dutch case using the same real ASML facts in original Dutch prose — testing whether round 1's numbers held on a corpus not shaped around what the extractor happens to catch.
+
+**A real extraction bug, found immediately:** the ASML case's document text has `Eindhoven` as a genuine target — and the extractor missed it. Not because the word failed any of Strategy B's checks, but because `candidates()` hard-caps output at `maxCount: 12` and round 1's word-by-word scan had already spent 12 slots on a denser real document, fragmenting multi-word names like "Martin van den Brink" into four separate single-word candidates ("Martin", "van", "den", "Brink") along the way — burning slots on low-value connector words before ever reaching "Eindhoven," later in the same document. **Fixed**: `candidates()` now emits each NLTagger-joined named-entity span as one multi-word candidate instead of fragmenting it, prioritized ahead of plain capitalized nouns when the cap forces a choice. Confirmed fixed — "Eindhoven" is caught on the next run.
+
+**A new, more serious risk, found by the same fix:** joining multi-word spans is not free. NLTagger's own named-entity joiner isn't perfect — on the tech-product case (round 1's corpus, re-run under the fix) it merged the imperative "Ping" into "Ping Marguerite Oyelaran" as if it were part of the person's name. That bad candidate term then caused the CTC rescorer to **insert the word "Ping" into the transcript where it was never spoken** (baseline: "...just replaced Circle Weave, and Marguerite Voyolarin said..."; boosted: "...replaced CircleWeave Ping Marguerite Oyelaran said...", also dropping "just" and "and"). Two other cases lost smaller words the same way ("says" dropped in the finance case; "T." dropped in the Randstad case). **This is real content corruption, not just a missed opportunity** — a materially worse failure mode than round 1's "zero regressions" finding, and specific to *automatically derived* multi-word vocabulary terms: M44's own false-positive tuning (`minSimilarity` floor, `spotterRescueEnabled: false`) was validated against short, user-curated single terms, never stress-tested against a phrase an NLP tagger assembled from adjacent words that don't actually belong together.
+
+Recovery, with the fix applied:
+
+| Source | Baseline | Boosted |
+| --- | --- | --- |
+| Round 1 (invented, 6 cases) | 6/18 | 13/18 |
+| Round 2 (real-world English, 2 cases) | 3/6 | 5/6 |
+| Round 2 (real-world Dutch, 1 case) | 2/3 | 2/3 |
+| **Total (9 cases, n=27)** | **9/27** | **18/27** |
+
+The real-world cases recover at a lower rate than round 1's invented ones even after the fix (Randstad: 0/3 recovered either way — "Nordent"/"demon"/"VDR" never converged toward "Noordende"/"Diemen"/"Vedior" despite all three being correctly extracted) — real, denser documents are a harder test than a paragraph written to contain exactly the jargon a person is about to say. The single Dutch audio trial recovered nothing new from boosting (both targets that were ever correct were already correct in the baseline) — not enough data to conclude Dutch acoustic boosting doesn't work (n=1), but a real negative data point, not a positive one, on top of round 1's "completely unknown" multilingual flag.
+
+### Real AX-read verification — partially blocked by this environment, not by the app
+
+Attempted to validate `FocusedAXElement`'s exact mechanism (`AXUIElementCopyAttributeValue` on `kAXFocusedUIElementAttribute` → `kAXValueAttribute`) end-to-end against a real GUI text field, matching M49/M51's own precedent of real AppleScript-driven UI verification in this environment. Opened a real TextEdit document (scratch content, no owner data touched) and confirmed via `System Events` that it held real keyboard focus. A standalone Swift reproduction of `FocusedAXElement`'s exact code — both interpreted and compiled — consistently failed with `kAXErrorCannotComplete` (-25204) querying the system-wide focused element, even though `AXIsProcessTrusted()` reported `true` and `System Events`' own (differently-sandboxed) AX bridge could read the same field's value correctly. This reads as the same class of environment gap M44 already documented for a different API ("a bare command-line executable... doesn't reliably get served the same way a signed app bundle does") — not evidence the real, signed `EchoNode.app` has this problem, since `FocusedAXElement` is the same mechanism M6's context-aware AI polish already runs in production. **What this did confirm**, via the working `System Events` path: a realistic-length focused-field value (the full test paragraph) round-trips through the accessibility tree byte-for-byte, no truncation or mangling — so *if* the app successfully gets a reference to the focused element, the text it reads back is trustworthy. The specific "does `FocusedAXElement.currentFieldText()` itself succeed against a real third-party app" question remains open, same standing class of gap as every mic-dependent verification in this project.
 
 ## Recommendation
 
-**Not ready to call Experimental / production / deferred yet — the signal is real but the evidence is round-1-thin.**
+**Defer — not ready for Experimental.** The core mechanism has real, positive signal (extraction is usable in 4 of 5 supported languages; CTC boosting recovers real target words at a meaningful rate), but round 2 found something round 1 couldn't have: automatically-derived multi-word vocabulary terms are a genuinely different risk class from the user-curated ones M44 tuned against, and this round demonstrated real content corruption (a spoken word deleted, an unspoken word inserted) from exactly that mechanism, not a contrived edge case. Shipping this, even Experimental-gated, means shipping that risk to real dictations. Concrete next steps before reconsidering:
 
-- The Whisper `promptTokens` bug is fixed (same day, separate from this milestone's own build decision) — see the standing-flag section above.
-- **If continuing M52:** a round 2 in M51's own shape — larger corpus (real document snippets rather than invented ones), multilingual coverage check, and the real `FocusedAXElement` read wired in end-to-end — before an Experimental-gate build decision. Whisper is out of scope for that round 2 (and any resulting build) until the upstream fix ships.
+1. **A safety check on multi-word candidates before they reach boosting** — e.g. reject a joined name span if NLTagger's own confidence is low, or cap joined-phrase length, or require every word in a joined span to individually look name-like rather than trusting the joiner's output wholesale.
+2. **German excluded by design** (or a fundamentally different extraction approach for it) — not a fixable heuristic tweak.
+3. **A larger real-speech (not `say`) and larger multilingual sample**, especially Dutch, before trusting the acoustic-boosting numbers the way M51's 424/626-trial validation earned that trust.
+4. **The real AX-read integration**, tested from inside a signed app rather than this harness environment, before assuming `FocusedAXElement.currentFieldText()` behaves in production the way this report's `System Events` proxy suggests it should.
+
+None of this rules the feature out — the underlying signal is real — but round 2's own honest finding is that it surfaced a new problem at least as significant as the progress it made. Revisit as its own future round once 1–3 above have concrete answers, not as a quick Experimental toggle.
