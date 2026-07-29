@@ -83,3 +83,5 @@ Tools/Qwen3Bench/xcodebuild-stream2.log
 Tools/ValidationHarness/cohere-native.log
 # M50 second-opinion-ensemble spike — regenerate via `swift run ... ensemble`
 Tools/ValidationHarness/m50-ensemble-report.json
+# M51 voice-lock spike — regenerate via `swift run ... voicelock`
+Tools/ValidationHarness/m51-voicelock-report.json

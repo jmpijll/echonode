@@ -513,6 +513,8 @@ struct Harness {
                 samplePerLanguage = value
             }
             try await runEnsembleSpike(samplePerLanguage: samplePerLanguage)
+        case "voicelock":
+            try await runVoiceLockSpike()
         case "bench":
             var options = BenchOptions()
             if args.contains("--smoke") {
@@ -804,6 +806,7 @@ struct Harness {
               regression             Pre-tag gate: synthetic clean subset vs baseline.json (exit 2 on fail)
               ensemble               M50 spike: Parakeet baseline, re-run low-confidence segments via Whisper, reconcile
                 --sample N           FLEURS clips per language (default 30)
+              voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
             """)
         }
     }
