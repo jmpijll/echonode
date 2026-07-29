@@ -121,13 +121,17 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         switch feature {
         case .live: isStreaming
         case .noDownload: self == .appleSpeech
-        // Every engine has some form of this today (M22/M38 extended
-        // vocabulary boosting to all four original engines; M34 extended
-        // per-word confidence the same way) — genuinely universal, not an
-        // oversight. `supports` still exists as a real per-feature check
-        // (not a constant `true`) so a future engine that lacks one of
-        // these renders correctly without touching any UI code.
-        case .vocabulary, .confidence: true
+        // M22/M38 extended vocabulary boosting to all four original
+        // engines, but M52 (2026-07-29) found a severe upstream WhisperKit
+        // bug (argmaxinc/argmax-oss-swift#372 — see
+        // `WhisperKitTranscriptionEngine.transcribe`'s doc comment) that
+        // made calling it for Whisper unsafe: it silently emptied the
+        // whole transcript, not just the hinted terms. Disabled there
+        // until the upstream fix ships, so this reports it honestly rather
+        // than promising a hint that no longer fires — re-enable together
+        // with that call once the fix lands.
+        case .vocabulary: self != .whisper
+        case .confidence: true
         }
     }
 }

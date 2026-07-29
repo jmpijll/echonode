@@ -17,6 +17,7 @@ M47 engine consolidation (in progress) — informed by the M46/M47 benchmark swe
 ### Fixed
 
 - German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.
+- Whisper engine with any saved vocabulary term (Settings → Vocabulary): dictation would silently produce nothing — no error, no text inserted — because of a bug in the underlying WhisperKit library's vocabulary-hint mechanism. Found while researching M52 (`docs/M52-AMBIENT-VOCAB-REPORT.md`); fixed by disabling that hint for Whisper until the upstream bug is resolved, so Whisper dictation with saved vocabulary works normally again (without the hint — the "Custom vocabulary" badge on Whisper's Settings row now reflects that honestly). Parakeet, Nemotron, and both Apple Speech engines were never affected.
 
 ### Changed
 

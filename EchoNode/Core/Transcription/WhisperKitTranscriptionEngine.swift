@@ -50,34 +50,54 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         ))
     }
 
-    /// `terms` (M22, "ASR-level custom vocabulary") becomes
-    /// `DecodingOptions.promptTokens` — WhisperKit's native decode-time
-    /// vocabulary hint, unrelated to the CTC-based acoustic rescoring the
-    /// other two engines use post-hoc (see `docs/RESEARCH.md`'s M22
-    /// entries for why this engine gets a different, cheaper mechanism: no
-    /// second model, no separate pass, reuses the tokenizer already loaded
-    /// alongside the model). A soft hint, not a hard match — the same
-    /// "probabilistic, not guaranteed" caveat this codebase already applies
-    /// to on-device instruction-following elsewhere.
+    /// `terms` (M22, "ASR-level custom vocabulary") is **not applied** for
+    /// this engine — see the M52 fix below. `includeWordConfidence` (M34)
+    /// sets `DecodingOptions.wordTimestamps` — off by default, since it's a
+    /// real (if measured-small, `docs/RESEARCH.md`'s M33 third entry) extra
+    /// decode step this engine otherwise never needs. When on, each
+    /// `WordTiming` becomes one `TokenTiming`; `tokenId` uses the word's
+    /// first subword token since `TokenTiming` models one ID per entry and a
+    /// word can span several — only `confidence`/timing are meaningful for
+    /// this feature, not the ID.
     ///
-    /// `includeWordConfidence` (M34) sets `DecodingOptions.wordTimestamps` —
-    /// off by default, since it's a real (if measured-small,
-    /// `docs/RESEARCH.md`'s M33 third entry) extra decode step this engine
-    /// otherwise never needs. When on, each `WordTiming` becomes one
-    /// `TokenTiming`; `tokenId` uses the word's first subword token since
-    /// `TokenTiming` models one ID per entry and a word can span several —
-    /// only `confidence`/timing are meaningful for this feature, not the ID.
+    /// `terms` was originally wired to `DecodingOptions.promptTokens` —
+    /// WhisperKit's native decode-time vocabulary hint (M22/M38) — but a
+    /// real, severe upstream bug found while building M52's ambient-
+    /// vocabulary gauntlet makes that unsafe to call: setting
+    /// `promptTokens` at all (any non-empty value, regardless of content)
+    /// reliably makes `pipe.transcribe` return an **empty transcript**, no
+    /// thrown error, on the shipped `large-v3-v20240930_turbo_632MB`
+    /// variant — confirmed with this app's own existing M44 vocabulary
+    /// list, not something M52's new corpus introduced. Root-caused
+    /// upstream (`argmaxinc/argmax-oss-swift#372`): `TextDecoder.
+    /// decodeText`'s early-exit checks (EOT-completion, `
+    /// firstTokenLogProbThreshold`) don't distinguish the forced-fed
+    /// `<|startofprev|>`-prefixed prompt tokens from real sampled output,
+    /// so a model that predicts `<|endoftext|>` at any mid-prompt position
+    /// ends the segment before a single audio token decodes — the
+    /// reference Python implementation only starts those checks at
+    /// `sample_begin`, after the forced prefill. A fix exists upstream
+    /// (argmax-oss-swift PR #497) but is unmerged/unreleased as of this
+    /// writing. Downstream in this app, an empty transcript makes
+    /// `DictationCoordinator` silently skip insertion entirely — so until
+    /// the upstream fix ships, calling `promptTokens` here means **every**
+    /// Whisper dictation with any saved vocabulary term silently produces
+    /// nothing. Disabling the call (this fix) trades "Whisper ignores
+    /// vocabulary hints" for "Whisper never silently eats a dictation" —
+    /// `TranscriptionEngineKind.supports(.vocabulary)` reports `false` for
+    /// `.whisper` accordingly, so the Settings/onboarding badge reflects
+    /// this honestly instead of promising a hint that no longer fires.
+    /// Parakeet/Nemotron's CTC-based rescoring and Apple Speech's
+    /// `contextualStrings` are unaffected — this bug is specific to
+    /// WhisperKit's own prompt-conditioning mechanism. Re-enable once the
+    /// upstream fix ships in a released version; full detail in
+    /// `docs/M52-AMBIENT-VOCAB-REPORT.md`.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {
         guard let pipe else { throw TranscriptionError.notReady }
         var options = DecodingOptions(language: language.isoCode, detectLanguage: language.isoCode == nil)
         options.wordTimestamps = includeWordConfidence
-        if !terms.isEmpty, let tokenizer = pipe.tokenizer {
-            let promptText = terms.map(\.text).joined(separator: ", ")
-            options.promptTokens = tokenizer.encode(text: " " + promptText)
-                .filter { $0 < tokenizer.specialTokens.specialTokenBegin }
-        }
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
         let rawText = results.map(\.text).joined(separator: " ")
         // Defends against Whisper's own repetition-loop hallucination
