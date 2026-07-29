@@ -28,12 +28,25 @@ import Observation
     var reviewRawTranscript: String = ""
     var reviewTokenTimings: [TokenTiming] = []
 
-    /// Set only while `phase == .reviewingLowConfidence`; the HUD's
-    /// Insert/Discard buttons call this directly (`true` = insert, `false`
-    /// = discard) to resume `DictationCoordinator`'s awaiting continuation.
-    /// A plain closure rather than routing through `transition(to:)` since
-    /// this carries a decision, not a phase — the phase transition itself
-    /// still happens in the coordinator, after the decision resolves.
+    /// The (final, polished) transcript to preview while `phase ==
+    /// .reviewingVoiceMismatch` (M51) — unlike the low-confidence review
+    /// above, there's no per-word highlight to show here, just enough
+    /// context for the user to judge whether this dictation is worth
+    /// inserting despite the voice-mismatch warning. Its own field, not
+    /// reused from `reviewRawTranscript`, so the two unrelated review
+    /// concerns (per `AppPhase.reviewingVoiceMismatch`'s own doc comment)
+    /// don't share state that would need careful clearing between them.
+    var voiceMismatchTranscript: String = ""
+
+    /// Set only while `phase == .reviewingLowConfidence` or `==
+    /// .reviewingVoiceMismatch`; the HUD's Insert/Discard buttons call this
+    /// directly (`true` = insert, `false` = discard) to resume
+    /// `DictationCoordinator`'s awaiting continuation. A plain closure
+    /// rather than routing through `transition(to:)` since this carries a
+    /// decision, not a phase — the phase transition itself still happens
+    /// in the coordinator, after the decision resolves. Shared by both
+    /// review phases since only one is ever active at a time (the
+    /// coordinator awaits them sequentially, never concurrently).
     var reviewDecisionHandler: ((Bool) -> Void)?
 
     /// Set for a brief window right after inserting (M49's passive marker)

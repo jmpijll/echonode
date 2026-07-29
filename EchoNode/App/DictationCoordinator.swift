@@ -6,7 +6,7 @@ import Observation
 /// Conducts the dictation loop: hotkey edges → phase transitions → audio capture → VAD trim (all via `AppState.transition(to:)`).
 @MainActor @Observable final class DictationCoordinator {
     private let appState: AppState
-    private let settings: SettingsStore
+    let settings: SettingsStore
     private let permissions: PermissionsService
     private let hotkeys: HotkeyService
     private let audio: AudioCaptureService
@@ -32,7 +32,11 @@ import Observation
     private let pressTracker = HotkeyPressTracker()
     /// M49 — the low-confidence marker/review-before-insert feature; see
     /// its own doc comment for why it's a separate type.
-    private let confidenceReviewGate: LowConfidenceReviewGate
+    let confidenceReviewGate: LowConfidenceReviewGate
+    /// M51 — the voice-lock feature; see its own doc comment.
+    let voiceLockGate: VoiceLockGate
+    private let voiceLockModel: VoiceLockModel
+    private let voiceEnrollment: VoiceEnrollmentStore
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -89,7 +93,9 @@ import Observation
         transcriber: DictationOutcomeBuilder,
         soundFeedback: SoundFeedback,
         systemAudioMuter: SystemAudioMuter,
-        streamingController: StreamingDictationController
+        streamingController: StreamingDictationController,
+        voiceLockModel: VoiceLockModel,
+        voiceEnrollment: VoiceEnrollmentStore
     ) {
         self.appState = appState
         self.settings = settings
@@ -105,7 +111,10 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
+        self.voiceLockModel = voiceLockModel
+        self.voiceEnrollment = voiceEnrollment
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
+        voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
     }
 
@@ -349,11 +358,7 @@ import Observation
         appState.lastInsertionFlaggedLowConfidence = false
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
-            let shouldInsert = if settings.reviewLowConfidenceBeforeInsertEnabled, hasLowConfidence {
-                await confidenceReviewGate.awaitDecision(for: capture)
-            } else {
-                true
-            }
+            let shouldInsert = await resolveShouldInsert(capture: capture, samples: samples, hasLowConfidence: hasLowConfidence)
 
             if shouldInsert {
                 appState.transition(to: .inserting)

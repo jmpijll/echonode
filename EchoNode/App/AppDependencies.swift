@@ -42,6 +42,11 @@ private struct Stores {
     /// transcription engine. Shared between `dictation` and the Vocabulary
     /// settings tab so both see the same download state.
     let vocabularyBoosting = VocabularyBoostingModel()
+    /// M51 — the voice-lock feature's diarizer model download/load
+    /// lifecycle and the enrolled speaker's embedding, same "shared between
+    /// `dictation` and its Settings tab" reasoning as `vocabularyBoosting`.
+    let voiceLockModel = VoiceLockModel()
+    let voiceEnrollment = VoiceEnrollmentStore()
     let modelContainer: ModelContainer
     /// Grouped into one struct (rather than 5 separate stored properties
     /// each assigned in `init`) purely to keep `init`'s body under
@@ -136,7 +141,8 @@ private struct Stores {
             appState: appState, settings: settings, permissions: permissions, hotkeys: hotkeys,
             audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
-            soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController
+            soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
+            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
@@ -190,6 +196,11 @@ private struct Stores {
             // loaded) until the user toggled the setting off and on again.
             if settings.vocabularyBoostingEnabled {
                 await vocabularyBoosting.prepare()
+            }
+            // Same reload-on-relaunch reasoning as vocabulary boosting
+            // above, for M51's diarizer models.
+            if settings.voiceLockEnabled {
+                await voiceLockModel.prepare()
             }
             if let recoveredSamples {
                 await dictation.recoverPendingRecording(recoveredSamples)

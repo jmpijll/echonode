@@ -81,4 +81,27 @@ struct AppPhaseTests {
         #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .transcribing))
         #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .generating))
     }
+
+    // MARK: - Voice-mismatch review detour (M51)
+
+    @Test func voiceMismatchReviewDetourIsAllowed() {
+        #expect(AppPhase.transcribing.canTransition(to: .reviewingVoiceMismatch))
+        #expect(AppPhase.reviewingVoiceMismatch.canTransition(to: .inserting), "confirming review proceeds to insertion")
+        #expect(AppPhase.reviewingVoiceMismatch.canTransition(to: .idle), "discarding review skips insertion")
+    }
+
+    @Test func voiceMismatchReviewIsUnreachableFromOtherPaths() {
+        #expect(!AppPhase.recording.canTransition(to: .reviewingVoiceMismatch))
+        #expect(!AppPhase.generating.canTransition(to: .reviewingVoiceMismatch))
+        #expect(!AppPhase.transcribingFile.canTransition(to: .reviewingVoiceMismatch))
+        #expect(!AppPhase.idle.canTransition(to: .reviewingVoiceMismatch))
+        #expect(!AppPhase.reviewingVoiceMismatch.canTransition(to: .recording))
+        #expect(!AppPhase.reviewingVoiceMismatch.canTransition(to: .transcribing))
+        #expect(!AppPhase.reviewingVoiceMismatch.canTransition(to: .generating))
+    }
+
+    @Test func voiceMismatchReviewAndLowConfidenceReviewDoNotCrossOver() {
+        #expect(!AppPhase.reviewingVoiceMismatch.canTransition(to: .reviewingLowConfidence))
+        #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .reviewingVoiceMismatch))
+    }
 }

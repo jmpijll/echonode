@@ -12,6 +12,7 @@ M47 engine consolidation (in progress) — informed by the M46/M47 benchmark swe
 ### Added
 
 - Settings → Experimental gained two new toggles, both off by default: "Flag uncertain words after inserting" briefly flashes a warning in the floating pill right after a dictation with uncertain words is typed — purely informational, never delays anything. "Review uncertain dictations before inserting" pauses insertion instead, showing the raw transcript with uncertain words highlighted and waiting for you to choose Insert Anyway or Discard (a click, not a keyboard shortcut) before anything is typed. Nemotron transcripts never trigger either one — its confidence signal isn't reliable enough yet, same reason it's skipped in the existing History highlight.
+- Settings → Experimental gained "Only transcribe my voice" (off by default): enroll your voice with a few seconds of speech, and any dictation that doesn't sound like you — a TV, a colleague, someone else in the room — pauses before inserting so you can choose Insert Anyway or Discard, instead of silently typing someone else's words. Validated against real speech (`docs/M51-VOICELOCK-REPORT.md`) before building; a small one-time model download happens the first time you enroll.
 
 ### Fixed
 

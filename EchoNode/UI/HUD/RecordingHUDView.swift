@@ -15,16 +15,22 @@ struct RecordingHUDView: View {
 
     var body: some View {
         Group {
-            if appState.phase == .reviewingLowConfidence {
+            if appState.phase == .reviewingLowConfidence || appState.phase == .reviewingVoiceMismatch {
                 // A taller panel with real controls (M49) reads better as a
                 // rounded rectangle than the pill's usual capsule — a
                 // capsule at this height/width would look like an odd oval,
                 // not a natural container for two buttons.
-                reviewContent
-                    .padding(14)
-                    .frame(width: RecordingHUDMetrics.reviewSize.width, height: RecordingHUDMetrics.reviewSize.height)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
+                Group {
+                    if appState.phase == .reviewingVoiceMismatch {
+                        voiceMismatchContent
+                    } else {
+                        reviewContent
+                    }
+                }
+                .padding(14)
+                .frame(width: RecordingHUDMetrics.reviewSize.width, height: RecordingHUDMetrics.reviewSize.height)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
             } else {
                 pillContent
                     .padding(.horizontal, 14)
@@ -68,12 +74,13 @@ struct RecordingHUDView: View {
                 Text("Some words uncertain")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence:
+            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch:
                 // `.generating` (M16, Transforms), `.transcribingFile` (M17,
-                // file transcription), and `.reviewingLowConfidence` (M49,
-                // handled by `reviewContent` above) never actually reach
-                // this branch in practice — but the switch must stay
-                // exhaustive.
+                // file transcription), `.reviewingLowConfidence` (M49), and
+                // `.reviewingVoiceMismatch` (M51) — the latter two handled
+                // by `reviewContent`/`voiceMismatchContent` above — never
+                // actually reach this branch in practice, but the switch
+                // must stay exhaustive.
                 ProgressView()
                     .controlSize(.small)
                 Text(appState.phase.displayName)
@@ -100,6 +107,39 @@ struct RecordingHUDView: View {
             }
             ScrollView {
                 Text(ConfidenceHighlighter.highlighted(appState.reviewRawTranscript, tokenTimings: appState.reviewTokenTimings))
+                    .font(.callout)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                Spacer()
+                Button("Discard") {
+                    appState.reviewDecisionHandler?(false)
+                }
+                Button("Insert Anyway") {
+                    appState.reviewDecisionHandler?(true)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    /// M51: no per-word highlight (there's nothing wrong with the words
+    /// themselves), just a warning that this dictation's voice doesn't
+    /// match the enrolled speaker, a preview of what would be inserted, and
+    /// the same explicit Insert Anyway/Discard choice `reviewContent` uses
+    /// — same mouse-only reasoning (see that property's own doc comment).
+    private var voiceMismatchContent: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text("This doesn't sound like your enrolled voice")
+                    .font(.callout)
+            } icon: {
+                Image(systemName: "person.crop.circle.badge.exclamationmark")
+                    .foregroundStyle(.orange)
+            }
+            ScrollView {
+                Text(appState.voiceMismatchTranscript)
                     .font(.callout)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }

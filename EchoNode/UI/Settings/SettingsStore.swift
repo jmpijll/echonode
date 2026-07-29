@@ -42,6 +42,7 @@ import Observation
         static let confidenceHighlightingEnabled = "confidenceHighlightingEnabled"
         static let insertionConfidenceMarkerEnabled = "insertionConfidenceMarkerEnabled"
         static let reviewLowConfidenceBeforeInsertEnabled = "reviewLowConfidenceBeforeInsertEnabled"
+        static let voiceLockEnabled = "voiceLockEnabled"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
         static let preferLiveTextEngines = "preferLiveTextEngines"
@@ -250,31 +251,29 @@ import Observation
         }
     }
 
-    /// M49, Settings → Experimental — passive/informational: the HUD briefly
-    /// flags an inserted dictation whose raw transcript had a low-confidence
-    /// word. Never blocks/delays insertion — see the gate below for that.
+    /// M49 — passive/informational: the HUD briefly flags an inserted
+    /// low-confidence dictation. Never blocks/delays insertion.
     var insertionConfidenceMarkerEnabled: Bool {
-        didSet {
-            defaults.set(insertionConfidenceMarkerEnabled, forKey: Keys.insertionConfidenceMarkerEnabled)
-        }
+        didSet { defaults.set(insertionConfidenceMarkerEnabled, forKey: Keys.insertionConfidenceMarkerEnabled) }
     }
 
-    /// M49, Settings → Experimental — pauses insertion for a low-confidence
-    /// dictation, showing the highlighted raw transcript and waiting for an
-    /// explicit Insert/Discard choice. Off by default: real hands-free-speed
-    /// cost most dictation doesn't need. Nemotron's hardcoded-1.0 confidence
-    /// means this never triggers for it, same as the History highlight.
+    /// M49 — pauses insertion for a low-confidence dictation for an
+    /// explicit Insert/Discard choice. Off by default (real hands-free-
+    /// speed cost); never triggers for Nemotron's hardcoded-1.0 confidence.
     var reviewLowConfidenceBeforeInsertEnabled: Bool {
-        didSet {
-            defaults.set(reviewLowConfidenceBeforeInsertEnabled, forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
-        }
+        didSet { defaults.set(reviewLowConfidenceBeforeInsertEnabled, forKey: Keys.reviewLowConfidenceBeforeInsertEnabled) }
     }
 
-    /// The OR of every consumer that needs per-word confidence computed —
-    /// the History highlight and both M49 toggles above each independently
-    /// need it, so `includeWordConfidence` can't key off just one of them.
+    /// The OR of every consumer needing per-word confidence — the History
+    /// highlight and both M49 toggles above each independently need it.
     var needsWordConfidence: Bool {
         confidenceHighlightingEnabled || insertionConfidenceMarkerEnabled || reviewLowConfidenceBeforeInsertEnabled
+    }
+
+    /// M51 — "only transcribe me": warn/review (not a hard block) on a
+    /// voice mismatch (`VoiceEnrollmentStore`). No-op until enrolled.
+    var voiceLockEnabled: Bool {
+        didSet { defaults.set(voiceLockEnabled, forKey: Keys.voiceLockEnabled) }
     }
 
     /// M29 — a persistent, user-authored style preference appended to every
@@ -331,6 +330,7 @@ import Observation
         confidenceHighlightingEnabled = defaults.bool(forKey: Keys.confidenceHighlightingEnabled)
         insertionConfidenceMarkerEnabled = defaults.bool(forKey: Keys.insertionConfidenceMarkerEnabled)
         reviewLowConfidenceBeforeInsertEnabled = defaults.bool(forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
+        voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 

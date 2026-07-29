@@ -721,6 +721,22 @@
         }
       }
     },
+    "Checking voice…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking voice…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stem controleren…"
+          }
+        }
+      }
+    },
     "Choose a Transcription Engine": {
       "localizations": {
         "en": {
@@ -817,6 +833,22 @@
         }
       }
     },
+    "Clear": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wissen"
+          }
+        }
+      }
+    },
     "Clear All": {
       "localizations": {
         "en": {
@@ -845,6 +877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle dictaatgeschiedenis wissen?"
+          }
+        }
+      }
+    },
+    "Clear your enrolled voice?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear your enrolled voice?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je geregistreerde stem wissen?"
           }
         }
       }
@@ -1073,6 +1121,22 @@
         }
       }
     },
+    "Could not process that recording — try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not process that recording — try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon die opname niet verwerken — probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Could not read this as an audio file. Check that it's a supported format and try again.": {
       "localizations": {
         "en": {
@@ -1085,6 +1149,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kon dit niet als audiobestand lezen. Controleer of het een ondersteund formaat is en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Could not start recording — check System Settings → Privacy & Security → Microphone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not start recording — check System Settings → Privacy & Security → Microphone."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon de opname niet starten — controleer Systeeminstellingen → Privacy en beveiliging → Microfoon."
           }
         }
       }
@@ -1377,6 +1457,22 @@
         }
       }
     },
+    "Done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klaar"
+          }
+        }
+      }
+    },
     "Download": {
       "localizations": {
         "en": {
@@ -1581,6 +1677,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Engine"
+          }
+        }
+      }
+    },
+    "Enroll Voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enroll Voice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stem registreren"
+          }
+        }
+      }
+    },
+    "Enroll Your Voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enroll Your Voice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je stem registreren"
           }
         }
       }
@@ -2061,6 +2189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Instructie (bijv. “Vat dit samen in één zin”)"
+          }
+        }
+      }
+    },
+    "Keep talking…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep talking…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blijf praten…"
           }
         }
       }
@@ -2641,6 +2785,22 @@
         }
       }
     },
+    "Not enrolled yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enrolled yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niet geregistreerd"
+          }
+        }
+      }
+    },
     "Not granted": {
       "localizations": {
         "en": {
@@ -2701,6 +2861,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uit"
+          }
+        }
+      }
+    },
+    "Only transcribe my voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only transcribe my voice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen mijn stem transcriberen"
           }
         }
       }
@@ -2977,6 +3153,22 @@
         }
       }
     },
+    "Re-enroll": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Re-enroll"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw registreren"
+          }
+        }
+      }
+    },
     "Ready": {
       "localizations": {
         "en": {
@@ -3245,6 +3437,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opgeslagen transformaties"
+          }
+        }
+      }
+    },
+    "Saving…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opslaan…"
           }
         }
       }
@@ -3601,6 +3809,22 @@
         }
       }
     },
+    "Speak naturally for a few seconds — read a sentence out loud, or just talk about your day. This stays entirely on this Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speak naturally for a few seconds — read a sentence out loud, or just talk about your day. This stays entirely on this Mac."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spreek een paar seconden natuurlijk — lees een zin hardop voor, of vertel gewoon over je dag. Dit blijft volledig op deze Mac."
+          }
+        }
+      }
+    },
     "Speech recognition isn't ready yet. Try again in a moment.": {
       "localizations": {
         "en": {
@@ -3681,6 +3905,22 @@
         }
       }
     },
+    "Start Recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start Recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname starten"
+          }
+        }
+      }
+    },
     "Starts EchoNode dictation without switching away from your current app.": {
       "localizations": {
         "en": {
@@ -3693,6 +3933,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start dictaat in EchoNode zonder je huidige app te verlaten."
+          }
+        }
+      }
+    },
+    "Stop & Save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop & Save"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppen en opslaan"
           }
         }
       }
@@ -3869,6 +4125,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dezelfde on-device-engine als Apple Speech. Nieuw — nog niet getest met echte spraak."
+          }
+        }
+      }
+    },
+    "This doesn't sound like your enrolled voice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This doesn't sound like your enrolled voice"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit klinkt niet als je geregistreerde stem"
           }
         }
       }
@@ -4177,6 +4449,22 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw proberen"
+          }
+        }
+      }
+    },
     "Turn on Apple Intelligence in System Settings to enable AI polish.": {
       "localizations": {
         "en": {
@@ -4321,6 +4609,22 @@
         }
       }
     },
+    "Voice enrolled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voice enrolled"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stem geregistreerd"
+          }
+        }
+      }
+    },
     "Voice Snippets": {
       "localizations": {
         "en": {
@@ -4349,6 +4653,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Welkom bij EchoNode"
+          }
+        }
+      }
+    },
+    "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any transcription engine's size) happens the first time you enroll.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any transcription engine's size) happens the first time you enroll."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als een dictaat niet klinkt als je geregistreerde stem — een tv, een collega, iemand anders in de kamer — wordt het invoegen gepauzeerd zodat je kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Vereist eenmalige stemregistratie hieronder; doet niets totdat je dit hebt geregistreerd. De eerste keer dat je je stem registreert, wordt eenmalig een klein model gedownload (ruim kleiner dan elke transcriptie-engine)."
           }
         }
       }

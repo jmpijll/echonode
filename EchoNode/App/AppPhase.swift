@@ -14,6 +14,16 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// choice; every other dictation skips this phase entirely (`.transcribing`
     /// → `.inserting` directly, unchanged from before this milestone).
     case reviewingLowConfidence
+    /// A pause between transcription and insertion (M51, Settings →
+    /// Experimental) — only entered when voice lock is on, a speaker is
+    /// enrolled, and this dictation's voice doesn't match closely enough
+    /// (`VoiceLock.isMatch`). Its own dedicated phase rather than reusing
+    /// `.reviewingLowConfidence`, matching this file's existing precedent
+    /// of one phase per distinct concern (see `.generating` vs.
+    /// `.transcribingFile`'s own doc comments) — a voice mismatch and a
+    /// low-confidence transcript are unrelated questions that happen to
+    /// share the same "pause before inserting" shape.
+    case reviewingVoiceMismatch
     case inserting
     /// Foundation Models producing a result with no capture step at all
     /// (M16, Transforms) — deliberately distinct from `.transcribing`,
@@ -36,6 +46,7 @@ nonisolated enum AppPhase: String, CaseIterable {
         case .recording: String(localized: "Recording…")
         case .transcribing: String(localized: "Transcribing…")
         case .reviewingLowConfidence: String(localized: "Review before inserting…")
+        case .reviewingVoiceMismatch: String(localized: "Checking voice…")
         case .inserting: String(localized: "Typing…")
         case .generating: String(localized: "Applying transform…")
         case .transcribingFile: String(localized: "Transcribing file…")
@@ -65,9 +76,12 @@ nonisolated enum AppPhase: String, CaseIterable {
              (.recording, .idle),
              (.transcribing, .inserting),
              (.transcribing, .reviewingLowConfidence),
+             (.transcribing, .reviewingVoiceMismatch),
              (.transcribing, .idle),
              (.reviewingLowConfidence, .inserting),
              (.reviewingLowConfidence, .idle),
+             (.reviewingVoiceMismatch, .inserting),
+             (.reviewingVoiceMismatch, .idle),
              (.inserting, .idle),
              (.idle, .generating),
              (.generating, .inserting),
