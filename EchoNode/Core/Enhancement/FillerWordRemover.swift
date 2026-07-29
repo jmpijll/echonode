@@ -35,6 +35,17 @@ nonisolated enum FillerWordRemover {
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: "")
     }
 
+    /// How many filler words `remove(from:language:)` would strip, without
+    /// actually stripping them — M55 (Dictation Coach): the exact same
+    /// definition of "filler word" the live cleanup pipeline already uses,
+    /// so the stat shown never drifts from what dictation actually
+    /// experiences.
+    static func count(in text: String, language: EnhancementLanguage) -> Int {
+        guard let regex = regex(for: language) else { return 0 }
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.numberOfMatches(in: text, range: range)
+    }
+
     private static func regex(for language: EnhancementLanguage) -> NSRegularExpression? {
         switch language {
         case .english: englishRegex

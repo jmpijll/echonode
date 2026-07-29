@@ -106,4 +106,23 @@ struct FillerWordRemoverTests {
         let text = "um die Ecke ist ein Geschäft"
         #expect(FillerWordRemover.remove(from: text, language: .other) == text)
     }
+
+    // MARK: - count (M55, Dictation Coach)
+
+    @Test func countMatchesHowManyFillersRemoveWouldStrip() {
+        #expect(FillerWordRemover.count(in: "um so I think we should uh go", language: .english) == 2)
+    }
+
+    @Test func countIsZeroForTextWithNoFillers() {
+        #expect(FillerWordRemover.count(in: "Hello world", language: .english) == 0)
+    }
+
+    @Test func countRespectsTheSameLanguageScopingAsRemove() {
+        // Same false-positive guard as `remove` — German "um" (preposition) never counts.
+        #expect(FillerWordRemover.count(in: "um die Ecke ist ein Geschäft", language: .german) == 0)
+    }
+
+    @Test func countDoesNotDoubleCountSubstringsInsideOtherWords() {
+        #expect(FillerWordRemover.count(in: "This is Uhmali's book", language: .english) == 0)
+    }
 }

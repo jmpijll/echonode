@@ -124,4 +124,39 @@ struct SelfCorrectionResolverTests {
         let text = "Rufen Sie John an, nein warte, ich meine Emma"
         #expect(SelfCorrectionResolver.resolve(text, language: .other) == text)
     }
+
+    // MARK: - correctedWords (M55, Dictation Coach)
+
+    @Test func correctedWordsCatchesTheWordRightBeforeTheCue() {
+        let words = SelfCorrectionResolver.correctedWords(
+            in: "Set up a meeting for Tuesday no wait I mean Thursday", language: .english
+        )
+        #expect(words == ["tuesday"])
+    }
+
+    @Test func correctedWordsReturnsOneEntryPerCueWhenSeveralAppear() {
+        let words = SelfCorrectionResolver.correctedWords(in: "Call John no wait call Sarah, sorry I mean call Emma", language: .english)
+        #expect(words == ["john", "sarah"])
+    }
+
+    @Test func correctedWordsIsEmptyWithNoCue() {
+        #expect(SelfCorrectionResolver.correctedWords(in: "This is a perfectly normal sentence", language: .english).isEmpty)
+    }
+
+    @Test func correctedWordsIsEmptyWhenTheCueIsTheVeryFirstThingSaid() {
+        // Nothing precedes the cue to extract a "before" word from.
+        #expect(SelfCorrectionResolver.correctedWords(in: "No wait, I mean Friday", language: .english).isEmpty)
+    }
+
+    @Test func correctedWordsIsLowercasedForStableAggregation() {
+        let words = SelfCorrectionResolver.correctedWords(in: "Call John no wait call Sarah", language: .english)
+        #expect(words == ["john"])
+    }
+
+    @Test func correctedWordsWorksForDutch() {
+        let words = SelfCorrectionResolver.correctedWords(
+            in: "Plan een afspraak voor dinsdag nee wacht ik bedoel vrijdag", language: .dutch
+        )
+        #expect(words == ["dinsdag"])
+    }
 }

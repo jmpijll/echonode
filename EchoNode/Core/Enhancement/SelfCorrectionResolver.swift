@@ -71,6 +71,46 @@ nonisolated enum SelfCorrectionResolver {
         return remainder.isEmpty ? text : remainder
     }
 
+    /// M55 (Dictation Coach): the word immediately before each correction
+    /// cue in `text` — a heuristic, not exact, proxy for "what you actually
+    /// corrected." It's right when the corrected word sits right up
+    /// against the cue ("the meeting's on Tuesday, no wait, Thursday"
+    /// correctly catches "Tuesday"), and wrong when something else (a
+    /// unit, a filler word) sits between them ("it's twelve dollars, I
+    /// mean fifteen" catches "dollars," not "twelve"). Reuses `resolve`'s
+    /// own cue regex — the exact same definition of "correction" the live
+    /// cleanup pipeline uses, not a separate one that could drift.
+    ///
+    /// Chained cues ("no wait, I mean Thursday") are one correction event,
+    /// not two — found live while testing: naively extracting a word
+    /// before *every* match caught "wait" (the tail end of "no wait") as
+    /// if it were corrected-away content before the following "I mean."
+    /// A second cue is only treated as its own event when something real
+    /// (not just whitespace/punctuation) separates it from the previous
+    /// one. One word per real event, lowercased for stable aggregation
+    /// across many dictations.
+    static func correctedWords(in text: String, language: EnhancementLanguage) -> [String] {
+        guard let regex = regex(for: language) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        let wordBoundary = CharacterSet.alphanumerics.inverted
+        let separatorSet = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
+
+        var words: [String] = []
+        var previousMatchEnd: String.Index?
+        for match in regex.matches(in: text, range: range) {
+            guard let matchRange = Range(match.range, in: text) else { continue }
+            defer { previousMatchEnd = matchRange.upperBound }
+            if let previousMatchEnd, text[previousMatchEnd ..< matchRange.lowerBound].trimmingCharacters(in: separatorSet).isEmpty {
+                continue
+            }
+            let before = text[..<matchRange.lowerBound]
+            if let word = before.components(separatedBy: wordBoundary).last(where: { !$0.isEmpty }) {
+                words.append(word.lowercased())
+            }
+        }
+        return words
+    }
+
     private static func regex(for language: EnhancementLanguage) -> NSRegularExpression? {
         switch language {
         case .english: englishRegex

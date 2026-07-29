@@ -1,6 +1,54 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ %@ vs. previous 30 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ vs. previous 30 days"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@ t.o.v. vorige 30 dagen"
+          }
+        }
+      }
+    },
+    "%@ per 100 words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per 100 words"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ per 100 woorden"
+          }
+        }
+      }
+    },
+    "%@ words/min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ words/min"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ woorden/min"
+          }
+        }
+      }
+    },
     "100+ languages including Dutch. Still in beta.": {
       "localizations": {
         "en": {
@@ -909,6 +957,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Je geregistreerde stem wissen?"
+          }
+        }
+      }
+    },
+    "Coach": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coach"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coach"
           }
         }
       }
@@ -1825,6 +1889,38 @@
         }
       }
     },
+    "Filler words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filler words"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopwoorden"
+          }
+        }
+      }
+    },
+    "Filler words, self-corrections, and pace compare the last 30 days to the 30 days before that.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filler words, self-corrections, and pace compare the last 30 days to the 30 days before that."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopwoorden, zelfcorrecties en spreektempo vergelijken de afgelopen 30 dagen met de 30 dagen daarvoor."
+          }
+        }
+      }
+    },
     "Finish": {
       "localizations": {
         "en": {
@@ -2705,6 +2801,22 @@
         }
       }
     },
+    "No dictation in the last 30 days yet — your coach stats will pick back up once you do.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No dictation in the last 30 days yet — your coach stats will pick back up once you do."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen dictaten in de afgelopen 30 dagen — je coachstatistieken pakken de draad weer op zodra je dat wel doet."
+          }
+        }
+      }
+    },
     "No download": {
       "localizations": {
         "en": {
@@ -2813,6 +2925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nog niet gedownload"
+          }
+        }
+      }
+    },
+    "Not enough history yet to compare": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not enough history yet to compare"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niet genoeg geschiedenis om te vergelijken"
           }
         }
       }
@@ -3005,6 +3133,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overig"
+          }
+        }
+      }
+    },
+    "Pace": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pace"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spreektempo"
           }
         }
       }
@@ -3677,6 +3821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selecteer tekst en spreek een instructie in — of spreek zonder selectie om tekst rechtstreeks te genereren."
+          }
+        }
+      }
+    },
+    "Self-corrections": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Self-corrections"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zelfcorrecties"
           }
         }
       }
@@ -4861,6 +5021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gedicteerde woorden"
+          }
+        }
+      }
+    },
+    "Words you correct most": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words you correct most"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woorden die je het vaakst corrigeert"
           }
         }
       }
