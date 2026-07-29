@@ -515,6 +515,12 @@ struct Harness {
             try await runEnsembleSpike(samplePerLanguage: samplePerLanguage)
         case "voicelock":
             try await runVoiceLockSpike()
+        case "voicelock-fleurs":
+            var samplePerLanguage = 20
+            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
+                samplePerLanguage = value
+            }
+            try await runVoiceLockFleursSpike(samplePerLanguage: samplePerLanguage)
         case "bench":
             var options = BenchOptions()
             if args.contains("--smoke") {
@@ -807,6 +813,8 @@ struct Harness {
               ensemble               M50 spike: Parakeet baseline, re-run low-confidence segments via Whisper, reconcile
                 --sample N           FLEURS clips per language (default 30)
               voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
+              voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
+                --sample N           FLEURS clips per language (default 20)
             """)
         }
     }
