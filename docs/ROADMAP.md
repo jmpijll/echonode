@@ -578,6 +578,8 @@ Audit §2.4: `InsightsSettingsTab`'s `insights`/`coach` computed properties re-r
 
 `make generate build test lint` green throughout — 437 tests (up from 431).
 
+**M58, M60, and M61 — every scheduled item of this backlog — were tagged and released as `v3.1.0` on the owner's explicit go-ahead, 2026-07-30.** M59 stays open, trigger-based, not scheduled.
+
 ---
 
 ### Beyond v3.0 (parked by the owner, 2026-07-23)
