@@ -91,3 +91,5 @@ Tools/ValidationHarness/m51-voicelock-report.json
 Tools/ValidationHarness/m51-voicelock-fleurs-report.json
 # M52 ambient-vocabulary spike — regenerate via `swift run ... ambient-vocab`
 Tools/ValidationHarness/m52-ambient-vocab-report.json
+# M60 voice-lock silence-padding spike — regenerate via `swift run ... voicelock-silence`
+Tools/ValidationHarness/m60-voicelock-silence-report.json

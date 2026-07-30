@@ -44,7 +44,7 @@ extension DictationCoordinator {
     /// then surfaces `.recovered` (not `.transcribed`) via the normal menu
     /// bar status line rather than a launch-time dialog.
     func recoverPendingRecording(_ samples: [Float]) async {
-        let outcome = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
+        let (outcome, _) = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
         recordOnly(capture, targeting: nil)
         setOutcome(.recovered(capture))

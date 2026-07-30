@@ -23,7 +23,7 @@ extension DictationCoordinator {
     /// now-cleared voice-mismatch panel instead of the confidence-review
     /// content the user was actually being asked to decide on).
     func resolveShouldInsert(capture: CapturedDictation, samples: [Float], hasLowConfidence: Bool) async -> Bool {
-        if settings.voiceLockEnabled, voiceLockGate.isMismatch(samples: samples) {
+        if settings.voiceLockEnabled, await voiceLockGate.isMismatch(samples: samples) {
             return await voiceLockGate.awaitDecision(for: capture)
         }
         if settings.reviewLowConfidenceBeforeInsertEnabled, hasLowConfidence {

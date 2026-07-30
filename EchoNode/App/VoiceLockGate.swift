@@ -36,9 +36,19 @@ import Foundation
     /// closely enough — `nil`/`false` (never triggers review) whenever
     /// verification can't run at all (not enabled, nothing enrolled, or
     /// the diarizer models aren't ready), per this type's own doc comment.
-    func isMismatch(samples: [Float]) -> Bool {
+    ///
+    /// `samples` should be the VAD-trimmed audio when the caller has it,
+    /// not the raw untrimmed recording — a harness spike (M60,
+    /// `Tools/ValidationHarness`'s `voicelock-silence` mode) found real
+    /// leading/trailing silence measurably corrupts the speaker embedding,
+    /// enough to risk a false reject on a real user's own voice. `async`
+    /// because extraction runs on `VoiceLockDiarizer`'s own actor, off the
+    /// main thread (M60) — `DiarizerManager.extractSpeakerEmbedding` is a
+    /// genuinely synchronous CoreML call that would otherwise stall the
+    /// app for the whole extraction.
+    func isMismatch(samples: [Float]) async -> Bool {
         guard let enrolledEmbedding = enrollment.embedding,
-              let capturedEmbedding = model.embedding(from: samples)
+              let capturedEmbedding = await model.embedding(from: samples)
         else {
             return false
         }

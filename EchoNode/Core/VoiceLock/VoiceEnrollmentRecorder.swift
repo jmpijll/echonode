@@ -87,7 +87,7 @@ import Observation
         if !model.isReady {
             await model.prepare()
         }
-        guard model.isReady, let embedding = model.embedding(from: samples) else {
+        guard model.isReady, let embedding = await model.embedding(from: samples) else {
             state = .failed(String(localized: "Could not process that recording — try again."))
             return
         }

@@ -75,3 +75,19 @@ Per language (genuine max distance vs. impostor min distance, after correction):
 
 - A real-microphone enrollment + verification pass (the owner's own voice, in a real room) once there's a real UI to test it with, to sanity-check this number against real dictation conditions.
 - The soft-warn (not hard-block) design keeps the ~4% false-accept/occasional false-reject reality from turning into "the app randomly stops working" — same shape as M49's insertion-time-confidence review gate.
+
+## M60 addendum (2026-07-30) — untrimmed audio was a real accuracy problem, not just a UI-stall one
+
+`docs/AUDIT-2026-07-30.md` §2.3 flagged two separate issues with the shipped verification call, `VoiceLockGate.isMismatch` → `VoiceLockModel.embedding(from:)` → `DiarizerManager.extractSpeakerEmbedding`: (a) it ran synchronously on the main actor, stalling the UI for the whole extraction on any voice-lock-gated dictation; (b) it always ran on the **full untrimmed recording**, which this report's own round 1/round 2 trials never tested — every FLEURS clip and every synthesized voice used here is already speech-dense, with no realistic leading/trailing silence the way a real hotkey-held dictation has (dead air between the press and the first word, and the last word and the release).
+
+**A new `voicelock-silence` harness mode (`Tools/ValidationHarness`) answered (b) directly**, padding real FLEURS clips with 0.5s/1.5s/3.0s of leading+trailing digital silence and measuring how far the padded embedding drifts from the *same clip's own* clean embedding — isolating padding's effect from any real speaker difference:
+
+| Padding (each side) | Self-distance avg | Self-distance max |
+| --- | --- | --- |
+| +0.5s | 0.034 | 0.172 |
+| +1.5s | 0.151 | **0.861** |
+| +3.0s | 0.342 | 0.895 |
+
+For scale: this report's own round 2 found genuine (same-speaker) pairs topping out at 0.482 and impostor pairs starting at 0.306, with 0.5 recommended as the operating threshold. **A single clip's own padded self-distance at +1.5s (0.861) is already worse than any impostor match this report ever measured** — meaning realistic pre/post-roll silence alone, with zero speaker difference, can push a genuine verification into false-reject territory. Cross-clip pairs confirmed the same pattern at the pair level: genuine-pair distance (padded A vs. plain B) averaged 0.462 with a max of 1.007 at +3.0s padding, comfortably crossing the 0.5 threshold.
+
+**Conclusion: untrimmed audio was a real, measurable false-reject risk, not a theoretical one.** Fixed by threading the batch path's already-computed VAD-trimmed samples through to voice lock instead of the raw recording (`DictationOutcomeBuilder.transcribeOutcome` now returns them; `DictationCoordinator.endDictation` passes them to `resolveShouldInsert`). The streaming path still has no VAD trim step of its own and falls back to the raw recording — a real, standing asymmetry, not fixed by this pass. The main-actor stall (issue (a)) was fixed separately by confining `DiarizerManager` to its own actor (`VoiceLockDiarizer`) — see `docs/ROADMAP.md`'s M60 entry for both fixes' full detail. Full spike data: `Tools/ValidationHarness/m60-voicelock-silence-report.json`.

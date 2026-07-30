@@ -12,14 +12,17 @@ import Observation
 /// this isn't a selectable transcription engine, it's an opt-in auxiliary
 /// model. See `docs/M51-VOICELOCK-REPORT.md` for the accuracy data behind
 /// building this at all.
+///
+/// The actual `DiarizerManager` lives in `VoiceLockDiarizer` (a separate
+/// actor, M60 fix) — not here — so extraction runs off the main thread;
+/// see that type's doc comment for why. `isReady` is mirrored onto this
+/// MainActor type as a plain `Bool` because the actor's own state can't be
+/// read synchronously from a computed property.
 @MainActor @Observable final class VoiceLockModel {
     private(set) var status: ModelStatus = .notDownloaded
-    private(set) var diarizer: DiarizerManager?
+    private(set) var isReady = false
+    private let diarizer = VoiceLockDiarizer()
     private var inFlightPrepare: Task<Void, Never>?
-
-    var isReady: Bool {
-        diarizer != nil
-    }
 
     /// Downloads (if needed) and loads the diarizer models. No fractional
     /// progress is available from `DiarizerModels.download` (same
@@ -30,7 +33,7 @@ import Observation
         if let inFlightPrepare {
             return await inFlightPrepare.value
         }
-        guard diarizer == nil else { return }
+        guard !isReady else { return }
         let task = Task { await runPrepare() }
         inFlightPrepare = task
         await task.value
@@ -41,9 +44,8 @@ import Observation
         status = .downloading(progress: 0)
         do {
             let models = try await DiarizerModels.download()
-            let manager = DiarizerManager(config: .default)
-            manager.initialize(models: models)
-            diarizer = manager
+            await diarizer.initialize(models: models)
+            isReady = true
             status = .ready
         } catch {
             Log.asr.error("Failed to prepare voice-lock diarizer models: \(error.localizedDescription, privacy: .public)")
@@ -51,15 +53,16 @@ import Observation
         }
     }
 
-    /// Extracts a 256-dimensional speaker embedding from raw (VAD-trimmed)
-    /// dictation samples — used both for enrollment and for every
-    /// subsequent dictation's verification check. `nil` if the models
-    /// aren't loaded or extraction fails; callers treat that as "can't
-    /// verify," never as "verification failed," per
-    /// `VoiceLockGate`'s doc comment.
-    func embedding(from samples: [Float]) -> [Float]? {
-        guard let diarizer else { return nil }
-        return try? diarizer.extractSpeakerEmbedding(from: samples)
+    /// Extracts a 256-dimensional speaker embedding from (ideally VAD-
+    /// trimmed, see `VoiceLockGate`'s doc comment) dictation samples — used
+    /// both for enrollment and for every subsequent dictation's
+    /// verification check. Runs on `VoiceLockDiarizer`'s own actor, off the
+    /// main thread. `nil` if the models aren't loaded or extraction fails;
+    /// callers treat that as "can't verify," never as "verification
+    /// failed," per `VoiceLockGate`'s doc comment.
+    func embedding(from samples: [Float]) async -> [Float]? {
+        guard isReady else { return nil }
+        return await diarizer.embedding(from: samples)
     }
 
     /// Deletes the downloaded diarizer model files and resets in-memory
@@ -67,12 +70,13 @@ import Observation
     /// `VocabularyBoostingModel.removeDownload`'s same guard. Does not
     /// touch any enrolled embedding — that's `VoiceEnrollmentStore`'s own,
     /// separate concern.
-    func removeDownload() {
+    func removeDownload() async {
         if case .downloading = status {
             return
         }
         guard inFlightPrepare == nil else { return }
-        diarizer = nil
+        await diarizer.reset()
+        isReady = false
         status = .notDownloaded
         guard FileManager.default.fileExists(atPath: DiarizerModels.defaultModelsDirectory().path) else { return }
         do {

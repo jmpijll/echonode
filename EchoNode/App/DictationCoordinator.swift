@@ -347,18 +347,27 @@ import Observation
         let focusedElement = FocusedAXElement.current()
 
         appState.transition(to: .transcribing)
-        let outcome: CaptureOutcome = if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
-            await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, bundleID: bundleID, url: url)
-        } else {
-            await transcriber.transcribeOutcome(from: samples, bundleID: bundleID, url: url)
-        }
+        let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
+            if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
+                await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, bundleID: bundleID, url: url)
+            } else {
+                await transcriber.transcribeOutcome(from: samples, bundleID: bundleID, url: url)
+            }
+        let (outcome, trimmedSamples) = outcomeResult
         clearActiveStreamingSession()
         setOutcome(outcome)
 
         appState.lastInsertionFlaggedLowConfidence = false
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
-            let shouldInsert = await resolveShouldInsert(capture: capture, samples: samples, hasLowConfidence: hasLowConfidence)
+            // `trimmedSamples` (M60 fix) — voice lock verifies against the
+            // VAD-trimmed audio when it's available (batch path), falling
+            // back to the raw recording only for streaming, which never
+            // trims. See `DictationOutcomeBuilder.transcribeOutcome`'s doc
+            // comment for the real accuracy cost untrimmed audio had.
+            let shouldInsert = await resolveShouldInsert(
+                capture: capture, samples: trimmedSamples ?? samples, hasLowConfidence: hasLowConfidence
+            )
 
             if shouldInsert {
                 appState.transition(to: .inserting)

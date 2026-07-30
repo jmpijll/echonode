@@ -521,6 +521,12 @@ struct Harness {
                 samplePerLanguage = value
             }
             try await runVoiceLockFleursSpike(samplePerLanguage: samplePerLanguage)
+        case "voicelock-silence":
+            var samplePerLanguage = 15
+            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
+                samplePerLanguage = value
+            }
+            try await runVoiceLockSilenceSpike(samplePerLanguage: samplePerLanguage)
         case "ambient-vocab":
             try await runAmbientVocabSpike()
         case "whisper-prompt-debug":
@@ -852,6 +858,8 @@ struct Harness {
               voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
               voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
                 --sample N           FLEURS clips per language (default 20)
+              voicelock-silence      M60 spike: pad FLEURS clips with leading/trailing silence, measure embedding distortion
+                --sample N           FLEURS clips per language (default 15)
               ambient-vocab          M52 spike: extract candidate terms from document text, measure real recovery via boosting
               whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
             """)

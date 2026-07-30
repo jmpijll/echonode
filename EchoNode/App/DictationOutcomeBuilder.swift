@@ -43,11 +43,24 @@ final class DictationOutcomeBuilder {
         self.vocabularyBoosting = vocabularyBoosting
     }
 
-    func transcribeOutcome(from samples: [Float], bundleID: String?, url: String?) async -> CaptureOutcome {
+    /// `trimmedSamples` (M60 fix, `docs/AUDIT-2026-07-30.md` §2.3) is the
+    /// same VAD-trimmed audio the transcription itself used — `nil` only on
+    /// the `.silence` path, where there's no trimmed audio to speak of.
+    /// Exists so `DictationCoordinator` can hand voice lock the *trimmed*
+    /// samples instead of the raw, untrimmed recording: a harness spike
+    /// (`voicelock-silence` mode, `Tools/ValidationHarness`) found real
+    /// leading/trailing silence measurably corrupts the speaker embedding —
+    /// even 1.5s of padding per side produced a same-clip self-distance
+    /// (0.86) worse than any impostor match M51's own validation found
+    /// (0.31) — so the untrimmed samples this method used to hand back are
+    /// a real false-reject risk, not just a theoretical one.
+    func transcribeOutcome(
+        from samples: [Float], bundleID: String?, url: String?
+    ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
-            return .silence
+            return (.silence, nil)
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
         let fieldContext = FocusedAXElement.currentFieldText()
@@ -63,10 +76,11 @@ final class DictationOutcomeBuilder {
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
-            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+            let outcome = await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+            return (outcome, trimmed)
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
-            return .failed(error.localizedDescription)
+            return (.failed(error.localizedDescription), trimmed)
         }
     }
 
@@ -79,9 +93,16 @@ final class DictationOutcomeBuilder {
     /// vocabulary boosting has the same full audio the batch path uses.
     /// `engine` (M39) is which streaming engine actually ran this session —
     /// no longer always Nemotron now that Apple Speech Streaming exists too.
+    ///
+    /// Always returns `nil` for `trimmedSamples` (M60) — the streaming path
+    /// has no VAD trim step at all, so there's nothing trimmed to hand
+    /// back; callers needing "the best available samples" for something
+    /// like voice lock fall back to the raw recording for a streaming
+    /// dictation. A real, standing asymmetry versus the batch path, not an
+    /// oversight — see `docs/ROADMAP.md`'s M60 entry.
     func streamingOutcome(
         samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, bundleID: String?, url: String?
-    ) async -> CaptureOutcome {
+    ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
         let fieldContext = FocusedAXElement.currentFieldText()
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
@@ -90,10 +111,11 @@ final class DictationOutcomeBuilder {
             transcript = await boosted(transcript, terms: currentVocabularyTerms, audioSamples: samples)
             transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
-            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+            let outcome = await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+            return (outcome, nil)
         } catch {
             Log.asr.error("Streaming transcription failed: \(error.localizedDescription, privacy: .public)")
-            return .failed(error.localizedDescription)
+            return (.failed(error.localizedDescription), nil)
         }
     }
 
