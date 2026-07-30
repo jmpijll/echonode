@@ -19,16 +19,25 @@ import Synchronization
 /// happened before it.
 final nonisolated class RecordingRecovery: @unchecked Sendable {
     private let fileHandle = Mutex<FileHandle?>(nil)
+    private let baseDirectory: URL
 
-    private static var spoolURL: URL {
-        ModelStorage.appSupportDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
+    /// `baseDirectory` defaults to the real app-support directory; tests
+    /// inject a temporary one (audit finding, `docs/AUDIT-2026-07-30.md`
+    /// §4) so the spool → claim → delete contract gets real coverage
+    /// without touching live app-support data.
+    init(baseDirectory: URL = ModelStorage.appSupportDirectory) {
+        self.baseDirectory = baseDirectory
+    }
+
+    private var spoolURL: URL {
+        baseDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
     }
 
     /// Creates a fresh spool file for a new recording. Best-effort: if this
     /// fails (e.g. disk full), the recording itself still proceeds normally —
     /// it just has no crash-recovery backup for this one session.
     func beginSpool() {
-        let url = Self.spoolURL
+        let url = spoolURL
         try? FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
@@ -56,7 +65,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             try? handle?.close()
             handle = nil
         }
-        try? FileManager.default.removeItem(at: Self.spoolURL)
+        try? FileManager.default.removeItem(at: spoolURL)
     }
 
     /// Synchronous by design: must fully claim (read, then delete) any
@@ -67,7 +76,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     ///
     /// Discards a recording too short to be worth transcribing, using the
     /// same floor a live dictation's VAD trim uses.
-    static func claimOrphanedRecording() -> [Float]? {
+    func claimOrphanedRecording() -> [Float]? {
         let url = spoolURL
         guard let data = try? Data(contentsOf: url) else { return nil }
         try? FileManager.default.removeItem(at: url)

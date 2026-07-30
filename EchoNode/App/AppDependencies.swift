@@ -178,7 +178,7 @@ private struct Stores {
         // `beginSpool()`) before this ever gets to read the very file it's
         // trying to recover. See `RecordingRecovery.claimOrphanedRecording`'s
         // doc comment.
-        let recoveredSamples = RecordingRecovery.claimOrphanedRecording()
+        let recoveredSamples = RecordingRecovery().claimOrphanedRecording()
 
         // The app has exactly one composition root, created at launch — this
         // is where both hotkey-driven loops (and the scratchpad toggle) come alive.

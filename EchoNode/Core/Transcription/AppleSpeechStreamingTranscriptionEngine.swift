@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import FluidAudio
 import Speech
@@ -115,9 +116,10 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
               let channel = buffer.int16ChannelData?[0]
         else { return }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        for (index, sample) in samples.enumerated() {
-            let scaled = (sample * Float(Int16.max)).rounded()
-            channel[index] = Int16(clamping: Int32(scaled))
+        let converted = Self.int16Samples(from: samples)
+        converted.withUnsafeBufferPointer { source in
+            guard let base = source.baseAddress else { return }
+            channel.update(from: base, count: source.count)
         }
         feedContinuation.yield(AnalyzerInput(buffer: buffer))
     }
@@ -183,4 +185,23 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
     private nonisolated static let int16Format = AVAudioFormat(
         commonFormat: .pcmFormatInt16, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
     )
+
+    /// Bulk Float32→Int16 conversion (audit finding, `docs/AUDIT-2026-07-30
+    /// .md` §2.1 — this replaced a per-sample scalar loop, the same class of
+    /// issue M25 fixed in `writeCAFFile`). Matches the old loop's
+    /// round-then-clamp semantics for every representable input — verified
+    /// empirically (`AppleSpeechStreamingEngineTests`) since
+    /// `vDSP.floatingPointToInteger` does not itself saturate on values that
+    /// overflow the scaled range: without the explicit `vDSP.clip` below,
+    /// ±infinity wraps to nonsense Int16 bit patterns instead of clamping.
+    /// One deliberate, safe behavior change from the old loop: the old
+    /// `Int32(scaled)` trapped (crashed) on NaN/±infinity input; this clips
+    /// them to silence/full-scale instead — samples from a live mic tap are
+    /// never expected to be non-finite, so this only matters as a
+    /// fail-open-not-crash improvement, not a real-world case.
+    nonisolated static func int16Samples(from samples: [Float]) -> [Int16] {
+        let scaled = vDSP.multiply(Float(Int16.max), samples)
+        let clipped = vDSP.clip(scaled, to: Float(Int16.min) ... Float(Int16.max))
+        return vDSP.floatingPointToInteger(clipped, integerType: Int16.self, rounding: .towardNearestInteger)
+    }
 }

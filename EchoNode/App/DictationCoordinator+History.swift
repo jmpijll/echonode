@@ -46,14 +46,7 @@ extension DictationCoordinator {
     func recoverPendingRecording(_ samples: [Float]) async {
         let outcome = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
-        history.record(
-            text: capture.transcript,
-            rawText: capture.rawTranscript,
-            targetAppBundleID: nil,
-            duration: capture.duration,
-            engine: capture.engine.rawValue,
-            tokenTimings: capture.tokenTimings
-        )
+        recordOnly(capture, targeting: nil)
         setOutcome(.recovered(capture))
     }
 }

@@ -7,9 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings sidebar search: typing "voice", "translate", or "coach" (either language) found nothing, even though those features exist — the search index hadn't been updated since M35. Now indexes every control added by M47/M49/M51/M54/M55.
+
 ### Changed
 
 - Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in `docs/ROADMAP.md`'s new "Post-v3.0.0: audit-seeded backlog" section. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
+- M58 (audit small-fixes batch, 2026-07-30): the two review gates' (`LowConfidenceReviewGate`/`VoiceLockGate`) duplicated continuation/timeout machinery is now one shared `ReviewDecisionAwaiter`, which also cancels its timeout task on early resolution instead of leaving it running for up to 20s; `AppleSpeechStreamingTranscriptionEngine`'s live Float→Int16 conversion is now a bulk `vDSP` pass instead of a per-sample loop (same class of fix M25 made in `writeCAFFile`); a small duplicated `recoverPendingRecording` snippet now calls `recordOnly` instead; `RecordingRecovery` takes an injectable base directory so its spool/claim contract has real test coverage; local release DMGs now land in gitignored `dist/` instead of the repo root (the 17 pre-existing root DMGs, all already on GitHub Releases, were deleted on the owner's go-ahead). `TransformStore` gained a test file (the only SwiftData store missing one). Re-confirmed live: the M13 Dutch shortcut-recorder placeholder truncation is still present on `KeyboardShortcuts` 3.0.1 (standing flag unchanged).
 
 ## [3.0.0] - 2026-07-29
 

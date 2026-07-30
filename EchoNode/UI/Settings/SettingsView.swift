@@ -138,6 +138,8 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Command Mode shortcut"),
         SearchableSetting(tab: .dictation, label: "Show/hide shortcut"),
         SearchableSetting(tab: .models, label: "Transcription mode"),
+        SearchableSetting(tab: .models, label: "Show live-text engines first"),
+        SearchableSetting(tab: .models, label: "Show experimental engines"),
         SearchableSetting(tab: .aiPolish, label: "Cleanup intensity"),
         SearchableSetting(tab: .aiPolish, label: "Standing Instruction"),
         SearchableSetting(tab: .aiPolish, label: "Tone by App Category"),
@@ -155,9 +157,19 @@ struct SettingsView: View {
         SearchableSetting(tab: .insights, label: "Dictation time"),
         SearchableSetting(tab: .insights, label: "Time saved vs. typing"),
         SearchableSetting(tab: .insights, label: "By App"),
+        SearchableSetting(tab: .insights, label: "Filler words"),
+        SearchableSetting(tab: .insights, label: "Self-corrections"),
+        SearchableSetting(tab: .insights, label: "Pace"),
+        SearchableSetting(tab: .insights, label: "Words you correct most"),
         SearchableSetting(tab: .about, label: "GitHub"),
         SearchableSetting(tab: .about, label: "Report an Issue"),
-        SearchableSetting(tab: .experimental, label: "Highlight uncertain words in History")
+        SearchableSetting(tab: .experimental, label: "Highlight uncertain words in History"),
+        SearchableSetting(tab: .experimental, label: "Flag uncertain words after inserting"),
+        SearchableSetting(tab: .experimental, label: "Review uncertain dictations before inserting"),
+        SearchableSetting(tab: .experimental, label: "Only transcribe my voice"),
+        SearchableSetting(tab: .experimental, label: "Enroll Voice"),
+        SearchableSetting(tab: .experimental, label: "Translate dictation to another language"),
+        SearchableSetting(tab: .experimental, label: "Translate into")
     ]
 
     /// `List(selection:)` needs an optional binding; the underlying

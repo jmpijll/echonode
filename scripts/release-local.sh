@@ -63,7 +63,8 @@ else
 fi
 
 echo "==> Creating DMG"
-DMG="EchoNode-$VERSION.dmg"
+mkdir -p dist
+DMG="dist/EchoNode-$VERSION.dmg"
 rm -f "$DMG"
 create-dmg \
   --volname "EchoNode $VERSION" \

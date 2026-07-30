@@ -57,19 +57,7 @@ import Foundation
             appState.reviewRawTranscript = ""
             appState.reviewTokenTimings = []
         }
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            var resumed = false
-            let resume: (Bool) -> Void = { insert in
-                guard !resumed else { return }
-                resumed = true
-                continuation.resume(returning: insert)
-            }
-            appState.reviewDecisionHandler = resume
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(Self.reviewTimeout))
-                resume(false)
-            }
-        }
+        return await ReviewDecisionAwaiter.awaitDecision(appState: appState, timeout: Self.reviewTimeout)
     }
 
     /// Flags `appState.lastInsertionFlaggedLowConfidence` for

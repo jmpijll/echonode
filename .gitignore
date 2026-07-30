@@ -19,8 +19,11 @@ build/
 *.dSYM
 
 # Local release script output (scripts/release-local.sh) — the DMG is
-# uploaded to a GitHub Release, never committed to the repo
+# uploaded to a GitHub Release, never committed to the repo. `dist/` is
+# where it's written as of the M58 audit fix (docs/AUDIT-2026-07-30.md §6);
+# `/EchoNode-*.dmg` stays ignored too for any pre-M58 DMG left in the root.
 /EchoNode-*.dmg
+/dist/
 release_notes.md
 
 # Swift Package Manager
