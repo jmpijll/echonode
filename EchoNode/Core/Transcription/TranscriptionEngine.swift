@@ -50,7 +50,7 @@ nonisolated enum TranscriptionError: Error, LocalizedError {
 
 /// Abstracts the ASR backend (ADR 0002) so Parakeet and Whisper are
 /// swappable and the pipeline is testable without a CoreML model.
-protocol TranscriptionEngine: Sendable {
+nonisolated protocol TranscriptionEngine: Sendable {
     /// Downloads (if needed) and loads the model. Safe to call repeatedly —
     /// implementations no-op once ready. `progress` reports 0...1 for the
     /// Models settings UI and may be called from any isolation context.
@@ -103,7 +103,7 @@ protocol TranscriptionEngine: Sendable {
     func removeDownload(knownDirectory: URL?) async throws
 }
 
-extension TranscriptionEngine {
+nonisolated extension TranscriptionEngine {
     /// Convenience overload for the common case of no vocabulary terms and no
     /// confidence data — keeps every pre-M22/pre-M34 call site (tests) compiling
     /// unchanged.
