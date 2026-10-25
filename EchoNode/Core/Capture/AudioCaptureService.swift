@@ -77,7 +77,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         // (`swift_task_checkIsolated`, EXC_BREAKPOINT) — only reproducible
         // with a live microphone, which no agent can test. `@Sendable`
         // forces correct nonisolated inference and fixed the crash.
-        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { @Sendable buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { @Sendable [weak self] buffer, _ in
             // Audio tap thread: convert + accumulate, then hop to the main
             // actor with the level (~12 Hz at the requested buffer size).
             let rms = processor.process(buffer)
