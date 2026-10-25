@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Apple Speech live dictation reported a failure in recognition as a successful (partial) transcript, and a failure while finalizing left the speech analyzer running. Errors now surface and the session is always closed.
 - Starting a live dictation with a Nemotron model downloaded in an earlier session (after a relaunch, a switch from another engine, or a per-app engine override) failed instead of loading it. The model is now prepared before the session begins, and a failure to do so is reported before the microphone starts.
 - A live dictation whose microphone failed to start left its recognition session open; it is now closed.
+- Dictations that hit the 20-minute maximum length stopped via a timer that cancelled the very task running the transcription. The stop path no longer inherits that cancellation, in both dictation and Command Mode.
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 
 ### Changed

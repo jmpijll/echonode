@@ -36,6 +36,8 @@ Both streaming engines conform to `StreamingTranscriptionEngine` (`Core/Transcri
 
 `StreamingDictationController.begin` prepares the engine through `ModelManager.prepare` before beginning a session (a persisted "downloaded" flag says nothing about whether this process has loaded the model), publishes the session only once it has begun, and `abort()` closes one whose transcript nobody will use (microphone failed to start). Apple Speech's `DictationTranscriber` results are assembled by `PhraseAssembler` (`Core/Transcription/`): volatile results each hold the whole current phrase and supersede one another, finals close a phrase and accumulate.
 
+Both coordinators arm the 20-minute maximum-recording deadline through `AutoStopTimer` (`Core/Capture/`), which lets go of its own task before firing so the stop-and-transcribe path (whose first step is cancelling the timer) cannot cancel itself.
+
 Apple Speech Streaming's vocabulary boosting and confidence signal must be resolved *before* `beginSession` (M39) — `DictationOutcomeBuilder.currentVocabularyTerms` is read in `DictationCoordinator.beginStreamingCapture`, ahead of the session starting — unlike Nemotron, whose CTC-based vocabulary rescoring runs entirely post-hoc after `finishSession()` returns.
 
 ## UI surfaces

@@ -64,7 +64,7 @@ import Observation
     /// running after `SpeechTrimming.maximumRecordingDuration`, so a
     /// forgotten toggle-mode recording can't grow the in-memory sample
     /// buffer forever.
-    private var autoStopTask: Task<Void, Never>?
+    private let autoStopTimer = AutoStopTimer()
     /// Locked in by `beginDictation()` when streaming, alongside
     /// `activeStreamingEngine` — a session's language/engine can't change once audio is flowing.
     private var activeStreamingLanguage: DictationLanguage?
@@ -133,8 +133,7 @@ import Observation
     /// idempotent (already-stopped/already-unmuted states just no-op).
     func abortIfActive() {
         guard isDictating else { return }
-        autoStopTask?.cancel()
-        autoStopTask = nil
+        autoStopTimer.cancel()
         // Synchronous by necessity (called from Quit) — can't await
         // `streamingBeginTask` the way `endDictation` does, so the begin
         // task itself re-checks `isDictating` after its await and backs out
@@ -304,11 +303,10 @@ import Observation
         activeStreamingEngine = nil
     }
 
-    /// See `autoStopTask`'s doc comment.
+    /// See `autoStopTimer`'s doc comment.
     private func scheduleAutoStop() {
-        autoStopTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(SpeechTrimming.maximumRecordingDuration))
-            guard !Task.isCancelled, let self, isDictating else { return }
+        autoStopTimer.schedule(after: .seconds(SpeechTrimming.maximumRecordingDuration)) { [weak self] in
+            guard let self, isDictating else { return }
             Log.app.info("Auto-stopping dictation: reached the maximum recording length")
             await endDictation()
         }
@@ -330,8 +328,7 @@ import Observation
             // there's nothing to end.
             guard isDictating, appState.phase == .recording else { return }
         }
-        autoStopTask?.cancel()
-        autoStopTask = nil
+        autoStopTimer.cancel()
         let samples = audio.stop()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
