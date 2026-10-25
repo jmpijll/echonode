@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct EchoNodeApp: App {
+    @NSApplicationDelegateAdaptor(EchoNodeAppDelegate.self) private var appDelegate
     @State private var dependencies = AppDependencies()
 
     var body: some Scene {
@@ -12,8 +13,7 @@ struct EchoNodeApp: App {
                 // other SwiftData-backed list lived only in Settings before this.
                 .modelContainer(dependencies.modelContainer)
         } label: {
-            MenuBarIcon(appState: dependencies.appState)
-                .accessibilityLabel("EchoNode")
+            MenuBarIcon(appState: dependencies.appState, permissions: dependencies.permissions)
         }
 
         // Presented automatically on first launch only; afterwards it stays
