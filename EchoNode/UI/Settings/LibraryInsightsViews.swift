@@ -5,8 +5,10 @@ import SwiftUI
 /// once there are enough recent dictations for its trends to mean anything.
 struct InsightsStrip: View {
     let snapshot: InsightsSnapshot
+    /// `nil` until the Coach has been computed (it only is once expanded).
+    let coach: DictationCoachInsights?
+    @Binding var showsCoach: Bool
     @State private var showsByApp = false
-    @State private var showsCoach = false
 
     var body: some View {
         let insights = snapshot.insights
@@ -25,10 +27,17 @@ struct InsightsStrip: View {
                 }
                 .padding(.top, 4)
             }
-            if snapshot.coach.hasEnoughData {
+            if snapshot.coachHasEnoughData {
                 DisclosureGroup("Coach", isExpanded: $showsCoach) {
-                    CoachRows(coach: snapshot.coach)
-                        .padding(.top, 4)
+                    if let coach {
+                        CoachRows(coach: coach)
+                            .padding(.top, 4)
+                    } else {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 4)
+                    }
                 }
             }
         }
@@ -51,6 +60,19 @@ struct InsightsStrip: View {
 
     private func formatted(_ duration: TimeInterval) -> String {
         Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
+    }
+}
+
+/// Stands in for `InsightsStrip` while the first computation runs, so the
+/// list below doesn't jump when the numbers arrive.
+struct InsightsStripPlaceholder: View {
+    var body: some View {
+        HStack {
+            ProgressView()
+                .controlSize(.small)
+        }
+        .frame(maxWidth: .infinity, minHeight: 100)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 

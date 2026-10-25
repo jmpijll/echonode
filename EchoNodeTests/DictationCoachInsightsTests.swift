@@ -121,7 +121,7 @@ struct DictationCoachInsightsTests {
         let now = Date()
         let entries = [entry(rawText: "one two", timestamp: now.addingTimeInterval(-61 * 24 * 60 * 60))]
         #expect(DictationCoachInsights.nextWindowChange(in: entries, after: now) == nil)
-        #expect(DictationCoachInsights.nextWindowChange(in: [], after: now) == nil)
+        #expect(DictationCoachInsights.nextWindowChange(in: [DictationHistoryEntry](), after: now) == nil)
     }
 
     @Test func coachNeedsAMinimumNumberOfRecentDictationsToHaveEnoughData() {
@@ -137,5 +137,50 @@ struct DictationCoachInsightsTests {
         let now = Date()
         let old = (0 ..< 50).map { _ in entry(rawText: "one two", timestamp: now.addingTimeInterval(-40 * 24 * 60 * 60)) }
         #expect(!DictationCoachInsights.compute(from: old, now: now).hasEnoughData)
+    }
+
+    // MARK: - Window boundaries are half-open: (start, end]
+
+    @Test func anEntryExactlyOneWindowOldIsInThePreviousWindowNotTheCurrentOne() {
+        let now = Date()
+        let window = DictationCoachInsights.windowLength
+        let justInside = entry(rawText: "one two three four five", timestamp: now.addingTimeInterval(-window + 1))
+        let onBoundary = entry(rawText: "one two three four five", timestamp: now.addingTimeInterval(-window))
+        let justOutside = entry(rawText: "one two three four five", timestamp: now.addingTimeInterval(-window - 1))
+
+        #expect(DictationCoachInsights.compute(from: [justInside], now: now).sampleCount == 1)
+        #expect(DictationCoachInsights.compute(from: [onBoundary], now: now).sampleCount == 0)
+        #expect(DictationCoachInsights.compute(from: [justOutside], now: now).sampleCount == 0)
+
+        // The on-boundary entry is in the previous window, not dropped.
+        #expect(DictationCoachInsights.compute(from: [onBoundary], now: now).pace.previous != nil)
+        #expect(DictationCoachInsights.compute(from: [justInside], now: now).pace.previous == nil)
+    }
+
+    @Test func anEntryExactlyTwoWindowsOldIsInNeitherWindow() {
+        let now = Date()
+        let window = DictationCoachInsights.windowLength
+        let justInside = entry(rawText: "one two three", timestamp: now.addingTimeInterval(-2 * window + 1))
+        let onBoundary = entry(rawText: "one two three", timestamp: now.addingTimeInterval(-2 * window))
+
+        #expect(DictationCoachInsights.compute(from: [justInside], now: now).pace.previous != nil)
+        #expect(DictationCoachInsights.compute(from: [onBoundary], now: now).pace.previous == nil)
+    }
+
+    /// The expiry is the instant membership flips, so a result is exactly as
+    /// long-lived as it is true.
+    @Test func nextWindowChangeIsTheInstantMembershipFlips() throws {
+        let start = Date()
+        let window = DictationCoachInsights.windowLength
+        let models = [entry(rawText: "one two three", timestamp: start.addingTimeInterval(-window + 10))]
+        let change = try #require(DictationCoachInsights.nextWindowChange(in: models, after: start))
+        #expect(change == start.addingTimeInterval(10))
+
+        for (offset, expectedSamples) in [(-1.0, 1), (0.0, 0), (1.0, 0)] {
+            let now = change.addingTimeInterval(offset)
+            #expect(DictationCoachInsights.compute(from: models, now: now).sampleCount == expectedSamples, "at change + \(offset)s")
+        }
+        // Asked again exactly at the boundary, the next change is the far one.
+        #expect(DictationCoachInsights.nextWindowChange(in: models, after: change) == change.addingTimeInterval(window))
     }
 }
