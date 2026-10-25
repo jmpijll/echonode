@@ -34,7 +34,9 @@ import ApplicationServices
         }
         if pressReturn {
             if frontmostAppStillMatches(bundleID) {
-                platform.postKeyPress(Self.returnKeyCode, flags: [])
+                if !platform.postKeyPress(Self.returnKeyCode, flags: []) {
+                    Log.insertion.warning("Could not post the Return keystroke")
+                }
             } else {
                 Log.insertion.warning("Skipping Return — the frontmost app changed since this text was captured")
             }
