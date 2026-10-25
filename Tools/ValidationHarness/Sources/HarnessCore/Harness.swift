@@ -1,3 +1,4 @@
+import Accelerate
 import AVFoundation
 import FluidAudio
 import Foundation
@@ -12,13 +13,13 @@ import WhisperKit
 // models (same paths ModelStorage/each engine's own code computes) so no
 // new downloads happen and the real app's models are read, never modified.
 //
-// Run from this directory: `swift run -c release`
+// Run from this directory: `swift run -c release ValidationHarness <mode>`
 // Output: ./m44-report.json (overwritten each run)
 
 let appSupportDir = FileManager.default
     .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("EchoNode", isDirectory: true)
-let sampleRate: Double = 16000
+public let sampleRate: Double = 16000
 
 // MARK: - Result types
 
@@ -48,7 +49,7 @@ struct ItemReport: Codable {
 
 // MARK: - Audio
 
-func synthesize(text: String, voice: String, trailingSilenceSeconds: Double) throws -> [Float] {
+public func synthesize(text: String, voice: String, trailingSilenceSeconds: Double) throws -> [Float] {
     let path = FileManager.default.temporaryDirectory.appendingPathComponent("m44_\(UUID().uuidString).wav")
     defer { try? FileManager.default.removeItem(at: path) }
     let task = Process()
@@ -66,7 +67,7 @@ func synthesize(text: String, voice: String, trailingSilenceSeconds: Double) thr
     return samples
 }
 
-func loadSamples(from url: URL) throws -> [Float] {
+public func loadSamples(from url: URL) throws -> [Float] {
     let file = try AVAudioFile(forReading: url)
     guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false),
           let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length))
@@ -161,13 +162,13 @@ enum NemotronArtifactFilter {
 
 // MARK: - Model loading (real paths — reuses this machine's already-downloaded models)
 
-func loadParakeet() async throws -> AsrManager {
+public func loadParakeet() async throws -> AsrManager {
     let placeholder = appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory)
     let models = try await AsrModels.downloadAndLoad(to: placeholder, version: .v3) { _ in }
     return AsrManager(config: .default, models: models)
 }
 
-func loadWhisper() async throws -> WhisperKit {
+public func loadWhisper() async throws -> WhisperKit {
     let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
     // Matches WhisperKitTranscriptionEngine.modelVariant exactly (M47-3's
     // quant switch) — stale here until now (M50), harmlessly: M47-3 already
@@ -188,11 +189,11 @@ func loadNemotron() async throws -> StreamingNemotronMultilingualAsrManager {
     return manager
 }
 
-struct CTCVocabModel {
-    let models: CtcModels
-    let spotter: CtcKeywordSpotter
-    let tokenizer: CtcTokenizer
-    let directory: URL
+public struct CTCVocabModel {
+    public let models: CtcModels
+    public let spotter: CtcKeywordSpotter
+    public let tokenizer: CtcTokenizer
+    public let directory: URL
 }
 
 /// M44 finding, confirmed here: `VocabularyBoostingModel.swift`'s real
@@ -213,7 +214,7 @@ struct CTCVocabModel {
 /// This function loads the tokenizer from the *correct* directory so the
 /// rest of the gauntlet can exercise real CTC rescoring — see the M44
 /// report for the standalone repro of the real (buggy) path.
-func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugConfirmed: Bool) {
+public func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugConfirmed: Bool) {
     let modelDirectory = appSupportDir
         .appending(path: "Models", directoryHint: .isDirectory)
         .appendingPathComponent(CtcModelVariant.ctc110m.repo.folderName, isDirectory: true)
@@ -240,7 +241,7 @@ func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugCo
 /// — see that function's own doc comments for why. Keeping this in sync
 /// with the real app means a future harness run validates the actual
 /// shipped behavior, not a stale pre-fix baseline.
-func rescoreWithVocabulary(
+public func rescoreWithVocabulary(
     transcript: String, tokenTimings: [TokenTiming]?, audioSamples: [Float], terms: [String], ctc: CTCVocabModel,
     ctcModelDirectory: URL, debug: Bool = false
 ) async -> String? {
@@ -289,7 +290,7 @@ func rescoreWithVocabulary(
 
 // MARK: - Per-engine runners (each mirrors its real EchoNode/Core/Transcription/*.swift construction exactly)
 
-func timed<T>(_ block: () async throws -> T) async rethrows -> (T, Double) {
+public func timed<T>(_ block: () async throws -> T) async rethrows -> (T, Double) {
     let start = Date()
     let value = try await block()
     return (value, Date().timeIntervalSince(start))
@@ -315,6 +316,12 @@ func runWhisper(pipe: WhisperKit, samples: [Float], language: String?, terms: [S
     do {
         var options = DecodingOptions(language: language, detectLanguage: language == nil)
         options.wordTimestamps = true
+        // Historical-bug repro, NOT production-equivalent: the shipped
+        // WhisperKitTranscriptionEngine deliberately ignores `terms` because
+        // setting `promptTokens` at all (any non-empty value) silently returns
+        // an empty transcript (upstream argmaxinc/argmax-oss-swift#372). This
+        // path keeps that bug live so it can be re-checked; a Whisper result
+        // here with terms is the bug, not shipped behavior.
         if !terms.isEmpty, let tokenizer = pipe.tokenizer {
             let promptText = terms.joined(separator: ", ")
             options.promptTokens = tokenizer.encode(text: " " + promptText).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
@@ -425,6 +432,15 @@ func runNemotron(manager: StreamingNemotronMultilingualAsrManager, samples: [Flo
     return run
 }
 
+/// Mirrors `AppleSpeechStreamingTranscriptionEngine.int16Samples(from:)`:
+/// scale, clip, then round. `vDSP.floatingPointToInteger` does not saturate
+/// on its own, so the clip step is load-bearing for out-of-range input.
+func scaledInt16Samples(_ samples: [Float]) -> [Int16] {
+    let scaled = vDSP.multiply(Float(Int16.max), samples)
+    let clipped = vDSP.clip(scaled, to: Float(Int16.min) ... Float(Int16.max))
+    return vDSP.floatingPointToInteger(clipped, integerType: Int16.self, rounding: .towardNearestInteger)
+}
+
 func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String], chunked: Bool) async -> EngineRun {
     var run = EngineRun(engine: "Apple Speech (Streaming)")
     do {
@@ -463,9 +479,10 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
                   let channel = buffer.int16ChannelData?[0]
             else { return }
             buffer.frameLength = AVAudioFrameCount(chunk.count)
-            for (i, sample) in chunk.enumerated() {
-                let scaled = (sample * Float(Int16.max)).rounded()
-                channel[i] = Int16(clamping: Int32(scaled))
+            let converted = scaledInt16Samples(Array(chunk))
+            converted.withUnsafeBufferPointer { source in
+                guard let base = source.baseAddress else { return }
+                channel.update(from: base, count: source.count)
             }
             continuation.yield(AnalyzerInput(buffer: buffer))
         }
@@ -496,379 +513,375 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
 
 // MARK: - Orchestration
 
-@main
-struct Harness {
-    static func main() async throws {
-        // Line-buffer stdout even when redirected to a log file, so long
-        // background runs show live progress instead of block-buffered
-        // silence (observed: an hour-long bench with an empty log).
-        setvbuf(stdout, nil, _IOLBF, 0)
-        let args = Array(CommandLine.arguments.dropFirst())
-        switch args.first {
-        case "m44":
-            try await runM44Gauntlet()
-        case "apple-phrases":
-            try await runApplePhrasesProbe()
-        case "fetch-fleurs":
-            try await Fleurs.fetch(languages: ["en", "nl", "de", "fr", "es"])
-            print("FLEURS fetch complete.")
-        case "ensemble":
-            var samplePerLanguage = 30
-            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
-                samplePerLanguage = value
-            }
-            try await runEnsembleSpike(samplePerLanguage: samplePerLanguage)
-        case "voicelock":
-            try await runVoiceLockSpike()
-        case "voicelock-fleurs":
-            var samplePerLanguage = 20
-            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
-                samplePerLanguage = value
-            }
-            try await runVoiceLockFleursSpike(samplePerLanguage: samplePerLanguage)
-        case "voicelock-silence":
-            var samplePerLanguage = 15
-            if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
-                samplePerLanguage = value
-            }
-            try await runVoiceLockSilenceSpike(samplePerLanguage: samplePerLanguage)
-        case "ambient-vocab":
-            try await runAmbientVocabSpike()
-        case "whisper-prompt-debug":
-            // Standalone repro for a real bug found while building the M52
-            // ambient-vocab spike above: `WhisperKitTranscriptionEngine.
-            // transcribe()`'s `options.promptTokens` (M22's Whisper
-            // vocabulary-boosting mechanism) makes `pipe.transcribe` return
-            // an EMPTY transcript — no thrown error, `noSpeechProb` still
-            // 0.0 — for every non-empty term list tried, including the
-            // app's own `sharedVocabularyTerms` reproduced here byte-for-
-            // byte. `wordTimestamps` is not the cause (tried both). Confirms
-            // this is a standing bug in shipped M22 functionality, not
-            // something new the M52 corpus introduced — silently drops the
-            // whole dictation for anyone using Whisper + saved vocabulary
-            // terms together (`DictationCoordinator.swift`'s insertion gate
-            // skips on an empty transcript). Left in as a fast repro for
-            // whoever picks up the fix.
-            let pipe = try await loadWhisper()
-            print("Whisper loaded")
-            let samples = try synthesize(
-                text: "I'm testing whether EchoNode's FluidAudio engine can run inside a Kubernetes cluster using CoreML for inference.",
-                voice: "Samantha", trailingSilenceSeconds: 0.3
-            )
-            for terms in [[], sharedVocabularyTerms] {
-                var options = DecodingOptions(language: "en", detectLanguage: false)
-                if !terms.isEmpty, let tokenizer = pipe.tokenizer {
-                    let promptText = terms.joined(separator: ", ")
-                    let encoded = tokenizer.encode(text: " " + promptText)
-                    let filtered = encoded.filter { $0 < tokenizer.specialTokens.specialTokenBegin }
-                    print("  promptText='\(promptText)' filtered=\(filtered)")
-                    options.promptTokens = filtered
-                }
-                let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
-                for (i, r) in results.enumerated() {
-                    print("  segment[\(i)] text='\(r.text)' noSpeechProb=\(r.segments.map(\.noSpeechProb))")
-                }
-            }
-        case "bench":
-            var options = BenchOptions()
-            if args.contains("--smoke") {
-                options.smoke = true
-            }
-            if args.contains("--write-baseline") {
-                options.writeBaseline = true
-            }
-            if args.contains("--no-fleurs") {
-                options.includeFleurs = false
-            }
-            if args.contains("--no-sensevoice") {
-                options.includeSenseVoice = false
-            }
-            if args.contains("--exhaustive-fleurs") {
-                options.fleursSamplePerLanguage = nil
-            }
-            if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
-                options.fleursSamplePerLanguage = Int(args[index + 1])
-            }
-            try await runBench(options: options)
-        case "cohere-native":
-            // Verification spike for FluidAudio's own first-party Cohere
-            // Transcribe pipeline (v0.15.5 — the exact version this app
-            // ships), discovered while investigating the M47 Cohere-adapter
-            // follow-up. Downloads FluidInference/cohere-transcribe-03-2026-
-            // coreml/q8 (pre-compiled, first-party — NOT the third-party
-            // conversion the earlier from-scratch spike used) and runs it
-            // against real audio via CoherePipeline.transcribeLong.
-            let baseDir = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
-            print("Downloading FluidInference/cohere-transcribe-03-2026-coreml/q8 (this may take a while for the ~1GB encoder)...")
-            try await ModelHub.download(.cohereTranscribeCoreml, to: baseDir) { progress in
-                // Deliberately no per-callback print here — progress resets
-                // per-file, so logging every callback floods the log with
-                // "0%" at the start of each new file. A start/whole-download
-                // completion message is enough for this diagnostic.
-                _ = progress
-            }
-            print("Download complete.")
-            let modelsDir = baseDir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
-            print("Loading models from \(modelsDir.path)...")
-            // .cpuAndGPU, not .cpuAndNeuralEngine: ANE compilation of this
-            // model needs several GB of scratch space under
-            // ~/Library/Caches/.../com.apple.e5rt.e5bundlecache (hit a real
-            // disk-full here with 7GB free) — the same class of ANE
-            // cold-compile cost the third-party conversion's own benchmark
-            // JSON documented. Revisit ANE vs GPU as a real compute-unit
-            // decision once transcript quality itself is verified.
-            let cohereModels = try await CoherePipeline.loadModels(
-                encoderDir: modelsDir, decoderDir: modelsDir, vocabDir: modelsDir, computeUnits: .cpuAndGPU
-            )
-            print("Loaded. decoderVariant=\(cohereModels.decoderVariant)")
-            let cpipeline = CoherePipeline()
-
-            let testSet: [(String, String, CohereAsrConfig.Language)] = [
-                ("The quick brown fox jumps over the lazy dog near the riverbank this morning.", "Samantha", .english),
-                ("Dit is een echte test van de nieuwe spraakherkenning in het Nederlands.", "Xander", .dutch),
-                ("Dies ist ein kurzer deutscher Testsatz für automatische Spracherkennung.", "Anna", .german)
-            ]
-            for (text, voice, language) in testSet {
-                let samples = try synthesize(text: text, voice: voice, trailingSilenceSeconds: 0)
-                let start = Date()
-                let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: language)
-                print("[\(language)] (\(Date().timeIntervalSince(start))s): \(result.text)")
-            }
-
-            // Long-form: exercise transcribeLong's >35s chunking + merge path
-            // for real (the earlier en-multi-1 test was only ~13s — pass-
-            // through, never touching the chunk/merge code at all). Reuse
-            // the M46 harness's cached ~60s long-form clips.
-            for (id, voice, language) in [("lf-en-1", "Samantha", CohereAsrConfig.Language.english), ("lf-nl-1", "Xander", .dutch)] {
-                let path = FileManager.default.currentDirectoryPath + "/.corpus/synth/\(id.replacingOccurrences(of: "-", with: "_"))__\(voice).wav"
-                guard FileManager.default.fileExists(atPath: path) else {
-                    print("\n(\(id) not cached — run the main bench corpus first to generate it)")
-                    continue
-                }
-                let longSamples = try loadSamples(from: URL(fileURLWithPath: path))
-                print(
-                    "\nLong-form chunking test: \(id), \(Double(longSamples.count) / sampleRate)s audio (>35s exercises real chunk+merge)"
-                )
-                let start = Date()
-                let longResult = try await cpipeline.transcribeLong(audio: longSamples, models: cohereModels, language: language)
-                print("transcribeLong (\(Date().timeIntervalSince(start))s): \(longResult.text)")
-            }
-
-            // Real accuracy check for this specific q8 FluidAudio-hosted
-            // variant (distinct precision from the earlier 4-bit third-party
-            // adapter) — 10 real FLEURS clips per language.
-            let manifestPath = FileManager.default.currentDirectoryPath + "/bench-manifest.json"
-            if FileManager.default.fileExists(atPath: manifestPath) {
-                struct MItem: Decodable { let id: String
-                    let audio: String
-                    let language: String
-                    let source: String
-                    let reference: String
-                }
-                let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: URL(fileURLWithPath: manifestPath)))
-                var byLang: [String: [MItem]] = [:]
-                for item in items where item.source == "fleurs" {
-                    byLang[item.language, default: []].append(item)
-                }
-                let langMap: [String: CohereAsrConfig.Language] = [
-                    "en": .english,
-                    "nl": .dutch,
-                    "de": .german,
-                    "fr": .french,
-                    "es": .spanish
-                ]
-                print("\n=== Cohere (FluidAudio q8) — FLEURS WER ===")
-                for (code, cLang) in langMap.sorted(by: { $0.key < $1.key }) {
-                    guard let clips = byLang[code]?.prefix(10) else { continue }
-                    var totalWER = 0.0
-                    var count = 0
-                    for clip in clips {
-                        let samples = try loadSamples(from: URL(fileURLWithPath: clip.audio))
-                        let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: cLang)
-                        totalWER += WER.compute(reference: clip.reference, hypothesis: result.text)
-                        count += 1
-                    }
-                    print("\(code): \(String(format: "%.1f%%", totalWER / Double(count) * 100)) (n=\(count))")
-                }
-            }
-        case "whisper-variant":
-            // M47 candidate column: run the full manifest through an
-            // arbitrary WhisperKit model variant (e.g. "large-v3" to answer
-            // "is the shipped turbo costing accuracy?"). Same record shape;
-            // report lands in whisper-<variant>-report.json.
-            guard args.count >= 2 else {
-                print("Usage: ValidationHarness whisper-variant <variant>")
-                exit(1)
-            }
-            let variant = args[1]
-            let manifest2URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("bench-manifest.json")
-            struct MItem2: Codable {
-                let id: String
-                let audio: String
-                let language: String
-                let profile: String
-                let source: String
-                let category: String?
-                let reference: String
-            }
-            let items2 = try JSONDecoder().decode([MItem2].self, from: Data(contentsOf: manifest2URL))
-            print("Whisper variant column [\(variant)] — \(items2.count) items")
-            let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
-            let folder = try await WhisperKit.download(variant: variant, downloadBase: modelsRoot) { _ in }
-            let pipe = try await WhisperKit(
-                WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false)
-            )
-            print("Model ready.")
-            var variantRecords: [BenchRecord] = []
-            for (index, item) in items2.enumerated() {
-                if index % 25 == 0 {
-                    print("[\(index + 1)/\(items2.count)] \(item.id)")
-                }
-                let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
-                let run = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
-                variantRecords.append(BenchRecord(
-                    engine: "Whisper-\(variant)*", id: item.id, language: item.language, profile: item.profile,
-                    source: item.source, category: item.category ?? "unknown",
-                    wer: run.error == nil ? WER.compute(reference: item.reference, hypothesis: run.transcript) : 1.0,
-                    elapsedSeconds: run.elapsedSeconds, transcript: run.transcript, error: run.error
-                ))
-            }
-            var variantSums: [String: (Double, Int)] = [:]
-            for r in variantRecords where r.error == nil {
-                let key = "\(r.engine)|\(r.language)|\(r.profile)"
-                let entry = variantSums[key] ?? (0, 0)
-                variantSums[key] = (entry.0 + r.wer, entry.1 + 1)
-            }
-            print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
-            for (key, value) in variantSums.sorted(by: { $0.key < $1.key }) {
-                let parts = key.split(separator: "|")
-                print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
-            }
-            printCategoryTable(variantRecords)
-            let variantEncoder = JSONEncoder()
-            variantEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try variantEncoder.encode(variantRecords).write(
-                to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                    .appendingPathComponent("whisper-\(variant)-report.json")
-            )
-            print("Report written to whisper-\(variant)-report.json")
-        case "sensevoice":
-            // Standalone retry for the SenseVoice column (its model download
-            // stalled behind HF rate-limiting during the first full bench).
-            // English items only — the model is zh/en/ja/ko/yue.
-            let manifestURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("bench-manifest.json")
-            struct MItem: Codable {
-                let id: String
-                let audio: String
-                let language: String
-                let profile: String
-                let source: String
-                let category: String?
-                let reference: String
-            }
-            let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: manifestURL))
-                .filter { $0.language == "en" }
-            print("SenseVoice column — \(items.count) English items")
-            let sense = try await loadSenseVoice()
-            print("Model ready.")
-            var records: [BenchRecord] = []
-            for (index, item) in items.enumerated() {
-                if index % 25 == 0 {
-                    print("[\(index + 1)/\(items.count)] \(item.id)")
-                }
-                let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
-                let (text, elapsed, error) = await runSenseVoice(manager: sense, samples: samples)
-                records.append(BenchRecord(
-                    engine: "SenseVoice*", id: item.id, language: item.language, profile: item.profile,
-                    source: item.source, category: item.category ?? "unknown",
-                    wer: error == nil ? WER.compute(reference: item.reference, hypothesis: text) : 1.0,
-                    elapsedSeconds: elapsed, transcript: text, error: error
-                ))
-            }
-            var sums: [String: (Double, Int)] = [:]
-            for r in records where r.error == nil {
-                let key = "\(r.engine)|\(r.language)|\(r.profile)"
-                let entry = sums[key] ?? (0, 0)
-                sums[key] = (entry.0 + r.wer, entry.1 + 1)
-            }
-            print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
-            for (key, value) in sums.sorted(by: { $0.key < $1.key }) {
-                let parts = key.split(separator: "|")
-                print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
-            }
-            printCategoryTable(records)
-            let senseEncoder = JSONEncoder()
-            senseEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            try senseEncoder.encode(records).write(
-                to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                    .appendingPathComponent("sensevoice-report.json")
-            )
-            print("Report written to sensevoice-report.json")
-        case "export-manifest":
-            // Writes the bench task list (absolute audio paths + references)
-            // for external candidate-model columns (Tools/Qwen3Bench) to
-            // consume — same items, same references, so WER merges honestly.
-            var options = BenchOptions()
-            if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
-                options.fleursSamplePerLanguage = Int(args[index + 1])
-            }
-            let tasks = try buildBenchTasks(options: options)
-            struct ManifestItem: Codable {
-                let id: String
-                let audio: String
-                let language: String
-                let profile: String
-                let source: String
-                let category: String
-                let reference: String
-            }
-            let items = tasks.map {
-                ManifestItem(
-                    id: $0.id, audio: $0.audioURL.path, language: $0.language,
-                    profile: $0.profile, source: $0.source, category: $0.category, reference: $0.reference
-                )
-            }
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-                .appendingPathComponent("bench-manifest.json")
-            try encoder.encode(items).write(to: url)
-            print("Manifest written: \(items.count) items → bench-manifest.json")
-        case "regression":
-            var options = BenchOptions()
-            options.regressionOnly = true
-            options.includeFleurs = false
-            options.includeMultiVoice = false
-            options.includeDegraded = false
-            options.includeSenseVoice = false
-            try await runBench(options: options)
-        default:
-            print("""
-            ValidationHarness — EchoNode's engine gauntlet (M44) + WER benchmark (M46)
-
-            Usage: swift run -c release ValidationHarness <mode>
-              m44                    Legacy M44 gauntlet (transcript collection, vocabulary/chunked probes)
-              fetch-fleurs           Download the FLEURS real-speech corpus (5 languages, ~1.2GB, one-time)
-              bench                  Full WER benchmark: engines × languages × profiles
-                --smoke              Tiny subset (2 clean items/language, no extras) to validate the pipeline
-                --write-baseline     Persist this run's aggregates as baseline.json
-                --fleurs-sample N    FLEURS clips per language (default 60)
-                --exhaustive-fleurs  Use every downloaded FLEURS clip
-                --no-fleurs / --no-sensevoice
-              regression             Pre-tag gate: synthetic clean subset vs baseline.json (exit 2 on fail)
-              ensemble               M50 spike: Parakeet baseline, re-run low-confidence segments via Whisper, reconcile
-                --sample N           FLEURS clips per language (default 30)
-              voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
-              voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
-                --sample N           FLEURS clips per language (default 20)
-              voicelock-silence      M60 spike: pad FLEURS clips with leading/trailing silence, measure embedding distortion
-                --sample N           FLEURS clips per language (default 15)
-              ambient-vocab          M52 spike: extract candidate terms from document text, measure real recovery via boosting
-              whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
-            """)
+public func runValidationHarness() async throws {
+    // Line-buffer stdout even when redirected to a log file, so long
+    // background runs show live progress instead of block-buffered
+    // silence (observed: an hour-long bench with an empty log).
+    setvbuf(stdout, nil, _IOLBF, 0)
+    let args = Array(CommandLine.arguments.dropFirst())
+    switch args.first {
+    case "m44":
+        try await runM44Gauntlet()
+    case "apple-phrases":
+        try await runApplePhrasesProbe()
+    case "fetch-fleurs":
+        try await Fleurs.fetch(languages: ["en", "nl", "de", "fr", "es"])
+        print("FLEURS fetch complete.")
+    case "voicelock":
+        try await runVoiceLockSpike()
+    case "voicelock-fleurs":
+        var samplePerLanguage = 20
+        if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
+            samplePerLanguage = value
         }
+        try await runVoiceLockFleursSpike(samplePerLanguage: samplePerLanguage)
+    case "voicelock-silence":
+        var samplePerLanguage = 15
+        if let index = args.firstIndex(of: "--sample"), index + 1 < args.count, let value = Int(args[index + 1]) {
+            samplePerLanguage = value
+        }
+        try await runVoiceLockSilenceSpike(samplePerLanguage: samplePerLanguage)
+    case "ensemble", "ambient-vocab":
+        print(
+            "`\(args[0])` moved with the other parked research to the separate executable — "
+                + "run `swift run -c release ValidationHarnessResearch \(args[0])`."
+        )
+        exit(64)
+    case "whisper-prompt-debug":
+        // Standalone repro for a real bug found while building the M52
+        // ambient-vocab spike above: `WhisperKitTranscriptionEngine.
+        // transcribe()`'s `options.promptTokens` (M22's Whisper
+        // vocabulary-boosting mechanism) makes `pipe.transcribe` return
+        // an EMPTY transcript — no thrown error, `noSpeechProb` still
+        // 0.0 — for every non-empty term list tried, including the
+        // app's own `sharedVocabularyTerms` reproduced here byte-for-
+        // byte. `wordTimestamps` is not the cause (tried both). Confirms
+        // this is a standing bug in shipped M22 functionality, not
+        // something new the M52 corpus introduced — silently drops the
+        // whole dictation for anyone using Whisper + saved vocabulary
+        // terms together (`DictationCoordinator.swift`'s insertion gate
+        // skips on an empty transcript). Left in as a fast repro for
+        // whoever picks up the fix.
+        let pipe = try await loadWhisper()
+        print("Whisper loaded")
+        let samples = try synthesize(
+            text: "I'm testing whether EchoNode's FluidAudio engine can run inside a Kubernetes cluster using CoreML for inference.",
+            voice: "Samantha", trailingSilenceSeconds: 0.3
+        )
+        for terms in [[], sharedVocabularyTerms] {
+            var options = DecodingOptions(language: "en", detectLanguage: false)
+            if !terms.isEmpty, let tokenizer = pipe.tokenizer {
+                let promptText = terms.joined(separator: ", ")
+                let encoded = tokenizer.encode(text: " " + promptText)
+                let filtered = encoded.filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+                print("  promptText='\(promptText)' filtered=\(filtered)")
+                options.promptTokens = filtered
+            }
+            let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
+            for (i, r) in results.enumerated() {
+                print("  segment[\(i)] text='\(r.text)' noSpeechProb=\(r.segments.map(\.noSpeechProb))")
+            }
+        }
+    case "bench":
+        var options = BenchOptions()
+        if args.contains("--smoke") {
+            options.smoke = true
+        }
+        if args.contains("--write-baseline") {
+            options.writeBaseline = true
+        }
+        if args.contains("--no-fleurs") {
+            options.includeFleurs = false
+        }
+        if args.contains("--no-sensevoice") {
+            options.includeSenseVoice = false
+        }
+        if args.contains("--exhaustive-fleurs") {
+            options.fleursSamplePerLanguage = nil
+        }
+        if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
+            options.fleursSamplePerLanguage = Int(args[index + 1])
+        }
+        try await runBench(options: options)
+    case "cohere-native":
+        // Verification spike for FluidAudio's own first-party Cohere
+        // Transcribe pipeline (v0.15.5 — the exact version this app
+        // ships), discovered while investigating the M47 Cohere-adapter
+        // follow-up. Downloads FluidInference/cohere-transcribe-03-2026-
+        // coreml/q8 (pre-compiled, first-party — NOT the third-party
+        // conversion the earlier from-scratch spike used) and runs it
+        // against real audio via CoherePipeline.transcribeLong.
+        let baseDir = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+        print("Downloading FluidInference/cohere-transcribe-03-2026-coreml/q8 (this may take a while for the ~1GB encoder)...")
+        try await ModelHub.download(.cohereTranscribeCoreml, to: baseDir) { progress in
+            // Deliberately no per-callback print here — progress resets
+            // per-file, so logging every callback floods the log with
+            // "0%" at the start of each new file. A start/whole-download
+            // completion message is enough for this diagnostic.
+            _ = progress
+        }
+        print("Download complete.")
+        let modelsDir = baseDir.appendingPathComponent(Repo.cohereTranscribeCoreml.folderName)
+        print("Loading models from \(modelsDir.path)...")
+        // .cpuAndGPU, not .cpuAndNeuralEngine: ANE compilation of this
+        // model needs several GB of scratch space under
+        // ~/Library/Caches/.../com.apple.e5rt.e5bundlecache (hit a real
+        // disk-full here with 7GB free) — the same class of ANE
+        // cold-compile cost the third-party conversion's own benchmark
+        // JSON documented. Revisit ANE vs GPU as a real compute-unit
+        // decision once transcript quality itself is verified.
+        let cohereModels = try await CoherePipeline.loadModels(
+            encoderDir: modelsDir, decoderDir: modelsDir, vocabDir: modelsDir, computeUnits: .cpuAndGPU
+        )
+        print("Loaded. decoderVariant=\(cohereModels.decoderVariant)")
+        let cpipeline = CoherePipeline()
+
+        let testSet: [(String, String, CohereAsrConfig.Language)] = [
+            ("The quick brown fox jumps over the lazy dog near the riverbank this morning.", "Samantha", .english),
+            ("Dit is een echte test van de nieuwe spraakherkenning in het Nederlands.", "Xander", .dutch),
+            ("Dies ist ein kurzer deutscher Testsatz für automatische Spracherkennung.", "Anna", .german)
+        ]
+        for (text, voice, language) in testSet {
+            let samples = try synthesize(text: text, voice: voice, trailingSilenceSeconds: 0)
+            let start = Date()
+            let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: language)
+            print("[\(language)] (\(Date().timeIntervalSince(start))s): \(result.text)")
+        }
+
+        // Long-form: exercise transcribeLong's >35s chunking + merge path
+        // for real (the earlier en-multi-1 test was only ~13s — pass-
+        // through, never touching the chunk/merge code at all). Reuse
+        // the M46 harness's cached ~60s long-form clips.
+        for (id, voice, language) in [("lf-en-1", "Samantha", CohereAsrConfig.Language.english), ("lf-nl-1", "Xander", .dutch)] {
+            let path = FileManager.default.currentDirectoryPath + "/.corpus/synth/\(id.replacingOccurrences(of: "-", with: "_"))__\(voice).wav"
+            guard FileManager.default.fileExists(atPath: path) else {
+                print("\n(\(id) not cached — run the main bench corpus first to generate it)")
+                continue
+            }
+            let longSamples = try loadSamples(from: URL(fileURLWithPath: path))
+            print(
+                "\nLong-form chunking test: \(id), \(Double(longSamples.count) / sampleRate)s audio (>35s exercises real chunk+merge)"
+            )
+            let start = Date()
+            let longResult = try await cpipeline.transcribeLong(audio: longSamples, models: cohereModels, language: language)
+            print("transcribeLong (\(Date().timeIntervalSince(start))s): \(longResult.text)")
+        }
+
+        // Real accuracy check for this specific q8 FluidAudio-hosted
+        // variant (distinct precision from the earlier 4-bit third-party
+        // adapter) — 10 real FLEURS clips per language.
+        let manifestPath = FileManager.default.currentDirectoryPath + "/bench-manifest.json"
+        if FileManager.default.fileExists(atPath: manifestPath) {
+            struct MItem: Decodable { let id: String
+                let audio: String
+                let language: String
+                let source: String
+                let reference: String
+            }
+            let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: URL(fileURLWithPath: manifestPath)))
+            var byLang: [String: [MItem]] = [:]
+            for item in items where item.source == "fleurs" {
+                byLang[item.language, default: []].append(item)
+            }
+            let langMap: [String: CohereAsrConfig.Language] = [
+                "en": .english,
+                "nl": .dutch,
+                "de": .german,
+                "fr": .french,
+                "es": .spanish
+            ]
+            print("\n=== Cohere (FluidAudio q8) — FLEURS WER ===")
+            for (code, cLang) in langMap.sorted(by: { $0.key < $1.key }) {
+                guard let clips = byLang[code]?.prefix(10) else { continue }
+                var totalWER = 0.0
+                var count = 0
+                for clip in clips {
+                    let samples = try loadSamples(from: URL(fileURLWithPath: clip.audio))
+                    let result = try await cpipeline.transcribe(audio: samples, models: cohereModels, language: cLang)
+                    totalWER += WER.compute(reference: clip.reference, hypothesis: result.text)
+                    count += 1
+                }
+                print("\(code): \(String(format: "%.1f%%", totalWER / Double(count) * 100)) (n=\(count))")
+            }
+        }
+    case "whisper-variant":
+        // M47 candidate column: run the full manifest through an
+        // arbitrary WhisperKit model variant (e.g. "large-v3" to answer
+        // "is the shipped turbo costing accuracy?"). Same record shape;
+        // report lands in whisper-<variant>-report.json.
+        guard args.count >= 2 else {
+            print("Usage: ValidationHarness whisper-variant <variant>")
+            exit(1)
+        }
+        let variant = args[1]
+        let manifest2URL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("bench-manifest.json")
+        struct MItem2: Codable {
+            let id: String
+            let audio: String
+            let language: String
+            let profile: String
+            let source: String
+            let category: String?
+            let reference: String
+        }
+        let items2 = try JSONDecoder().decode([MItem2].self, from: Data(contentsOf: manifest2URL))
+        print("Whisper variant column [\(variant)] — \(items2.count) items")
+        let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+        let folder = try await WhisperKit.download(variant: variant, downloadBase: modelsRoot) { _ in }
+        let pipe = try await WhisperKit(
+            WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false)
+        )
+        print("Model ready.")
+        var variantRecords: [BenchRecord] = []
+        for (index, item) in items2.enumerated() {
+            if index % 25 == 0 {
+                print("[\(index + 1)/\(items2.count)] \(item.id)")
+            }
+            let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
+            let run = await runWhisper(pipe: pipe, samples: samples, language: item.language, terms: [])
+            variantRecords.append(BenchRecord(
+                engine: "Whisper-\(variant)*", id: item.id, language: item.language, profile: item.profile,
+                source: item.source, category: item.category ?? "unknown",
+                wer: run.error == nil ? WER.compute(reference: item.reference, hypothesis: run.transcript) : 1.0,
+                elapsedSeconds: run.elapsedSeconds, transcript: run.transcript, error: run.error
+            ))
+        }
+        var variantSums: [String: (Double, Int)] = [:]
+        for r in variantRecords where r.error == nil {
+            let key = "\(r.engine)|\(r.language)|\(r.profile)"
+            let entry = variantSums[key] ?? (0, 0)
+            variantSums[key] = (entry.0 + r.wer, entry.1 + 1)
+        }
+        print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
+        for (key, value) in variantSums.sorted(by: { $0.key < $1.key }) {
+            let parts = key.split(separator: "|")
+            print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
+        }
+        printCategoryTable(variantRecords)
+        let variantEncoder = JSONEncoder()
+        variantEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try variantEncoder.encode(variantRecords).write(
+            to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("whisper-\(variant)-report.json")
+        )
+        print("Report written to whisper-\(variant)-report.json")
+    case "sensevoice":
+        // Standalone retry for the SenseVoice column (its model download
+        // stalled behind HF rate-limiting during the first full bench).
+        // English items only — the model is zh/en/ja/ko/yue.
+        let manifestURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("bench-manifest.json")
+        struct MItem: Codable {
+            let id: String
+            let audio: String
+            let language: String
+            let profile: String
+            let source: String
+            let category: String?
+            let reference: String
+        }
+        let items = try JSONDecoder().decode([MItem].self, from: Data(contentsOf: manifestURL))
+            .filter { $0.language == "en" }
+        print("SenseVoice column — \(items.count) English items")
+        let sense = try await loadSenseVoice()
+        print("Model ready.")
+        var records: [BenchRecord] = []
+        for (index, item) in items.enumerated() {
+            if index % 25 == 0 {
+                print("[\(index + 1)/\(items.count)] \(item.id)")
+            }
+            let samples = try loadSamples(from: URL(fileURLWithPath: item.audio))
+            let (text, elapsed, error) = await runSenseVoice(manager: sense, samples: samples)
+            records.append(BenchRecord(
+                engine: "SenseVoice*", id: item.id, language: item.language, profile: item.profile,
+                source: item.source, category: item.category ?? "unknown",
+                wer: error == nil ? WER.compute(reference: item.reference, hypothesis: text) : 1.0,
+                elapsedSeconds: elapsed, transcript: text, error: error
+            ))
+        }
+        var sums: [String: (Double, Int)] = [:]
+        for r in records where r.error == nil {
+            let key = "\(r.engine)|\(r.language)|\(r.profile)"
+            let entry = sums[key] ?? (0, 0)
+            sums[key] = (entry.0 + r.wer, entry.1 + 1)
+        }
+        print("\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |")
+        for (key, value) in sums.sorted(by: { $0.key < $1.key }) {
+            let parts = key.split(separator: "|")
+            print("| \(parts[0]) | \(parts[1]) | \(parts[2]) | \(String(format: "%.1f%%", value.0 / Double(value.1) * 100)) |")
+        }
+        printCategoryTable(records)
+        let senseEncoder = JSONEncoder()
+        senseEncoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try senseEncoder.encode(records).write(
+            to: URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+                .appendingPathComponent("sensevoice-report.json")
+        )
+        print("Report written to sensevoice-report.json")
+    case "export-manifest":
+        // Writes the bench task list (absolute audio paths + references)
+        // for external candidate-model columns (Tools/Qwen3Bench) to
+        // consume — same items, same references, so WER merges honestly.
+        var options = BenchOptions()
+        if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
+            options.fleursSamplePerLanguage = Int(args[index + 1])
+        }
+        let tasks = try buildBenchTasks(options: options)
+        struct ManifestItem: Codable {
+            let id: String
+            let audio: String
+            let language: String
+            let profile: String
+            let source: String
+            let category: String
+            let reference: String
+        }
+        let items = tasks.map {
+            ManifestItem(
+                id: $0.id, audio: $0.audioURL.path, language: $0.language,
+                profile: $0.profile, source: $0.source, category: $0.category, reference: $0.reference
+            )
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let url = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("bench-manifest.json")
+        try encoder.encode(items).write(to: url)
+        print("Manifest written: \(items.count) items → bench-manifest.json")
+    case "regression":
+        var options = BenchOptions()
+        options.regressionOnly = true
+        options.includeFleurs = false
+        options.includeMultiVoice = false
+        options.includeDegraded = false
+        options.includeSenseVoice = false
+        try await runBench(options: options)
+    default:
+        print("""
+        ValidationHarness — EchoNode's engine gauntlet (M44) + WER benchmark (M46)
+
+        Usage: swift run -c release ValidationHarness <mode>
+          m44                    Legacy M44 gauntlet (transcript collection, vocabulary/chunked probes)
+          fetch-fleurs           Download the FLEURS real-speech corpus (5 languages, ~1.2GB, one-time)
+          bench                  Full WER benchmark: engines × languages × profiles
+            --smoke              Tiny subset (2 clean items/language, no extras) to validate the pipeline
+            --write-baseline     Persist this run's aggregates as baseline.json
+            --fleurs-sample N    FLEURS clips per language (default 60)
+            --exhaustive-fleurs  Use every downloaded FLEURS clip
+            --no-fleurs / --no-sensevoice
+          regression             Pre-tag gate: clean subset vs baseline.json; exits 2 on missing baseline,
+                                 missing cells, skipped/errored items, or any WER regression
+          voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
+          voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
+            --sample N           FLEURS clips per language (default 20)
+          voicelock-silence      M60 spike: pad FLEURS clips with leading/trailing silence, measure embedding distortion
+            --sample N           FLEURS clips per language (default 15)
+          whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
+
+          Parked research (M50 ensemble, M52 ambient-vocab) lives in the separate
+          research executable: swift run -c release ValidationHarnessResearch <mode>
+        """)
     }
 }
 

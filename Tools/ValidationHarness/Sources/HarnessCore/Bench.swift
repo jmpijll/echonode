@@ -1,6 +1,7 @@
 import AVFoundation
 import FluidAudio
 import Foundation
+import HarnessGate
 import Speech
 import WhisperKit
 
@@ -63,12 +64,6 @@ struct BenchReport: Codable {
     let records: [BenchRecord]
     /// "engine|language|profile" → mean WER
     let aggregates: [String: Double]
-}
-
-struct Baseline: Codable {
-    var schema = 1
-    /// "engine|language|profile" → mean WER
-    var aggregates: [String: Double]
 }
 
 // MARK: - Options
@@ -299,7 +294,7 @@ func runBench(options: BenchOptions) async throws {
         try encoder.encode(Baseline(aggregates: aggregates)).write(to: baselineURL)
         print("Baseline written to baseline.json (\(aggregates.count) cells)")
     } else if options.regressionOnly {
-        try compareToBaseline(aggregates: aggregates, baselineURL: baselineURL)
+        compareToBaseline(tasks: tasks, records: records, baselineURL: baselineURL)
     }
 }
 
@@ -345,31 +340,42 @@ func printCategoryTable(_ records: [BenchRecord]) {
     }
 }
 
-/// The pre-tag regression gate: every baseline cell present in this run must
-/// not regress beyond tolerance. Tolerance is the larger of +3 WER points
-/// absolute or 1.5× the baseline — small corpora are noisy, so the gate
-/// catches real regressions (an engine breaking on a language) rather than
-/// single-item jitter.
-func compareToBaseline(aggregates: [String: Double], baselineURL: URL) throws {
-    guard let data = try? Data(contentsOf: baselineURL),
-          let baseline = try? JSONDecoder().decode(Baseline.self, from: data)
-    else {
-        print("No baseline.json found — run `bench --write-baseline` first. Gate SKIPPED.")
-        return
-    }
-    var failures: [String] = []
-    for (key, baseValue) in baseline.aggregates {
-        guard let current = aggregates[key] else { continue } // cell not in this run's subset
-        let tolerance = max(0.03, baseValue * 0.5)
-        if current > baseValue + tolerance {
-            failures.append("\(key): \(String(format: "%.1f%% → %.1f%%", baseValue * 100, current * 100))")
+/// The pre-tag regression gate. A passing gate must mean the intended cases
+/// actually ran: every baseline cell for the clean profile is mandatory, and
+/// every expected item needs a successful result from every engine that cell
+/// names. A missing baseline, absent cell, skipped item, engine/recognition
+/// error, or WER regression all fail — a run that measured less must never
+/// pass just because the part it did measure looks fine.
+///
+/// Tolerance is the larger of +3 WER points absolute or 1.5× the baseline —
+/// small corpora are noisy, so the gate catches real regressions (an engine
+/// breaking on a language) rather than single-item jitter.
+func compareToBaseline(tasks: [BenchTask], records: [BenchRecord], baselineURL: URL) {
+    let baseline = (try? Data(contentsOf: baselineURL))
+        .flatMap { try? JSONDecoder().decode(Baseline.self, from: $0) }
+    let outcome = RegressionGate.evaluate(
+        baseline: baseline,
+        expectedItems: tasks.map { GateItem(id: $0.id, language: $0.language, profile: $0.profile) },
+        expectedProfiles: ["clean"],
+        results: records.map {
+            GateResult(
+                engine: $0.engine,
+                item: GateItem(id: $0.id, language: $0.language, profile: $0.profile),
+                wer: $0.wer,
+                error: $0.error
+            )
         }
-    }
-    if failures.isEmpty {
-        print("REGRESSION GATE: PASS (\(baseline.aggregates.count) baseline cells checked)")
+    )
+
+    if outcome.passed {
+        print(
+            "\nREGRESSION GATE: PASS — \(outcome.comparedCells)/\(outcome.expectedCells) cells compared "
+                + "(\(outcome.expectedEngines.joined(separator: ", "))), "
+                + "\(outcome.succeededItems)/\(outcome.expectedItems) items succeeded"
+        )
     } else {
-        print("REGRESSION GATE: FAIL —")
-        failures.forEach { print("  \($0)") }
+        print("\nREGRESSION GATE: FAIL — \(outcome.failures.count) problem(s):")
+        outcome.failures.forEach { print("  \($0)") }
         exit(2)
     }
 }

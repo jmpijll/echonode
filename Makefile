@@ -25,9 +25,12 @@ format:
 
 # M46's pre-tag regression gate: runs the synthetic clean subset through all
 # five engines and diffs mean WER per engine × language against the checked-in
-# baseline (Tools/ValidationHarness/baseline.json). Fails (exit 2) on any
-# cell regressing beyond tolerance. Needs this machine's downloaded models —
-# never part of CI or `make test`. Run before tagging any release.
+# baseline (Tools/ValidationHarness/baseline.json). Fails closed (exit 2) on a
+# missing baseline, a baseline cell absent from the run, skipped input, an
+# engine/recognition error, or any cell regressing beyond tolerance. Needs
+# this machine's downloaded models — never part of CI or `make test`. Run
+# before tagging any release. Baseline re-recording is deliberate only
+# (`bench --write-baseline`), never done by this target.
 validate:
 	cd Tools/ValidationHarness && swift run -c release ValidationHarness regression
 
