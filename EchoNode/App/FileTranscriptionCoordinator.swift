@@ -2,25 +2,45 @@ import AppKit
 import Foundation
 import Observation
 
+/// What became of the sibling `.txt` export once the transcript existed.
+nonisolated enum FileTranscriptionExport {
+    case saved(URL)
+    /// The caller asked for no sidecar (an intent input that only exists as
+    /// a temporary copy has no meaningful sibling location).
+    case skipped
+    /// The destination wasn't writable; the transcript is still on the
+    /// clipboard and in History.
+    case failed
+}
+
 /// One completed file transcription attempt, for user-visible status.
 nonisolated enum FileTranscriptionOutcome {
-    /// `text` (M30) — the normalized transcript, alongside the sibling
-    /// `.txt` file's location — lets the App Intent return real content to
-    /// Shortcuts without re-reading the file it just wrote; the menu bar
-    /// caller (M17) only ever reads `statusDescription`, so this is additive.
-    case completed(sourceFileName: String, savedTo: URL, text: String)
+    /// `text` (M30) — the normalized transcript — lets the App Intent return
+    /// real content to Shortcuts without re-reading the sibling file; the
+    /// menu bar caller (M17) only ever reads `statusDescription`.
+    case completed(sourceFileName: String, export: FileTranscriptionExport, text: String)
     /// A dictation, Command Mode session, Transform, or another file
     /// transcription is already using the shared ASR engines — never run
     /// concurrently with them, see `FileTranscriptionCoordinator`'s doc
     /// comment for why.
     case busy
     case modelPreparing(progress: Double)
+    case cancelled
     case failed(String)
 
     var statusDescription: String {
         switch self {
-        case let .completed(sourceFileName, savedTo, _):
+        case let .completed(sourceFileName, .saved(savedTo), _):
             String(localized: "Transcribed \u{201C}\(sourceFileName)\u{201D} — saved to \(savedTo.lastPathComponent).")
+        case let .completed(sourceFileName, .skipped, _):
+            String(localized: "Transcribed \u{201C}\(sourceFileName)\u{201D} — copied to the clipboard.")
+        case let .completed(sourceFileName, .failed, _):
+            String(
+                localized:
+                "Transcribed \u{201C}\(sourceFileName)\u{201D} — copied to the clipboard, but the text file couldn\u{2019}t be saved."
+            )
+        case .cancelled:
+            String(localized: "File transcription was cancelled.")
         case .busy:
             String(localized: "EchoNode is busy with something else right now — try again in a moment.")
         case let .modelPreparing(progress):
@@ -54,6 +74,7 @@ nonisolated enum FileTranscriptionOutcome {
     private let history: HistoryStore
     private let vocabulary: VocabularyStore
     private let vocabularyBoosting: VocabularyBoostingModel
+    private let copyToClipboard: @MainActor (String) -> Void
 
     private(set) var lastOutcome: FileTranscriptionOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
@@ -67,7 +88,8 @@ nonisolated enum FileTranscriptionOutcome {
 
     init(
         appState: AppState, settings: SettingsStore, modelManager: ModelManager, history: HistoryStore,
-        vocabulary: VocabularyStore, vocabularyBoosting: VocabularyBoostingModel
+        vocabulary: VocabularyStore, vocabularyBoosting: VocabularyBoostingModel,
+        copyToClipboard: @escaping @MainActor (String) -> Void = FileTranscriptionCoordinator.copyToGeneralPasteboard
     ) {
         self.appState = appState
         self.settings = settings
@@ -75,6 +97,12 @@ nonisolated enum FileTranscriptionOutcome {
         self.history = history
         self.vocabulary = vocabulary
         self.vocabularyBoosting = vocabularyBoosting
+        self.copyToClipboard = copyToClipboard
+    }
+
+    static func copyToGeneralPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     /// Every `lastOutcome` write goes through here so the staleness
@@ -90,7 +118,7 @@ nonisolated enum FileTranscriptionOutcome {
     /// needs the outcome (specifically the transcribed text) synchronously,
     /// not via a second, racy read of published state afterward.
     @discardableResult
-    func transcribeFile(at url: URL) async -> FileTranscriptionOutcome {
+    func transcribeFile(at url: URL, writeSidecar: Bool = true) async -> FileTranscriptionOutcome {
         guard appState.phase == .idle else {
             setOutcome(.busy)
             return .busy
@@ -109,16 +137,20 @@ nonisolated enum FileTranscriptionOutcome {
         }
 
         guard appState.transition(to: .transcribingFile) else { return .busy }
-        let outcome = await runTranscription(at: url, engine: engine)
+        let outcome = await runTranscription(at: url, engine: engine, writeSidecar: writeSidecar)
         setOutcome(outcome)
         appState.transition(to: .idle)
         return outcome
     }
 
-    private func runTranscription(at url: URL, engine: TranscriptionEngineKind) async -> FileTranscriptionOutcome {
+    private func runTranscription(
+        at url: URL, engine: TranscriptionEngineKind, writeSidecar: Bool
+    ) async -> FileTranscriptionOutcome {
         let decoded: DecodedAudioFile
         do {
-            decoded = try AudioFileDecoder.decode(fileURL: url)
+            decoded = try await AudioFileDecoder.decode(fileURL: url)
+        } catch is CancellationError {
+            return .cancelled
         } catch {
             Log.asr.error("File transcription decode failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
@@ -150,15 +182,21 @@ nonisolated enum FileTranscriptionOutcome {
             guard !text.isEmpty else {
                 return .failed(String(localized: "No words were recognized in that file."))
             }
-            let destination = Self.destinationURL(for: url)
-            try text.write(to: destination, atomically: true, encoding: .utf8)
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            // The transcript is recorded before the sidecar export, so an
+            // unwritable destination can't lose a result that already cost
+            // a full recognition pass.
+            copyToClipboard(text)
             history.record(
                 text: text, rawText: transcript.text, targetAppBundleID: nil, duration: decoded.duration,
                 engine: engine.rawValue, tokenTimings: transcript.tokenTimings
             )
-            return .completed(sourceFileName: url.lastPathComponent, savedTo: destination, text: text)
+            return .completed(
+                sourceFileName: url.lastPathComponent,
+                export: writeSidecar ? Self.exportSidecar(text, beside: url) : .skipped,
+                text: text
+            )
+        } catch is CancellationError {
+            return .cancelled
         } catch {
             Log.asr.error("File transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
@@ -178,6 +216,17 @@ nonisolated enum FileTranscriptionOutcome {
             audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
         )
         return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
+    }
+
+    private static func exportSidecar(_ text: String, beside sourceURL: URL) -> FileTranscriptionExport {
+        let destination = destinationURL(for: sourceURL)
+        do {
+            try text.write(to: destination, atomically: true, encoding: .utf8)
+            return .saved(destination)
+        } catch {
+            Log.asr.error("Could not export the transcript: \(error.localizedDescription, privacy: .public)")
+            return .failed
+        }
     }
 
     /// A sibling `.txt` file next to the source — `foo.mp3` → `foo.txt`. If
