@@ -1,4 +1,4 @@
-.PHONY: generate build test lint format release-local validate
+.PHONY: generate build test lint check-pins format release-local validate
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 
@@ -16,7 +16,12 @@ build: generate
 test: generate
 	xcodebuild test $(XCODEBUILD_FLAGS)
 
-lint:
+# App (project.yml) and validation harness must pin the same SDK versions
+# exactly, so the release gate measures what the app ships.
+check-pins:
+	scripts/check-dependency-pins.sh
+
+lint: check-pins
 	swiftlint --strict
 	swiftformat --lint .
 
