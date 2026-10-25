@@ -137,9 +137,8 @@ private struct HistoryRow: View {
     @ViewBuilder
     private var rawTextLine: some View {
         if let timings = confidenceTimings {
-            Text("Originally: \u{201C}")
-                + Text(ConfidenceHighlighter.highlighted(entry.rawText, tokenTimings: timings))
-                + Text(verbatim: "\u{201D}")
+            let highlighted = Text(ConfidenceHighlighter.highlighted(entry.rawText, tokenTimings: timings))
+            Text("Originally: \u{201C}\(highlighted)\u{201D}")
         } else {
             Text("Originally: \u{201C}\(entry.rawText)\u{201D}")
         }
