@@ -2,9 +2,7 @@ import SwiftUI
 
 /// A row of small `EngineFeature` badges for one `TranscriptionEngineKind` —
 /// lit and tinted when supported, dimmed to `.quaternary` when not (M39).
-/// Shared between `ModelsSettingsTab` (Settings → Transcription) and
-/// `EngineChoiceRow` (onboarding) so both comparison surfaces render engine
-/// capabilities identically rather than duplicating this per screen.
+/// Used on the Speech Engine cards in Settings.
 struct EngineFeatureBadgeRow: View {
     let kind: TranscriptionEngineKind
 

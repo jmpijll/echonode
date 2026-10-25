@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- First run now ends with a working dictation. Onboarding starts the chosen Speech Engine's download as soon as you pick it (Parakeet by default, with one "best for" line per engine instead of a badge comparison) and shows its progress, skips the Microphone and Accessibility steps you have already granted, adds a shortcut step (Fn by default with the Globe-key "Do Nothing" tip, hold-to-talk or toggle, and a shortcut recorder for Macs without a usable Fn key), and finishes with a "Try it" step where you dictate into a text field and watch it work.
 - The menu bar icon now shows what EchoNode is doing: its own shape while recording, while processing, and a warning triangle when a permission is missing so dictation can't work yet.
 - Opening EchoNode again while it is already running (Finder, Spotlight) now opens Settings when nothing else is on screen, so a hidden or crowded-out menu bar icon is no longer a dead end.
 

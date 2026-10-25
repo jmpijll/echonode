@@ -49,6 +49,22 @@
         }
       }
     },
+    "A different shortcut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A different shortcut"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een andere sneltoets"
+          }
+        }
+      }
+    },
     "A quick tap toggles recording on and off, like Toggle. Hold the key down instead and it stops the moment you release, like Hold to talk.": {
       "localizations": {
         "en": {
@@ -513,6 +529,70 @@
         }
       }
     },
+    "Best for everyday dictation in 25 European languages, including Dutch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best for everyday dictation in 25 European languages, including Dutch."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het beste voor dagelijks dicteren in 25 Europese talen, waaronder Nederlands."
+          }
+        }
+      }
+    },
+    "Best for languages the others don't cover — 99+ in total.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best for languages the others don't cover — 99+ in total."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het beste voor talen die de andere niet dekken — 99+ in totaal."
+          }
+        }
+      }
+    },
+    "Best for starting right away — nothing to download, and your words appear live.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best for starting right away — nothing to download, and your words appear live."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het beste om meteen te beginnen — niets te downloaden, en je woorden verschijnen live."
+          }
+        }
+      }
+    },
+    "Best for watching your words appear live in many languages.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best for watching your words appear live in many languages."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het beste om je woorden live te zien verschijnen, in veel talen."
+          }
+        }
+      }
+    },
     "Best quality": {
       "localizations": {
         "en": {
@@ -769,18 +849,34 @@
         }
       }
     },
-    "Choose a Transcription Engine": {
+    "Choose Your Dictation Shortcut": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a Transcription Engine"
+            "value": "Choose Your Dictation Shortcut"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kies een transcriptie-engine"
+            "value": "Kies je dicteersneltoets"
+          }
+        }
+      }
+    },
+    "Choose a Speech Engine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a Speech Engine"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een spraakengine"
           }
         }
       }
@@ -925,6 +1021,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Je geregistreerde stem wissen?"
+          }
+        }
+      }
+    },
+    "Click in the box below, press %@, say something, then press %@ again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click in the box below, press %@, say something, then press %@ again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik in het vak hieronder, druk op %@, zeg iets en druk daarna nogmaals op %@."
+          }
+        }
+      }
+    },
+    "Click in the box below, then hold %@ and say something.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click in the box below, then hold %@ and say something."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klik in het vak hieronder, houd %@ ingedrukt en zeg iets."
           }
         }
       }
@@ -1180,7 +1308,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en Nemotron hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Apple Speech gebruikt het meteen, zonder extra download. Whisper kan nog niets met vocabulairetermen, dus ze hebben geen effect zolang Whisper je Spraakengine is. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
+            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en Nemotron hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Apple Speech gebruikt het meteen, zonder extra download. Whisper kan nog niets met vocabulairetermen, dus ze hebben geen effect zolang Whisper je spraakengine is. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
           }
         }
       }
@@ -1713,22 +1841,6 @@
         }
       }
     },
-    "EchoNode ships several on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EchoNode ships several on-device engines with different tradeoffs. Pick a default — you can change this anytime in Settings, or per app."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EchoNode bevat verschillende engines die allemaal op het apparaat werken, elk met eigen voor- en nadelen. Kies een standaard — je kunt dit later altijd aanpassen in Instellingen, of per app."
-          }
-        }
-      }
-    },
     "EchoNode, needs permission": {
       "localizations": {
         "en": {
@@ -2113,6 +2225,22 @@
         }
       }
     },
+    "Fn (Globe) key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fn (Globe) key"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fn-toets (wereldbol)"
+          }
+        }
+      }
+    },
     "Formal": {
       "localizations": {
         "en": {
@@ -2429,6 +2557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Instructie (bijv. “Vat dit samen in één zin”)"
+          }
+        }
+      }
+    },
+    "It works — this is all it takes. Your text lands wherever you're typing.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It works — this is all it takes. Your text lands wherever you're typing."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het werkt — meer is er niet voor nodig. Je tekst verschijnt waar je ook typt."
           }
         }
       }
@@ -3489,6 +3633,22 @@
         }
       }
     },
+    "Record a shortcut to continue.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a shortcut to continue."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neem een sneltoets op om door te gaan."
+          }
+        }
+      }
+    },
     "Recording runs while the key is held down and stops when you release it.": {
       "localizations": {
         "en": {
@@ -3985,6 +4145,22 @@
         }
       }
     },
+    "Setup takes about a minute: a few permissions, your Speech Engine, your shortcut, and then a first try.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Setup takes about a minute: a few permissions, your Speech Engine, your shortcut, and then a first try."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De installatie duurt ongeveer een minuut: een paar toestemmingen, je spraakengine, je sneltoets en daarna een eerste poging."
+          }
+        }
+      }
+    },
     "Show Scratchpad": {
       "localizations": {
         "en": {
@@ -4380,7 +4556,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overschakelen naar een Spraakengine die je nog niet eerder hebt gebruikt, downloadt wat nodig is zodra je voor het eerst in die app dicteert — bekijk vooraf de instellingen van de Spraakengine als je liever de voortgang ziet."
+            "value": "Overschakelen naar een spraakengine die je nog niet eerder hebt gebruikt, downloadt wat nodig is zodra je voor het eerst in die app dicteert — bekijk vooraf de instellingen van de spraakengine als je liever de voortgang ziet."
           }
         }
       }
@@ -4433,6 +4609,22 @@
         }
       }
     },
+    "The Fn key needs Accessibility access — go back one step to grant it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Fn key needs Accessibility access — go back one step to grant it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Fn-toets heeft toegankelijkheidstoegang nodig — ga een stap terug om die te geven."
+          }
+        }
+      }
+    },
     "The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar.": {
       "localizations": {
         "en": {
@@ -4445,6 +4637,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "De Fn-toets heeft toegankelijkheidstoegang nodig. Geef deze via Instellen & Machtigingen in de menubalk."
+          }
+        }
+      }
+    },
+    "The Speech Engine is still downloading (%@) — dictation works once it's ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Speech Engine is still downloading (%@) — dictation works once it's ready."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De spraakengine wordt nog gedownload (%@) — dicteren werkt zodra die klaar is."
+          }
+        }
+      }
+    },
+    "The default. Works in every app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The default. Works in every app."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De standaardkeuze. Werkt in elke app."
           }
         }
       }
@@ -4509,6 +4733,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dit maakt schijfruimte vrij. Je kunt het model op elk moment opnieuw downloaden."
+          }
+        }
+      }
+    },
+    "This is the part of EchoNode that turns your voice into text, entirely on this Mac. It downloads once; you can change it anytime in Settings, or per app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the part of EchoNode that turns your voice into text, entirely on this Mac. It downloads once; you can change it anytime in Settings, or per app."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit is het onderdeel van EchoNode dat je stem omzet in tekst, volledig op deze Mac. Het wordt één keer gedownload; je kunt het altijd aanpassen in Instellingen, of per app."
           }
         }
       }
@@ -4833,6 +5073,22 @@
         }
       }
     },
+    "Try It": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try It"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probeer het uit"
+          }
+        }
+      }
+    },
     "Turn on Apple Intelligence in System Settings to enable AI polish.": {
       "localizations": {
         "en": {
@@ -4861,22 +5117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schakel EchoNode in onder Privacy en beveiliging → Toegankelijkheid. macOS toont de melding maar één keer — gebruik de instellingenknop als er niets verschijnt."
-          }
-        }
-      }
-    },
-    "Two permissions are needed to make that work. The next steps walk you through them.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Two permissions are needed to make that work. The next steps walk you through them."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daarvoor zijn twee machtigingen nodig. De volgende stappen leiden je erdoorheen."
           }
         }
       }
@@ -4925,6 +5165,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gebruik de Fn-toets (wereldbol)"
+          }
+        }
+      }
+    },
+    "Use this if your Mac has no Fn key, or you'd rather use another one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this if your Mac has no Fn key, or you'd rather use another one."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies dit als je Mac geen Fn-toets heeft of je liever een andere toets gebruikt."
           }
         }
       }
@@ -5137,6 +5393,38 @@
         }
       }
     },
+    "You can add more shortcuts later in Settings → Dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can add more shortcuts later in Settings → Dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt later in Instellingen → Dictaat nog sneltoetsen toevoegen."
+          }
+        }
+      }
+    },
+    "You can carry on — the download continues in the background.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can carry on — the download continues in the background."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je kunt gewoon doorgaan — het downloaden gaat op de achtergrond verder."
+          }
+        }
+      }
+    },
     "You can grant missing permissions later — reopen this window any time from the menu bar via “Setup & Permissions…”.": {
       "localizations": {
         "en": {
@@ -5153,18 +5441,34 @@
         }
       }
     },
-    "You're Set": {
+    "You haven't chosen a shortcut yet — go back one step to pick one.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're Set"
+            "value": "You haven't chosen a shortcut yet — go back one step to pick one."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Je bent klaar"
+            "value": "Je hebt nog geen sneltoets gekozen — ga een stap terug om er een te kiezen."
+          }
+        }
+      }
+    },
+    "Your dictation appears here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your dictation appears here"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je dictaat verschijnt hier"
           }
         }
       }

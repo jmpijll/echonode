@@ -50,6 +50,7 @@ struct TranscriptionEngineKindTests {
         for kind in TranscriptionEngineKind.allCases {
             #expect(!kind.displayName.isEmpty)
             #expect(!kind.summary.isEmpty)
+            #expect(!kind.bestFor.isEmpty)
             #expect(!kind.technicalName.isEmpty)
         }
     }
