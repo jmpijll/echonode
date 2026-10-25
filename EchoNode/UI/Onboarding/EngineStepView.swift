@@ -42,14 +42,14 @@ struct EngineStepView: View {
                 ForEach(engines, id: \.self) { kind in
                     EngineChoiceRow(
                         kind: kind, isSelected: settings.transcriptionEngine == kind, status: status(kind),
-                        retry: { selector.startPreparing(kind) },
+                        retry: { selector.startNow(kind) },
                         select: { selector.select(kind) }
                     )
                 }
             }
             .frame(maxWidth: 440)
         }
-        .onAppear { selector.startPreparing(settings.transcriptionEngine) }
+        .onAppear { selector.scheduleStart(settings.transcriptionEngine) }
     }
 }
 

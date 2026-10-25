@@ -95,6 +95,8 @@ private struct Stores {
     let scratchpad: ScratchpadWindowController
     /// Where dictation aimed at EchoNode's own onboarding field is delivered.
     let inProcessTextSink = InProcessTextSink()
+    /// Owns onboarding's engine pick and its (debounced) download start.
+    let engineSelector: OnboardingEngineSelector
 
     /// Which Settings tab is showing; not persisted — just shared UI state
     /// so menu bar actions like "Open History" can select a tab.
@@ -128,6 +130,9 @@ private struct Stores {
         modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
         modelManager.startMonitoring()
         self.modelManager = modelManager
+        engineSelector = OnboardingEngineSelector(settings: settings) { [modelManager] kind in
+            await modelManager.prepare(kind)
+        }
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
             appState: appState,
