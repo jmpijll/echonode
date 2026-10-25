@@ -26,7 +26,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if present, ADR 0008 — otherwise pass `CODE_SIGNING_ALLOWED=NO` for an ad-hoc build, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make lint` | `check-pins`, then `swiftlint --strict` + `swiftformat --lint .` |
-| `make check-pins` | Offline parity check (`scripts/check-dependency-pins.sh`): `project.yml` and `Tools/ValidationHarness/Package.swift` must pin the same FluidAudio and argmax-oss-swift versions and traits, all exactly, and the harness `Package.resolved` must record them. |
+| `make check-pins` | Offline pin check (`scripts/check_dependency_pins.py`, fails closed): `project.yml` and `Tools/ValidationHarness/Package.swift` (read through `swift package dump-package`, so multi-line declarations count) must both declare FluidAudio and argmax-oss-swift with the same exact version and traits, `project.yml` must pin KeyboardShortcuts exactly, and the harness `Package.resolved` must record them. It also runs the checker's own negative probes against mutated copies. |
 | `make format` | Apply SwiftFormat to the whole repo |
 | `make validate` | M46's pre-tag regression gate: the synthetic clean corpus through all five engines, mean WER per engine × language diffed against `Tools/ValidationHarness/baseline.json`. Fails closed (exit 2) on a missing baseline, a cell absent from the run, skipped input, an engine/recognition error, or any cell regressing beyond tolerance. Needs this machine's downloaded models — local only, never CI. Run before tagging. |
 | `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). Used while `.github/workflows/release.yml` is paused (see `docs/HANDOFF.md`). |
@@ -37,7 +37,7 @@ The app resolves its Swift packages through `project.yml`, whose generated `.xco
 
 To bump a package: change the version in `project.yml` and in `Tools/ValidationHarness/Package.swift`, run `swift package resolve` in the harness directory, `make check-pins`, then `make generate build test lint` and `make validate`. Re-record `baseline.json` only deliberately (`bench --write-baseline`), with the reason in the commit body.
 
-FluidAudio links a prebuilt text-normalisation library (NemoTextProcessing) that EchoNode does not use. Both manifests set `traits: []` on FluidAudio to leave it out; `traits:` in `project.yml` needs XcodeGen 2.46.0 or newer.
+FluidAudio links a prebuilt text-normalisation library (NemoTextProcessing) that EchoNode does not use. Both manifests set `traits: []` on FluidAudio to leave it out. `traits:` in `project.yml` needs XcodeGen 2.46.0 or newer.
 
 ## Owner smoke test for macOS 27
 
