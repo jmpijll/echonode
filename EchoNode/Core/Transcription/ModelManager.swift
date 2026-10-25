@@ -1,4 +1,5 @@
 import Dispatch
+import Foundation
 import Observation
 
 /// Download/readiness state of one engine's model, for the Models settings UI.
@@ -9,10 +10,37 @@ nonisolated enum ModelStatus: Equatable {
     case failed(String)
 }
 
+/// Why a `prepare` failed, so the status can say what to do about it.
+nonisolated enum PrepareFailure: Equatable {
+    /// Fetching the model failed, usually for lack of a connection.
+    case download
+    /// A model that was already on disk would not load, so downloading again
+    /// cannot help until the damaged files are removed.
+    case load
+
+    init(error: any Error, hadModelOnDisk: Bool) {
+        let isNetworkError = error is URLError || (error as NSError).domain == NSURLErrorDomain
+        self = hadModelOnDisk && !isNetworkError ? .load : .download
+    }
+
+    var message: String {
+        switch self {
+        case .download:
+            String(localized: "Download failed — check your internet connection and try again.")
+        case .load:
+            String(localized: "The downloaded model couldn't be loaded. Remove the download, then download it again.")
+        }
+    }
+}
+
 /// Owns both transcription engines and their download lifecycle, so
 /// `DictationCoordinator` and the Models settings tab share one source of
 /// truth for "is this engine ready to transcribe".
 @MainActor @Observable final class ModelManager {
+    /// Engines whose last `prepare` failed while model files were on disk —
+    /// the ones Settings offers "Remove Download" for in the `.failed` state.
+    private var failedWithFilesOnDisk: Set<TranscriptionEngineKind> = []
+
     private(set) var status: [TranscriptionEngineKind: ModelStatus] = [
         .parakeet: .notDownloaded,
         .whisper: .notDownloaded,
@@ -112,6 +140,8 @@ nonisolated enum ModelStatus: Equatable {
             return true
         }
         status[kind] = .downloading(progress: 0)
+        failedWithFilesOnDisk.remove(kind)
+        let hadModelOnDisk = await engine.hasModelFilesOnDisk
         do {
             try await engine.prepare { [weak self] progress in
                 Task { @MainActor [weak self] in
@@ -124,7 +154,10 @@ nonisolated enum ModelStatus: Equatable {
             return true
         } catch {
             Log.asr.error("Failed to prepare \(kind.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            status[kind] = .failed(String(localized: "Download failed — check your internet connection and try again."))
+            status[kind] = .failed(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk).message)
+            if await engine.hasModelFilesOnDisk {
+                failedWithFilesOnDisk.insert(kind)
+            }
             return false
         }
     }
@@ -135,6 +168,17 @@ nonisolated enum ModelStatus: Equatable {
     /// its files or releasing its model is refused while this is true.
     func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
         !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0 || inFlightPrepares[kind] != nil
+    }
+
+    /// Whether Settings shows "Remove Download" for `kind`: a ready model, or
+    /// a failed one that left files behind (a damaged download the user has to
+    /// clear before downloading again).
+    func offersRemoveDownload(_ kind: TranscriptionEngineKind) -> Bool {
+        switch status[kind] ?? .notDownloaded {
+        case .ready: true
+        case .failed: failedWithFilesOnDisk.contains(kind)
+        case .notDownloaded, .downloading: false
+        }
     }
 
     /// Deletes a downloaded model's files ("Remove Download", Settings →
@@ -155,6 +199,7 @@ nonisolated enum ModelStatus: Equatable {
         do {
             try await engine.removeDownload(knownDirectory: settings.modelDirectory(for: kind))
             status[kind] = .notDownloaded
+            failedWithFilesOnDisk.remove(kind)
             settings.setModelReady(false, for: kind)
             settings.setModelDirectory(nil, for: kind)
             return true

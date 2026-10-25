@@ -157,6 +157,17 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         resolvedModelFolder
     }
 
+    var hasModelFilesOnDisk: Bool {
+        modelFolderToRemove(knownDirectory: nil).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+    }
+
+    /// The folder this process resolved, else the persisted one, else whatever
+    /// an earlier launch left in the WhisperKit repo layout.
+    private func modelFolderToRemove(knownDirectory: URL?) -> URL? {
+        resolvedModelFolder ?? knownDirectory
+            ?? WhisperModelFolder.anyExisting(variant: Self.modelVariant, downloadBase: modelsDirectory)
+    }
+
     /// Keeps `resolvedModelFolder`: the files are untouched, and
     /// `modelDirectory` should keep reporting where they are.
     func unload() async {
@@ -166,13 +177,13 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     /// Deletes the downloaded model's files and resets in-memory state so
     /// `isReady` becomes false again. `resolvedModelFolder` (this process)
-    /// takes priority; falls back to `knownDirectory` (persisted from a
-    /// prior process) only when this process never resolved its own — and
-    /// no-ops rather than guessing if neither is known, since a wrong path
-    /// could delete something that isn't actually this model's files.
+    /// takes priority, then `knownDirectory` (persisted from a prior
+    /// process), then the variant folder an earlier launch left in WhisperKit's
+    /// repo layout under the Models directory. No-ops if none exists, so it
+    /// never deletes a path that isn't this model's.
     func removeDownload(knownDirectory: URL?) async throws {
         pipe = nil
-        guard let directory = resolvedModelFolder ?? knownDirectory else { return }
+        guard let directory = modelFolderToRemove(knownDirectory: knownDirectory) else { return }
         resolvedModelFolder = nil
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)

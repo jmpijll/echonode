@@ -116,38 +116,53 @@ private struct EngineCard: View {
             EmptyView()
         } else {
             switch status {
-            case .notDownloaded, .failed:
-                Button("Download") {
-                    Task { await dependencies.modelManager.prepare(kind) }
+            case .notDownloaded:
+                downloadButton
+            case .failed:
+                HStack {
+                    downloadButton
+                    if dependencies.modelManager.offersRemoveDownload(kind) {
+                        removeDownloadControl
+                    }
                 }
             case .downloading:
                 EmptyView()
             case .ready:
-                let isInUse = dependencies.modelManager.isInUse(kind)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Button("Remove Download", role: .destructive) {
-                        isConfirmingRemoval = true
-                    }
-                    .disabled(isInUse)
-                    if isInUse {
-                        Text("In use right now")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .confirmationDialog(
-                    "Remove the downloaded \(kind.displayName) model?",
-                    isPresented: $isConfirmingRemoval,
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove Download", role: .destructive) {
-                        Task { await dependencies.modelManager.removeDownload(kind) }
-                    }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("This frees up disk space. You can download it again anytime.")
-                }
+                removeDownloadControl
             }
+        }
+    }
+
+    private var downloadButton: some View {
+        Button("Download") {
+            Task { await dependencies.modelManager.prepare(kind) }
+        }
+    }
+
+    private var removeDownloadControl: some View {
+        let isInUse = dependencies.modelManager.isInUse(kind)
+        return VStack(alignment: .trailing, spacing: 2) {
+            Button("Remove Download", role: .destructive) {
+                isConfirmingRemoval = true
+            }
+            .disabled(isInUse)
+            if isInUse {
+                Text("In use right now")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .confirmationDialog(
+            "Remove the downloaded \(kind.displayName) model?",
+            isPresented: $isConfirmingRemoval,
+            titleVisibility: .visible
+        ) {
+            Button("Remove Download", role: .destructive) {
+                Task { await dependencies.modelManager.removeDownload(kind) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This frees up disk space. You can download it again anytime.")
         }
     }
 }
