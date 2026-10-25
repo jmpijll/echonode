@@ -850,6 +850,10 @@ public func runValidationHarness() async throws {
             .appendingPathComponent("bench-manifest.json")
         try encoder.encode(items).write(to: url)
         print("Manifest written: \(items.count) items → bench-manifest.json")
+    case "parakeet-audition":
+        try await ParakeetAudition.run(arguments: Array(args.dropFirst()))
+    case "parakeet-audition-report":
+        try ParakeetAudition.report(arguments: Array(args.dropFirst()))
     case "regression":
         var options = BenchOptions()
         options.regressionOnly = true
@@ -873,6 +877,10 @@ public func runValidationHarness() async throws {
             --no-fleurs / --no-sensevoice
           regression             Pre-tag gate: clean subset vs baseline.json; exits 2 on missing baseline,
                                  missing cells, skipped/errored items, or any WER regression
+          parakeet-audition <v3|ultra>   Candidate audition: WER, latency and memory for one Parakeet
+                                         version over synthetic + all FLEURS clips (one process per version)
+            --tag NAME / --fleurs-sample N
+          parakeet-audition-report A B   Paired comparison (95% bootstrap CI) of two audition reports (--strip-unk re-scores B without <unk>)
           voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
           voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
             --sample N           FLEURS clips per language (default 20)

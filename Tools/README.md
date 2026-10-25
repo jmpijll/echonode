@@ -39,7 +39,11 @@ Other modes: `m44`, `apple-phrases` (what the Apple Speech result stream
 actually delivers), `bench` (full benchmark; `--smoke`, `--no-fleurs`,
 `--no-sensevoice`, `--write-baseline`), `fetch-fleurs` (one-time ~1.2 GB
 FLEURS corpus), `export-manifest` (the task list the external candidate tools
-consume), `whisper-variant <variant>` and `sensevoice` (single-column
+consume), `parakeet-audition <v3|ultra>` with `parakeet-audition-report` (one
+Parakeet version per process over synthetic plus every FLEURS clip, then a paired
+comparison with bootstrap intervals; not part of `bench` or the gate; the Ultra
+result is in `docs/archive/reports/PARAKEET-ULTRA-AUDITION.md`),
+`whisper-variant <variant>` and `sensevoice` (single-column
 follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
 `whisper-prompt-debug`, `whisper-prompt-matrix` (Whisper vocabulary-prompt shapes ×
 audio; add `--word-timestamps` for the confidence-highlighting decode path),
