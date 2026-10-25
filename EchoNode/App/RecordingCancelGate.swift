@@ -30,7 +30,7 @@ nonisolated enum RecordingCancelPolicy {
     private let confirmationTimer: AutoStopTimer
     private let now: () -> ContinuousClock.Instant
     private var startedAt: ContinuousClock.Instant?
-    private var onCancel: (@MainActor () async -> Void)?
+    private var onCancel: (@MainActor () -> Void)?
 
     init(
         appState: AppState,
@@ -44,9 +44,11 @@ nonisolated enum RecordingCancelPolicy {
         self.now = now
     }
 
-    /// `onCancel` tears the recording down; the gate has already stopped
-    /// listening by the time it runs.
-    func begin(onCancel: @escaping @MainActor () async -> Void) {
+    /// `onCancel` tears the recording down. It runs synchronously inside the
+    /// accepted request, with the gate already stopped, so the teardown has
+    /// claimed the recording before any competing stop (hotkey release,
+    /// auto-stop) can get a turn on the main actor.
+    func begin(onCancel: @escaping @MainActor () -> Void) {
         self.onCancel = onCancel
         startedAt = now()
         appState.requestRecordingCancel = { [weak self] in self?.request() }
@@ -75,7 +77,7 @@ nonisolated enum RecordingCancelPolicy {
         switch decision {
         case .cancelNow:
             end()
-            Task { await onCancel() }
+            onCancel()
         case .askConfirmation:
             appState.cancelConfirmationPending = true
             confirmationTimer.schedule(after: RecordingCancelPolicy.confirmationWindow) { [weak self] in

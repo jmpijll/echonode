@@ -32,7 +32,7 @@ extension DictationCoordinator {
 
     /// Starts listening for Esc and the pill's ✕ once the microphone is live.
     func armCancel() {
-        cancelGate.begin { [weak self] in await self?.cancelRecording() }
+        cancelGate.begin { [weak self] in self?.cancelRecording() }
     }
 
     /// Drops the recording in progress: nothing is transcribed, inserted or
@@ -40,7 +40,14 @@ extension DictationCoordinator {
     /// spool, so a cancelled recording is not resurrected at the next launch.
     /// Only reachable while recording — once the audio is being transcribed
     /// there is nothing left to cancel.
-    func cancelRecording() async {
+    ///
+    /// Everything that decides who owns the recording happens synchronously:
+    /// `isDictating` flips and capture stops before this returns, so a stop
+    /// racing the cancel (hotkey release, auto-stop) finds nothing to end.
+    /// Only closing a streaming session is deferred; the phase stays
+    /// `.recording` until it finishes so a new dictation can't start
+    /// underneath the closing session.
+    func cancelRecording() {
         guard isDictating, appState.phase == .recording else { return }
         autoStopTimer.cancel()
         cancelGate.end()
@@ -50,15 +57,16 @@ extension DictationCoordinator {
         soundFeedback.playStop()
         let wasStreaming = activeStreamingEngine != nil
         clearActiveStreamingSession()
-        // Cleared before the awaits below so a hotkey release cannot also run
-        // `endDictation`; the phase stays `.recording` until the session is
-        // closed, which keeps a new dictation from starting underneath it.
         isDictating = false
         hud.hide()
-        if wasStreaming {
-            await streamingController.abort()
+        guard wasStreaming else {
+            appState.transition(to: .idle)
+            return
         }
-        appState.liveTranscript = ""
-        appState.transition(to: .idle)
+        Task {
+            await streamingController.abort()
+            appState.liveTranscript = ""
+            appState.transition(to: .idle)
+        }
     }
 }

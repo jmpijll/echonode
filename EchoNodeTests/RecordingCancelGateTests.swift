@@ -31,6 +31,8 @@ private final class GateHarness {
     let clock = ManualClock()
     var recordedFor = Duration.zero
     private(set) var cancelCount = 0
+    /// What a coordinator's teardown does inside the accepted request.
+    var onCancelAction: (() -> Void)?
     private let start = ContinuousClock.now
     private(set) var gate: RecordingCancelGate!
 
@@ -41,7 +43,10 @@ private final class GateHarness {
         gate = RecordingCancelGate(appState: appState, escapeMonitor: monitor, clock: clock, now: { [unowned self] in
             start.advanced(by: recordedFor)
         })
-        gate.begin { [unowned self] in cancelCount += 1 }
+        gate.begin { [unowned self] in
+            cancelCount += 1
+            onCancelAction?()
+        }
     }
 
     func settle() async {
@@ -90,6 +95,28 @@ struct RecordingCancelGateTests {
         #expect(!harness.appState.cancelConfirmationPending)
         #expect(!harness.monitor.isRunning, "the key tap is released as soon as the cancel is accepted")
         #expect(harness.appState.requestRecordingCancel == nil)
+    }
+
+    /// The coordinators guard their stop path on "I still own an active
+    /// recording" (`isDictating` / `isRunning`) plus the phase; the teardown
+    /// clears the first inside the request, so a stop that follows at once —
+    /// a hotkey release or the auto-stop deadline — has nothing to end.
+    @Test func anAcceptedCancelClaimsTheRecordingBeforeAnyStopCanRun() {
+        let harness = GateHarness()
+        harness.recordedFor = .seconds(1)
+        var recordingIsActive = true
+        var transcriptions = 0
+        harness.onCancelAction = { recordingIsActive = false }
+        let stop = {
+            guard recordingIsActive, harness.appState.phase == .recording else { return }
+            transcriptions += 1
+        }
+
+        harness.monitor.press()
+        stop()
+
+        #expect(harness.cancelCount == 1, "the teardown ran inside the request, not in a later task")
+        #expect(transcriptions == 0)
     }
 
     @Test func escOnALongRecordingOnlyAsksFirst() async {
