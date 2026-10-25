@@ -1,26 +1,9 @@
+import KeyboardShortcuts
 import SwiftUI
 
-/// The steps of first-launch onboarding, in order.
-nonisolated enum OnboardingStep: Int, CaseIterable {
-    case welcome
-    case microphone
-    case accessibility
-    /// M32 — lets a first-time user see the engine tradeoffs and pick a
-    /// default before finishing setup, instead of silently defaulting to
-    /// Parakeet and only discovering the choice exists in Settings later.
-    case engine
-    case done
-
-    var next: OnboardingStep? {
-        OnboardingStep(rawValue: rawValue + 1)
-    }
-
-    var previous: OnboardingStep? {
-        OnboardingStep(rawValue: rawValue - 1)
-    }
-}
-
-/// Multi-step onboarding window: welcome → microphone → accessibility → engine → done.
+/// Multi-step onboarding window: welcome → microphone → accessibility →
+/// Speech Engine → shortcut → try it. Permission steps already granted are
+/// skipped (`OnboardingFlow`).
 ///
 /// Shown automatically on first launch and re-openable from the menu bar —
 /// local source builds are ad-hoc signed and lose TCC grants on every
@@ -30,6 +13,19 @@ struct OnboardingView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var step: OnboardingStep = .welcome
+    @State private var customShortcut: String? = KeyboardShortcuts.getShortcut(for: .dictation)?.description
+
+    private var flow: OnboardingFlow {
+        OnboardingFlow(
+            microphoneGranted: dependencies.permissions.microphone.isGranted,
+            accessibilityGranted: dependencies.permissions.accessibility.isGranted
+        )
+    }
+
+    /// Without Fn and without a recorded shortcut there is no way to dictate.
+    private var canContinue: Bool {
+        step != .hotkey || dependencies.settings.fnKeyEnabled || customShortcut != nil
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,8 +34,14 @@ struct OnboardingView: View {
                 case .welcome: WelcomeStepView()
                 case .microphone: MicrophoneStepView()
                 case .accessibility: AccessibilityStepView()
-                case .engine: EngineStepView()
-                case .done: DoneStepView()
+                case .engine: engineStep
+                case .hotkey:
+                    HotkeyStepView(
+                        settings: dependencies.settings,
+                        accessibilityGranted: dependencies.permissions.accessibility.isGranted,
+                        customShortcut: $customShortcut
+                    )
+                case .tryIt: tryItStep
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -49,11 +51,7 @@ struct OnboardingView: View {
             navigationBar
                 .padding(16)
         }
-        // Height grew from 420 to 500 for the M32 engine step's four rows —
-        // `EngineStepView`'s own `ScrollView` is the real safety net against
-        // truncation, but the extra height means most of it is visible
-        // without scrolling on a normal display.
-        .frame(width: 520, height: 500)
+        .frame(width: 540, height: 600)
         .onAppear {
             dependencies.permissions.refresh()
             WindowActivation.activateNewestWindow()
@@ -68,18 +66,41 @@ struct OnboardingView: View {
         }
     }
 
+    private var engineStep: some View {
+        EngineStepView(
+            settings: dependencies.settings,
+            status: { dependencies.modelManager.status[$0] ?? .notDownloaded },
+            prepare: { await dependencies.modelManager.prepare($0) }
+        )
+    }
+
+    private var tryItStep: some View {
+        let dictation = dependencies.dictation
+        return TryItStepView(
+            settings: dependencies.settings,
+            customShortcut: customShortcut,
+            phase: dependencies.appState.phase,
+            engineStatus: dependencies.modelManager.status[dependencies.settings.transcriptionEngine],
+            lastOutcome: dictation.lastOutcomeIsRecent ? dictation.lastOutcome?.statusDescription : nil,
+            microphone: dependencies.permissions.microphone,
+            accessibility: dependencies.permissions.accessibility
+        )
+    }
+
     private var navigationBar: some View {
-        HStack {
-            if let previous = step.previous {
+        let flow = flow
+        return HStack {
+            if let previous = flow.previous(before: step) {
                 Button("Back") { step = previous }
             }
             Spacer()
-            ProgressView(value: Double(step.rawValue), total: Double(OnboardingStep.allCases.count - 1))
+            ProgressView(value: flow.progress(at: step))
                 .frame(width: 120)
             Spacer()
-            if let next = step.next {
+            if let next = flow.next(after: step) {
                 Button("Continue") { step = next }
                     .keyboardShortcut(.defaultAction)
+                    .disabled(!canContinue)
             } else {
                 Button("Finish") {
                     dependencies.settings.hasCompletedOnboarding = true

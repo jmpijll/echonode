@@ -94,6 +94,18 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         }
     }
 
+    /// The single reason to pick this engine, in one line — what onboarding
+    /// shows instead of a feature-badge comparison. Standalone, like
+    /// `summary`: it must read right without the other engines next to it.
+    var bestFor: String {
+        switch self {
+        case .parakeet: String(localized: "Best for everyday dictation in 25 European languages, including Dutch.")
+        case .whisper: String(localized: "Best for languages the others don't cover — 99+ in total.")
+        case .nemotronStreaming: String(localized: "Best for watching your words appear live in many languages.")
+        case .appleSpeech: String(localized: "Best for starting right away — nothing to download, and your words appear live.")
+        }
+    }
+
     /// The underlying model — shown only as small print for anyone curious,
     /// never as the primary label.
     var technicalName: String {

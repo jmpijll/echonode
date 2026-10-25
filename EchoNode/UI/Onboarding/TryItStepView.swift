@@ -1,0 +1,122 @@
+import SwiftUI
+
+/// The last step: dictate into a text field and watch it work. The field is
+/// an ordinary text field in this window — the dictation pipeline inserts
+/// into it the way it would into any other app — so this exercises the real
+/// path end to end (permissions, model, shortcut, insertion).
+struct TryItStepView: View {
+    let settings: SettingsStore
+    let customShortcut: String?
+    let phase: AppPhase
+    /// The selected Speech Engine's model status, `nil` when it has none to track.
+    let engineStatus: ModelStatus?
+    /// `statusDescription` of the latest dictation outcome while it is recent.
+    let lastOutcome: String?
+    let microphone: PermissionStatus
+    let accessibility: PermissionStatus
+
+    @State private var text = ""
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: text.isEmpty ? "mic.fill" : "checkmark.circle.fill")
+                .font(.system(size: 36, weight: .medium))
+                .foregroundStyle(text.isEmpty ? Color.accentColor : Color.green)
+            Text("Try It")
+                .font(.title2.bold())
+
+            instruction(
+                TryItInstruction(
+                    fnKeyEnabled: settings.fnKeyEnabled, fnKeyMode: settings.fnKeyMode,
+                    customShortcut: customShortcut, customShortcutMode: settings.keyboardShortcutMode
+                )
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 420)
+
+            TextField("Your dictation appears here", text: $text, axis: .vertical)
+                .lineLimit(3 ... 6)
+                .textFieldStyle(.roundedBorder)
+                .focused($fieldFocused)
+                .frame(maxWidth: 420)
+
+            status
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420, minHeight: 20)
+
+            if !(microphone.isGranted && accessibility.isGranted) {
+                missingPermissions
+            }
+            if AppInfo.isAdHocSigned {
+                adHocNote
+            }
+        }
+        .onAppear { fieldFocused = true }
+    }
+
+    @ViewBuilder
+    private func instruction(_ instruction: TryItInstruction) -> some View {
+        switch instruction {
+        case let .hold(key):
+            Text("Click in the box below, then hold \(key) and say something.")
+        case let .pressTwice(key):
+            Text("Click in the box below, press \(key), say something, then press \(key) again.")
+        case .noShortcut:
+            Text("You haven't chosen a shortcut yet — go back one step to pick one.")
+        }
+    }
+
+    /// One line about what is happening right now, most specific first.
+    @ViewBuilder
+    private var status: some View {
+        if !text.isEmpty {
+            Label("It works — this is all it takes. Your text lands wherever you're typing.", systemImage: "checkmark")
+                .foregroundStyle(.green)
+        } else if phase != .idle {
+            Text(phase.displayName)
+                .foregroundStyle(.secondary)
+        } else if case let .downloading(progress) = engineStatus {
+            let percent = "\(Int(progress * 100))%"
+            Text("The Speech Engine is still downloading (\(percent)) — dictation works once it's ready.")
+                .foregroundStyle(.secondary)
+        } else if let lastOutcome {
+            Text(lastOutcome)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var missingPermissions: some View {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+            GridRow {
+                Text("Microphone")
+                PermissionStatusBadge(status: microphone)
+            }
+            GridRow {
+                Text("Accessibility")
+                PermissionStatusBadge(status: accessibility)
+            }
+        }
+        Text("You can grant missing permissions later — reopen this window any time from the menu bar via “Setup & Permissions…”.")
+            .font(.callout)
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 420)
+    }
+
+    private var adHocNote: some View {
+        Text(
+            """
+            Building from source resets these permissions on every rebuild. If dictation \
+            stops working after you rebuild, just run “Setup & Permissions…” again.
+            """
+        )
+        .font(.callout)
+        .multilineTextAlignment(.center)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: 420)
+    }
+}
