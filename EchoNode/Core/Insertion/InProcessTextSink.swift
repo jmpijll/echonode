@@ -6,19 +6,25 @@ import AppKit
 /// Going through Accessibility or the clipboard for a field in our own
 /// process makes the request round-trip through our own main run loop, which
 /// can stall until the AX messaging timeout, and it relies on an
-/// accessory-policy app actually being frontmost. A sink that is accepting
-/// skips both: `InsertionService` hands the text to `receiver`, and
-/// `FocusedAXElement` stops reading our own windows.
+/// accessory-policy app actually being frontmost. So while a sink is
+/// registered `FocusedAXElement` stops reading our own windows, and a
+/// dictation that started in the field delivers to it directly.
 ///
-/// It accepts only while its field is focused in its window and that window
-/// is the key window, so text dictated into another EchoNode window (Settings
-/// opened while onboarding is minimized, say) takes the normal path instead
-/// of landing in a hidden field.
+/// The destination is decided once, when the dictation ends its recording
+/// (`captureTarget`), like the AX element is: the sink hands out a `Target`
+/// only while its field is focused in the key window, and a `Target` is
+/// valid only for the registration that issued it. Delivery goes to exactly
+/// that target or fails — it never follows the key window around, and never
+/// diverts a dictation that started elsewhere.
 @MainActor final class InProcessTextSink {
+    /// Identifies one registration; a stale one (the view was dismissed, or
+    /// registered again) no longer delivers.
+    final class Target {}
+
     private var receiver: ((String) -> Void)?
+    private var target: Target?
     private weak var window: NSWindow?
     private var fieldFocused = false
-    private var observers: [NSObjectProtocol] = []
     private let keyWindow: () -> NSWindow?
 
     init(keyWindow: @escaping () -> NSWindow? = { NSApp.keyWindow }) {
@@ -29,50 +35,40 @@ import AppKit
         receiver != nil
     }
 
-    /// Whether `deliver` would hand text to the field right now.
-    var isAccepting: Bool {
-        guard receiver != nil, fieldFocused, let window else { return false }
-        return keyWindow() === window
-    }
-
     func register(_ receiver: @escaping (String) -> Void) {
         self.receiver = receiver
-        let center = NotificationCenter.default
-        observers = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification].map { name in
-            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
-        }
-        refresh()
+        target = Target()
+        FocusedAXElement.setSkipsOwnWindows(true)
     }
 
     func attach(window: NSWindow?) {
         self.window = window
-        refresh()
     }
 
     func setFieldFocused(_ focused: Bool) {
         fieldFocused = focused
-        refresh()
     }
 
     func unregister() {
         receiver = nil
+        target = nil
         window = nil
         fieldFocused = false
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
-        refresh()
+        FocusedAXElement.setSkipsOwnWindows(false)
     }
 
-    /// Hands `text` to the field; `false` when the sink isn't accepting.
-    func deliver(_ text: String) -> Bool {
-        guard isAccepting, let receiver else { return false }
+    /// The destination for a dictation that is ending now: non-nil only while
+    /// the field is focused in the key window.
+    func captureTarget() -> Target? {
+        guard let target, fieldFocused, let window, keyWindow() === window else { return nil }
+        return target
+    }
+
+    /// Hands `text` to the field `target` was captured for; `false` when that
+    /// registration is gone.
+    func deliver(_ text: String, to target: Target) -> Bool {
+        guard target === self.target, let receiver else { return false }
         receiver(text)
         return true
-    }
-
-    private func refresh() {
-        FocusedAXElement.setSkipsOwnWindows(isAccepting)
     }
 }
