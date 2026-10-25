@@ -18,6 +18,11 @@ enum AppInfo {
     /// authenticated browser session already has access.
     static let releasesURL = URL(string: "https://github.com/jmpijll/echonode/releases")!
 
+    /// Whether the menu offers "Check for Updates…". Off until the public
+    /// launch brings a real updater; the item and its action stay in place
+    /// so that change is one flag.
+    static let offersUpdateCheck = false
+
     static let privacyStatement = String(
         localized: "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
     )

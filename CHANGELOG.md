@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The menu bar icon now shows what EchoNode is doing: its own shape while recording, while processing, and a warning triangle when a permission is missing so dictation can't work yet.
+- Opening EchoNode again while it is already running (Finder, Spotlight) now opens Settings when nothing else is on screen, so a hidden or crowded-out menu bar icon is no longer a dead end.
+
 ### Fixed
 
 - Voice enrollment now owns the microphone exclusively: starting it while a dictation or Command Mode capture is running is refused in the sheet (it used to appear to start and then stop your dictation), and a dictation or Command Mode hotkey pressed during enrollment is refused with a menu bar status instead of colliding with it. Cancelling or closing the sheet at any point — including while the voice model is preparing or the embedding is being extracted — can no longer save an enrollment afterwards.
@@ -34,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vocabulary boosting reuses its encoded terms and rescorer across dictations instead of rebuilding them each time; they are rebuilt when your terms, aliases or the CTC model change.
 - Transcribing an audio file now decodes it off the main thread, one chunk at a time (so only a chunk of the source audio is in memory at once), and the decode can be cancelled. A file transcription cancelled during decoding, recognition or vocabulary rescoring now commits nothing: no History entry, clipboard copy or text file.
 - The crash-recovery backup of a recording is now written by a background queue instead of from the audio thread, so a slow disk can't stall capture. Stopping a recording no longer waits on the disk either. If the disk falls about a minute behind (counted across recordings), the backup stops (and is logged) while the recording itself carries on.
+- "Check for Updates…" is hidden from the menu until the public launch brings a real updater.
 - Documentation: finished history moved to `docs/archive/` (the full milestone record, the research log, the code reviews, the 2026-07-30 audit, and the M44–M56 reports), `docs/ROADMAP.md` now lists only open, parked and deliberately-not-pursued work, and `docs/HANDOFF.md` was rewritten as a lean current-state file. No app changes.
 
 ## [3.1.0] - 2026-07-30

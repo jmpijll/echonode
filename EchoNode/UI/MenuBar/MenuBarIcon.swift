@@ -1,14 +1,56 @@
 import SwiftUI
 
-/// The menu bar's own icon (M13) — previously a static glyph that gave no
-/// indication the app was actively recording or processing. Pulses while
-/// anything other than idle, using the same monochrome waveform glyph
-/// (never a custom color) so it stays a normal, native menu bar icon.
+/// What the menu bar icon communicates. Each state has its own silhouette,
+/// not just a color or an animation, so they stay distinguishable in a
+/// monochrome menu bar and for people who reduce motion.
+nonisolated enum MenuBarIconState: Equatable {
+    case idle
+    case recording
+    case processing
+    /// Idle, but a permission is missing and dictation can't work yet.
+    case needsAttention
+
+    init(phase: AppPhase, permissionsGranted: Bool) {
+        switch phase {
+        case .recording: self = .recording
+        case .idle: self = permissionsGranted ? .idle : .needsAttention
+        case .transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating, .transcribingFile:
+            self = .processing
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .idle: "waveform"
+        case .recording: "waveform.circle.fill"
+        case .processing: "ellipsis.circle"
+        case .needsAttention: "exclamationmark.triangle"
+        }
+    }
+
+    var accessibilityLabel: String {
+        switch self {
+        case .idle: String(localized: "EchoNode")
+        case .recording: String(localized: "EchoNode, recording")
+        case .processing: String(localized: "EchoNode, processing")
+        case .needsAttention: String(localized: "EchoNode, needs permission")
+        }
+    }
+}
+
+/// The menu bar's own icon: a normal template glyph (never a custom color)
+/// that changes shape with `MenuBarIconState`.
 struct MenuBarIcon: View {
     let appState: AppState
+    let permissions: PermissionsService
+
+    private var state: MenuBarIconState {
+        MenuBarIconState(phase: appState.phase, permissionsGranted: permissions.allGranted)
+    }
 
     var body: some View {
-        Image(systemName: "waveform")
-            .symbolEffect(.pulse, isActive: appState.phase != .idle)
+        Image(systemName: state.symbolName)
+            .symbolEffect(.pulse, isActive: state == .recording || state == .processing)
+            .accessibilityLabel(state.accessibilityLabel)
     }
 }

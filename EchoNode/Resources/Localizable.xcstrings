@@ -1713,6 +1713,54 @@
         }
       }
     },
+    "EchoNode, needs permission": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, needs permission"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, toestemming nodig"
+          }
+        }
+      }
+    },
+    "EchoNode, processing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, processing"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, verwerkt"
+          }
+        }
+      }
+    },
+    "EchoNode, recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode, neemt op"
+          }
+        }
+      }
+    },
     "Email": {
       "localizations": {
         "en": {
