@@ -5,6 +5,15 @@ import Security
 enum AppInfo {
     static let name = "EchoNode"
 
+    /// Whether this process is the host app of an XCTest bundle. `EchoNodeTests`
+    /// is hosted by the real app (same bundle ID as the owner's copy), so
+    /// without this gate every test run would execute the full startup against
+    /// the owner's real defaults, store and recovery spool. The entry point in
+    /// `EchoNodeApp.swift` is the one place that acts on it.
+    static var isHostedByTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+
     /// Marketing version from the bundle (MARKETING_VERSION in project.yml).
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
