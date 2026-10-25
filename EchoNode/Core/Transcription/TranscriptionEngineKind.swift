@@ -133,15 +133,10 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         switch feature {
         case .live: isStreaming
         case .noDownload: self == .appleSpeech
-        // M22/M38 extended vocabulary boosting to all four original
-        // engines, but M52 (2026-07-29) found a severe upstream WhisperKit
-        // bug (argmaxinc/argmax-oss-swift#372 — see
-        // `WhisperKitTranscriptionEngine.transcribe`'s doc comment) that
-        // made calling it for Whisper unsafe: it silently emptied the
-        // whole transcript, not just the hinted terms. Disabled there
-        // until the upstream fix ships, so this reports it honestly rather
-        // than promising a hint that no longer fires — re-enable together
-        // with that call once the fix lands.
+        // Whisper's decode-time hint is not applied: see
+        // `WhisperKitTranscriptionEngine.transcribe` for what still fails.
+        // This reports that honestly instead of promising a hint that never
+        // fires; flip it together with that call.
         case .vocabulary: self != .whisper
         // Nemotron's per-word confidence is a hardcoded 1.0 upstream, so it
         // carries no usable signal (History skips it for the same reason).

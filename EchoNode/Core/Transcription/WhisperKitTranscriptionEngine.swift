@@ -78,48 +78,29 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         ))
     }
 
-    /// `terms` (M22, "ASR-level custom vocabulary") is **not applied** for
-    /// this engine — see the M52 fix below. `includeWordConfidence` (M34)
-    /// sets `DecodingOptions.wordTimestamps` — off by default, since it's a
-    /// real (if measured-small, `docs/RESEARCH.md`'s M33 third entry) extra
-    /// decode step this engine otherwise never needs. When on, each
-    /// `WordTiming` becomes one `TokenTiming`; `tokenId` uses the word's
-    /// first subword token since `TokenTiming` models one ID per entry and a
-    /// word can span several — only `confidence`/timing are meaningful for
-    /// this feature, not the ID.
+    /// `terms` is **not applied** to Whisper: `DecodingOptions.promptTokens`
+    /// is WhisperKit's decode-time vocabulary hint, but it is not safe to use
+    /// yet. Before WhisperKit 1.1.0 any non-empty prompt made `pipe.transcribe`
+    /// return an empty transcript with no error (upstream
+    /// `argmax-oss-swift#372`), and an empty transcript makes
+    /// `DictationCoordinator` skip insertion, silently losing the dictation.
+    /// 1.1.0 fixed that for plain decoding, but `Tools/ValidationHarness`'s
+    /// `whisper-prompt-matrix` still finds two failures on the pinned version:
+    /// with word timestamps on (confidence highlighting) short utterances come
+    /// back empty again, and short or off-language term lists corrupt Dutch and
+    /// German output (merged and repeated words). Re-enable only when that
+    /// matrix is clean with and without `--word-timestamps`, then flip
+    /// `TranscriptionEngineKind.supports(.vocabulary)` for `.whisper` too.
+    /// Parakeet and Nemotron boost through CTC rescoring and Apple Speech
+    /// through `contextualStrings`; neither is affected.
     ///
-    /// `terms` was originally wired to `DecodingOptions.promptTokens` —
-    /// WhisperKit's native decode-time vocabulary hint (M22/M38) — but a
-    /// real, severe upstream bug found while building M52's ambient-
-    /// vocabulary gauntlet makes that unsafe to call: setting
-    /// `promptTokens` at all (any non-empty value, regardless of content)
-    /// reliably makes `pipe.transcribe` return an **empty transcript**, no
-    /// thrown error, on the shipped `large-v3-v20240930_turbo_632MB`
-    /// variant — confirmed with this app's own existing M44 vocabulary
-    /// list, not something M52's new corpus introduced. Root-caused
-    /// upstream (`argmaxinc/argmax-oss-swift#372`): `TextDecoder.
-    /// decodeText`'s early-exit checks (EOT-completion, `
-    /// firstTokenLogProbThreshold`) don't distinguish the forced-fed
-    /// `<|startofprev|>`-prefixed prompt tokens from real sampled output,
-    /// so a model that predicts `<|endoftext|>` at any mid-prompt position
-    /// ends the segment before a single audio token decodes — the
-    /// reference Python implementation only starts those checks at
-    /// `sample_begin`, after the forced prefill. A fix exists upstream
-    /// (argmax-oss-swift PR #497) but is unmerged/unreleased as of this
-    /// writing. Downstream in this app, an empty transcript makes
-    /// `DictationCoordinator` silently skip insertion entirely — so until
-    /// the upstream fix ships, calling `promptTokens` here means **every**
-    /// Whisper dictation with any saved vocabulary term silently produces
-    /// nothing. Disabling the call (this fix) trades "Whisper ignores
-    /// vocabulary hints" for "Whisper never silently eats a dictation" —
-    /// `TranscriptionEngineKind.supports(.vocabulary)` reports `false` for
-    /// `.whisper` accordingly, so the Settings/onboarding badge reflects
-    /// this honestly instead of promising a hint that no longer fires.
-    /// Parakeet/Nemotron's CTC-based rescoring and Apple Speech's
-    /// `contextualStrings` are unaffected — this bug is specific to
-    /// WhisperKit's own prompt-conditioning mechanism. Re-enable once the
-    /// upstream fix ships in a released version; full detail in
-    /// `docs/M52-AMBIENT-VOCAB-REPORT.md`.
+    /// `includeWordConfidence` (M34) sets `DecodingOptions.wordTimestamps` —
+    /// off by default, since it's a real (if measured-small,
+    /// `docs/RESEARCH.md`'s M33 third entry) extra decode step this engine
+    /// otherwise never needs. When on, each `WordTiming` becomes one
+    /// `TokenTiming`; `tokenId` uses the word's first subword token since
+    /// `TokenTiming` models one ID per entry and a word can span several —
+    /// only `confidence`/timing are meaningful for this feature, not the ID.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {

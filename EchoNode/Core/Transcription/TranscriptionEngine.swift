@@ -61,9 +61,9 @@ nonisolated protocol TranscriptionEngine: Sendable {
 
     /// Transcribes 16 kHz mono Float32 samples. `language` of `.auto` lets
     /// the backend auto-detect. `terms` (M22, "ASR-level custom vocabulary")
-    /// is used differently per backend, or not at all: WhisperKit encodes
-    /// it into `DecodingOptions.promptTokens` as a decode-time hint (this is
-    /// the *only* engine that consumes it here); Parakeet and Nemotron
+    /// is used differently per backend, or not at all: Apple Speech feeds it
+    /// to `contextualStrings`; WhisperKit ignores it for now (see
+    /// `WhisperKitTranscriptionEngine.transcribe`); Parakeet and Nemotron
     /// ignore it completely, since their own vocabulary mechanism (CTC
     /// acoustic rescoring, `VocabularyBooster`) runs post-hoc, outside this
     /// call, once the caller also has the complete audio and token timings

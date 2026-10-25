@@ -41,7 +41,8 @@ actually delivers), `bench` (full benchmark; `--smoke`, `--no-fleurs`,
 FLEURS corpus), `export-manifest` (the task list the external candidate tools
 consume), `whisper-variant <variant>` and `sensevoice` (single-column
 follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
-`whisper-prompt-debug`. Run `swift run -c release ValidationHarness` with no
+`whisper-prompt-debug`, `whisper-prompt-matrix` (Whisper vocabulary-prompt shapes ×
+audio; add `--word-timestamps` for the confidence-highlighting decode path). Run `swift run -c release ValidationHarness` with no
 arguments for the full list. Report files land in this directory
 (`bench-report.json`, `regression-report.json`, etc.).
 
