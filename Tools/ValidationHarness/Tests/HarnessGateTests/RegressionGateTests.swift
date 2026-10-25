@@ -257,6 +257,26 @@ private func evaluate(
     #expect(outcome.failures.contains { $0.contains("not-in-corpus") && $0.contains("canonical corpus does not define") })
 }
 
+@Test func relabelledResultsFailClosed() {
+    // Codex's probe: keep every result, but relabel one item's Dutch results
+    // as English. Matching by id alone let those results cover the Dutch item,
+    // and the remaining Dutch items kept its cells populated, so the run
+    // passed 25/25 cells and every item — the identity must be matched whole.
+    let results = cleanResults().map { result -> GateResult in
+        guard result.item.id == "clean-nl" else { return result }
+        return GateResult(
+            engine: result.engine,
+            item: GateItem(id: result.item.id, language: "en", profile: "clean"),
+            wer: result.wer
+        )
+    }
+    let outcome = evaluate(baseline(), results: results)
+    #expect(!outcome.passed)
+    #expect(outcome.succeededItems == 4)
+    #expect(outcome.failures.contains { $0.contains("clean-nl (en/clean): unexpected result identity") })
+    #expect(outcome.failures.contains { $0.contains("clean-nl (nl/clean): no result from") })
+}
+
 @Test func checkedInBaselineExposesThe25CleanCellsRegressionModeRuns() throws {
     let packageRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()

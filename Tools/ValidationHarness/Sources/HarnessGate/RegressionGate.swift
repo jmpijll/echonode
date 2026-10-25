@@ -67,7 +67,10 @@ public enum RegressionGate {
     /// engine all fail, instead of quietly shrinking what is checked. Every
     /// required cell must be present in the baseline and hold a finite,
     /// non-negative WER; every expected item must have been built and must
-    /// have a valid, successful result from every expected engine.
+    /// have a valid, successful result from every expected engine, matched on
+    /// the whole identity (id, language and profile) so a relabelled result
+    /// cannot cover a different item. A result outside the canonical set is a
+    /// failure, not something to ignore.
     public static func evaluate(
         baseline: Baseline?,
         expectedEngines: [String],
@@ -171,25 +174,38 @@ public enum RegressionGate {
             requiredBaselines[key] = baseValue
         }
 
-        let expectedIDs = Set(expectedItems.map(\.id))
-        // Results for items or profiles regression mode never promised are
-        // not part of the measurement and must not move a cell's mean.
-        let relevant = results.filter { expectedProfiles.contains($0.item.profile) && expectedIDs.contains($0.item.id) }
+        // Match results by the whole identity, not just the id: a relabelled
+        // or re-profiled result must not stand in for a canonical item, and
+        // must not move a cell's mean. A result outside the canonical set is
+        // reported rather than silently ignored.
+        let expectedSet = Set(expectedItems)
+        let expectedByID = Dictionary(expectedItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let relevant = results.filter { expectedSet.contains($0.item) }
+        for result in results where !expectedSet.contains(result.item) {
+            let identity = "\(result.item.id) (\(result.item.language)/\(result.item.profile))"
+            if let canonical = expectedByID[result.item.id] {
+                failures.append(
+                    "[\(result.engine)] \(identity): unexpected result identity — the canonical corpus defines it as \(canonical.language)/\(canonical.profile)"
+                )
+            } else {
+                failures.append("[\(result.engine)] \(identity): unexpected result identity — not in the canonical corpus")
+            }
+        }
 
-        var erroredEngines: [String: Set<String>] = [:] // item id → engines that threw
+        var erroredEngines: [GateItem: Set<String>] = [:] // item → engines that threw
         for result in relevant {
             guard let error = result.error else { continue }
-            erroredEngines[result.item.id, default: []].insert(result.engine)
+            erroredEngines[result.item, default: []].insert(result.engine)
             failures.append("[\(result.engine)] \(result.item.id): recognition failed — \(error)")
         }
 
         // Actual cell means, from successful, valid results only.
         var sums: [String: (total: Double, count: Int)] = [:]
         var successful: [GateResult] = []
-        var invalidEngines: [String: Set<String>] = [:] // item id → engines whose WER was unusable
+        var invalidEngines: [GateItem: Set<String>] = [:] // item → engines whose WER was unusable
         for result in relevant where result.error == nil {
             guard result.wer.isFinite, result.wer >= 0 else {
-                invalidEngines[result.item.id, default: []].insert(result.engine)
+                invalidEngines[result.item, default: []].insert(result.engine)
                 failures.append(
                     "[\(result.engine)] \(result.item.id): WER \(describe(result.wer)) is not a valid measurement"
                 )
@@ -215,9 +231,9 @@ public enum RegressionGate {
 
         var succeededItems = 0
         for item in expectedItems where constructed.contains(item) {
-            let measured = Set(successful.filter { $0.item.id == item.id }.map(\.engine))
-            let alreadyReported = erroredEngines[item.id] ?? []
-            let invalid = invalidEngines[item.id] ?? []
+            let measured = Set(successful.filter { $0.item == item }.map(\.engine))
+            let alreadyReported = erroredEngines[item] ?? []
+            let invalid = invalidEngines[item] ?? []
             let missing = Set(engines)
                 .subtracting(measured)
                 .subtracting(alreadyReported)

@@ -27,8 +27,11 @@ the five standing engines × the five standing languages × profile, never read
 from the baseline and never derived from the tasks that were constructed — and
 the constructed task list must match the canonical corpus manifest, so a
 truncated baseline, task list or result set all fail instead of shrinking the
-check. The pass line reports the cells actually compared (25 clean cells) and
-the items actually measured — never the baseline's total cell count. Re-record
+check. Results are matched to the manifest on the whole item identity (id,
+language, profile), so a relabelled result cannot cover a different item, and
+one outside the canonical set is reported as an unexpected identity. The pass
+line reports the cells actually compared (25 clean cells) and the items
+actually measured — never the baseline's total cell count. Re-record
 the baseline only deliberately, with `bench --write-baseline`; the gate never
 writes it.
 
