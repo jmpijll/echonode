@@ -65,7 +65,14 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             return
         }
         try Task.checkCancellation()
-        let modelFolder = try await download(progress)
+        let modelFolder: URL
+        do {
+            modelFolder = try await download(progress)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ModelDownloadFailed(underlying: error)
+        }
         resolvedModelFolder = modelFolder
         pipe = try await load(modelFolder)
     }

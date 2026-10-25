@@ -136,7 +136,8 @@ struct ModelManagerRecoveryTests {
         let errors: [any Error] = [
             DownloadError.stalled(path: "Encoder.mlmodelc", window: 30),
             DownloadError.rateLimited(statusCode: 429, message: "slow down"),
-            DownloadError.downloadFailed(path: "x", underlying: LoadFailure())
+            DownloadError.downloadFailed(path: "x", underlying: LoadFailure()),
+            ModelDownloadFailed(underlying: LoadFailure())
         ]
         for error in errors {
             #expect(PrepareFailure(error: error, hadModelOnDisk: true) == .download)

@@ -48,6 +48,17 @@ nonisolated enum TranscriptionError: Error, LocalizedError {
     }
 }
 
+/// An engine's model download failed. Wraps SDK errors that don't expose their
+/// cause (WhisperKit's Hub client reduces a failed request to a string), so
+/// `PrepareFailure` can tell a download failure from a load failure.
+nonisolated struct ModelDownloadFailed: Error, LocalizedError {
+    let underlying: any Error
+
+    var errorDescription: String? {
+        underlying.localizedDescription
+    }
+}
+
 /// Abstracts the ASR backend (ADR 0002) so Parakeet and Whisper are
 /// swappable and the pipeline is testable without a CoreML model.
 nonisolated protocol TranscriptionEngine: Sendable {

@@ -61,6 +61,7 @@ struct WhisperKitReloadTests {
         log: CallLog,
         downloadedFolder: URL? = nil,
         offline: Bool = false,
+        downloadError: (any Error)? = nil,
         loadError: (any Error)? = nil
     ) -> WhisperKitTranscriptionEngine {
         WhisperKitTranscriptionEngine(
@@ -69,6 +70,9 @@ struct WhisperKitReloadTests {
                 await log.recordDownload()
                 if offline {
                     throw OfflineError()
+                }
+                if let downloadError {
+                    throw downloadError
                 }
                 return downloadedFolder ?? models.variantFolder
             },
@@ -263,5 +267,29 @@ struct WhisperKitReloadTests {
         #expect(WhisperModelFolder.deletable(models.variantFolder, under: models.url) != nil)
         #expect(WhisperModelFolder.deletable(models.url, under: models.url) == nil)
         #expect(WhisperModelFolder.deletable(FileManager.default.temporaryDirectory, under: models.url) == nil)
+    }
+
+    @Test func anOpaqueDownloadErrorWithPartialFilesClassifiesAsADownloadFailure() async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        try models.installModel(missing: ["AudioEncoder/weights/weight.bin"])
+        let engine = makeEngine(models: models, log: CallLog(), downloadError: LoadFailure())
+        let hadModelOnDisk = await engine.hasModelFilesOnDisk
+
+        do {
+            try await engine.prepare { _ in }
+            Issue.record("expected prepare to throw")
+        } catch {
+            #expect(hadModelOnDisk)
+            #expect(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk) == .download)
+        }
+    }
+
+    @Test func aCancellationFromTheDownloaderPropagatesUnwrapped() async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        let engine = makeEngine(models: models, log: CallLog(), downloadError: CancellationError())
+
+        await #expect(throws: CancellationError.self) { try await engine.prepare { _ in } }
     }
 }
