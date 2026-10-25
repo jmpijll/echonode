@@ -14,7 +14,14 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
 
     private let converter: AVAudioConverter
     private let targetFormat: AVAudioFormat
-    private let samples = Mutex<[Float]>([])
+    /// Room for about a minute up front, so a typical dictation never grows
+    /// (and copies) the accumulator from inside the tap callback.
+    private static let initialAccumulatorCapacity = 60 * Int(targetSampleRate)
+
+    private let samples: Mutex<[Float]>
+    /// Reused across callbacks; replaced only when a larger tap buffer needs
+    /// more room. Confined to the serial tap callback like `converter`.
+    private var converted: AVAudioPCMBuffer?
     /// Live consumer for streaming transcription (v1.2) — invoked with the
     /// same converted 16 kHz chunk the accumulator receives, right on the
     /// tap thread. Purely additive: `nil` (the non-streaming default)
@@ -38,6 +45,9 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         self.targetFormat = targetFormat
         self.converter = converter
         self.onSamples = onSamples
+        var initial: [Float] = []
+        initial.reserveCapacity(Self.initialAccumulatorCapacity)
+        samples = Mutex(initial)
     }
 
     /// Converts one tap buffer and appends it; returns the buffer's RMS level
@@ -46,9 +56,16 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         let headroom: AVAudioFrameCount = 16
         let ratio = Self.targetSampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
-        guard let converted = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
+        let converted: AVAudioPCMBuffer
+        if let reusable = self.converted, reusable.frameCapacity >= capacity {
+            converted = reusable
+        } else if let allocated = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) {
+            self.converted = allocated
+            converted = allocated
+        } else {
             return 0
         }
+        converted.frameLength = 0
 
         // Single-buffer streaming conversion: hand the tap buffer over once,
         // then report "no data yet" so the converter stays primed for the
