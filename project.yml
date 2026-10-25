@@ -37,17 +37,18 @@ packages:
   # Silero VAD (M2) and the default Parakeet TDT v3 transcription engine (ADR 0002).
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    from: 0.15.5
+    exactVersion: 0.17.7
+    traits: []
   # User-configurable dictation shortcut (recorder UI + global listener).
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
-    from: 3.0.1
+    exactVersion: 3.1.0
   # Whisper large-v3-turbo multilingual transcription engine (ADR 0002).
   # The package is Argmax's "argmax-oss-swift" monorepo; we only use the
   # WhisperKit product from it.
   ArgmaxOSS:
     url: https://github.com/argmaxinc/argmax-oss-swift
-    from: 1.0.0
+    exactVersion: 1.1.1
 
 targets:
   EchoNode:
