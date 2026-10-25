@@ -1,6 +1,12 @@
 import Foundation
 import FoundationModels
 
+/// The polish step as `DictationEnhancer` sees it — a seam so tests can record
+/// what reaches polish without the on-device model.
+nonisolated protocol DictationPolishing: Sendable {
+    func polish(_ text: String, context: String?, configuration: PolishPromptBuilder.Configuration) async -> String
+}
+
 /// AI-grade polish layered on top of the M5 rule pipeline's output, using
 /// Apple's on-device Foundation Models framework (macOS 26+).
 ///
@@ -9,7 +15,7 @@ import FoundationModels
 /// unavailable, guardrail refusal, rate limit, anything) falls back to the
 /// input text unchanged. A fresh `LanguageModelSession` is created per call
 /// since each dictation is an independent rewrite, not a conversation.
-actor FoundationModelsPolisher {
+actor FoundationModelsPolisher: DictationPolishing {
     /// `nonisolated` — see `CommandModelSession.isAvailable`.
     nonisolated var isAvailable: Bool {
         SystemLanguageModel.default.availability == .available

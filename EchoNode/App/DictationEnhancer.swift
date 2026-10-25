@@ -12,7 +12,7 @@ final class DictationEnhancer {
     private let snippets: SnippetStore
     private let appCategories: AppCategoryStore
     private let settings: SettingsStore
-    private let polisher: FoundationModelsPolisher
+    private let polisher: any DictationPolishing
     private let translator: any DictationTranslating
 
     init(
@@ -20,7 +20,7 @@ final class DictationEnhancer {
         snippets: SnippetStore,
         appCategories: AppCategoryStore,
         settings: SettingsStore,
-        polisher: FoundationModelsPolisher,
+        polisher: any DictationPolishing,
         translator: any DictationTranslating
     ) {
         self.dictionary = dictionary
