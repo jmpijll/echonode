@@ -32,17 +32,45 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         pipe != nil
     }
 
+    /// Fetches the model files (a network round trip even when they are
+    /// already on disk) and returns their folder.
+    typealias Downloader = @Sendable (_ progress: @escaping @Sendable (Double) -> Void) async throws -> URL
+    typealias Loader = @Sendable (_ modelFolder: URL) async throws -> WhisperKit
+
+    private let download: Downloader
+    private let load: Loader
+
+    init(
+        download: @escaping Downloader = WhisperKitTranscriptionEngine.downloadModel,
+        load: @escaping Loader = WhisperKitTranscriptionEngine.loadModel
+    ) {
+        self.download = download
+        self.load = load
+    }
+
+    /// Downloads only when the files aren't already known to be on disk: after
+    /// `unload()` the folder this process resolved earlier is reused as is, so
+    /// switching back to Whisper works offline.
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         guard pipe == nil else { return }
         Log.asr.info("Loading Whisper large-v3-turbo model")
-        let modelFolder = try await WhisperKit.download(
-            variant: Self.modelVariant,
-            downloadBase: Self.modelDirectory
-        ) { downloadProgress in
-            progress(downloadProgress.fractionCompleted)
+        let modelFolder: URL = if let resolvedModelFolder, FileManager.default.fileExists(atPath: resolvedModelFolder.path) {
+            resolvedModelFolder
+        } else {
+            try await download(progress)
         }
         resolvedModelFolder = modelFolder
-        pipe = try await WhisperKit(WhisperKitConfig(
+        pipe = try await load(modelFolder)
+    }
+
+    nonisolated static func downloadModel(progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        try await WhisperKit.download(variant: modelVariant, downloadBase: modelDirectory) { downloadProgress in
+            progress(downloadProgress.fractionCompleted)
+        }
+    }
+
+    nonisolated static func loadModel(from modelFolder: URL) async throws -> WhisperKit {
+        try await WhisperKit(WhisperKitConfig(
             modelFolder: modelFolder.path,
             verbose: false,
             logLevel: .none,
