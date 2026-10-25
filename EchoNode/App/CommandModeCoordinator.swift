@@ -274,15 +274,31 @@ import Observation
         if method == nil {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
         }
-        if CorrectionHeuristic.isLikelyCorrection(selection: selection, result: result.text), let selection {
-            dictionary.learn(phrase: selection, correction: result.text)
-            Log.ai.info("Learned a personal dictionary correction from Command Mode")
-        }
+        Self.learnCorrection(from: result, replacing: selection, inserted: method != nil, into: dictionary)
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
         history.record(
             text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine.rawValue
         )
+    }
+
+    /// Auto-learns a personal dictionary correction when the rewrite looks
+    /// like one — but only once the text actually reached the field. A failed
+    /// insertion is not evidence the user accepted the correction, and
+    /// learning it would change later dictations for a rewrite that never
+    /// happened. Returns whether an entry was learned.
+    @discardableResult
+    static func learnCorrection(
+        from result: CommandResult, replacing selection: String?, inserted: Bool, into dictionary: DictionaryStore
+    ) -> Bool {
+        guard inserted, let selection,
+              CorrectionHeuristic.isLikelyCorrection(selection: selection, result: result.text)
+        else {
+            return false
+        }
+        dictionary.learn(phrase: selection, correction: result.text)
+        Log.ai.info("Learned a personal dictionary correction from Command Mode")
+        return true
     }
 
     /// Runs a saved Transform preset (M16) against the current selection —
