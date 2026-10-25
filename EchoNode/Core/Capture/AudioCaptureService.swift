@@ -1,3 +1,4 @@
+import AppKit
 import AudioToolbox
 import AVFoundation
 import Observation
@@ -35,6 +36,15 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
 
     init(settings: SettingsStore) {
         self.settings = settings
+        // The backup's cleanup after a stop is queued, not awaited; give it a
+        // brief, bounded chance to finish before the process exits so a quit
+        // right after dictating doesn't read as a crash on next launch.
+        let recovery = recovery
+        _ = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+        ) { _ in
+            _ = recovery.waitUntilIdle(timeout: 1)
+        }
     }
 
     /// `onSamples`: live consumer for streaming transcription (v1.2) —

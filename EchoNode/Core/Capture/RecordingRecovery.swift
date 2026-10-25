@@ -149,10 +149,13 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// until the recording finishes normally, at which point its transcript
     /// (or lack of one) is already on its way through the usual pipeline.
     ///
-    /// Blocks until every chunk queued so far has been written, then closes
-    /// and deletes the spool, so that returning means no orphan can be left
-    /// behind (a quit right after stop must not look like a crash). Call it
-    /// after the tap is removed, never from the tap itself.
+    /// Never waits on the disk: it only queues "write what is pending, close,
+    /// delete the file" behind the chunks already queued, so `stop()` can
+    /// return its samples even while a write is stalled. A recording started
+    /// right afterwards queues behind this cleanup, so it can't see or delete
+    /// this one's file. If the process dies before the cleanup runs (a stalled
+    /// disk, a quit), the file survives and launch recovery treats it as any
+    /// other orphan.
     func endSpool() {
         let session = current.withLock { slot in
             let old = slot
@@ -160,11 +163,21 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             return old
         }
         let url = spoolURL
-        queue.sync {
+        queue.async {
             session?.sink?.close()
             session?.sink = nil
             try? FileManager.default.removeItem(at: url)
         }
+    }
+
+    /// Waits up to `timeout` seconds for everything queued so far (including a
+    /// pending `endSpool` cleanup) to finish; `false` if the disk is still
+    /// busy. For app termination, where a brief bounded wait avoids leaving a
+    /// spurious orphan behind without ever hanging the quit.
+    func waitUntilIdle(timeout: TimeInterval) -> Bool {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { done.signal() }
+        return done.wait(timeout: .now() + timeout) == .success
     }
 
     /// Synchronous by design: must fully claim (read, then delete) any
