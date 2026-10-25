@@ -1,6 +1,35 @@
 import Foundation
 import Synchronization
 
+/// Destination for the spooled samples of one recording. Called only from
+/// `RecordingRecovery`'s serial writer queue, so implementations need no
+/// locking; the seam exists so tests can substitute a slow or failing sink.
+nonisolated protocol RecoverySink: AnyObject, Sendable {
+    func write(_ samples: [Float]) throws
+    func close()
+}
+
+/// Appends raw Float32 bytes to the spool file.
+final nonisolated class FileRecoverySink: RecoverySink, @unchecked Sendable {
+    private let handle: FileHandle
+
+    init?(url: URL) {
+        guard let handle = try? FileHandle(forWritingTo: url) else { return nil }
+        self.handle = handle
+    }
+
+    func write(_ samples: [Float]) throws {
+        try samples.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            try handle.write(contentsOf: Data(bytesNoCopy: UnsafeMutableRawPointer(mutating: base), count: raw.count, deallocator: .none))
+        }
+    }
+
+    func close() {
+        try? handle.close()
+    }
+}
+
 /// Safety net against losing a long dictation to a crash or force-quit
 /// mid-recording (M15 roadmap item).
 ///
@@ -17,55 +46,125 @@ import Synchronization
 /// one question — was a recording in flight when the app last quit? — so at
 /// most one orphaned file can exist regardless of how many dictations
 /// happened before it.
+///
+/// Disk I/O never runs on the audio tap thread. `append` only hands the
+/// chunk to a serial writer queue; opening, writing, closing and deleting
+/// the spool all happen there, in the order they were requested, so a
+/// recording that starts right after another ends can never see (or delete)
+/// the previous recording's file. The queue is bounded: when the disk falls
+/// further behind than `maxPendingBytes`, the spool for that recording stops
+/// accepting audio (what is already on disk stays) and the problem is
+/// logged — capture and transcription are never blocked or altered by it.
 final nonisolated class RecordingRecovery: @unchecked Sendable {
-    private let fileHandle = Mutex<FileHandle?>(nil)
+    typealias SinkFactory = @Sendable (URL) -> (any RecoverySink)?
+
+    /// One recording's spool. `sink` and `failed` belong to the writer queue;
+    /// the atomics are the only state the tap thread touches.
+    private final class Session: @unchecked Sendable {
+        var sink: (any RecoverySink)?
+        var failed = false
+        let pendingBytes = Atomic<Int>(0)
+        let overflowed = Atomic<Bool>(false)
+    }
+
+    private let current = Mutex<Session?>(nil)
+    private let queue = DispatchQueue(label: "nl.jmpijll.echonode.recovery-writer", qos: .utility)
     private let baseDirectory: URL
+    private let makeSink: SinkFactory
+    private let maxPendingBytes: Int
 
     /// `baseDirectory` defaults to the real app-support directory; tests
     /// inject a temporary one (audit finding, `docs/AUDIT-2026-07-30.md`
     /// §4) so the spool → claim → delete contract gets real coverage
-    /// without touching live app-support data.
-    init(baseDirectory: URL = ModelStorage.appSupportDirectory) {
+    /// without touching live app-support data. 4 MiB is about a minute of
+    /// 16 kHz Float32 audio.
+    init(
+        baseDirectory: URL = ModelStorage.appSupportDirectory,
+        maxPendingBytes: Int = 4 << 20,
+        makeSink: @escaping SinkFactory = { FileRecoverySink(url: $0) }
+    ) {
         self.baseDirectory = baseDirectory
+        self.maxPendingBytes = maxPendingBytes
+        self.makeSink = makeSink
     }
 
     private var spoolURL: URL {
         baseDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
     }
 
-    /// Creates a fresh spool file for a new recording. Best-effort: if this
-    /// fails (e.g. disk full), the recording itself still proceeds normally —
-    /// it just has no crash-recovery backup for this one session.
+    /// Starts a fresh spool for a new recording. Best-effort: if the file
+    /// can't be created (e.g. disk full), the recording itself still
+    /// proceeds normally — it just has no crash-recovery backup for this one
+    /// session. Returns immediately; the file is created on the writer queue,
+    /// ahead of any chunk appended afterwards.
     func beginSpool() {
+        let session = Session()
+        let previous = current.withLock { slot in
+            let old = slot
+            slot = session
+            return old
+        }
         let url = spoolURL
-        try? FileManager.default.createDirectory(
-            at: url.deletingLastPathComponent(), withIntermediateDirectories: true
-        )
-        FileManager.default.createFile(atPath: url.path, contents: nil)
-        let handle = try? FileHandle(forWritingTo: url)
-        fileHandle.withLock { $0 = handle }
+        let makeSink = makeSink
+        queue.async {
+            previous?.sink?.close()
+            previous?.sink = nil
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
+            session.sink = makeSink(url)
+        }
     }
 
-    /// Appends one chunk's raw bytes. Safe to call from anywhere — guarded
-    /// by `Mutex`, the same cross-thread-safety pattern `AudioTapProcessor`
-    /// already uses for its own sample accumulator.
+    /// Queues one chunk for the spool. Safe to call from the audio tap
+    /// thread: it never touches the disk and never waits on it.
     func append(_ samples: [Float]) {
-        guard !samples.isEmpty else { return }
-        let data = samples.withUnsafeBufferPointer { Data(buffer: $0) }
-        fileHandle.withLock { handle in
-            try? handle?.write(contentsOf: data)
+        guard !samples.isEmpty, let session = current.withLock({ $0 }) else { return }
+        guard !session.overflowed.load(ordering: .relaxed) else { return }
+        let bytes = samples.count * MemoryLayout<Float>.size
+        let pending = session.pendingBytes.wrappingAdd(bytes, ordering: .relaxed).newValue
+        guard pending <= maxPendingBytes else {
+            session.pendingBytes.wrappingSubtract(bytes, ordering: .relaxed)
+            // Once a chunk is dropped every later one is too, so the spool
+            // never contains a gap.
+            if !session.overflowed.exchange(true, ordering: .relaxed) {
+                DispatchQueue.global(qos: .utility).async {
+                    Log.audio.error("Recording backup fell behind the disk and was stopped; the recording itself is unaffected")
+                }
+            }
+            return
+        }
+        queue.async {
+            defer { session.pendingBytes.wrappingSubtract(bytes, ordering: .relaxed) }
+            guard !session.failed, let sink = session.sink else { return }
+            do {
+                try sink.write(samples)
+            } catch {
+                session.failed = true
+                Log.audio.error("Recording backup write failed and was stopped: \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
     /// Call on every normal end of a recording — the backup is only useful
     /// until the recording finishes normally, at which point its transcript
     /// (or lack of one) is already on its way through the usual pipeline.
+    ///
+    /// Blocks until every chunk queued so far has been written, then closes
+    /// and deletes the spool, so that returning means no orphan can be left
+    /// behind (a quit right after stop must not look like a crash). Call it
+    /// after the tap is removed, never from the tap itself.
     func endSpool() {
-        fileHandle.withLock { handle in
-            try? handle?.close()
-            handle = nil
+        let session = current.withLock { slot in
+            let old = slot
+            slot = nil
+            return old
         }
-        try? FileManager.default.removeItem(at: spoolURL)
+        let url = spoolURL
+        queue.sync {
+            session?.sink?.close()
+            session?.sink = nil
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     /// Synchronous by design: must fully claim (read, then delete) any
@@ -77,6 +176,8 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// Discards a recording too short to be worth transcribing, using the
     /// same floor a live dictation's VAD trim uses.
     func claimOrphanedRecording() -> [Float]? {
+        // Anything already queued must land before the file is read.
+        queue.sync {}
         let url = spoolURL
         guard let data = try? Data(contentsOf: url) else { return nil }
         try? FileManager.default.removeItem(at: url)

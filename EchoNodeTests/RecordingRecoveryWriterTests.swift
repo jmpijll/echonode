@@ -1,0 +1,278 @@
+@testable import EchoNode
+import Foundation
+import Synchronization
+import Testing
+
+/// The recovery writer's off-tap behavior: ordering, bounded queueing,
+/// drain-on-stop and restart isolation, driven through a controllable sink
+/// instead of the real spool file.
+struct RecordingRecoveryWriterTests {
+    private final nonisolated class EventLog: Sendable {
+        private let events = Mutex<[String]>([])
+
+        func record(_ event: String) {
+            events.withLock { $0.append(event) }
+        }
+
+        var all: [String] {
+            events.withLock { $0 }
+        }
+    }
+
+    /// Records every call, optionally pausing each write (`delay`) or holding
+    /// it until `release()` (`gated`), and can be told to fail from a given
+    /// write onward.
+    private final nonisolated class FakeSink: RecoverySink, @unchecked Sendable {
+        struct Failure: Error {}
+
+        let name: String
+        private let log: EventLog
+        private let delay: Duration?
+        private let gate: DispatchSemaphore?
+        private let failFromWrite: Int?
+        private struct State {
+            var written: [Float] = []
+            var closed = false
+            var attempts = 0
+        }
+
+        private let state = Mutex(State())
+
+        init(name: String, log: EventLog, delay: Duration? = nil, gated: Bool = false, failFromWrite: Int? = nil) {
+            self.name = name
+            self.log = log
+            self.delay = delay
+            gate = gated ? DispatchSemaphore(value: 0) : nil
+            self.failFromWrite = failFromWrite
+            log.record("open \(name)")
+        }
+
+        func release(times: Int = 1000) {
+            for _ in 0 ..< times {
+                gate?.signal()
+            }
+        }
+
+        func write(_ samples: [Float]) throws {
+            gate?.wait()
+            if let delay {
+                Thread.sleep(forTimeInterval: Double(delay.components.attoseconds) / 1e18)
+            }
+            let attempt = state.withLock { state -> Int in
+                state.attempts += 1
+                return state.attempts
+            }
+            if let failFromWrite, attempt >= failFromWrite {
+                throw Failure()
+            }
+            state.withLock { $0.written.append(contentsOf: samples) }
+            log.record("write \(name) \(samples.count)")
+        }
+
+        func close() {
+            state.withLock { $0.closed = true }
+            log.record("close \(name)")
+        }
+
+        var written: [Float] {
+            state.withLock { $0.written }
+        }
+
+        var isClosed: Bool {
+            state.withLock { $0.closed }
+        }
+
+        var attempts: Int {
+            state.withLock { $0.attempts }
+        }
+    }
+
+    private final nonisolated class SinkBox: Sendable {
+        let log = EventLog()
+        private let sinks = Mutex<[FakeSink]>([])
+
+        func add(_ sink: FakeSink) {
+            sinks.withLock { $0.append(sink) }
+        }
+
+        subscript(index: Int) -> FakeSink {
+            sinks.withLock { $0[index] }
+        }
+
+        var count: Int {
+            sinks.withLock { $0.count }
+        }
+    }
+
+    private func makeDirectory() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func makeRecovery(
+        directory: URL, maxPendingBytes: Int = 4 << 20, sinks: SinkBox = SinkBox(),
+        make: @escaping @Sendable (String, EventLog) -> FakeSink = { FakeSink(name: $0, log: $1) }
+    ) -> (recovery: RecordingRecovery, sinks: SinkBox) {
+        let recovery = RecordingRecovery(baseDirectory: directory, maxPendingBytes: maxPendingBytes) { _ in
+            let sink = make(String(UnicodeScalar(UInt8(65 + sinks.count))), sinks.log)
+            sinks.add(sink)
+            return sink
+        }
+        return (recovery, sinks)
+    }
+
+    private func chunk(_ value: Float, count: Int = 100) -> [Float] {
+        Array(repeating: value, count: count)
+    }
+
+    private func spoolExists(_ directory: URL) -> Bool {
+        FileManager.default.fileExists(atPath: directory.appending(path: "recovery.raw").path)
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0 ..< 500 where !condition() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    @Test func slowWriterReceivesEveryChunkInOrderAndStopDrainsThemBeforeClosing() throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(15)) }
+
+        recovery.beginSpool()
+        for value in 1 ... 6 {
+            recovery.append(chunk(Float(value), count: value))
+        }
+        recovery.endSpool()
+
+        let expected = (1 ... 6).flatMap { chunk(Float($0), count: $0) }
+        #expect(sinks[0].written == expected)
+        #expect(sinks[0].isClosed)
+        #expect(sinks.log.all == ["open A"] + (1 ... 6).map { "write A \($0)" } + ["close A"])
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func appendNeverWaitsOnASlowSink() async throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, gated: true) }
+        recovery.beginSpool()
+        await waitUntil { sinks.count == 1 }
+
+        for value in 1 ... 3 {
+            recovery.append(chunk(Float(value)))
+        }
+
+        #expect(sinks[0].written.isEmpty, "the writer is still stuck, yet every append already returned")
+        sinks[0].release()
+        recovery.endSpool()
+        #expect(sinks[0].written.count == 300)
+    }
+
+    @Test func queueOverflowStopsTheBackupWithoutDroppingWhatWasQueuedOrBlockingAppend() async throws {
+        let directory = try makeDirectory()
+        let chunkBytes = 100 * MemoryLayout<Float>.size
+        let (recovery, sinks) = makeRecovery(directory: directory, maxPendingBytes: 2 * chunkBytes) {
+            FakeSink(name: $0, log: $1, gated: true)
+        }
+        recovery.beginSpool()
+        await waitUntil { sinks.count == 1 }
+
+        for value in 1 ... 5 {
+            recovery.append(chunk(Float(value)))
+        }
+        sinks[0].release()
+        await waitUntil { sinks[0].written.count == 200 }
+        recovery.append(chunk(6))
+        recovery.endSpool()
+
+        #expect(sinks[0].written == chunk(1) + chunk(2), "chunks past the bound are dropped, and none after the first drop")
+    }
+
+    @Test func aRestartedRecordingNeverSeesTheEarlierOnesChunksOrFile() throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(10)) }
+
+        recovery.beginSpool()
+        recovery.append(chunk(1))
+        recovery.append(chunk(2))
+        recovery.endSpool()
+        recovery.beginSpool()
+        recovery.append(chunk(3))
+        recovery.endSpool()
+
+        #expect(sinks[0].written == chunk(1) + chunk(2))
+        #expect(sinks[1].written == chunk(3))
+        #expect(try #require(sinks.log.all.firstIndex(of: "close A")) < sinks.log.all.firstIndex(of: "open B")!)
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func aRecordingStartedRightAfterAStopKeepsItsOwnFile() async throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory)
+
+        recovery.beginSpool()
+        recovery.endSpool()
+        recovery.beginSpool()
+        recovery.append(chunk(1))
+        await waitUntil { sinks.count == 2 && sinks[1].written.count == 100 }
+
+        #expect(spoolExists(directory), "the earlier recording's cleanup must not delete the new one's file")
+        recovery.endSpool()
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func chunksArrivingAfterStopAreIgnored() throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory)
+        recovery.beginSpool()
+        recovery.append(chunk(1))
+        recovery.endSpool()
+
+        recovery.append(chunk(2))
+        recovery.endSpool()
+
+        #expect(sinks[0].written == chunk(1))
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func aFailingWriteStopsFurtherWritesButCaptureCleanupStillWorks() throws {
+        let directory = try makeDirectory()
+        let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, failFromWrite: 2) }
+
+        recovery.beginSpool()
+        for value in 1 ... 4 {
+            recovery.append(chunk(Float(value)))
+        }
+        recovery.endSpool()
+
+        #expect(sinks[0].written == chunk(1))
+        #expect(sinks[0].attempts == 2, "no write is attempted after the first failure")
+        #expect(sinks[0].isClosed)
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func aSpoolThatCouldNotBeOpenedStillCleansUpAndAcceptsAppends() throws {
+        let directory = try makeDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory) { _ in nil }
+
+        recovery.beginSpool()
+        recovery.append(chunk(1))
+        recovery.endSpool()
+
+        #expect(!spoolExists(directory))
+    }
+
+    @Test func claimWaitsForQueuedChunksBeforeReadingTheSpool() throws {
+        let directory = try makeDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let samples = Array(repeating: Float(0.25), count: SpeechTrimming.minimumTranscribableSamples + 10)
+
+        recovery.beginSpool()
+        for piece in stride(from: 0, to: samples.count, by: 1000) {
+            recovery.append(Array(samples[piece ..< min(piece + 1000, samples.count)]))
+        }
+
+        #expect(recovery.claimOrphanedRecording() == samples)
+    }
+}
