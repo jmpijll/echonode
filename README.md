@@ -10,13 +10,13 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v3.1.0` (the latest downloadable release, 2026-07-30 — see the [roadmap](docs/ROADMAP.md) for milestone history and what's planned next):
+Current as of `v3.1.0` (the latest downloadable release, 2026-07-30 — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode and a **Hybrid** mode (tap to toggle, hold to push-to-talk), each set independently per source (Fn key, custom shortcut, mouse button), with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
 - **Mid-dictation crash recovery** — if EchoNode crashes or is force-quit mid-recording, the next launch recovers and transcribes that audio automatically, filed straight to History.
-- **Four on-device transcription engines** — Parakeet (NVIDIA Parakeet TDT 0.6B v3, the default; 25 European languages, runs on the Neural Engine), Whisper (large-v3-turbo, 99+ languages), Apple Speech (Apple's own on-device engine, macOS 26 — no EchoNode-managed download, streams your words live as you speak), and Nemotron (3.5 Multilingual, streams live across 100+ languages; experimental — hidden from the picker by default, reveal it via Settings → Transcription). Grouped into "Live text" and "Best quality" in every picker; each engine's Settings row shows badges for what it supports — live text, custom vocabulary, a confidence signal, no download — so it's clear at a glance what separates them, not just a name.
+- **Four on-device transcription engines** — Parakeet (NVIDIA Parakeet TDT 0.6B v3, the default; 25 European languages, runs on the Neural Engine), Whisper (large-v3-turbo, 99+ languages), Apple Speech (Apple's own on-device engine, macOS 26 — no EchoNode-managed download, streams your words live as you speak), and Nemotron (3.5 Multilingual, streams live across ~40 languages; experimental — hidden from the picker by default, reveal it via Settings → Transcription). Grouped into "Live text" and "Best quality" in every picker; each engine's Settings row shows badges for what it supports — live text, custom vocabulary, a confidence signal, no download — so it's clear at a glance what separates them, not just a name.
 - **Live streaming transcription** — Apple Speech and Nemotron show your words appearing in the recording pill as you speak, instead of only after you release the key. Parakeet and Whisper stay available as "best quality" alternatives; see the [CHANGELOG](CHANGELOG.md)'s known limitations for Auto-detect's current rough edges.
 - **Real-time auto-edits** — filler-word removal, self-correction handling ("no wait, I mean…"), punctuation, list formatting; English, Dutch, German, French, and Spanish each have their own cue words, not a translation of the others (German/French/Spanish added in M21, built conservative and not yet native-speaker verified — see the [CHANGELOG](CHANGELOG.md)).
 - **AI polish, locally** — Apple Foundation Models (the on-device Apple Intelligence model) for cleanup levels and tone per app category, with a deterministic rule pipeline as the always-available fallback. A Settings → AI Polish "Standing Instruction" field applies one always-on style preference to every polish call, on top of tone and intensity — e.g. "never use em dashes" or "always write numbers as digits."
@@ -119,7 +119,7 @@ Version, privacy statement, and links back to this repository.
 | M30 / v2.2.0 | Scriptability lite — Start Dictation, Stop Dictation, and Transcribe Audio File as background Shortcuts/Spotlight/Siri actions | ✅ **Released** |
 | M31 / v2.2.1 | Whisper hallucination guard — a defensive fix for large-v3-turbo's fabricated-repetition failure mode, reproduced live | ✅ **Released** |
 | M32 / v2.3.0 | Hotkey ergonomics & engine guidance — per-source Hybrid activation, plus a side-by-side engine comparison in Settings and onboarding | ✅ **Released** |
-| M33 | Auto-routing & engine feature-parity research — four research passes across all four engines, producing ten follow-up milestones (M34, M36–M44) | ✅ Done — research-only, see `docs/archive/RESEARCH.md`/`docs/ROADMAP.md` |
+| M33 | Auto-routing & engine feature-parity research — four research passes across all four engines, producing ten follow-up milestones (M34, M36–M44) | ✅ Done — research-only, see `docs/archive/RESEARCH.md`/`docs/archive/HISTORY.md` |
 | M34 / v2.4.0 | Universal per-word confidence signal — word-level confidence for all four engines, plus a new Settings → Experimental tab gating unvalidated features | ✅ **Released** |
 | M35 / v2.5.0 | Settings window redesign — a native macOS-style sidebar instead of the top toolbar, which keeps widening every time a tab is added | ✅ **Released** |
 | M36 / v2.6.0 | Universal language auto-detect via `NLLanguageRecognizer` — closes the gap for Parakeet/Apple Speech and cross-checks Whisper/Nemotron's own signal | ✅ **Released** |
@@ -153,7 +153,7 @@ Version, privacy statement, and links back to this repository.
 | M61 | Insights memoization — the stats pass over your dictation history no longer re-runs on every render, only when history actually changes | ✅ Done — built, **released** in `v3.1.0` |
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the [roadmap](docs/ROADMAP.md) was restructured back into numbered milestones (M15 onward, building toward `v2.0.0`) once the post-1.0 backlog was clear enough to sequence. M11–M14 closed out the [2026-07-15 full review](docs/archive/REVIEW-2026-07-15.md), and a same-day [final pre-1.0 review](docs/archive/REVIEW-2026-07-15-FINAL.md) confirmed practical feature parity with Wispr Flow's desktop core before `v1.0.0` was tagged. `v1.1.0` shipped the near-term tier of the post-1.0 roadmap the same day, `v1.2.0` shipped the roadmap's streaming-transcription "bigger bet" the day after, and `v1.3.0` through `v1.12.0` shipped the ten numbered post-restructure milestones (M15–M24) over the following days. M25 closed out that arc with a full code review across every file touched since M15 ([`docs/archive/REVIEW-2026-07-17.md`](docs/archive/REVIEW-2026-07-17.md) — five confirmed bugs fixed) and a fresh Wispr Flow parity re-check before `v2.0.0` was tagged. A 2026-07-19 field-research pass (mirroring the one that seeded M15–M25) produced M26–M32, the next numbered arc — each starts with its own dedicated research step before implementation choices are locked in, and real user reports still jump the queue ahead of any numbered milestone. Unlike the M15–M25 arc (all genuinely new capabilities, each its own minor version), M26–M28 are fixes to existing `v2.0.0` functionality and version as patches (`v2.0.1`, `v2.0.2`, ...) — later milestones get a minor bump only if their research leads to an actual new feature; see `docs/ROADMAP.md`'s versioning note. A 2026-07-23 retrospective/brainstorm session then seeded the current arc — M45–M57, the road to `v3.0.0` — see `docs/ROADMAP.md`'s "Post-v2.8.1 roadmap" section. M57 closed that arc the same way M25 closed the one before it: a full code review across every file touched since `v2.8.1` ([`docs/archive/REVIEW-2026-07-29.md`](docs/archive/REVIEW-2026-07-29.md) — two confirmed bugs fixed), the Harness 2.0 regression gate's first outing as a hard release gate (green), and this README/CHANGELOG pass — `v3.0.0` was tagged and released on the owner's go-ahead the same day. A full codebase audit the day after (`docs/archive/AUDIT-2026-07-30.md`) seeded the next backlog, M58–M61 — all four done the same day (M59 stays trigger-based, not scheduled), tagged and released as `v3.1.0` on the owner's go-ahead.
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the roadmap was restructured into numbered milestones (M15 onward) and every release through `v3.1.0` became one of them. The full history, including the reviews that seeded each arc, is in the [docs archive](docs/archive/HISTORY.md).
 
 ## Requirements
 
@@ -211,7 +211,7 @@ The UI is English and Dutch, following your system language automatically. For t
 It's opt-in, and still being tested against real speech. With Auto-detect selected specifically, the detected language can come out wrong, and the very first word(s) of a dictation can occasionally be missing from the final text (though not from what you saw live in the pill while speaking) — see the [CHANGELOG](CHANGELOG.md) for the current known-limitations detail. Parakeet, the default engine, is unaffected. If you hit this, noting whether Auto-detect or an explicit language was selected is the most useful detail to report.
 
 **What audio formats does "Transcribe Audio File…" support?**
-Anything AVFoundation can read — mp3, wav, m4a, aac, and most other common formats. It's a single-file, plain-text tool by design (see the [roadmap](docs/ROADMAP.md)): no batch folders, subtitle export, or speaker diarization. The transcript is written next to the source file (`recording.mp3` → `recording.txt`) and copied to the clipboard.
+Anything AVFoundation can read — mp3, wav, m4a, aac, and most other common formats. It's a single-file, plain-text tool by design (see the [archive](docs/archive/HISTORY.md)'s M17 entry): no batch folders, subtitle export, or speaker diarization. The transcript is written next to the source file (`recording.mp3` → `recording.txt`) and copied to the clipboard.
 
 **What counts toward the Insights tab's stats?**
 Only entries with a real recorded audio duration — live dictation and file transcription. Command Mode instructions and Transforms don't currently track a duration (there's no audio session to measure the same way), so they're left out rather than counted as free words. "Time saved vs. typing" assumes a fixed average typing speed of 40 words per minute; it's an estimate, not a measurement of your own typing speed.
@@ -232,20 +232,14 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 
 | Document | Contents |
 | --- | --- |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Agent handoff: current state, standing rules, next steps — lean, one-pass read |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, standing rules, open work — the one-pass entry point |
 | [docs/CODEBASE-NOTES.md](docs/CODEBASE-NOTES.md) | Implementation facts, known gotchas, and latent items — read before writing code |
-| [docs/archive/HISTORY.md](docs/archive/HISTORY.md) | Full milestone-by-milestone handoff history ("Built in Mxx" sections) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline layers, module map, directory layout |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Milestone history M0–M57 (the roads to `v2.0.0` and `v3.0.0`), and the audit-seeded M58–M61 backlog toward `v3.1.0` |
-| [docs/archive/BETA-TESTING.md](docs/archive/BETA-TESTING.md) | Retired tester's guide (M45) — kept for the day real beta testers exist |
-| [docs/archive/REVIEW-2026-07-15.md](docs/archive/REVIEW-2026-07-15.md) | Full code/UX/docs review at v0.10.1: findings by severity, v1.0 roadmap input |
-| [docs/archive/REVIEW-2026-07-15-FINAL.md](docs/archive/REVIEW-2026-07-15-FINAL.md) | Final pre-1.0 review: verification, Wispr Flow parity matrix, post-1.0 direction |
-| [docs/archive/REVIEW-2026-07-17.md](docs/archive/REVIEW-2026-07-17.md) | M25 full-code review at v1.12.0: five confirmed bugs across M15–M24, plus a fresh Wispr Flow parity check |
-| [docs/archive/REVIEW-2026-07-29.md](docs/archive/REVIEW-2026-07-29.md) | M57 full-code review across the M45–M56 arc: two confirmed bugs fixed, the Harness 2.0 regression gate's first hard-gate outing |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is open, parked, or deliberately out of scope |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, XcodeGen workflow, commit conventions, tests/lint |
 | [docs/SIGNING.md](docs/SIGNING.md) | Developer ID signing for local builds (ADR 0008) and releases, notarization setup |
-| [docs/archive/RESEARCH.md](docs/archive/RESEARCH.md) | Research log: Wispr Flow feature analysis, ASR landscape, on-device AI |
 | [docs/decisions/](docs/decisions/) | Architecture Decision Records |
+| [docs/archive/](docs/archive/) | Frozen history: the full milestone record, research log, code reviews, and per-milestone reports |
 | [CHANGELOG.md](CHANGELOG.md) | Keep a Changelog format |
 
 ## License

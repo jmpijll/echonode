@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 
+### Changed
+
+- Documentation: finished history moved to `docs/archive/` (the full milestone record, the research log, the code reviews, the 2026-07-30 audit, and the M44–M56 reports), `docs/ROADMAP.md` now lists only open, parked and deliberately-not-pursued work, and `docs/HANDOFF.md` was rewritten as a lean current-state file. No app changes.
+
 ## [3.1.0] - 2026-07-30
 
 The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit (`docs/archive/AUDIT-2026-07-30.md`), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.
@@ -23,13 +27,13 @@ The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full code
 
 ### Changed
 
-- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/archive/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in `docs/ROADMAP.md`'s new "Post-v3.0.0: audit-seeded backlog" section. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
+- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/archive/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in the roadmap history now kept in `docs/archive/HISTORY.md`. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
 - M58 (audit small-fixes batch, 2026-07-30): the two review gates' (`LowConfidenceReviewGate`/`VoiceLockGate`) duplicated continuation/timeout machinery is now one shared `ReviewDecisionAwaiter`, which also cancels its timeout task on early resolution instead of leaving it running for up to 20s; `AppleSpeechStreamingTranscriptionEngine`'s live Float→Int16 conversion is now a bulk `vDSP` pass instead of a per-sample loop (same class of fix M25 made in `writeCAFFile`); a small duplicated `recoverPendingRecording` snippet now calls `recordOnly` instead; `RecordingRecovery` takes an injectable base directory so its spool/claim contract has real test coverage; local release DMGs now land in gitignored `dist/` instead of the repo root (the 17 pre-existing root DMGs, all already on GitHub Releases, were deleted on the owner's go-ahead). `TransformStore` gained a test file (the only SwiftData store missing one). Re-confirmed live: the M13 Dutch shortcut-recorder placeholder truncation is still present on `KeyboardShortcuts` 3.0.1 (standing flag unchanged).
 - Settings → Insights no longer re-runs its full stats pass over your dictation history on every render of the tab — only when history actually changes (M61, 2026-07-30).
 
 ## [3.0.0] - 2026-07-29
 
-M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/archive/reports/M46-BENCH-REPORT.md`, `docs/archive/reports/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See `docs/ROADMAP.md`'s "Post-v2.8.1 roadmap" section and `docs/archive/REVIEW-2026-07-29.md` for full detail.
+M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/archive/reports/M46-BENCH-REPORT.md`, `docs/archive/reports/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See the "Post-v2.8.1 roadmap" section of `docs/archive/HISTORY.md` and `docs/archive/REVIEW-2026-07-29.md` for full detail.
 
 ### Added
 
@@ -137,7 +141,7 @@ M35, "Settings window redesign" — minor release: the sidebar's inline search i
 
 ## [2.4.0] - 2026-07-19
 
-M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/archive/RESEARCH.md`/`docs/ROADMAP.md`.
+M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/archive/RESEARCH.md`/`docs/archive/HISTORY.md`.
 
 ### Added
 
@@ -146,7 +150,7 @@ M34, "Universal per-word confidence signal" — minor release: a genuine new cap
 
 ## [2.3.0] - 2026-07-19
 
-M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/archive/RESEARCH.md`/`docs/ROADMAP.md`.
+M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/archive/RESEARCH.md`/`docs/archive/HISTORY.md`.
 
 ### Added
 
@@ -193,7 +197,7 @@ M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Resear
 
 ## [2.0.2] - 2026-07-19
 
-M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/ROADMAP.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/archive/RESEARCH.md`'s newest entry.
+M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/archive/HISTORY.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Fixed
 
@@ -230,7 +234,7 @@ M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-pol
 
 ## [1.12.0] - 2026-07-17
 
-M24, "Code-aware dictation" — a "Code" app category that dictates identifiers/code more faithfully, plus a Casing menu for reliable camelCase/snake_case/PascalCase/kebab-case conversion. The tenth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M24, "Code-aware dictation" — a "Code" app category that dictates identifiers/code more faithfully, plus a Casing menu for reliable camelCase/snake_case/PascalCase/kebab-case conversion. The tenth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -241,7 +245,7 @@ M24, "Code-aware dictation" — a "Code" app category that dictates identifiers/
 
 ## [1.11.0] - 2026-07-17
 
-M23, "Apple SpeechAnalyzer as a third engine" — a new "Instant" transcription mode using Apple's on-device `DictationTranscriber` (macOS 26), with no download at all for languages already provisioned by the system. The ninth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M23, "Apple SpeechAnalyzer as a third engine" — a new "Instant" transcription mode using Apple's on-device `DictationTranscriber` (macOS 26), with no download at all for languages already provisioned by the system. The ninth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -249,7 +253,7 @@ M23, "Apple SpeechAnalyzer as a third engine" — a new "Instant" transcription 
 
 ## [1.10.0] - 2026-07-17
 
-M22, "ASR-level custom vocabulary" — a new Settings → Vocabulary tab lets you save names or jargon the transcript often gets wrong, corrected using real acoustic evidence (Parakeet, Live (Beta)) or a decode-time hint (Whisper) rather than the after-the-fact text find/replace the Personal Dictionary already offered. The eighth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M22, "ASR-level custom vocabulary" — a new Settings → Vocabulary tab lets you save names or jargon the transcript often gets wrong, corrected using real acoustic evidence (Parakeet, Live (Beta)) or a decode-time hint (Whisper) rather than the after-the-fact text find/replace the Personal Dictionary already offered. The eighth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -263,7 +267,7 @@ M22, "ASR-level custom vocabulary" — a new Settings → Vocabulary tab lets yo
 
 ## [1.9.0] - 2026-07-17
 
-M21, "More cleanup-pipeline languages" — the deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) now recognizes German, French, and Spanish cue words, not just English and Dutch (M12). The seventh milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M21, "More cleanup-pipeline languages" — the deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) now recognizes German, French, and Spanish cue words, not just English and Dutch (M12). The seventh milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -272,7 +276,7 @@ M21, "More cleanup-pipeline languages" — the deterministic cleanup pipeline (f
 
 ## [1.8.0] - 2026-07-16
 
-M20, "Whisper mode" — a new Settings → Dictation toggle recognizes quiet/whispered speech that the default voice detection would otherwise treat as pure silence. The sixth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M20, "Whisper mode" — a new Settings → Dictation toggle recognizes quiet/whispered speech that the default voice detection would otherwise treat as pure silence. The sixth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -280,7 +284,7 @@ M20, "Whisper mode" — a new Settings → Dictation toggle recognizes quiet/whi
 
 ## [1.7.0] - 2026-07-16
 
-M19, "Per-URL browser overrides" — Per-App Settings now supports site-specific rules for Safari and Chromium-based browsers, so a single browser can carry different dictation settings per site (e.g. always disable dictation on a banking site, or use a different tone on a work wiki than the rest of the browser). The fifth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M19, "Per-URL browser overrides" — Per-App Settings now supports site-specific rules for Safari and Chromium-based browsers, so a single browser can carry different dictation settings per site (e.g. always disable dictation on a banking site, or use a different tone on a work wiki than the rest of the browser). The fifth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -289,7 +293,7 @@ M19, "Per-URL browser overrides" — Per-App Settings now supports site-specific
 
 ## [1.6.0] - 2026-07-16
 
-M18, "Local Insights" — a stats view over the history store that already has the data, all local, no telemetry. The fourth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M18, "Local Insights" — a stats view over the history store that already has the data, all local, no telemetry. The fourth milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -301,7 +305,7 @@ A Dutch-localization quality pass, not a new milestone. Several `nl` strings acr
 
 ## [1.5.0] - 2026-07-16
 
-M17, "File transcription (lite)" — transcribe an existing audio file from the menu bar, reusing whichever engine/language dictation is already configured to use. The third milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M17, "File transcription (lite)" — transcribe an existing audio file from the menu bar, reusing whichever engine/language dictation is already configured to use. The third milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -309,7 +313,7 @@ M17, "File transcription (lite)" — transcribe an existing audio file from the 
 
 ## [1.4.0] - 2026-07-16
 
-M16, "Transforms" — saved, named rewrite instructions runnable from the menu bar without speaking them each time, extending the Command Mode plumbing from M7. The second milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/ROADMAP.md`).
+M16, "Transforms" — saved, named rewrite instructions runnable from the menu bar without speaking them each time, extending the Command Mode plumbing from M7. The second milestone of the post-1.0 roadmap toward `v2.0.0` (see `docs/archive/HISTORY.md`).
 
 ### Added
 
@@ -317,7 +321,7 @@ M16, "Transforms" — saved, named rewrite instructions runnable from the menu b
 
 ## [1.3.0] - 2026-07-16
 
-M15, "capture control & reliability" — the first milestone of the post-1.0 roadmap now that it's restructured into numbered milestones building toward `v2.0.0` (see `docs/ROADMAP.md`). Three independent capture-layer improvements, bundled the way M2 originally bundled several capture features into one milestone.
+M15, "capture control & reliability" — the first milestone of the post-1.0 roadmap now that it's restructured into numbered milestones building toward `v2.0.0` (see `docs/archive/HISTORY.md`). Three independent capture-layer improvements, bundled the way M2 originally bundled several capture features into one milestone.
 
 ### Added
 
@@ -351,7 +355,7 @@ Found in real on-device testing right after tagging this release, and still bein
 
 ## [1.1.0] - 2026-07-15
 
-The first post-1.0 release: all four items from `docs/ROADMAP.md`'s "near term" post-1.0 roadmap tier, done in one phase the same day as `v1.0.0`.
+The first post-1.0 release: all four items from `docs/archive/HISTORY.md`'s "near term" post-1.0 roadmap tier, done in one phase the same day as `v1.0.0`.
 
 ### Added
 
@@ -362,7 +366,7 @@ The first post-1.0 release: all four items from `docs/ROADMAP.md`'s "near term" 
 
 ## [1.0.0] - 2026-07-15
 
-The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's planned next.
+The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md) for what's planned next.
 
 ### Added
 
@@ -444,6 +448,10 @@ M11, "nothing fails silently" — the first milestone from the 2026-07-15 full r
 - **The App Categories section (AI Polish tab), and the "add new" rows on the Dictionary and Per-App Settings tabs, were invisible.** The Settings window doesn't resize itself when switching tabs — it kept whatever size it had from the first tab shown (General, a short one), silently clipping the bottom of taller tabs with no visible scrollbar. Gave the window a fixed height tall enough for the tallest tab (AI Polish) to show in full.
 - **Several text fields (App identifier, dictionary Say/Insert-instead, snippet Say/Expands-to) had no visible border or background**, making them indistinguishable from plain text at a glance even though they were always clickable and typeable. All now use the same rounded-border style as the History tab's search field.
 - Settings/onboarding windows now more reliably receive real keyboard focus when opened — briefly shows a Dock icon while the window is open (a known trade-off other menu-bar utilities use for this exact `LSUIElement` limitation), reverting once it closes.
+
+## [0.10.0] - 2026-07-12
+
+M10, "Localization" — a minor release: the interface ships in Dutch as well as English.
 
 ### Added
 
