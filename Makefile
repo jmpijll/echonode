@@ -3,7 +3,7 @@
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 
 generate:
-	xcodegen generate
+	scripts/generate-project.sh
 
 # Local builds sign with the Developer ID identity from project.yml (ADR
 # 0008) so TCC grants survive rebuilds. Building on a machine without the

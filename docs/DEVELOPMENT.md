@@ -22,7 +22,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 
 | Target | What it does |
 | --- | --- |
-| `make generate` | Regenerate `EchoNode.xcodeproj` from `project.yml` |
+| `make generate` | Regenerate `EchoNode.xcodeproj` from `project.yml` via `scripts/generate-project.sh`, which refuses XcodeGen older than 2.46.0 and fails unless the generated project carries the package traits `project.yml` declares |
 | `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if present, ADR 0008 — otherwise pass `CODE_SIGNING_ALLOWED=NO` for an ad-hoc build, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make lint` | `check-pins`, then `swiftlint --strict` + `swiftformat --lint .` |
@@ -37,7 +37,7 @@ The app resolves its Swift packages through `project.yml`, whose generated `.xco
 
 To bump a package: change the version in `project.yml` and in `Tools/ValidationHarness/Package.swift`, run `swift package resolve` in the harness directory, `make check-pins`, then `make generate build test lint` and `make validate`. Re-record `baseline.json` only deliberately (`bench --write-baseline`), with the reason in the commit body.
 
-FluidAudio links a prebuilt text-normalisation library (NemoTextProcessing) that EchoNode does not use. Both manifests set `traits: []` on FluidAudio to leave it out. `traits:` in `project.yml` needs XcodeGen 2.46.0 or newer.
+FluidAudio links a prebuilt text-normalisation library (NemoTextProcessing) that EchoNode does not use. Both manifests set `traits: []` on FluidAudio to leave it out. `traits:` in `project.yml` needs XcodeGen 2.46.0 or newer; older versions accept the key and silently drop it. `scripts/generate-project.sh` (what `make generate`, `release-local.sh` and CI run) refuses an older XcodeGen and then checks the generated `project.pbxproj` for the trait, so a dropped opt-out fails generation instead of shipping 22 MB larger. `scripts/bootstrap.sh` upgrades an older Homebrew XcodeGen.
 
 ## Owner smoke test for macOS 27
 

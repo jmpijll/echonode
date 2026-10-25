@@ -37,7 +37,7 @@ jobs:
         run: brew install xcodegen swiftlint # swiftformat is preinstalled on the runner image
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: scripts/generate-project.sh
 
       - name: Build (app + tests)
         run: >
