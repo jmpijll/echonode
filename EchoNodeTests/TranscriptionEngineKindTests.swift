@@ -28,12 +28,9 @@ struct TranscriptionEngineKindTests {
         }
     }
 
-    /// M52: Whisper's vocabulary hint is disabled — a severe upstream
-    /// WhisperKit bug (argmaxinc/argmax-oss-swift#372) silently empties the
-    /// whole transcript whenever `promptTokens` is set, so
-    /// `WhisperKitTranscriptionEngine` stopped calling it. Every other
-    /// engine's vocabulary boosting (Parakeet/Nemotron CTC, Apple Speech
-    /// `contextualStrings`) is unaffected and still supported.
+    /// Whisper's decode-time vocabulary hint is not applied, so it is the only
+    /// engine without vocabulary support. Every other engine's boosting (Parakeet and
+    /// Nemotron CTC rescoring, Apple Speech `contextualStrings`) is supported.
     @Test func onlyWhisperLacksVocabularySupport() {
         for kind in TranscriptionEngineKind.allCases {
             #expect(kind.supports(.vocabulary) == (kind != .whisper))

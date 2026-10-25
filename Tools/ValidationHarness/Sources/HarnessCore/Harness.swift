@@ -316,12 +316,9 @@ func runWhisper(pipe: WhisperKit, samples: [Float], language: String?, terms: [S
     do {
         var options = DecodingOptions(language: language, detectLanguage: language == nil)
         options.wordTimestamps = true
-        // Historical-bug repro, NOT production-equivalent: the shipped
-        // WhisperKitTranscriptionEngine deliberately ignores `terms` because
-        // setting `promptTokens` at all (any non-empty value) silently returns
-        // an empty transcript (upstream argmaxinc/argmax-oss-swift#372). This
-        // path keeps that bug live so it can be re-checked; a Whisper result
-        // here with terms is the bug, not shipped behavior.
+        // The shipped WhisperKitTranscriptionEngine does not apply `terms` (see
+        // its doc comment), so a Whisper result here with terms is not what the
+        // app does. `whisper-prompt-matrix` is the check for whether it could.
         if !terms.isEmpty, let tokenizer = pipe.tokenizer {
             let promptText = terms.joined(separator: ", ")
             options.promptTokens = tokenizer.encode(text: " " + promptText).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
@@ -547,6 +544,8 @@ public func runValidationHarness() async throws {
                 + "run `swift run -c release ValidationHarnessResearch \(args[0])`."
         )
         exit(64)
+    case "whisper-prompt-matrix":
+        try await runWhisperPromptMatrix(wordTimestamps: args.contains("--word-timestamps"))
     case "whisper-prompt-debug":
         // Standalone repro for a real bug found while building the M52
         // ambient-vocab spike above: `WhisperKitTranscriptionEngine.
@@ -878,6 +877,8 @@ public func runValidationHarness() async throws {
           voicelock-silence      M60 spike: pad FLEURS clips with leading/trailing silence, measure embedding distortion
             --sample N           FLEURS clips per language (default 15)
           whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
+          whisper-prompt-matrix  Whisper vocabulary-prompt shapes × audio: flags empty and corrupted transcripts (M59 check)
+            --word-timestamps    decode with word timestamps on, as confidence highlighting does
 
           Parked research (M50 ensemble, M52 ambient-vocab) lives in the separate
           research executable: swift run -c release ValidationHarnessResearch <mode>
