@@ -21,6 +21,70 @@ struct DictationTranslatorTests {
     @Test func emptyTextIsANoOpEvenForADifferentPair() async {
         let translator = DictationTranslator()
         let result = await translator.translate("", from: "nl", to: "en")
-        #expect(result.isEmpty)
+        #expect(result == "")
+    }
+}
+
+@MainActor
+private final class FakeTranslator: DictationTranslating {
+    var result: String?
+    private(set) var targets: [String] = []
+
+    init(result: String?) {
+        self.result = result
+    }
+
+    func translate(_ text: String, from sourceCode: String, to targetCode: String) async -> String? {
+        targets.append(targetCode)
+        return result
+    }
+}
+
+@MainActor
+struct DictationEnhancerTranslationTests {
+    private let dutch = DictationLanguage(isoCode: "nl")
+    private let english = DictationLanguage(isoCode: "en")
+
+    @Test func successfulTranslationLabelsTheTextWithTheTargetLanguage() async {
+        let translator = FakeTranslator(result: "good morning")
+
+        let step = await DictationEnhancer.translatedForPolish(
+            "goedemorgen", language: dutch, from: "nl", to: english, using: translator
+        )
+
+        #expect(step.text == "good morning")
+        #expect(step.language == english)
+        #expect(translator.targets == ["en"])
+    }
+
+    @Test func failedTranslationKeepsTheSourceTextAndItsOwnLanguage() async {
+        let translator = FakeTranslator(result: nil)
+
+        let step = await DictationEnhancer.translatedForPolish(
+            "goedemorgen", language: dutch, from: "nl", to: english, using: translator
+        )
+
+        #expect(step.text == "goedemorgen")
+        #expect(step.language == dutch)
+    }
+
+    @Test func failedTranslationOfAutoDetectedSpeechLeavesTheHintToTheDetectedLanguage() async {
+        let step = await DictationEnhancer.translatedForPolish(
+            "goedemorgen", language: .auto, from: "nl", to: english, using: FakeTranslator(result: nil)
+        )
+        let hint = PolishPromptBuilder.languageHint(selected: step.language, detectedCode: "nl")
+
+        #expect(hint?.text == dutch.englishName)
+        #expect(hint?.isCertain == false)
+    }
+
+    @Test func successfulTranslationGivesACertainTargetLanguageHint() async {
+        let step = await DictationEnhancer.translatedForPolish(
+            "goedemorgen", language: dutch, from: "nl", to: english, using: FakeTranslator(result: "good morning")
+        )
+        let hint = PolishPromptBuilder.languageHint(selected: step.language, detectedCode: "nl")
+
+        #expect(hint?.text == english.englishName)
+        #expect(hint?.isCertain == true)
     }
 }
