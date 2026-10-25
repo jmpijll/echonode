@@ -808,7 +808,7 @@ A fresh pass over Wispr Flow's advertised features and changelog for the [final 
 - **Platforms**: Mac, Windows, iOS, Android as of April 2026; native integrations for Cursor/Windsurf/VS Code; team/enterprise features (shared dictionaries/snippets, IT admin seats).
 - Marketing claims as of July 2026: 99.9% uptime, latency down 30% since the start of the year — a reminder that Wispr is a *cloud* product; EchoNode's zero-network story remains the structural differentiator.
 
-Parity conclusion and the resulting post-1.0 items live in [`REVIEW-2026-07-15-FINAL.md`](REVIEW-2026-07-15-FINAL.md) §4 and [`ROADMAP.md`](../ROADMAP.md) "Post-1.0 roadmap."
+Parity conclusion and the resulting post-1.0 items live in [`REVIEW-2026-07-15-FINAL.md`](REVIEW-2026-07-15-FINAL.md) §4 and [`HISTORY.md`](HISTORY.md#post-10-roadmap-v200-shipped) "Post-1.0 roadmap."
 
 Sources: [wisprflow.ai/features](https://wisprflow.ai/features), [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new).
 
