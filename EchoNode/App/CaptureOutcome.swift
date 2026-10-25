@@ -55,6 +55,9 @@ nonisolated enum CaptureOutcome {
     /// speak and then wait through a long silent download on release.
     case modelPreparing(progress: Double)
     case failed(String)
+    /// A start was refused because voice enrollment or launch recovery held
+    /// the microphone/engine — surfaced so the hotkey doesn't look broken.
+    case captureReserved(CaptureReservation)
 
     var statusDescription: String {
         switch self {
@@ -78,6 +81,13 @@ nonisolated enum CaptureOutcome {
             String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
+        case let .captureReserved(reservation):
+            switch reservation {
+            case .voiceEnrollment:
+                String(localized: "Dictation did not start — voice enrollment was in progress.")
+            case .recordingRecovery:
+                String(localized: "Dictation did not start — a recovered recording was still being transcribed.")
+            }
         case let .failed(message):
             // `message` is a system/engine error description — not translated,
             // and truncated (M11) so a raw system error can't blow up the menu row.

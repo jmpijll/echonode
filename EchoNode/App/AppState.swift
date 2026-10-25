@@ -71,4 +71,16 @@ import Observation
         phase = next
         return true
     }
+
+    /// Suspends until the phase is `.idle`, then enters `phase`. For work that
+    /// cannot be dropped when it loses the race for the app's single
+    /// capture/engine slot (launch recovery owns samples already claimed off
+    /// disk). Nothing suspends between the idle check and the transition, so
+    /// nothing else can take the slot in between.
+    func enterWhenIdle(_ phase: AppPhase, pollInterval: Duration = .milliseconds(250)) async {
+        while self.phase != .idle {
+            try? await Task.sleep(for: pollInterval)
+        }
+        transition(to: phase)
+    }
 }

@@ -31,6 +31,9 @@ nonisolated enum CommandOutcome {
     /// upfront, before recording starts.
     case modelPreparing(progress: Double)
     case failed(String)
+    /// A start was refused because voice enrollment or launch recovery held
+    /// the microphone/engine — surfaced so the hotkey doesn't look broken.
+    case captureReserved(CaptureReservation)
     /// A saved Transform preset (M16) was applied to the current selection —
     /// kept distinct from `.completed` since there's no spoken instruction
     /// or transcription engine behind it, just a stored one.
@@ -55,6 +58,13 @@ nonisolated enum CommandOutcome {
             String(localized: "Command Mode is turned off for this app (Settings → Per-App Settings).")
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
+        case let .captureReserved(reservation):
+            switch reservation {
+            case .voiceEnrollment:
+                String(localized: "Command Mode did not start — voice enrollment was in progress.")
+            case .recordingRecovery:
+                String(localized: "Command Mode did not start — a recovered recording was still being transcribed.")
+            }
         case let .failed(message):
             // `message` is a system/engine error description — not translated,
             // and truncated (M11) so a raw system error can't blow up the menu row.

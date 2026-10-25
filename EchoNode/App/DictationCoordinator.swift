@@ -5,7 +5,7 @@ import Observation
 
 /// Conducts the dictation loop: hotkey edges → phase transitions → audio capture → VAD trim (all via `AppState.transition(to:)`).
 @MainActor @Observable final class DictationCoordinator {
-    private let appState: AppState
+    let appState: AppState
     let settings: SettingsStore
     private let permissions: PermissionsService
     private let hotkeys: HotkeyService
@@ -168,7 +168,6 @@ import Observation
     /// which would stop it — an automation that fires "start" twice in a
     /// row should never accidentally end a dictation it didn't ask to stop.
     func startDictation() {
-        guard appState.phase == .idle else { return }
         beginDictation()
     }
 
@@ -197,7 +196,7 @@ import Observation
     }
 
     private func beginDictation() {
-        guard appState.phase == .idle else { return }
+        guard appState.phase == .idle else { return surfaceReservedStart() }
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
         guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {

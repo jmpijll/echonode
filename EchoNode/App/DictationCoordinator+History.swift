@@ -40,10 +40,26 @@ extension DictationCoordinator {
     /// launch. Reuses `transcribeOutcome` as-is with no target app context,
     /// then surfaces `.recovered` (not `.transcribed`) via the normal menu
     /// bar status line rather than a launch-time dialog.
+    ///
+    /// Holds `.recoveringRecording` for the whole transcription so a hotkey
+    /// press during it is refused instead of overlapping the same engine.
+    /// The hotkeys are already live by the time this runs, so if something
+    /// else is mid-cycle the samples wait for `.idle` rather than being lost.
     func recoverPendingRecording(_ samples: [Float]) async {
+        await appState.enterWhenIdle(.recoveringRecording)
+        defer { appState.transition(to: .idle) }
         let (outcome, _) = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
         recordOnly(capture, targeting: nil)
         setOutcome(.recovered(capture))
+    }
+
+    /// Called when a start is refused because the phase isn't `.idle`: says
+    /// so in the menu bar status if voice enrollment or launch recovery is
+    /// the reason (a busy dictation or transform already shows its own phase).
+    func surfaceReservedStart() {
+        if let reservation = appState.phase.captureReservation {
+            setOutcome(.captureReserved(reservation))
+        }
     }
 }

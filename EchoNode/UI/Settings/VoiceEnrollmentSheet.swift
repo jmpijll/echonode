@@ -86,5 +86,6 @@ struct VoiceEnrollmentSheet: View {
         }
         .padding(32)
         .frame(width: 360, height: 280)
+        .onDisappear { recorder.cancel() }
     }
 }
