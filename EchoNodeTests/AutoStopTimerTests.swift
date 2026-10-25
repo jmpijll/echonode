@@ -29,6 +29,7 @@ final class ManualClock: Clock, @unchecked Sendable {
     private let lock = NSLock()
     private var current = Instant(offset: .zero)
     private var sleepers: [Sleeper] = []
+    private var cancelledBeforeRegistration: Set<UUID> = []
 
     var now: Instant {
         lock.withLock { current }
@@ -39,22 +40,35 @@ final class ManualClock: Clock, @unchecked Sendable {
     }
 
     func sleep(until deadline: Instant, tolerance _: Duration?) async throws {
+        enum Registration { case due, cancelled, suspended }
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                let due = lock.withLock {
+                // Registration and the cancelled-before-registration check share one lock hold.
+                let registration = lock.withLock { () -> Registration in
+                    if cancelledBeforeRegistration.remove(id) != nil {
+                        return .cancelled
+                    }
                     if deadline <= current {
-                        return true
+                        return .due
                     }
                     sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
-                    return false
+                    return .suspended
                 }
-                if due {
-                    continuation.resume()
+                switch registration {
+                case .due: continuation.resume()
+                case .cancelled: continuation.resume(throwing: CancellationError())
+                case .suspended: break
                 }
             }
         } onCancel: {
-            let sleeper = lock.withLock { sleepers.firstIndex { $0.id == id }.map { sleepers.remove(at: $0) } }
+            let sleeper = lock.withLock { () -> Sleeper? in
+                guard let index = sleepers.firstIndex(where: { $0.id == id }) else {
+                    cancelledBeforeRegistration.insert(id)
+                    return nil
+                }
+                return sleepers.remove(at: index)
+            }
             sleeper?.continuation.resume(throwing: CancellationError())
         }
     }
@@ -111,6 +125,21 @@ struct AutoStopTimerTests {
 
         #expect(fired == 1)
         #expect(cancelledDuringWork == false)
+    }
+
+    @Test func aSleepCancelledBeforeItRegistersThrowsInsteadOfWaiting() async {
+        let clock = ManualClock()
+        let sleeper = Task {
+            // Cancelled before it first runs, so the handler fires ahead of registration.
+            try await clock.sleep(for: .seconds(60))
+        }
+        sleeper.cancel()
+        let result = await sleeper.result
+
+        #expect(throws: CancellationError.self) { try result.get() }
+        #expect(!clock.hasSleepers)
+        clock.advance(by: .seconds(120))
+        #expect(!clock.hasSleepers)
     }
 
     @Test func stoppingBeforeTheDeadlineMeansItNeverFires() async {

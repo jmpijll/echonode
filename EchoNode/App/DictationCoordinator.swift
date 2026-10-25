@@ -251,7 +251,9 @@ import Observation
 
     /// `streamingController.begin` must complete before the tap installs — its
     /// session setup establishes state a stray early chunk could otherwise land
-    /// against — a small (sub-10ms; in-memory only) extra delay versus the non-streaming path.
+    /// against. It first prepares the engine (the first live dictation after a
+    /// launch loads the model), so the microphone starts only once the engine
+    /// is ready, and a preparation failure surfaces before any audio is captured.
     private func beginStreamingCapture(language: DictationLanguage, engine: TranscriptionEngineKind) {
         streamingBeginTask = Task { [weak self] in
             guard let self else { return }
