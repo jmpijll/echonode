@@ -53,21 +53,21 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     /// Loads the model from disk whenever a complete copy is there — the folder
     /// this process resolved earlier, or the one an earlier launch downloaded —
-    /// so Whisper starts without a network. Downloads only when no complete
-    /// copy exists, or when the copy on disk fails to load (corrupt files).
+    /// so Whisper starts without a network. A failure to load that copy is
+    /// rethrown as is: downloading would not replace files the Hub client
+    /// considers current. Downloads only when no complete copy exists.
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         guard pipe == nil else { return }
         Log.asr.info("Loading Whisper large-v3-turbo model")
         if let localFolder = localModelFolder() {
-            do {
-                resolvedModelFolder = localFolder
-                pipe = try await load(localFolder)
-                return
-            } catch {
-                Log.asr.error("Whisper model on disk failed to load, downloading it again: \(error.localizedDescription)")
-            }
+            resolvedModelFolder = localFolder
+            pipe = try await load(localFolder)
+            return
         }
-        try await downloadAndLoad(progress: progress)
+        try Task.checkCancellation()
+        let modelFolder = try await download(progress)
+        resolvedModelFolder = modelFolder
+        pipe = try await load(modelFolder)
     }
 
     private func localModelFolder() -> URL? {
@@ -75,12 +75,6 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             return resolvedModelFolder
         }
         return WhisperModelFolder.existing(variant: Self.modelVariant, downloadBase: modelsDirectory)
-    }
-
-    private func downloadAndLoad(progress: @escaping @Sendable (Double) -> Void) async throws {
-        let modelFolder = try await download(progress)
-        resolvedModelFolder = modelFolder
-        pipe = try await load(modelFolder)
     }
 
     nonisolated static func downloadModel(progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
