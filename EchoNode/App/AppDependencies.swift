@@ -130,9 +130,7 @@ private struct Stores {
         modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
         modelManager.startMonitoring()
         self.modelManager = modelManager
-        engineSelector = OnboardingEngineSelector(settings: settings) { [modelManager] kind in
-            await modelManager.prepare(kind)
-        }
+        engineSelector = OnboardingEngineSelector(settings: settings) { await modelManager.prepare($0) }
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
             appState: appState,
