@@ -13,10 +13,13 @@ nonisolated enum MenuBarIconState: Equatable {
 
     init(phase: AppPhase, permissionsGranted: Bool) {
         switch phase {
-        case .recording: self = .recording
+        // Voice enrollment holds the live microphone for its whole phase. The
+        // short embedding step after capture shares that phase (the recorder's
+        // own state isn't visible to the menu bar), so it reads as recording.
+        case .recording, .enrollingVoice: self = .recording
         case .idle: self = permissionsGranted ? .idle : .needsAttention
         case .transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating, .transcribingFile,
-             .enrollingVoice, .recoveringRecording:
+             .recoveringRecording:
             self = .processing
         }
     }
