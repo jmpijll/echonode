@@ -1,22 +1,17 @@
 import AppKit
 import ApplicationServices
-import Synchronization
 
 /// Locates the system-wide focused UI element — shared by `InsertionService`
 /// (writing text) and the M6 context reader (reading surrounding text for
 /// AI polish).
-nonisolated enum FocusedAXElement {
-    /// While set (an `InProcessTextSink` is accepting), reads return `nil`
-    /// whenever EchoNode itself is the active app — see that type for why AX
-    /// calls into our own windows are avoided.
-    private static let skipsOwnWindows = Mutex(false)
-
-    static func setSkipsOwnWindows(_ skips: Bool) {
-        skipsOwnWindows.withLock { $0 = skips }
-    }
-
+@MainActor enum FocusedAXElement {
+    /// EchoNode never reads or types into its own windows over Accessibility:
+    /// the request would round-trip through our own main run loop and can
+    /// stall until the AX messaging timeout. The scratchpad is the one window
+    /// built to be dictated into (`ScratchpadPanel`); the onboarding field
+    /// gets its text in-process (`InProcessTextSink`).
     static func current() -> AXUIElement? {
-        if skipsOwnWindows.withLock({ $0 }), NSRunningApplication.current.isActive {
+        if NSRunningApplication.current.isActive, !(NSApp.keyWindow is ScratchpadPanel) {
             return nil
         }
         let systemWide = AXUIElementCreateSystemWide()

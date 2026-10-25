@@ -1,21 +1,25 @@
 import AppKit
 
-/// A text field inside one of EchoNode's own windows that wants dictated text
-/// delivered directly, in-process. Used by onboarding's "Try it" step.
+/// Where a dictation that started in one of EchoNode's own windows goes,
+/// decided once when recording starts (`InsertionService.ownAppDestination`).
+enum OwnAppDestination {
+    /// The onboarding Try-it field that was accepting then — and only that
+    /// registration of it.
+    case sink(InProcessTextSink.Target)
+    /// Any other EchoNode window: nothing is typed, the transcript stays in
+    /// History.
+    case refused
+}
+
+/// A text field inside EchoNode's own onboarding window that wants dictated
+/// text delivered directly, in-process. Used by the "Try it" step.
 ///
-/// Going through Accessibility or the clipboard for a field in our own
-/// process makes the request round-trip through our own main run loop, which
-/// can stall until the AX messaging timeout, and it relies on an
-/// accessory-policy app actually being frontmost. So while a sink is
-/// registered `FocusedAXElement` stops reading our own windows, and a
-/// dictation that started in the field delivers to it directly.
-///
-/// The destination is decided once, when the dictation ends its recording
-/// (`captureTarget`), like the AX element is: the sink hands out a `Target`
-/// only while its field is focused in the key window, and a `Target` is
-/// valid only for the registration that issued it. Delivery goes to exactly
-/// that target or fails — it never follows the key window around, and never
-/// diverts a dictation that started elsewhere.
+/// Accessibility or the clipboard would route a request for a field in our own
+/// process through our own main run loop, which can stall until the AX
+/// messaging timeout. A dictation that starts while the field is accepting
+/// (registered, focused, in the key window) gets a `Target` for that exact
+/// registration; delivery goes to it or fails, and never follows the key
+/// window around.
 @MainActor final class InProcessTextSink {
     /// Identifies one registration; a stale one (the view was dismissed, or
     /// registered again) no longer delivers.
@@ -38,7 +42,6 @@ import AppKit
     func register(_ receiver: @escaping (String) -> Void) {
         self.receiver = receiver
         target = Target()
-        FocusedAXElement.setSkipsOwnWindows(true)
     }
 
     func attach(window: NSWindow?) {
@@ -54,11 +57,10 @@ import AppKit
         target = nil
         window = nil
         fieldFocused = false
-        FocusedAXElement.setSkipsOwnWindows(false)
     }
 
-    /// The destination for a dictation that is ending now: non-nil only while
-    /// the field is focused in the key window.
+    /// The destination for a dictation that is starting now: non-nil only
+    /// while the field is focused in the key window.
     func captureTarget() -> Target? {
         guard let target, fieldFocused, let window, keyWindow() === window else { return nil }
         return target

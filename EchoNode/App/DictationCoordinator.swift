@@ -59,6 +59,8 @@ import Observation
     /// via the same phase machine, but only one of them is ever the one
     /// actually running it).
     private(set) var isDictating = false
+    /// Fixed as recording starts when it starts in an EchoNode window; see `InsertionService.ownAppDestination`.
+    var ownAppDestination: OwnAppDestination?
     /// Scheduled on a successful `beginDictation()`, cancelled on any normal
     /// end/abort — fires `endDictation()` itself if a recording is still
     /// running after `SpeechTrimming.maximumRecordingDuration`, so a
@@ -227,6 +229,7 @@ import Observation
         }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
+        ownAppDestination = insertion.ownAppDestination(frontmostBundleID: bundleID)
         // Locked in now (v1.2) — re-resolving from a possibly-different
         // frontmost app in endDictation() would desync the coordinator.
         if engine.isStreaming {
@@ -339,19 +342,14 @@ import Observation
         // engine/language/intensity/tone resolved for this dictation
         // consistent with what history records and what insertion strategy
         // is chosen, matching CommandModeCoordinator's pattern. `url` is
-        // read alongside `bundleID` for the same reason (M19) — re-reading
-        // it separately later could resolve against a page the user has
-        // since navigated away from. `focusedElement` (M27) closes the same
-        // gap one layer deeper: even with `bundleID` locked, the actual AX
-        // element insertion targets was still being re-read fresh at
-        // insertion time — pinning it here means a slow AI-polish call can
-        // no longer cause insertion to land in a different field/app than
-        // the one the user was actually dictating into. See
-        // `InsertionService.insert(_:targeting:element:)`'s doc comment.
+        // read alongside `bundleID` for the same reason (M19), and
+        // `focusedElement` (M27) pins the AX element insertion targets, so a
+        // slow AI-polish call can't make it land in a different field/app.
+        // A dictation that started in an EchoNode window pins none: its
+        // destination was fixed at the start (`ownAppDestination`).
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
-        let inProcessTarget = insertion.captureInProcessTarget(bundleID: bundleID)
-        let focusedElement = inProcessTarget == nil ? FocusedAXElement.current() : nil
+        let focusedElement = ownAppDestination == nil ? FocusedAXElement.current() : nil
 
         appState.transition(to: .transcribing)
         let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
@@ -378,7 +376,7 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                await insertAndRecord(capture, targeting: bundleID, element: focusedElement, inProcess: inProcessTarget)
+                await insertAndRecord(capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination)
                 if settings.insertionConfidenceMarkerEnabled, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }

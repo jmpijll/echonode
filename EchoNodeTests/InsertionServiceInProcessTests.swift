@@ -3,29 +3,38 @@ import ApplicationServices
 @testable import EchoNode
 import Testing
 
+/// "EchoNode as a target": a dictation that starts in one of EchoNode's own
+/// windows has its destination decided once, at the start
+/// (`ownAppDestination`), and delivery goes there or fails.
 @MainActor
 struct InsertionServiceInProcessTests {
     private final class Received {
         var texts: [String] = []
     }
 
-    private final class KeyBox {
-        var window: NSWindow?
+    private final class WindowBox {
+        var key: NSWindow?
+        var scratchpadIsKey = false
     }
 
-    /// A sink whose field is focused in `field`, with `keyBox` standing in
-    /// for `NSApp.keyWindow` (a headless test run has no real key window).
+    /// A sink whose field is focused in `field`; `box` stands in for the key
+    /// window (a headless test run has none).
     private final class Fixture {
         let received = Received()
         let field = NSWindow()
-        let other = NSWindow()
+        let settings = NSWindow()
         let sink: InProcessTextSink
-        let keyBox = KeyBox()
+        let box = WindowBox()
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode", pasteboardString: "original")
+        let service: InsertionService
 
         init(focused: Bool = true) {
-            let keyBox = keyBox
-            sink = InProcessTextSink(keyWindow: { keyBox.window })
-            keyBox.window = field
+            let box = box
+            sink = InProcessTextSink(keyWindow: { box.key })
+            service = InsertionService(
+                platform: platform, inProcessSink: sink, ownBundleID: "com.echonode", scratchpadIsKey: { box.scratchpadIsKey }
+            )
+            box.key = field
             let received = received
             sink.register { received.texts.append($0) }
             sink.attach(window: field)
@@ -35,158 +44,154 @@ struct InsertionServiceInProcessTests {
         deinit {
             MainActor.assumeIsolated { sink.unregister() }
         }
+
+        /// What the coordinator does as recording starts.
+        func startRecording(in bundleID: String? = "com.echonode") -> OwnAppDestination? {
+            service.ownAppDestination(frontmostBundleID: bundleID)
+        }
+
+        func endRecording(_ text: String, pressReturn: Bool = true, ownApp: OwnAppDestination?, element: AXUIElement? = nil) async -> Bool {
+            await service.deliver(text, pressReturn: pressReturn, targeting: "com.echonode", element: element, ownApp: ownApp)
+        }
+
+        var untouched: Bool {
+            platform.keyPresses.isEmpty && platform.accessibilityWrites.isEmpty
+                && platform.pasteboardChangeCount == 0 && received.texts.isEmpty
+        }
     }
 
-    private func makeService(_ platform: FakeInsertionPlatform, sink: InProcessTextSink) -> InsertionService {
-        InsertionService(platform: platform, inProcessSink: sink, ownBundleID: "com.echonode")
+    private func isSink(_ destination: OwnAppDestination?) -> Bool {
+        if case .sink = destination {
+            return true
+        }
+        return false
     }
 
-    // MARK: Capturing the destination
+    private func isRefused(_ destination: OwnAppDestination?) -> Bool {
+        if case .refused = destination {
+            return true
+        }
+        return false
+    }
 
-    @Test func aFocusedFieldInTheKeyWindowIsCapturedWhenAimedAtEchoNode() {
+    // MARK: Deciding at the start
+
+    @Test func startingInTheAcceptingTryItFieldTargetsTheSink() {
+        #expect(isSink(Fixture().startRecording()))
+    }
+
+    @Test func startingInAnyOtherEchoNodeWindowIsRefused() {
+        let inSettings = Fixture()
+        inSettings.box.key = inSettings.settings
+        #expect(isRefused(inSettings.startRecording()))
+
+        #expect(isRefused(Fixture(focused: false).startRecording()))
+    }
+
+    @Test func startingInAnotherAppOrTheScratchpadIsNotAnEchoNodeTarget() {
         let fixture = Fixture()
-        let service = makeService(FakeInsertionPlatform(), sink: fixture.sink)
+        #expect(fixture.startRecording(in: "com.app") == nil)
+        #expect(fixture.startRecording(in: nil) == nil)
 
-        #expect(service.captureInProcessTarget(bundleID: "com.echonode") != nil)
+        fixture.box.scratchpadIsKey = true
+        #expect(fixture.startRecording() == nil)
     }
 
-    @Test func anotherEchoNodeWindowBeingKeyIsNotCaptured() {
+    // MARK: Delivering what was decided
+
+    @Test func tryItThenSettingsStillReachesTheFieldWithoutPasteOrReturn() async {
         let fixture = Fixture()
-        fixture.keyBox.window = fixture.other
-        let service = makeService(FakeInsertionPlatform(), sink: fixture.sink)
+        let destination = fixture.startRecording()
+        fixture.box.key = fixture.settings
 
-        #expect(service.captureInProcessTarget(bundleID: "com.echonode") == nil)
-    }
-
-    @Test func anUnfocusedFieldIsNotCaptured() {
-        let fixture = Fixture(focused: false)
-        let service = makeService(FakeInsertionPlatform(), sink: fixture.sink)
-
-        #expect(service.captureInProcessTarget(bundleID: "com.echonode") == nil)
-    }
-
-    @Test func anotherAppIsNeverCaptured() {
-        let fixture = Fixture()
-        let service = makeService(FakeInsertionPlatform(), sink: fixture.sink)
-
-        #expect(service.captureInProcessTarget(bundleID: "com.app") == nil)
-        #expect(service.captureInProcessTarget(bundleID: nil) == nil)
-    }
-
-    // MARK: Delivering to the captured destination
-
-    @Test func aCapturedTargetReceivesTheTextNotAccessibilityOrPaste() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
-        let fixture = Fixture()
-        let service = makeService(platform, sink: fixture.sink)
-        let target = service.captureInProcessTarget(bundleID: "com.echonode")
-
-        let delivered = await service.deliver(
-            "hello", pressReturn: true, targeting: "com.echonode", element: nil, inProcess: target
-        )
+        let delivered = await fixture.endRecording("hello", ownApp: destination)
 
         #expect(delivered)
         #expect(fixture.received.texts == ["hello"])
-        #expect(platform.accessibilityWrites.isEmpty)
-        #expect(platform.keyPresses.isEmpty)
+        #expect(fixture.platform.keyPresses.isEmpty)
+        #expect(fixture.platform.accessibilityWrites.isEmpty)
     }
 
-    /// Started in Try it, switched to Settings while transcribing: the text
-    /// still goes to the field the user dictated into, not paste + Return
-    /// into Settings.
-    @Test func switchingToAnotherWindowDuringTranscriptionStillDeliversToTheField() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+    @Test func tryItThenClosingOnboardingFailsWithoutAnyKeystroke() async {
         let fixture = Fixture()
-        let service = makeService(platform, sink: fixture.sink)
-        let target = service.captureInProcessTarget(bundleID: "com.echonode")
-        fixture.keyBox.window = fixture.other
-
-        let delivered = await service.deliver(
-            "hello", pressReturn: true, targeting: "com.echonode", element: nil, inProcess: target
-        )
-
-        #expect(delivered)
-        #expect(fixture.received.texts == ["hello"])
-        #expect(platform.keyPresses.isEmpty)
-    }
-
-    /// Started in Try it, onboarding closed mid-dictation: the delivery fails
-    /// (History keeps the transcript) instead of pasting + Return elsewhere.
-    @Test func closingTheFieldMidDictationFailsWithoutPasteOrReturn() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode", pasteboardString: "original")
-        let fixture = Fixture()
-        let service = makeService(platform, sink: fixture.sink)
-        let target = service.captureInProcessTarget(bundleID: "com.echonode")
+        let destination = fixture.startRecording()
         fixture.sink.unregister()
 
-        let delivered = await service.deliver(
-            "hello", pressReturn: true, targeting: "com.echonode", element: nil, inProcess: target
-        )
+        let delivered = await fixture.endRecording("hello", ownApp: destination)
 
         #expect(!delivered)
-        #expect(fixture.received.texts.isEmpty)
-        #expect(platform.keyPresses.isEmpty)
-        #expect(platform.accessibilityWrites.isEmpty)
-        #expect(platform.pasteboardString == "original")
-        #expect(platform.pasteboardChangeCount == 0)
+        #expect(fixture.untouched)
+        #expect(fixture.platform.pasteboardString == "original")
     }
 
-    @Test func aTargetFromAnEarlierRegistrationDoesNotDeliverToANewOne() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+    @Test func aTargetFromAnEarlierRegistrationDoesNotReachANewOne() async {
         let fixture = Fixture()
-        let service = makeService(platform, sink: fixture.sink)
-        let stale = service.captureInProcessTarget(bundleID: "com.echonode")
+        let stale = fixture.startRecording()
         fixture.sink.unregister()
-        fixture.sink.register { fixture.received.texts.append($0) }
+        let received = fixture.received
+        fixture.sink.register { received.texts.append($0) }
 
-        let delivered = await service.deliver(
-            "hello", pressReturn: false, targeting: "com.echonode", element: nil, inProcess: stale
-        )
+        let delivered = await fixture.endRecording("hello", ownApp: stale)
 
         #expect(!delivered)
-        #expect(fixture.received.texts.isEmpty)
+        #expect(fixture.untouched)
     }
 
-    /// Started in Settings (field not the key window), switched to Try it
-    /// while transcribing: the pinned AX element is used, never the sink.
-    @Test func aDictationThatStartedElsewhereKeepsItsAccessibilityTarget() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+    @Test func settingsThenTryItDeliversNothing() async {
         let fixture = Fixture()
-        fixture.keyBox.window = fixture.other
-        let service = makeService(platform, sink: fixture.sink)
-        let target = service.captureInProcessTarget(bundleID: "com.echonode")
-        fixture.keyBox.window = fixture.field
+        fixture.box.key = fixture.settings
+        let destination = fixture.startRecording()
+        fixture.box.key = fixture.field
 
-        let delivered = await service.deliver(
-            "hello", pressReturn: false, targeting: "com.echonode", element: AXUIElementCreateSystemWide(), inProcess: target
+        let delivered = await fixture.endRecording("hello", ownApp: destination, element: AXUIElementCreateSystemWide())
+
+        #expect(!delivered)
+        #expect(fixture.untouched)
+    }
+
+    @Test func anEnterOnlyDictationNeverSynthesizesReturnInEchoNode() async {
+        let fixture = Fixture()
+        let tryIt = fixture.startRecording()
+        #expect(await fixture.endRecording("", ownApp: tryIt))
+        fixture.box.key = fixture.settings
+        #expect(await !fixture.endRecording("", ownApp: fixture.startRecording()))
+
+        #expect(fixture.platform.keyPresses.isEmpty)
+    }
+
+    // MARK: Everything else is unchanged
+
+    @Test func aDictationThatStartedInAnotherAppKeepsItsAccessibilityTarget() async {
+        let fixture = Fixture()
+        fixture.platform.frontmostBundleID = "com.app"
+        let destination = fixture.startRecording(in: "com.app")
+
+        let delivered = await fixture.service.deliver(
+            "hello", pressReturn: false, targeting: "com.app", element: AXUIElementCreateSystemWide(), ownApp: destination
         )
 
-        #expect(target == nil)
+        #expect(destination == nil)
         #expect(delivered)
-        #expect(platform.accessibilityWrites == ["hello"])
+        #expect(fixture.platform.accessibilityWrites == ["hello"])
         #expect(fixture.received.texts.isEmpty)
     }
 
-    @Test func anEnterOnlyDictationIsConsumedWithoutSynthesizingReturn() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+    /// Started in another app, switched into an EchoNode window before the
+    /// recording ended: the captured target is EchoNode, which is never pasted into.
+    @Test func switchingIntoEchoNodeAtTheEndNeverPastesOrPressesReturn() async {
         let fixture = Fixture()
-        let service = makeService(platform, sink: fixture.sink)
-        let target = service.captureInProcessTarget(bundleID: "com.echonode")
 
-        let delivered = await service.deliver(
-            "", pressReturn: true, targeting: "com.echonode", element: nil, inProcess: target
-        )
+        let delivered = await fixture.endRecording("hello", ownApp: nil)
 
-        #expect(delivered)
-        #expect(fixture.received.texts.isEmpty)
-        #expect(platform.keyPresses.isEmpty)
+        #expect(!delivered)
+        #expect(fixture.untouched)
     }
 
-    @Test func withoutATargetEchoNodeIsInsertedLikeAnyOtherApp() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+    @Test func theScratchpadStillReceivesPastedText() async {
+        let fixture = Fixture()
+        fixture.box.scratchpadIsKey = true
 
-        let method = await makeService(platform, sink: InProcessTextSink())
-            .insert("hello", targeting: "com.echonode", element: nil)
+        let method = await fixture.service.insert("hello", targeting: "com.echonode", element: nil)
 
         #expect(method == .clipboardPaste)
     }
