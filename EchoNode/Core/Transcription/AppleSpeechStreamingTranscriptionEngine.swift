@@ -31,10 +31,9 @@ import Speech
 actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     private var analyzer: SpeechAnalyzer?
     private var feedContinuation: AsyncStream<AnalyzerInput>.Continuation?
-    private var resultsTask: Task<Void, Never>?
+    private var resultsTask: Task<Void, Error>?
     private var partialCallback: (@Sendable (String) -> Void)?
-    private var lastText = ""
-    private var lastTimings: [TokenTiming]?
+    private var assembler = PhraseAssembler()
 
     /// No engine-wide load state, same reasoning as the batch engine — see
     /// `AppleSpeechTranscriptionEngine`'s doc comment.
@@ -79,27 +78,26 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
             context.contextualStrings = [.general: terms.map(\.text)]
         }
 
-        lastText = ""
-        lastTimings = nil
+        // A previous session that was never finished must not leak into this one.
+        await discardSession()
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         feedContinuation = continuation
 
-        // Each streamed update is the *whole* current best-guess text, not a
-        // delta — same "replace, don't append" semantics the batch engine's
-        // doc comment already documents, confirmed to hold for the
-        // streaming path too during M39 research.
+        // A volatile result is the whole current phrase so far; a final one
+        // closes it. `PhraseAssembler` keeps every finalized phrase, so the
+        // transcript spans the whole session rather than its last phrase.
         resultsTask = Task {
             do {
                 for try await result in transcriber.results {
-                    let text = String(result.text.characters)
-                    lastText = text
-                    partialCallback?(text)
-                    if includeWordConfidence {
-                        lastTimings = Self.tokenTimings(from: result)
-                    }
+                    assembler.apply(
+                        range: result.range, isFinal: result.isFinal, text: String(result.text.characters),
+                        timings: includeWordConfidence ? Self.tokenTimings(from: result) : nil
+                    )
+                    partialCallback?(assembler.text)
                 }
             } catch {
                 Log.asr.error("Apple Speech streaming results failed: \(error.localizedDescription, privacy: .public)")
+                throw error
             }
         }
 
@@ -124,22 +122,44 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
         feedContinuation.yield(AnalyzerInput(buffer: buffer))
     }
 
-    /// Ends the session and returns the final transcript — the last update
-    /// `resultsTask` saw, per the "replace, don't append" semantics above.
+    /// Ends the session and returns the assembled transcript. A failure
+    /// while finalizing, or one the results stream reported, is thrown
+    /// instead of returning whatever partial text had arrived; the session is
+    /// closed either way.
     func finishSession() async throws -> Transcript {
         guard let analyzer else { throw TranscriptionError.notReady }
         feedContinuation?.finish()
         feedContinuation = nil
-        try await analyzer.finalizeAndFinishThroughEndOfInput()
-        await resultsTask?.value
-        let text = lastText
-        let timings = lastTimings
+        do {
+            try await analyzer.finalizeAndFinishThroughEndOfInput()
+            try await resultsTask?.value
+        } catch {
+            await discardSession()
+            throw error
+        }
+        let transcript = Transcript(text: assembler.text, tokenTimings: assembler.tokenTimings)
         self.analyzer = nil
+        resetSessionState()
+        return transcript
+    }
+
+    /// Cancels the analyzer and results task and clears session state, so no
+    /// path (failed finalize, failed results stream, an abandoned previous
+    /// session) leaves a running analyzer or results task behind.
+    private func discardSession() async {
+        feedContinuation?.finish()
+        feedContinuation = nil
+        resultsTask?.cancel()
+        let abandoned = analyzer
+        analyzer = nil
+        resetSessionState()
+        await abandoned?.cancelAndFinishNow()
+    }
+
+    private func resetSessionState() {
         resultsTask = nil
         partialCallback = nil
-        lastText = ""
-        lastTimings = nil
-        return Transcript(text: text, tokenTimings: timings)
+        assembler = PhraseAssembler()
     }
 
     /// Convenience, feed-then-finish fallback satisfying `TranscriptionEngine`

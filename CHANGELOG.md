@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Command Mode no longer adds a personal-dictionary correction when the rewritten text failed to reach the field. The result is still saved to History.
 - Saying "press enter" no longer sends a Return keystroke when the text couldn't be inserted or you've switched to a different app since you started dictating — it used to be able to submit a form in whatever app was in front.
 - Clipboard paste insertion no longer leaves your clipboard replaced by the transcript when the paste keystroke can't be sent, and no longer overwrites something you copied while the paste was settling.
+- Apple Speech live dictation kept only the last phrase of what you said: each pause finalizes a phrase, and the transcript was replaced by the newest result, so a multi-sentence dictation could come back as a single full stop. Every finalized phrase is now kept, with its word timings and confidence data. The batch (file) path accumulates results the same way.
+- Apple Speech live dictation reported a failure in recognition as a successful (partial) transcript, and a failure while finalizing left the speech analyzer running. Errors now surface and the session is always closed.
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 
 ### Changed

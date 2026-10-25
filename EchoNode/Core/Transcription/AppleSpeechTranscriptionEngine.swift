@@ -115,30 +115,32 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         try Self.writeCAFFile(samples: samples, to: fileURL)
         let audioFile = try AVAudioFile(forReading: fileURL)
 
-        // Mirrors the real, empirically-found gotcha (docs/RESEARCH.md's
-        // M23 entry): results never report `isFinal` for this preset, and
-        // each streamed update is the *whole* current best-guess text, not
-        // a delta — so the last update before the stream ends is the
-        // answer, not an accumulation of `isFinal` chunks. Same reasoning
-        // extends to `tokenTimings` (M34): each update's runs describe that
-        // update's whole current text, so only the last update's runs are
-        // kept, not accumulated across updates.
+        // Volatile results aren't requested, so every delivered result is final
+        // — `isFinal` itself reads false here because the finalization time
+        // stays zero. A result can describe a whole stretch of audio, and a
+        // long recording may deliver several, so they accumulate.
         let resultsTask = Task {
-            var lastText = ""
-            var lastTimings: [TokenTiming]?
+            var assembler = PhraseAssembler()
             for try await result in transcriber.results {
-                lastText = String(result.text.characters)
-                lastTimings = includeWordConfidence ? Self.tokenTimings(from: result) : nil
+                assembler.apply(
+                    range: result.range, isFinal: true, text: String(result.text.characters),
+                    timings: includeWordConfidence ? Self.tokenTimings(from: result) : nil
+                )
             }
-            return (lastText, lastTimings)
+            return (assembler.text, assembler.tokenTimings)
         }
         let context = AnalysisContext()
         if !terms.isEmpty {
             context.contextualStrings = [.general: terms.map(\.text)]
         }
-        _ = try await SpeechAnalyzer(
-            inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true
-        )
+        do {
+            _ = try await SpeechAnalyzer(
+                inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true
+            )
+        } catch {
+            resultsTask.cancel()
+            throw error
+        }
         let (text, timings) = try await resultsTask.value
         return Transcript(text: text, tokenTimings: timings)
     }
