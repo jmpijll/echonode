@@ -1,6 +1,28 @@
 import SwiftUI
 
+/// The process entry point. Under XCTest the app must not start: composing
+/// `AppDependencies` runs migrations, event taps, launch recovery and model
+/// preparation against the owner's real state. Deciding here, before any
+/// `EchoNodeApp` exists, means no later startup code can bypass the guard.
 @main
+enum EchoNodeLauncher {
+    static func main() {
+        if AppInfo.isHostedByTests {
+            TestHostApp.main()
+        } else {
+            EchoNodeApp.main()
+        }
+    }
+}
+
+/// What the test host runs instead of the app: no dependencies, no menu-bar
+/// extra and no windows.
+private struct TestHostApp: App {
+    var body: some Scene {
+        Settings { EmptyView() }
+    }
+}
+
 struct EchoNodeApp: App {
     @NSApplicationDelegateAdaptor(EchoNodeAppDelegate.self) private var appDelegate
     @State private var dependencies = AppDependencies()
