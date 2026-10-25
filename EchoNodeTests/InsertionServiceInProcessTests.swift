@@ -187,6 +187,51 @@ struct InsertionServiceInProcessTests {
         #expect(fixture.untouched)
     }
 
+    // MARK: Return obeys the same guard as the paste
+
+    @Test func anEnterOnlyDictationThatEndsInTryItSendsNoReturn() async {
+        let fixture = Fixture()
+
+        _ = await fixture.endRecording("", ownApp: nil)
+
+        #expect(fixture.platform.keyPresses.isEmpty)
+    }
+
+    @Test func anEnterOnlyDictationFromTheScratchpadSendsNoReturnOnceSettingsIsInFront() async {
+        let fixture = Fixture()
+        fixture.box.scratchpadIsKey = true
+        let destination = fixture.startRecording()
+        fixture.box.scratchpadIsKey = false
+        fixture.box.key = fixture.settings
+
+        _ = await fixture.endRecording("", ownApp: destination)
+
+        #expect(destination == nil)
+        #expect(fixture.platform.keyPresses.isEmpty)
+    }
+
+    @Test func switchingFromTheScratchpadToSettingsDuringThePasteDelaySendsNoReturn() async {
+        let fixture = Fixture()
+        fixture.box.scratchpadIsKey = true
+        let box = fixture.box
+        fixture.platform.onSleep = { box.scratchpadIsKey = false }
+
+        let delivered = await fixture.endRecording("hello", ownApp: nil)
+
+        #expect(delivered)
+        #expect(fixture.platform.keyPresses == [KeyCodes.vKey])
+    }
+
+    @Test func theScratchpadStillReceivesPasteAndReturn() async {
+        let fixture = Fixture()
+        fixture.box.scratchpadIsKey = true
+
+        let delivered = await fixture.endRecording("hello", ownApp: nil)
+
+        #expect(delivered)
+        #expect(fixture.platform.keyPresses == [KeyCodes.vKey, KeyCodes.returnKey])
+    }
+
     @Test func theScratchpadStillReceivesPastedText() async {
         let fixture = Fixture()
         fixture.box.scratchpadIsKey = true

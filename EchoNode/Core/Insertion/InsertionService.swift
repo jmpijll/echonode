@@ -60,12 +60,12 @@ import ApplicationServices
             return false
         }
         if pressReturn {
-            if frontmostAppStillMatches(bundleID) {
+            if canSendKeystrokes(to: bundleID) {
                 if !platform.postKeyPress(Self.returnKeyCode, flags: []) {
                     Log.insertion.warning("Could not post the Return keystroke")
                 }
             } else {
-                Log.insertion.warning("Skipping Return — the frontmost app changed since this text was captured")
+                Log.insertion.warning("Skipping Return — the frontmost app changed, or EchoNode is in front")
             }
         }
         return true
@@ -91,11 +91,6 @@ import ApplicationServices
                     return .accessibility
                 }
             case .clipboardPaste:
-                // Pasting would land in whichever of our own windows is in
-                // front; only the scratchpad is meant to receive that.
-                if bundleID == ownBundleID, !scratchpadIsKey() {
-                    continue
-                }
                 // Unlike the AX strategy above, a synthesized ⌘V has no way
                 // to target a specific element — it always lands wherever
                 // OS-level keyboard focus actually is right now. If the
@@ -104,8 +99,8 @@ import ApplicationServices
                 // transcript into an app/context the user never dictated
                 // into. Skip rather than risk it — the text still reaches
                 // History either way (see callers' doc comments).
-                guard frontmostAppStillMatches(bundleID) else {
-                    Log.insertion.warning("Skipping clipboard paste — the frontmost app changed since this text was captured")
+                guard canSendKeystrokes(to: bundleID) else {
+                    Log.insertion.warning("Skipping clipboard paste — the frontmost app changed, or EchoNode is in front")
                     continue
                 }
                 if await insertViaClipboardPaste(text) {
@@ -141,6 +136,16 @@ import ApplicationServices
     /// `nil` `bundleID` (no app was ever captured to compare against) is
     /// treated as still matching — nothing to detect drift against, same as
     /// today's unconditional-paste behavior for that edge case.
+    /// Whether a synthesized keystroke (⌘V, Return) may go out right now: the
+    /// captured app is still frontmost, and if that is EchoNode itself, the
+    /// key window is the scratchpad — the only EchoNode window meant to
+    /// receive typing. Checked immediately before every keystroke, including
+    /// the Return after a paste's settle delay.
+    private func canSendKeystrokes(to bundleID: String?) -> Bool {
+        guard frontmostAppStillMatches(bundleID) else { return false }
+        return ownBundleID == nil || platform.frontmostBundleID != ownBundleID || scratchpadIsKey()
+    }
+
     private func frontmostAppStillMatches(_ bundleID: String?) -> Bool {
         guard let bundleID else { return true }
         return platform.frontmostBundleID == bundleID
