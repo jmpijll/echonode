@@ -1,0 +1,91 @@
+name: Bug report
+description: Something doesn't work as the README describes — a crash, wrong output, or a broken flow.
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. EchoNode runs entirely on your Mac, so what you write here is usually the only evidence there is — there are no server logs to check. The [README FAQ](https://github.com/jmpijll/echonode/blob/main/README.md#faq) covers the common "is this supposed to happen?" questions.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you see? Quote any status message the app showed, exactly as it appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: As exact as you can manage. Say whether it happens every time or only once.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Transcription engine
+      description: Settings → Transcription, or the menu bar's Engine submenu.
+      options:
+        - Parakeet (default)
+        - Whisper
+        - Apple Speech
+        - Nemotron (Experimental)
+        - Not sure
+        - Not a transcription problem
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Language in use
+      placeholder: "English / Dutch / German / French / Spanish / Auto-detect / translated"
+  - type: input
+    id: app
+    attributes:
+      label: Which app were you dictating into?
+      description: Leave blank if the problem happens outside dictation. If it is specific to one app, say so.
+      placeholder: "e.g. Notes, Mail, Slack, VS Code, a browser text field"
+  - type: input
+    id: system
+    attributes:
+      label: macOS version and Mac chip
+      placeholder: "e.g. macOS 27.0, M4"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: EchoNode version
+      description: Menu bar icon → About EchoNode.
+      placeholder: "e.g. 3.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - Crash or lost work
+        - Doesn't work at all
+        - Works but wrong result
+        - Works but confusing
+        - Minor annoyance
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before filing
+      options:
+        - label: I checked the README FAQ and this is not explained there.
+        - label: I am on the latest release (or I built `main` myself, and I say which commit above).
+  - type: textarea
+    id: anything-else
+    attributes:
+      label: Anything else worth knowing
