@@ -6,24 +6,13 @@ import SwiftUI
 /// per-app breakdown. Everything here is derived from `DictationHistoryEntry`
 /// rows already on disk; nothing is measured or sent anywhere new.
 struct InsightsSettingsTab: View {
-    @Query private var entries: [DictationHistoryEntry]
-    /// Survives across this view struct's re-creation the same way any
-    /// other `@State` does; see `InsightsCache`'s own doc comment for why
-    /// a plain, non-`@Observable` class is the right shape here (M61 fix,
-    /// `docs/AUDIT-2026-07-30.md` §2.4).
+    @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var entries: [DictationHistoryEntry]
     @State private var cache = InsightsCache()
 
-    private var insights: HistoryInsights {
-        cache.refresh(entries: entries)
-        return cache.insights
-    }
-
-    private var coach: DictationCoachInsights {
-        cache.refresh(entries: entries)
-        return cache.coach
-    }
-
     var body: some View {
+        let snapshot = cache.snapshot(newestFirst: entries)
+        let insights = snapshot.insights
+        let coach = snapshot.coach
         Form {
             if insights.wordCount == 0 {
                 ContentUnavailableView(
@@ -47,7 +36,7 @@ struct InsightsSettingsTab: View {
                     }
                 }
 
-                coachSection
+                coachSection(coach)
             }
         }
         .formStyle(.grouped)
@@ -59,7 +48,7 @@ struct InsightsSettingsTab: View {
     /// independent of the top-level empty state, since a user with real
     /// history from months ago but no dictation in the last 30 days
     /// shouldn't see misleading zeroed trend numbers.
-    private var coachSection: some View {
+    private func coachSection(_ coach: DictationCoachInsights) -> some View {
         Section("Coach") {
             if coach.pace.current == 0 {
                 Text("No dictation in the last 30 days yet — your coach stats will pick back up once you do.")
@@ -128,50 +117,5 @@ struct InsightsSettingsTab: View {
 
     private func formatted(_ duration: TimeInterval) -> String {
         Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
-    }
-}
-
-/// Caches `HistoryInsights`/`DictationCoachInsights` keyed on a cheap
-/// signal of `entries`' current state — both are real O(entries) stats
-/// passes (regex counting over every entry's raw text; M57 already fixed
-/// the *inner* 3x language re-detection, this fixes the *outer*
-/// recomputation) that previously re-ran on every SwiftUI render of this
-/// tab, not just when history actually changed (M61 fix, `docs/AUDIT-2026
-/// -07-30.md` §2.4).
-///
-/// A plain, non-`@Observable` class stored in `@State` — mutating it
-/// inside a computed property during `body` evaluation doesn't itself
-/// need to trigger a re-render, since `@Query`'s own change tracking on
-/// `entries` is already what causes `body` to re-run in the first place;
-/// this class only needs to decide, once `body` is already running,
-/// whether the expensive part is worth redoing.
-@MainActor
-final class InsightsCache {
-    private struct Key: Equatable {
-        let count: Int
-        let newestTimestamp: Date?
-    }
-
-    private var key: Key?
-    private(set) var insights = HistoryInsights(wordCount: 0, dictationTime: 0, estimatedTimeSaved: 0, perApp: [])
-    private(set) var coach = DictationCoachInsights(
-        fillerWordRate: .init(current: 0, previous: nil), selfCorrectionRate: .init(current: 0, previous: nil),
-        pace: .init(current: 0, previous: nil), topCorrectedWords: []
-    )
-
-    /// Recomputes only if `entries` actually changed since the last call.
-    /// `count` + `newestTimestamp` is a complete signal for `HistoryStore`'s
-    /// real mutation surface (verified against it, not assumed): `record`
-    /// always timestamps the new row `Date()`, which — dictation always
-    /// being recorded in real time, never backfilled — is always at least
-    /// as new as every existing row, so any add changes `newestTimestamp`;
-    /// every delete (`delete`/`deleteAll`) always changes `count`. There's
-    /// no in-place edit of an existing entry in `HistoryStore` to miss.
-    func refresh(entries: [DictationHistoryEntry]) {
-        let newKey = Key(count: entries.count, newestTimestamp: entries.map(\.timestamp).max())
-        guard newKey != key else { return }
-        key = newKey
-        insights = HistoryInsights.compute(from: entries)
-        coach = DictationCoachInsights.compute(from: entries)
     }
 }
