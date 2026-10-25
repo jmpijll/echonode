@@ -1,15 +1,16 @@
 # Repository conventions for AI agents
 
-Rules for any agent (or human) working in this repo. **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md)** — a deliberately lean current-state file (state, standing rules, next up), readable in one pass. Before writing code, read [`docs/CODEBASE-NOTES.md`](docs/CODEBASE-NOTES.md) (implementation facts and gotchas); the full milestone history lives in [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md). The plan-of-record docs are `docs/ROADMAP.md` and `docs/decisions/`.
+Rules for any agent (or human) working in this repo. **Start with [`docs/HANDOFF.md`](docs/HANDOFF.md)** — a deliberately lean current-state file (state, standing rules, open work), readable in one pass. Before writing code, read [`docs/CODEBASE-NOTES.md`](docs/CODEBASE-NOTES.md) (implementation facts and gotchas); the full milestone history lives in [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md). Current work is planned in the GitHub issues labelled `release:next`; [`docs/ROADMAP.md`](docs/ROADMAP.md) holds what is open, parked or out of scope, and [`docs/decisions/`](docs/decisions/) holds the ADRs.
 
 Since M45, `.claude/settings.json` pre-approves the safe read-only/build commands (`make generate|build|test|lint`, `git log/diff/status`, etc.) so routine verification runs without permission prompts. `Tools/ValidationHarness/` is a standalone Swift package (`swift build` / `swift run` inside that directory) that exercises all five engines against the real pinned SDKs using this machine's already-downloaded models — the standing tool for verifying engine-level changes without the app's UI. Since M46 it also carries the WER benchmark (`bench`), the FLEURS real-speech corpus fetcher, and the pre-tag regression gate (`make validate` — run it before tagging any release; it diffs against the checked-in `baseline.json`). Candidate models audition in isolated sibling packages (`Tools/Qwen3Bench/`), never in the main harness's dependency graph.
 
 ## Commits
 
-- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`. Write a body when the rationale is not obvious from the diff.
+- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`, plus two repo-specific types — `release:` (a release commit: version bump, CHANGELOG, README status, HANDOFF state) and `roadmap:` (planning-only changes). Write a body when the rationale is not obvious from the diff.
 - **One logical change per commit.** Do not bundle unrelated edits.
 - Every user-facing change updates `CHANGELOG.md` (Keep a Changelog, under `[Unreleased]`) **in the same commit**. When a commit completes a milestone, also update the README status table and `docs/ROADMAP.md` checkboxes.
-- Keep docs truthful continuously — `docs/ARCHITECTURE.md` must match the code that exists, not the code that is planned (planned parts are marked with their milestone).
+- **Every release commit also updates `docs/HANDOFF.md`'s "Where things stand" and "What is open"** in the same commit — `v3.1.0` skipped that and the handoff was stale within hours.
+- Keep docs truthful continuously — `docs/ARCHITECTURE.md` must match the code that exists, not the code that is planned (planned parts are marked with their milestone). Finished history belongs in `docs/archive/` (frozen, never edited); `docs/HANDOFF.md` is rewritten for the current state, never appended to.
 
 ## Project generation
 
@@ -29,7 +30,7 @@ make lint      # swiftlint --strict + swiftformat --lint
 ```
 
 - **Push only at the end of a work phase**, not per commit — private-repo macOS CI minutes bill at 10x, and every push triggers CI.
-- After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits.
+- After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits — once the workflows are re-enabled (below).
 - **CI/Release GitHub Actions are currently paused** (`gh workflow disable`, both workflows — since 2026-07-17, low Actions minutes; see `docs/HANDOFF.md`'s "GitHub Actions paused" note for exactly when/how to re-enable). While paused: `make generate build test lint` is the *only* verification a push gets — run it locally every time, since nothing will catch a regression afterward. Releases use `make release-local VERSION=X.Y.Z` (`scripts/release-local.sh`) instead of a tag-triggered workflow — same steps, run on this machine. Tagging/pushing tags still works exactly as before; only the automatic CI/DMG-build/publish steps are what's paused.
 
 ## Hard rules
