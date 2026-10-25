@@ -155,6 +155,9 @@ nonisolated enum FileTranscriptionOutcome {
             Log.asr.error("File transcription decode failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)
         }
+        if Task.isCancelled {
+            return .cancelled
+        }
         // M44 fix: unlike the live-dictation path (`DictationOutcomeBuilder`),
         // this never applied `SpeechTrimming.minimumTranscribableSamples` —
         // a file shorter than Parakeet's real ~300ms floor reached
@@ -177,7 +180,12 @@ nonisolated enum FileTranscriptionOutcome {
                 decoded.samples, language: settings.dictationLanguage, using: engine,
                 terms: terms, includeWordConfidence: settings.confidenceHighlightingEnabled
             )
+            try Task.checkCancellation()
             transcript = await boosted(transcript, terms: terms, audioSamples: decoded.samples)
+            // Engines and rescoring may finish normally after a cancel; nothing
+            // is committed (History, clipboard, sidecar) once the caller has
+            // given up.
+            try Task.checkCancellation()
             let text = TextNormalizer.normalize(transcript.text)
             guard !text.isEmpty else {
                 return .failed(String(localized: "No words were recognized in that file."))
