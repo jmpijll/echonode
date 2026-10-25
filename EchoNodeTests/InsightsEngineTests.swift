@@ -26,6 +26,13 @@ struct InsightsEngineTests {
         )
     }
 
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0 ..< 3000 where !condition() {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(1))
+        }
+    }
+
     private func historyKey(_ entries: [DictationHistoryEntry]) -> HistoryKey {
         HistoryKey(count: entries.count, newestTimestamp: entries.map(\.timestamp).max())
     }
@@ -48,38 +55,56 @@ struct InsightsEngineTests {
         #expect(recorder.alwaysRanOffTheMainThread)
     }
 
-    @Test func theStoreFillsInOnceTheEngineFinishesWithoutBlockingTheMainActor() async throws {
+    @Test func theStoreFillsInOnceTheEngineFinishes() async throws {
         let entries = [entry(timestamp: base)]
         let container = try makeContainer(entries)
-        let store = InsightsStore(container: container, now: { base })
-        let key = historyKey(entries)
+        let sleeper = Sleeper() // never fired: the store just waits for the entries to expire
+        let store = InsightsStore(container: container, now: { base }, sleep: { try await sleeper.sleep($0) })
 
-        let refreshing = Task { await store.refresh(for: key) }
-        // The main actor stays free to run this test while the engine works.
-        #expect(store.snapshot == nil || store.snapshot?.insights.wordCount == 3)
-        await refreshing.value
+        store.update(historyKey: historyKey(entries), coachDemanded: true)
+        // The main actor stays free while the engine works.
+        #expect(store.snapshot == nil)
+        await waitUntil { store.coach != nil }
         #expect(store.snapshot?.insights.wordCount == 3)
+        #expect(store.coach?.sampleCount == 1)
+        store.stop()
     }
 
-    /// Cached results agree with fresh ones at every instant around both
-    /// coach window boundaries, against real stored entries.
-    @Test func cachedResultsAgreeWithFreshOnesAroundEveryBoundary() async throws {
+    /// While the Library stays open the store follows time on its own: at each
+    /// coach window boundary its result matches a fresh computation.
+    @Test func theStoreFollowsEveryBoundaryAndMatchesAFreshComputation() async throws {
         let clock = FakeClock(base)
+        let sleeper = Sleeper()
         let entries = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in
             entry(timestamp: base.addingTimeInterval(-(30 * day - 10)))
         }
         let container = try makeContainer(entries)
-        let store = InsightsStore(container: container, now: { clock.current })
+        let store = InsightsStore(container: container, now: { clock.current }, sleep: { try await sleeper.sleep($0) })
         let fresh = InsightsEngine(container: container)
         let key = historyKey(entries)
 
-        for offset in [0, 9, 10, 11, 30 * day + 9, 30 * day + 10, 30 * day + 11] as [TimeInterval] {
-            clock.current = base.addingTimeInterval(offset)
-            await store.refresh(for: key)
-            let expected = await fresh.summary(for: key, now: clock.current)
-            #expect(store.snapshot?.coachSampleCount == expected.coachSampleCount, "at +\(offset)s")
-            #expect(store.snapshot?.validUntil == expected.validUntil, "at +\(offset)s")
+        store.update(historyKey: key, coachDemanded: false)
+        var boundaries = 0
+        // Each round: wait until the store is waiting for the next expiry (or
+        // has nothing left to wait for), then jump the clock to that instant.
+        while true {
+            await waitUntil { store.snapshot != nil && (sleeper.pendingCount == 1 || store.snapshot?.validUntil == nil) }
+            guard let validUntil = store.snapshot?.validUntil else { break }
+            clock.current = validUntil
+            sleeper.fire()
+            await waitUntil { store.snapshot?.validUntil != validUntil }
+            let fresh = await fresh.summary(for: key, now: clock.current)
+            #expect(store.snapshot?.coachSampleCount == fresh.coachSampleCount, "at boundary \(boundaries)")
+            #expect(store.snapshot?.validUntil == fresh.validUntil, "at boundary \(boundaries)")
+            boundaries += 1
+            if boundaries > 5 {
+                break
+            }
         }
+        #expect(boundaries == 2, "the 10 s mark (current → previous) and the 30 d + 10 s mark (previous → out)")
+        #expect(store.snapshot?.coachSampleCount == 0)
+        #expect(store.snapshot?.validUntil == nil)
+        store.stop()
     }
 
     @Test func eachEntrysLanguageIsDetectedOnceAcrossRecomputes() async throws {
