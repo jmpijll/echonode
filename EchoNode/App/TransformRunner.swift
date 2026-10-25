@@ -37,8 +37,8 @@ final class TransformRunner {
     /// mishearing," which doesn't apply to a deliberate preset rewrite or
     /// a casing conversion. `engineTag` distinguishes a saved Transform
     /// ("transform") from a deterministic casing conversion ("casing") in
-    /// the History tab's engine attribution — neither is a real
-    /// `TranscriptionEngineKind`, so `HistorySettingsTab`'s
+    /// the Library's engine attribution — neither is a real
+    /// `TranscriptionEngineKind`, so `HistoryRow`'s
     /// `TranscriptionEngineKind(rawValue:)` lookup already handles either
     /// gracefully (no badge shown).
     func insertAndRecord(_ text: String, rawText: String, targeting bundleID: String?, element: AXUIElement?, engineTag: String) async {

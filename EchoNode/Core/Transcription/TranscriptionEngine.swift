@@ -71,7 +71,7 @@ nonisolated protocol TranscriptionEngine: Sendable {
     /// is the common case, handled by the no-`terms` convenience overload
     /// below (protocol requirements can't carry default argument values).
     ///
-    /// `includeWordConfidence` (M34, Settings → Experimental) asks the
+    /// `includeWordConfidence` (Settings → General → Advanced) asks the
     /// backend to populate `Transcript.tokenTimings`' `confidence` field when
     /// that isn't already free: Whisper sets `DecodingOptions.wordTimestamps`
     /// only when this is `true` (a real, if small, extra decode cost —

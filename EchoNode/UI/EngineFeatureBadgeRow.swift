@@ -12,7 +12,7 @@ struct EngineFeatureBadgeRow: View {
                 let isSupported = kind.supports(feature)
                 // A plain `Image` doesn't reliably show a `.help()` tooltip
                 // on hover in SwiftUI on macOS — every working precedent in
-                // this codebase (e.g. HistorySettingsTab's copy buttons)
+                // this codebase (e.g. HistoryRow's copy buttons)
                 // attaches `.help()` to a real `Button` instead, which gets
                 // a proper hoverable NSView region. No action: this button
                 // exists only to make the tooltip register.

@@ -1,11 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// Terms to boost during transcription (M22, "ASR-level custom vocabulary")
-/// — names, products, or jargon the ASR backends commonly mishear. Follows
-/// `TransformsSettingsTab`/`DictionarySettingsTab`'s exact shape: an inline
-/// add row plus a plain list, no drag reordering in this first pass.
-struct VocabularySettingsTab: View {
+/// Terms to boost during transcription — names, products, or jargon the ASR
+/// backends commonly mishear. An inline add row plus a plain list (Settings →
+/// Text).
+struct VocabularySections: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \VocabularyTerm.sortOrder) private var terms: [VocabularyTerm]
@@ -19,64 +18,61 @@ struct VocabularySettingsTab: View {
     var body: some View {
         @Bindable var settings = dependencies.settings
 
-        Form {
-            Section {
-                Toggle("Enable vocabulary boosting", isOn: $settings.vocabularyBoostingEnabled)
-                    .onChange(of: settings.vocabularyBoostingEnabled) { _, enabled in
-                        guard enabled else { return }
-                        Task { await dependencies.vocabularyBoosting.prepare() }
-                    }
-                Text(
-                    """
-                    Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
-                    one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, \
-                    no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is \
-                    your Speech Engine. Off by default — this adds a small amount of processing time to every \
-                    dictation.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                if settings.vocabularyBoostingEnabled {
-                    downloadStatusRow
+        Section("Vocabulary") {
+            Toggle("Enable vocabulary boosting", isOn: $settings.vocabularyBoostingEnabled)
+                .onChange(of: settings.vocabularyBoostingEnabled) { _, enabled in
+                    guard enabled else { return }
+                    Task { await dependencies.vocabularyBoosting.prepare() }
                 }
-            }
-
-            Section {
-                Text("Add a term for a name or word the transcript often gets wrong, with any common mishearings as aliases.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                TextField("Term (e.g. \u{201C}NVIDIA\u{201D})", text: $newText)
-                    .textFieldStyle(.roundedBorder)
-                TextField("Aliases, comma-separated (optional, e.g. \u{201C}in video, envidia\u{201D})", text: $newAliases)
-                    .textFieldStyle(.roundedBorder)
-                Button("Add Term", action: addTerm)
-                    .disabled(trimmed(newText).isEmpty)
-            }
-
-            Section("Saved Terms") {
-                if terms.isEmpty {
-                    Text("No vocabulary terms saved yet.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(terms) { term in
-                        VocabularyTermRow(term: term) {
-                            modelContext.delete(term)
-                            save()
-                        }
-                    }
-                }
+            Text(
+                """
+                Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
+                one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, \
+                no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is \
+                your Speech Engine. Off by default — this adds a small amount of processing time to every \
+                dictation.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            if settings.vocabularyBoostingEnabled {
+                downloadStatusRow
             }
         }
-        .formStyle(.grouped)
-        // Self-heal (M25 review fix): if boosting is enabled but the CTC
-        // model isn't loaded (fresh launch before the launch task finished,
-        // or a previously failed download), visiting this tab retries —
-        // `prepare()` no-ops when already loaded or already in flight.
+        // Self-heal: if boosting is enabled but the CTC model isn't loaded
+        // (fresh launch before the launch task finished, or a previously
+        // failed download), visiting this pane retries — `prepare()` no-ops
+        // when already loaded or already in flight.
         .task {
             if settings.vocabularyBoostingEnabled, !dependencies.vocabularyBoosting.isReady {
                 await dependencies.vocabularyBoosting.prepare()
+            }
+        }
+
+        Section {
+            Text("Add a term for a name or word the transcript often gets wrong, with any common mishearings as aliases.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            TextField("Term (e.g. \u{201C}NVIDIA\u{201D})", text: $newText)
+                .textFieldStyle(.roundedBorder)
+            TextField("Aliases, comma-separated (optional, e.g. \u{201C}in video, envidia\u{201D})", text: $newAliases)
+                .textFieldStyle(.roundedBorder)
+            Button("Add Term", action: addTerm)
+                .disabled(trimmed(newText).isEmpty)
+        }
+
+        Section("Saved Terms") {
+            if terms.isEmpty {
+                Text("No vocabulary terms saved yet.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(terms) { term in
+                    VocabularyTermRow(term: term) {
+                        modelContext.delete(term)
+                        save()
+                    }
+                }
             }
         }
     }

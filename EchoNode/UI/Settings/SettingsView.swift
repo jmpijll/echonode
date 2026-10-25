@@ -1,29 +1,20 @@
 import SwiftUI
 
-/// Identifies each settings tab so it can be selected programmatically
-/// (e.g. the menu bar's "Open History" jumps straight to `.history`).
-nonisolated enum SettingsTab: Hashable, CaseIterable {
-    case general, dictation, models, aiPolish, dictionary, transforms, vocabulary, appOverrides, history, insights, about, experimental
+/// The Settings panes. Persisted by raw value so the window reopens on the
+/// pane last used; menu bar actions like "History…" select one directly.
+nonisolated enum SettingsTab: String, Hashable, CaseIterable {
+    case general, dictation, text, apps, library
 
     /// Raw literal shared by both `title` (wrapped for display) and the
     /// sidebar search index (resolved via `String(localized:)`) — a single
-    /// source so the two can never drift apart. Same literal each tab used
-    /// pre-M35, so the existing `en`/`nl` catalog entries carry over
-    /// unchanged.
+    /// source so the two can never drift apart.
     var rawTitle: String {
         switch self {
         case .general: "General"
         case .dictation: "Dictation"
-        case .models: "Speech Engine"
-        case .aiPolish: "AI Polish"
-        case .dictionary: "Dictionary"
-        case .transforms: "Transforms"
-        case .vocabulary: "Vocabulary"
-        case .appOverrides: "Per-App Settings"
-        case .history: "History"
-        case .insights: "Insights"
-        case .about: "About"
-        case .experimental: "Experimental"
+        case .text: "Text"
+        case .apps: "Apps"
+        case .library: "Library"
         }
     }
 
@@ -31,54 +22,34 @@ nonisolated enum SettingsTab: Hashable, CaseIterable {
         LocalizedStringKey(rawTitle)
     }
 
-    /// Same SF Symbol each tab used as its toolbar icon pre-M35.
     var systemImage: String {
         switch self {
         case .general: "gearshape"
         case .dictation: "mic"
-        case .models: "waveform"
-        case .aiPolish: "sparkles"
-        case .dictionary: "character.book.closed"
-        case .transforms: "wand.and.stars"
-        case .vocabulary: "textformat.abc"
-        case .appOverrides: "app.badge"
-        case .history: "clock.arrow.circlepath"
-        case .insights: "chart.bar.xaxis"
-        case .about: "info.circle"
-        case .experimental: "flask"
+        case .text: "text.alignleft"
+        case .apps: "app.badge"
+        case .library: "clock.arrow.circlepath"
         }
     }
 
-    /// Colored icon-tile tint (M35) — purely cosmetic, matching System
-    /// Settings' own per-row colored squares; doesn't map to anything
-    /// else in the app, so any distinct-enough color per row is fine.
+    /// Colored icon-tile tint, matching System Settings' own per-row colored
+    /// squares; purely cosmetic.
     var tint: Color {
         switch self {
         case .general: .gray
         case .dictation: .red
-        case .models: .blue
-        case .aiPolish: .purple
-        case .dictionary: .orange
-        case .transforms: .indigo
-        case .vocabulary: .teal
-        case .appOverrides: .cyan
-        case .history: .brown
-        case .insights: .green
-        case .about: .gray
-        case .experimental: .mint
+        case .text: .purple
+        case .apps: .cyan
+        case .library: .brown
         }
     }
 }
 
 /// One sidebar row's icon: a colored rounded-square tile behind the SF
-/// Symbol (M35) — matches System Settings' own row style. `Tab`'s built-in
-/// label doesn't support per-row tinting like this, which is why the
-/// sidebar is a plain `List` of these rather than `TabView`'s
-/// `.sidebarAdaptable` style (that style was spiked first; its sidebar
-/// column width isn't customizable — `.navigationSplitViewColumnWidth` has
-/// no effect on it — so longer Dutch labels like "Per-app-instellingen"
-/// truncated with no fix available. A hand-built `NavigationSplitView`
-/// gives real control over that width instead).
+/// Symbol — matches System Settings' own row style. `Tab`'s built-in label
+/// doesn't support per-row tinting, and `TabView`'s `.sidebarAdaptable` style
+/// ignores `.navigationSplitViewColumnWidth`, so the sidebar is a plain
+/// `List` inside a hand-built `NavigationSplitView`.
 private struct SettingsSidebarIcon: View {
     let tab: SettingsTab
 
@@ -94,7 +65,7 @@ private struct SettingsSidebarIcon: View {
     }
 }
 
-/// One control worth surfacing in sidebar search (M35) — `label` is the
+/// One control worth surfacing in sidebar search — `label` is the
 /// exact literal string that control already uses in its own tab file, so
 /// it resolves through the same catalog entry rather than a separate,
 /// possibly-drifting copy. Deliberately each control's own name/section
@@ -106,29 +77,34 @@ private struct SearchableSetting {
 }
 
 /// Settings window (SwiftUI `Settings` scene): a native, non-collapsible
-/// sidebar with inline search (M35), replacing the classic top icon
-/// toolbar every tab used through M34. Each tab's content lives in its own
-/// file alongside this one, unchanged by this redesign — only how the 12
-/// tabs are navigated between (and now searched) changed.
+/// sidebar with inline search over five panes. Each pane's content lives in
+/// its own file alongside this one.
 struct SettingsView: View {
     @Environment(AppDependencies.self) private var dependencies
     @State private var searchQuery = ""
 
-    /// A single static window size (M35) — replacing one fixed height per
-    /// tab, which resized (and visibly could stutter) on every tab switch.
-    /// `.dictation`/`.models`/`.aiPolish` (the three tallest tabs' real
-    /// content) scroll past this height inside their own `Form`, which
-    /// already scrolls by default — nothing extra was needed to support
-    /// that. Chosen so the other 9 of 12 tabs need no scrolling at all;
-    /// re-verify live if a future tab's content changes that balance.
+    /// A single static window size — a per-pane height would resize (and
+    /// visibly stutter) the window on every switch. Panes taller than this
+    /// scroll inside their own `Form`.
     private static let windowSize = CGSize(width: 800, height: 640)
 
     private static let searchIndex: [SearchableSetting] = [
         SearchableSetting(tab: .general, label: "Launch EchoNode at login"),
         SearchableSetting(tab: .general, label: "Play a sound when recording starts and stops"),
         SearchableSetting(tab: .general, label: "Mute system audio while dictating"),
+        SearchableSetting(tab: .general, label: "Microphone"),
         SearchableSetting(tab: .general, label: "Input device"),
         SearchableSetting(tab: .general, label: "Prefer built-in microphone"),
+        SearchableSetting(tab: .general, label: "Advanced"),
+        SearchableSetting(tab: .general, label: "Show experimental Speech Engines"),
+        SearchableSetting(tab: .general, label: "Uncertain words"),
+        SearchableSetting(tab: .general, label: "Only transcribe my voice"),
+        SearchableSetting(tab: .general, label: "Enroll Voice"),
+        SearchableSetting(tab: .general, label: "Translate dictation to another language"),
+        SearchableSetting(tab: .general, label: "Translate into"),
+        SearchableSetting(tab: .general, label: "About"),
+        SearchableSetting(tab: .general, label: "GitHub"),
+        SearchableSetting(tab: .general, label: "Report an Issue"),
         SearchableSetting(tab: .dictation, label: "Dictation shortcut"),
         SearchableSetting(tab: .dictation, label: "Add another shortcut…"),
         SearchableSetting(tab: .dictation, label: "Use the Fn (Globe) key"),
@@ -137,39 +113,39 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Hotkey behavior"),
         SearchableSetting(tab: .dictation, label: "Language"),
         SearchableSetting(tab: .dictation, label: "Recognize whispered speech"),
-        SearchableSetting(tab: .dictation, label: "Command Mode shortcut"),
-        SearchableSetting(tab: .dictation, label: "Show/hide shortcut"),
-        SearchableSetting(tab: .models, label: "Show live-text Speech Engines first"),
-        SearchableSetting(tab: .models, label: "Show experimental Speech Engines"),
-        SearchableSetting(tab: .aiPolish, label: "Cleanup intensity"),
-        SearchableSetting(tab: .aiPolish, label: "Standing Instruction"),
-        SearchableSetting(tab: .aiPolish, label: "Tone by App Category"),
-        SearchableSetting(tab: .aiPolish, label: "App Categories"),
-        SearchableSetting(tab: .dictionary, label: "Personal Dictionary"),
-        SearchableSetting(tab: .dictionary, label: "Voice Snippets"),
-        SearchableSetting(tab: .transforms, label: "Saved Transforms"),
-        SearchableSetting(tab: .vocabulary, label: "Enable vocabulary boosting"),
-        SearchableSetting(tab: .vocabulary, label: "Saved Terms"),
-        SearchableSetting(tab: .appOverrides, label: "Disable dictation for this app"),
-        SearchableSetting(tab: .appOverrides, label: "Speech Engine"),
-        SearchableSetting(tab: .appOverrides, label: "Site Rules"),
-        SearchableSetting(tab: .history, label: "Search dictations"),
-        SearchableSetting(tab: .history, label: "Clear All"),
-        SearchableSetting(tab: .insights, label: "Words dictated"),
-        SearchableSetting(tab: .insights, label: "Dictation time"),
-        SearchableSetting(tab: .insights, label: "Time saved vs. typing"),
-        SearchableSetting(tab: .insights, label: "By App"),
-        SearchableSetting(tab: .insights, label: "Filler words"),
-        SearchableSetting(tab: .insights, label: "Self-corrections"),
-        SearchableSetting(tab: .insights, label: "Pace"),
-        SearchableSetting(tab: .insights, label: "Words you correct most"),
-        SearchableSetting(tab: .about, label: "GitHub"),
-        SearchableSetting(tab: .about, label: "Report an Issue"),
-        SearchableSetting(tab: .experimental, label: "Uncertain words"),
-        SearchableSetting(tab: .experimental, label: "Only transcribe my voice"),
-        SearchableSetting(tab: .experimental, label: "Enroll Voice"),
-        SearchableSetting(tab: .experimental, label: "Translate dictation to another language"),
-        SearchableSetting(tab: .experimental, label: "Translate into")
+        SearchableSetting(tab: .dictation, label: "Speech Engine"),
+        SearchableSetting(tab: .text, label: "Cleanup & Polish"),
+        SearchableSetting(tab: .text, label: "Cleanup intensity"),
+        SearchableSetting(tab: .text, label: "Standing Instruction"),
+        SearchableSetting(tab: .text, label: "Vocabulary"),
+        SearchableSetting(tab: .text, label: "Enable vocabulary boosting"),
+        SearchableSetting(tab: .text, label: "Saved Terms"),
+        SearchableSetting(tab: .text, label: "Personal Dictionary"),
+        SearchableSetting(tab: .text, label: "Voice Snippets"),
+        SearchableSetting(tab: .text, label: "Command Mode"),
+        SearchableSetting(tab: .text, label: "Command Mode shortcut"),
+        SearchableSetting(tab: .text, label: "Scratchpad"),
+        SearchableSetting(tab: .text, label: "Show/hide shortcut"),
+        SearchableSetting(tab: .text, label: "Transforms"),
+        SearchableSetting(tab: .text, label: "Saved Transforms"),
+        SearchableSetting(tab: .apps, label: "Tone by App Category"),
+        SearchableSetting(tab: .apps, label: "Category"),
+        SearchableSetting(tab: .apps, label: "Disable dictation for this app"),
+        SearchableSetting(tab: .apps, label: "Cleanup intensity"),
+        SearchableSetting(tab: .apps, label: "Speech Engine"),
+        SearchableSetting(tab: .apps, label: "Language"),
+        SearchableSetting(tab: .apps, label: "Site Rules"),
+        SearchableSetting(tab: .library, label: "Search dictations"),
+        SearchableSetting(tab: .library, label: "Clear All"),
+        SearchableSetting(tab: .library, label: "Words dictated"),
+        SearchableSetting(tab: .library, label: "Dictation time"),
+        SearchableSetting(tab: .library, label: "Time saved vs. typing"),
+        SearchableSetting(tab: .library, label: "By App"),
+        SearchableSetting(tab: .library, label: "Coach"),
+        SearchableSetting(tab: .library, label: "Filler words"),
+        SearchableSetting(tab: .library, label: "Self-corrections"),
+        SearchableSetting(tab: .library, label: "Pace"),
+        SearchableSetting(tab: .library, label: "Words you correct most")
     ]
 
     /// `List(selection:)` needs an optional binding; the underlying
@@ -241,11 +217,8 @@ struct SettingsView: View {
         } detail: {
             tabContent(for: dependencies.selectedSettingsTab)
                 .scenePadding()
+                .navigationTitle(dependencies.selectedSettingsTab.title)
         }
-        // A single static size, per the owner's direct feedback — a
-        // per-tab height animated the whole window's frame on every
-        // switch, which could visibly stutter. See `windowSize`'s comment
-        // for which tabs scroll internally as a result.
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
     }
 
@@ -265,25 +238,14 @@ struct SettingsView: View {
         }
     }
 
-    /// A flat 12-way dispatch to each tab's own content view — one trivial
-    /// case per line, not genuinely complex logic — trips SwiftLint's
-    /// cyclomatic_complexity ceiling (10) purely on case count.
     @ViewBuilder
-    // swiftlint:disable:next cyclomatic_complexity
     private func tabContent(for tab: SettingsTab) -> some View {
         switch tab {
         case .general: GeneralSettingsTab()
         case .dictation: DictationSettingsTab()
-        case .models: ModelsSettingsTab()
-        case .aiPolish: AIPolishSettingsTab()
-        case .dictionary: DictionarySettingsTab()
-        case .transforms: TransformsSettingsTab()
-        case .vocabulary: VocabularySettingsTab()
-        case .appOverrides: AppOverridesSettingsTab()
-        case .history: HistorySettingsTab()
-        case .insights: InsightsSettingsTab()
-        case .about: AboutSettingsTab()
-        case .experimental: ExperimentalSettingsTab()
+        case .text: TextSettingsTab()
+        case .apps: AppsSettingsTab()
+        case .library: LibrarySettingsTab()
         }
     }
 }

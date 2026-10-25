@@ -44,7 +44,7 @@ import SwiftData
         // pre-merge "appleSpeechStreaming") forward, but missed this app-level
         // branch. A user with a per-app override set to that retired value
         // would silently fall back to the global default at dictation time —
-        // while Settings' own picker binding (`AppOverridesSettingsTab
+        // while Settings' own picker binding (`AppOverrideRow
         // .transcriptionEngineBinding`, already `persisted:`-aware) kept
         // showing it correctly, so the override looked intact but silently
         // stopped applying.

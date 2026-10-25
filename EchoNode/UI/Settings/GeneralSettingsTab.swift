@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// General preferences that exist today; later milestones extend this tab.
+/// Startup, sound and microphone preferences, then the Advanced features and
+/// the About block.
 struct GeneralSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
 
@@ -45,6 +46,9 @@ struct GeneralSettingsTab: View {
                     .foregroundStyle(.secondary)
                 }
             }
+
+            AdvancedSettingsSections()
+            AboutSection()
         }
         .formStyle(.grouped)
         .onAppear { dependencies.launchAtLogin.refresh() }

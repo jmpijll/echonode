@@ -113,22 +113,6 @@
         }
       }
     },
-    "AI Polish": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Polish"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI-verfijning"
-          }
-        }
-      }
-    },
     "About": {
       "localizations": {
         "en": {
@@ -273,6 +257,22 @@
         }
       }
     },
+    "Advanced": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geavanceerd"
+          }
+        }
+      }
+    },
     "Aggressive": {
       "localizations": {
         "en": {
@@ -385,22 +385,6 @@
         }
       }
     },
-    "App Categories": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App Categories"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appcategorieën"
-          }
-        }
-      }
-    },
     "Apple Intelligence is ready": {
       "localizations": {
         "en": {
@@ -497,18 +481,34 @@
         }
       }
     },
-    "Assign apps to a category so their tone applies automatically. Unassigned apps use “Other.”": {
+    "Apps": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assign apps to a category so their tone applies automatically. Unassigned apps use “Other.”"
+            "value": "Apps"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken apps een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
+            "value": "Apps"
+          }
+        }
+      }
+    },
+    "Assign an app to a category below so its tone applies automatically. Unassigned apps use “Other.”": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assign an app to a category below so its tone applies automatically. Unassigned apps use “Other.”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ken een app hieronder een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
           }
         }
       }
@@ -977,6 +977,22 @@
         }
       }
     },
+    "Cleanup & Polish": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup & Polish"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opschonen en verfijnen"
+          }
+        }
+      }
+    },
     "Cleanup Intensity": {
       "localizations": {
         "en": {
@@ -1201,18 +1217,18 @@
         }
       }
     },
-    "Command Mode is turned off for this app (Settings → Per-App Settings).": {
+    "Command Mode is turned off for this app (Settings → Apps).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command Mode is turned off for this app (Settings → Per-App Settings)."
+            "value": "Command Mode is turned off for this app (Settings → Apps)."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opdrachtmodus is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+            "value": "Opdrachtmodus is uitgeschakeld voor deze app (Instellingen → Apps)."
           }
         }
       }
@@ -1377,18 +1393,18 @@
         }
       }
     },
-    "Corrects names and jargon you've added in Settings → Vocabulary.": {
+    "Corrects names and jargon you've added in Settings → Text.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrects names and jargon you've added in Settings → Vocabulary."
+            "value": "Corrects names and jargon you've added in Settings → Text."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrigeert namen en vakjargon die je hebt toegevoegd in Instellingen → Vocabulaire."
+            "value": "Corrigeert namen en vakjargon die je hebt toegevoegd in Instellingen → Tekst."
           }
         }
       }
@@ -1617,22 +1633,6 @@
         }
       }
     },
-    "Dictate something, or transcribe an audio file, and your stats will show up here.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dictate something, or transcribe an audio file, and your stats will show up here."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dicteer iets, of transcribeer een audiobestand, en je statistieken verschijnen hier."
-          }
-        }
-      }
-    },
     "Dictation": {
       "localizations": {
         "en": {
@@ -1681,18 +1681,18 @@
         }
       }
     },
-    "Dictation is turned off for this app (Settings → Per-App Settings).": {
+    "Dictation is turned off for this app (Settings → Apps).": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictation is turned off for this app (Settings → Per-App Settings)."
+            "value": "Dictation is turned off for this app (Settings → Apps)."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictaat is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+            "value": "Dictaat is uitgeschakeld voor deze app (Instellingen → Apps)."
           }
         }
       }
@@ -1725,22 +1725,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictaattijd"
-          }
-        }
-      }
-    },
-    "Dictionary": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dictionary"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Woordenboek"
           }
         }
       }
@@ -2081,22 +2065,6 @@
         }
       }
     },
-    "Every Speech Engine here already works for regular dictation — this only changes which group you see first.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every Speech Engine here already works for regular dictation — this only changes which group you see first."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elke spraakengine hier werkt al voor gewoon dicteren — dit verandert alleen welke groep je als eerste ziet."
-          }
-        }
-      }
-    },
     "Excited": {
       "localizations": {
         "en": {
@@ -2129,22 +2097,6 @@
         }
       }
     },
-    "Experimental": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Experimental"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Experimenteel"
-          }
-        }
-      }
-    },
     "Experimental Speech Engines work but aren't offered by default while they're still being evaluated. Nemotron (live multilingual streaming) is one.": {
       "localizations": {
         "en": {
@@ -2173,22 +2125,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snelle, nauwkeurige spraakherkenning op je Mac voor 25 talen, waaronder Nederlands. De aanbevolen keuze voor dagelijks dicteren."
-          }
-        }
-      }
-    },
-    "Features here are real, but newer and less tested than the rest of EchoNode. Turn one on to try it — expect rough edges, and expect this list to shrink as each feature either graduates to its normal home or gets reworked.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Features here are real, but newer and less tested than the rest of EchoNode. Turn one on to try it — expect rough edges, and expect this list to shrink as each feature either graduates to its normal home or gets reworked."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De functies hier zijn echt, maar nieuwer en minder getest dan de rest van EchoNode. Zet er een aan om uit te proberen — verwacht ruwe randjes, en verwacht dat deze lijst kleiner wordt naarmate elke functie naar zijn vaste plek verhuist of wordt herzien."
           }
         }
       }
@@ -2449,22 +2385,6 @@
         }
       }
     },
-    "History": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "History"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geschiedenis"
-          }
-        }
-      }
-    },
     "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere.": {
       "localizations": {
         "en": {
@@ -2621,22 +2541,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Correctie"
-          }
-        }
-      }
-    },
-    "Insights": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Insights"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inzichten"
           }
         }
       }
@@ -2881,6 +2785,22 @@
         }
       }
     },
+    "Library": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheek"
+          }
+        }
+      }
+    },
     "Light": {
       "localizations": {
         "en": {
@@ -3105,6 +3025,22 @@
         }
       }
     },
+    "Newer features that are less tested than the rest of EchoNode — expect rough edges.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newer features that are less tested than the rest of EchoNode — expect rough edges."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwere functies die minder getest zijn dan de rest van EchoNode — verwacht nog wat oneffenheden."
+          }
+        }
+      }
+    },
     "No AI rewriting — just the basics, like removing filler words.": {
       "localizations": {
         "en": {
@@ -3137,22 +3073,6 @@
         }
       }
     },
-    "No Insights Yet": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No Insights Yet"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nog geen inzichten"
-          }
-        }
-      }
-    },
     "No app": {
       "localizations": {
         "en": {
@@ -3165,22 +3085,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen app"
-          }
-        }
-      }
-    },
-    "No dictation in the last 30 days yet — your coach stats will pick back up once you do.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No dictation in the last 30 days yet — your coach stats will pick back up once you do."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nog geen dictaten in de afgelopen 30 dagen — je coachstatistieken pakken de draad weer op zodra je dat wel doet."
           }
         }
       }
@@ -3569,22 +3473,6 @@
         }
       }
     },
-    "Per-App Settings": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per-App Settings"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Per-app-instellingen"
-          }
-        }
-      }
-    },
     "Personal": {
       "localizations": {
         "en": {
@@ -3857,6 +3745,22 @@
         }
       }
     },
+    "Remove app": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove app"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App verwijderen"
+          }
+        }
+      }
+    },
     "Remove Download": {
       "localizations": {
         "en": {
@@ -3869,22 +3773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download verwijderen"
-          }
-        }
-      }
-    },
-    "Remove override": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove override"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uitzondering verwijderen"
           }
         }
       }
@@ -4001,18 +3889,18 @@
         }
       }
     },
-    "Save a rewrite instruction once, then apply it to any selected text from the menu bar's Transforms submenu — no need to speak it every time.": {
+    "Save a rewrite instruction once, then apply it to any selected text from the menu bar's More › Transforms menu — no need to speak it every time.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save a rewrite instruction once, then apply it to any selected text from the menu bar's Transforms submenu — no need to speak it every time."
+            "value": "Save a rewrite instruction once, then apply it to any selected text from the menu bar's More › Transforms menu — no need to speak it every time."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sla een herschrijfinstructie eenmalig op en pas deze vervolgens toe op geselecteerde tekst via het Transformaties-submenu in de menubalk — je hoeft het niet elke keer opnieuw uit te spreken."
+            "value": "Sla een herschrijfinstructie eenmalig op en pas deze vervolgens toe op geselecteerde tekst via Meer › Transformaties in de menubalk — je hoeft het niet elke keer opnieuw uit te spreken."
           }
         }
       }
@@ -4193,18 +4081,18 @@
         }
       }
     },
-    "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut above.": {
+    "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut above."
+            "value": "Select text and speak an instruction to rewrite it — or speak with nothing selected to generate text inline. Always hold-to-talk, and separate from the dictation shortcut."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selecteer tekst en spreek een instructie in om deze te herschrijven — of spreek zonder selectie om tekst rechtstreeks te genereren. Altijd door de toets ingedrukt te houden, en los van de dictaatsneltoets hierboven."
+            "value": "Selecteer tekst en spreek een instructie in om deze te herschrijven — of spreek zonder selectie om tekst rechtstreeks te genereren. Altijd door de toets ingedrukt te houden, en los van de dictaatsneltoets."
           }
         }
       }
@@ -4349,22 +4237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Experimentele spraakengines tonen"
-          }
-        }
-      }
-    },
-    "Show live-text Speech Engines first": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show live-text Speech Engines first"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-tekst-spraakengines eerst tonen"
           }
         }
       }
@@ -4689,18 +4561,18 @@
         }
       }
     },
-    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Experimental.": {
+    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → General → Advanced.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Experimental."
+            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → General → Advanced."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Experimenteel."
+            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Algemeen → Geavanceerd."
           }
         }
       }
@@ -4765,6 +4637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Term (bijv. “NVIDIA”)"
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst"
           }
         }
       }

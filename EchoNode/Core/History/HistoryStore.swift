@@ -14,12 +14,12 @@ import SwiftData
 
     /// `engine` is a plain string, not `TranscriptionEngineKind` — most
     /// callers pass `someEngine.rawValue`, but a Transform (M16) has no ASR
-    /// engine at all and passes its own marker instead. `HistorySettingsTab`
+    /// engine at all and passes its own marker instead. `HistoryRow`
     /// already only renders an engine badge when the stored value happens to
     /// match a real `TranscriptionEngineKind` case, so an unrecognized
     /// marker like that one simply shows no badge, which is the correct,
     /// honest result rather than a fake engine name.
-    /// `tokenTimings` (M34, Settings → Experimental) is `nil` for any caller
+    /// `tokenTimings` (Settings → General → Advanced) is `nil` for any caller
     /// that doesn't have per-word confidence data — most call sites, since
     /// the feature is opt-in — and gets JSON-encoded for storage otherwise.
     /// Encoding failure is treated the same as not having timings at all

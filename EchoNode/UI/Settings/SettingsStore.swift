@@ -42,12 +42,12 @@ import Observation
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
         static let uncertainWordsMode = "uncertainWordsMode"
+        static let selectedSettingsPane = "selectedSettingsPane"
         static let voiceLockEnabled = "voiceLockEnabled"
         static let crossLanguageTranslationEnabled = "crossLanguageTranslationEnabled"
         static let crossLanguageTargetLanguageCode = "crossLanguageTargetLanguageCode"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
-        static let preferLiveTextEngines = "preferLiveTextEngines"
     }
 
     /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift`
@@ -102,17 +102,6 @@ import Observation
         didSet { defaults.set(showExperimentalEngines, forKey: Keys.showExperimentalEngines) }
     }
 
-    /// Whether the "live text" engine group is shown before "best quality" in
-    /// the picker (M47 follow-up, 2026-07-24: the owner's point that
-    /// streaming was never actually a requirement for an engine to be
-    /// pickable — `DictationCoordinator` already branches per-engine on
-    /// `isStreaming`, so Parakeet/Whisper have always worked as
-    /// non-streaming citizens. This setting only reorders the two groups for
-    /// discoverability; it never hides either — see `groupedSelectableEngines`).
-    var preferLiveTextEngines: Bool {
-        didSet { defaults.set(preferLiveTextEngines, forKey: Keys.preferLiveTextEngines) }
-    }
-
     /// Engines to offer in the pickers (Settings → Speech Engine, onboarding,
     /// menu bar): every non-experimental engine, plus any experimental one
     /// that's revealed or currently selected (M47 — Nemotron is experimental).
@@ -122,16 +111,14 @@ import Observation
         }
     }
 
-    /// `selectableEngines` split into "live text" (streams) and "best
-    /// quality" (transcribes after you finish) groups, ordered per
-    /// `preferLiveTextEngines` — a soft filter only: both groups are always
-    /// present and always populated, never hidden. Shared by every picker
-    /// surface (Settings → Speech Engine, onboarding, menu bar) so the
-    /// grouping/ordering stays consistent everywhere.
+    /// `selectableEngines` split into "best quality" (transcribes after you
+    /// finish) and "live text" (streams) groups, in that order. Both groups
+    /// are always present; shared by every picker surface (Settings → Speech
+    /// Engine, onboarding, menu bar) so grouping and order stay consistent.
     var groupedSelectableEngines: [(isLive: Bool, engines: [TranscriptionEngineKind])] {
         let live = selectableEngines.filter(\.isStreaming)
         let quality = selectableEngines.filter { !$0.isStreaming }
-        return preferLiveTextEngines ? [(true, live), (false, quality)] : [(false, quality), (true, live)]
+        return [(false, quality), (true, live)]
     }
 
     /// Manual language override; `.auto` lets the engine detect it.
@@ -236,7 +223,7 @@ import Observation
         didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
     }
 
-    /// M22 — when on, vocabulary terms (Settings → Vocabulary) are used to
+    /// M22 — when on, vocabulary terms (Settings → Text) are used to
     /// correct commonly-misheard names/jargon: acoustic CTC rescoring for
     /// Parakeet/Nemotron (a second ~97.5 MB model, downloaded on first
     /// enable), a decode-time prompt hint for Whisper (no extra download).
@@ -245,6 +232,11 @@ import Observation
     /// see `docs/RESEARCH.md`'s M22 entries.
     var vocabularyBoostingEnabled: Bool {
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
+    }
+
+    /// The Settings pane that was showing last, so the window reopens there.
+    var selectedSettingsTab: SettingsTab {
+        didSet { defaults.set(selectedSettingsTab.rawValue, forKey: Keys.selectedSettingsPane) }
     }
 
     /// What to do about words the Speech Engine was unsure of (Settings →
@@ -326,7 +318,6 @@ import Observation
         // (migration) if the user already has one selected — a demotion must
         // never make a user's active engine vanish from the picker.
         showExperimentalEngines = defaults.bool(forKey: Keys.showExperimentalEngines) || resolvedEngine.isExperimental
-        preferLiveTextEngines = defaults.bool(forKey: Keys.preferLiveTextEngines)
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
@@ -347,6 +338,7 @@ import Observation
             )
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
+        selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsPane).flatMap(SettingsTab.init(rawValue:)) ?? .general
         UncertainWordsMode.migrateLegacyToggles(in: defaults, key: Keys.uncertainWordsMode)
         uncertainWordsMode = defaults.string(forKey: Keys.uncertainWordsMode).flatMap(UncertainWordsMode.init) ?? .off
         voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)

@@ -100,9 +100,12 @@ private struct Stores {
     /// Owns onboarding's engine pick and its (debounced) download start.
     let engineSelector: OnboardingEngineSelector
 
-    /// Which Settings tab is showing; not persisted — just shared UI state
-    /// so menu bar actions like "Open History" can select a tab.
-    var selectedSettingsTab: SettingsTab = .general
+    /// Which Settings pane is showing (persisted by `SettingsStore`); shared so
+    /// menu bar and HUD actions like "History…" can select a pane.
+    var selectedSettingsTab: SettingsTab {
+        get { settings.selectedSettingsTab }
+        set { settings.selectedSettingsTab = newValue }
+    }
 
     init() {
         audioCapture = AudioCaptureService(settings: settings)
@@ -188,7 +191,7 @@ private struct Stores {
     private func wireHUDMenu(_ hud: HUDPanelController) {
         hud.onOpenSettings = { NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil) }
         hud.onOpenHistory = { [weak self] in
-            self?.selectedSettingsTab = .history
+            self?.selectedSettingsTab = .library
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
         }
     }

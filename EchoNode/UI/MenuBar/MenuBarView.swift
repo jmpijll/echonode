@@ -71,7 +71,7 @@ struct MenuBarView: View {
         .disabled(dependencies.appState.phase != .idle)
 
         Button("Open History") {
-            dependencies.selectedSettingsTab = .history
+            dependencies.selectedSettingsTab = .library
             openSettings()
             WindowActivation.activateNewestWindow()
         }
@@ -238,7 +238,7 @@ struct MenuBarView: View {
                 Divider()
             }
             Button("Manage Transforms…") {
-                dependencies.selectedSettingsTab = .transforms
+                dependencies.selectedSettingsTab = .text
                 openSettings()
                 WindowActivation.activateNewestWindow()
             }

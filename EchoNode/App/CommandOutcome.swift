@@ -24,8 +24,7 @@ nonisolated enum CommandOutcome {
     /// Foundation Models is unavailable — Command Mode has no rule-based
     /// fallback for open-ended rewrite/generation (ADR 0006).
     case unavailable
-    /// The frontmost app is disabled for Command Mode (Settings → Per-App
-    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
+    /// The frontmost app is disabled for Command Mode (Settings → Apps) — surfaced so the hotkey doesn't look silently broken.
     case disabled
     /// The transcription model isn't downloaded/loaded yet — surfaced
     /// upfront, before recording starts.
@@ -62,7 +61,7 @@ nonisolated enum CommandOutcome {
         case .unavailable:
             String(localized: "Command Mode needs Apple Intelligence, which is unavailable right now.")
         case .disabled:
-            String(localized: "Command Mode is turned off for this app (Settings → Per-App Settings).")
+            String(localized: "Command Mode is turned off for this app (Settings → Apps).")
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
         case let .captureReserved(reservation):

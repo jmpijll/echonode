@@ -1,7 +1,7 @@
 import FluidAudio
 import SwiftUI
 
-/// M34, Settings → Experimental — turns per-word confidence into a visible
+/// Settings → General → Advanced — turns per-word confidence into a visible
 /// highlight on the raw transcript in History, so real recognition problems
 /// are easy to spot at a glance (directly useful for the owner's planned
 /// 100-sample validation pass, M43).
