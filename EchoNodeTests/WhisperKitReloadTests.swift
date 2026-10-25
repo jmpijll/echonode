@@ -230,4 +230,38 @@ struct WhisperKitReloadTests {
         #expect(!FileManager.default.fileExists(atPath: models.variantFolder.path))
         #expect(await !engine.hasModelFilesOnDisk)
     }
+
+    @Test func removeDownloadNeverDeletesOutsideTheModelsDirectory() async throws {
+        let models = ModelsDirectory()
+        let outside = ModelsDirectory()
+        defer {
+            models.remove()
+            outside.remove()
+        }
+        // `whisperkit-coreml` inside Models is a symlink to a repo folder elsewhere.
+        try outside.installModel()
+        let repository = models.variantFolder.deletingLastPathComponent()
+        try FileManager.default.createDirectory(
+            at: repository.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(
+            at: repository, withDestinationURL: outside.variantFolder.deletingLastPathComponent()
+        )
+        let engine = makeEngine(models: models, log: CallLog())
+
+        try await engine.removeDownload(knownDirectory: nil)
+
+        #expect(FileManager.default.fileExists(atPath: outside.variantFolder.path))
+        #expect(await !engine.hasModelFilesOnDisk)
+    }
+
+    @Test func deletableRequiresAFolderStrictlyInsideTheRoot() throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        try models.installModel()
+
+        #expect(WhisperModelFolder.deletable(models.variantFolder, under: models.url) != nil)
+        #expect(WhisperModelFolder.deletable(models.url, under: models.url) == nil)
+        #expect(WhisperModelFolder.deletable(FileManager.default.temporaryDirectory, under: models.url) == nil)
+    }
 }

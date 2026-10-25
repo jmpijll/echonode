@@ -1,4 +1,5 @@
 @testable import EchoNode
+import FluidAudio
 import Foundation
 import Testing
 
@@ -129,5 +130,25 @@ struct ModelManagerRecoveryTests {
 
         #expect(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk) == expected)
         #expect(PrepareFailure.load.message != PrepareFailure.download.message)
+    }
+
+    @Test func resumableFluidAudioDownloadErrorsReadAsDownloadFailures() {
+        let errors: [any Error] = [
+            DownloadError.stalled(path: "Encoder.mlmodelc", window: 30),
+            DownloadError.rateLimited(statusCode: 429, message: "slow down"),
+            DownloadError.downloadFailed(path: "x", underlying: LoadFailure())
+        ]
+        for error in errors {
+            #expect(PrepareFailure(error: error, hadModelOnDisk: true) == .download)
+        }
+    }
+
+    @Test func aWrappedURLErrorReadsAsADownloadFailure() {
+        let wrapped = NSError(
+            domain: "Hub", code: 1,
+            userInfo: [NSUnderlyingErrorKey: URLError(.networkConnectionLost)]
+        )
+
+        #expect(PrepareFailure(error: wrapped, hadModelOnDisk: true) == .download)
     }
 }

@@ -1,4 +1,5 @@
 import Dispatch
+import FluidAudio
 import Foundation
 import Observation
 
@@ -19,8 +20,21 @@ nonisolated enum PrepareFailure: Equatable {
     case load
 
     init(error: any Error, hadModelOnDisk: Bool) {
-        let isNetworkError = error is URLError || (error as NSError).domain == NSURLErrorDomain
-        self = hadModelOnDisk && !isNetworkError ? .load : .download
+        self = hadModelOnDisk && !Self.isDownloadError(error) ? .load : .download
+    }
+
+    /// FluidAudio's download errors (stalls and rate limits included, all
+    /// resumable) and any URL loading error, however deeply wrapped.
+    private static func isDownloadError(_ error: any Error) -> Bool {
+        var current: (any Error)? = error
+        for _ in 0 ..< 8 {
+            guard let error = current else { return false }
+            if error is DownloadError || error is URLError || (error as NSError).domain == NSURLErrorDomain {
+                return true
+            }
+            current = (error as NSError).userInfo[NSUnderlyingErrorKey] as? any Error
+        }
+        return false
     }
 
     var message: String {

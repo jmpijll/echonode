@@ -162,10 +162,17 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     /// The folder this process resolved, else the persisted one, else whatever
-    /// an earlier launch left in the WhisperKit repo layout.
+    /// an earlier launch left in the WhisperKit repo layout — but only if it
+    /// lies inside the Models directory once symlinks are resolved.
     private func modelFolderToRemove(knownDirectory: URL?) -> URL? {
-        resolvedModelFolder ?? knownDirectory
+        guard let candidate = resolvedModelFolder ?? knownDirectory
             ?? WhisperModelFolder.anyExisting(variant: Self.modelVariant, downloadBase: modelsDirectory)
+        else { return nil }
+        guard let folder = WhisperModelFolder.deletable(candidate, under: modelsDirectory) else {
+            Log.asr.error("Refusing to remove a Whisper folder outside the Models directory: \(candidate.path, privacy: .private)")
+            return nil
+        }
+        return folder
     }
 
     /// Keeps `resolvedModelFolder`: the files are untouched, and
