@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
+
 ## [3.1.0] - 2026-07-30
 
 The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit (`docs/AUDIT-2026-07-30.md`), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.

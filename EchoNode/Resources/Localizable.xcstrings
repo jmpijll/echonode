@@ -3105,18 +3105,18 @@
         }
       }
     },
-    "Originally: “": {
+    "Originally: “%@”": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Originally: “"
+            "value": "Originally: “%@”"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oorspronkelijk: “"
+            "value": "Oorspronkelijk: “%@”"
           }
         }
       }
