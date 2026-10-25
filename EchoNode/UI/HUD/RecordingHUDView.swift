@@ -64,23 +64,23 @@ struct RecordingHUDView: View {
             // never affects the normal waveform recording pill below).
             // `.truncationMode(.head)` keeps the *end* of a growing
             // transcript visible (the most recent words) with no
-            // custom scrolling/truncation logic needed.
-            Text(appState.liveTranscript)
-                .font(.callout)
-                .lineLimit(2)
-                .truncationMode(.head)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // custom scrolling/truncation logic needed. A pending cancel
+            // confirmation takes the text's place so it is never hidden.
+            if appState.cancelConfirmationPending {
+                cancelConfirmationPrompt
+            } else {
+                Text(appState.liveTranscript)
+                    .font(.callout)
+                    .lineLimit(2)
+                    .truncationMode(.head)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             cancelButton
         case .recording:
             recordingGlyph
             if appState.cancelConfirmationPending {
-                Text("Press Esc again to cancel")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(maxWidth: .infinity)
+                cancelConfirmationPrompt
             } else {
                 waveform
             }
@@ -108,6 +108,15 @@ struct RecordingHUDView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    private var cancelConfirmationPrompt: some View {
+        Text("Press Esc again to cancel")
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity)
     }
 
     /// Dictation shows the red microphone; Command Mode swaps in its own
