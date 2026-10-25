@@ -19,7 +19,8 @@ test: generate
 # App (project.yml) and validation harness must pin the same SDK versions
 # exactly, so the release gate measures what the app ships.
 check-pins:
-	scripts/check-dependency-pins.sh
+	python3 -I scripts/check_dependency_pins.py
+	python3 -I scripts/check_dependency_pins.py --self-test
 
 lint: check-pins
 	swiftlint --strict
