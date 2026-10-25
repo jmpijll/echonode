@@ -241,7 +241,7 @@ import Observation
             do {
                 let terms = transcriber.currentVocabularyTerms
                 let onSamples = try await streamingController.begin(
-                    language: language, terms: terms, includeWordConfidence: settings.needsWordConfidence, using: engine
+                    language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence, using: engine
                 )
                 // Re-check after the await (M25 review fix): `endDictation`
                 // itself waits for this task, but `abortIfActive` (the Quit
@@ -359,7 +359,7 @@ import Observation
             if shouldInsert {
                 appState.transition(to: .inserting)
                 flash = await insertAndRecord(capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination)
-                if settings.insertionConfidenceMarkerEnabled, hasLowConfidence {
+                if settings.uncertainWordsMode == .flagAfterInserting, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }
             } else {

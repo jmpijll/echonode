@@ -308,25 +308,22 @@ struct SettingsStoreTests {
         #expect(reloaded.whisperModeEnabled)
     }
 
-    // MARK: - M49 needsWordConfidence
+    // MARK: - Uncertain words
 
-    @Test func needsWordConfidenceIsFalseWhenEveryConsumerIsOff() {
+    @Test func uncertainWordsModeDefaultsToOffAndTracksNothing() {
         let store = SettingsStore(defaults: makeDefaults())
-        #expect(!store.needsWordConfidence)
+        #expect(store.uncertainWordsMode == .off)
+        #expect(!store.uncertainWordsMode.tracksWordConfidence)
     }
 
-    @Test func needsWordConfidenceIsTrueIfAnySingleConsumerIsOn() {
-        let historyOnly = SettingsStore(defaults: makeDefaults())
-        historyOnly.confidenceHighlightingEnabled = true
-        #expect(historyOnly.needsWordConfidence)
-
-        let markerOnly = SettingsStore(defaults: makeDefaults())
-        markerOnly.insertionConfidenceMarkerEnabled = true
-        #expect(markerOnly.needsWordConfidence)
-
-        let reviewOnly = SettingsStore(defaults: makeDefaults())
-        reviewOnly.reviewLowConfidenceBeforeInsertEnabled = true
-        #expect(reviewOnly.needsWordConfidence)
+    @Test func uncertainWordsModePersistsAndEveryActiveLevelTracksConfidence() {
+        let defaults = makeDefaults()
+        let store = SettingsStore(defaults: defaults)
+        for mode in UncertainWordsMode.allCases where mode != .off {
+            store.uncertainWordsMode = mode
+            #expect(SettingsStore(defaults: defaults).uncertainWordsMode == mode)
+            #expect(mode.tracksWordConfidence)
+        }
     }
 
     // MARK: - M54 cross-language translation

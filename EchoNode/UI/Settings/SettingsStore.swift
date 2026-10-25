@@ -39,9 +39,7 @@ import Observation
         static let mouseButtonNumber = "mouseButtonNumber"
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
-        static let confidenceHighlightingEnabled = "confidenceHighlightingEnabled"
-        static let insertionConfidenceMarkerEnabled = "insertionConfidenceMarkerEnabled"
-        static let reviewLowConfidenceBeforeInsertEnabled = "reviewLowConfidenceBeforeInsertEnabled"
+        static let uncertainWordsMode = "uncertainWordsMode"
         static let voiceLockEnabled = "voiceLockEnabled"
         static let crossLanguageTranslationEnabled = "crossLanguageTranslationEnabled"
         static let crossLanguageTargetLanguageCode = "crossLanguageTargetLanguageCode"
@@ -240,39 +238,14 @@ import Observation
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
 
-    /// M34, Settings → Experimental — a per-word confidence signal (real for
-    /// every engine, per `docs/RESEARCH.md`'s M33 third/fourth entries) shown
-    /// as highlighting on the raw transcript in History. Off by default:
-    /// this is the app's first "Experimental" feature, kept behind its own
-    /// toggle until the owner's planned 100-sample validation pass (M43)
-    /// concludes it's reliable enough to promote out of that tab. Whisper
-    /// and Apple Speech only compute confidence data when this is on (a real,
-    /// if small, extra decode cost); Parakeet/Nemotron already compute it
-    /// unconditionally for vocabulary boosting, so this only gates whether
-    /// it gets stored and shown for them, not whether it's computed.
-    var confidenceHighlightingEnabled: Bool {
-        didSet {
-            defaults.set(confidenceHighlightingEnabled, forKey: Keys.confidenceHighlightingEnabled)
-        }
-    }
-
-    /// M49 — passive/informational: the HUD briefly flags an inserted
-    /// low-confidence dictation. Never blocks/delays insertion.
-    var insertionConfidenceMarkerEnabled: Bool {
-        didSet { defaults.set(insertionConfidenceMarkerEnabled, forKey: Keys.insertionConfidenceMarkerEnabled) }
-    }
-
-    /// M49 — pauses insertion for a low-confidence dictation for an
-    /// explicit Insert/Discard choice. Off by default (real hands-free-
-    /// speed cost); never triggers for Nemotron's hardcoded-1.0 confidence.
-    var reviewLowConfidenceBeforeInsertEnabled: Bool {
-        didSet { defaults.set(reviewLowConfidenceBeforeInsertEnabled, forKey: Keys.reviewLowConfidenceBeforeInsertEnabled) }
-    }
-
-    /// The OR of every consumer needing per-word confidence — the History
-    /// highlight and both M49 toggles above each independently need it.
-    var needsWordConfidence: Bool {
-        confidenceHighlightingEnabled || insertionConfidenceMarkerEnabled || reviewLowConfidenceBeforeInsertEnabled
+    /// What to do about words the Speech Engine was unsure of (Settings →
+    /// General → Advanced). Off by default: Whisper and Apple Speech only
+    /// compute per-word confidence when this is on (a small extra decode
+    /// cost); Parakeet already computes it for vocabulary boosting, so this
+    /// only gates whether it is stored and acted on. Nemotron reports no
+    /// usable per-word signal, so no level ever triggers for it.
+    var uncertainWordsMode: UncertainWordsMode {
+        didSet { defaults.set(uncertainWordsMode.rawValue, forKey: Keys.uncertainWordsMode) }
     }
 
     /// M51 — "only transcribe me": warn/review (not a hard block) on a
@@ -353,9 +326,8 @@ import Observation
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
-        confidenceHighlightingEnabled = defaults.bool(forKey: Keys.confidenceHighlightingEnabled)
-        insertionConfidenceMarkerEnabled = defaults.bool(forKey: Keys.insertionConfidenceMarkerEnabled)
-        reviewLowConfidenceBeforeInsertEnabled = defaults.bool(forKey: Keys.reviewLowConfidenceBeforeInsertEnabled)
+        UncertainWordsMode.migrateLegacyToggles(in: defaults, key: Keys.uncertainWordsMode)
+        uncertainWordsMode = defaults.string(forKey: Keys.uncertainWordsMode).flatMap(UncertainWordsMode.init) ?? .off
         voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)
         crossLanguageTranslationEnabled = defaults.bool(forKey: Keys.crossLanguageTranslationEnabled)
         crossLanguageTargetLanguage = DictationLanguage(

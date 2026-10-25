@@ -26,7 +26,7 @@ extension DictationCoordinator {
         if settings.voiceLockEnabled, await voiceLockGate.isMismatch(samples: samples) {
             return await voiceLockGate.awaitDecision(for: capture)
         }
-        if settings.reviewLowConfidenceBeforeInsertEnabled, hasLowConfidence {
+        if settings.uncertainWordsMode == .reviewBeforeInserting, hasLowConfidence {
             return await confidenceReviewGate.awaitDecision(for: capture)
         }
         return true
