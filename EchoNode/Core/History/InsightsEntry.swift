@@ -12,7 +12,6 @@ nonisolated struct InsightsEntry: Sendable {
     let duration: TimeInterval
     let bundleID: String?
 
-    @MainActor
     init(_ entry: DictationHistoryEntry) {
         id = entry.persistentModelID
         timestamp = entry.timestamp

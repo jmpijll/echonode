@@ -1,315 +1,298 @@
 @testable import EchoNode
 import Foundation
+import SwiftData
 import Testing
 
-/// `InsightsStore`: the stats are computed off the main actor, reused until
-/// history changes or a coach window boundary passes, and never block the
-/// list from rendering. Counting closures prove recomputation (or its
-/// absence) directly rather than inferring it from equal outputs.
+/// `InsightsStore`: stats computed off the main actor, reused until history
+/// changes or a coach window boundary passes, refreshed on their own while the
+/// Library stays open, and never overwritten by a request that was overtaken.
+/// Counting closures and a fake clock/sleeper prove each of those directly.
 @MainActor
 struct InsightsStoreTests {
     private let day: TimeInterval = 24 * 60 * 60
+    private let base = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
-    private final class FakeClock {
-        var current: Date
-        init(_ start: Date) {
-            current = start
-        }
-
-        func advance(by interval: TimeInterval) {
-            current = current.addingTimeInterval(interval)
-        }
+    private func key(_ count: Int) -> HistoryKey {
+        HistoryKey(count: count, newestTimestamp: base)
     }
 
-    /// Thread-safe tally of what the injected computations did and where.
-    private final nonisolated class Recorder: @unchecked Sendable {
-        private let lock = NSLock()
-        private var summaries = 0
-        private var coaches = 0
-        private var offMain = true
+    // MARK: - Test doubles
 
-        /// Passed to the engine: records where its work actually runs.
-        var engineStartedWork: @Sendable () -> Void {
-            { [self] in lock.withLock { offMain = offMain && !Thread.isMainThread } }
-        }
-
-        var summaryCount: Int {
-            lock.withLock { summaries }
-        }
-
-        var coachCount: Int {
-            lock.withLock { coaches }
-        }
-
-        var alwaysRanOffTheMainThread: Bool {
-            lock.withLock { offMain }
-        }
-
-        func recordSummary() {
-            lock.withLock { summaries += 1 }
-        }
-
-        func recordCoach() {
-            lock.withLock { coaches += 1 }
-        }
-    }
-
-    /// Suspends computations until the test lets them through.
+    /// Holds computations for chosen keys until the test lets them through.
     private actor Gate {
-        private var isOpen = false
-        private var waiters: [CheckedContinuation<Void, Never>] = []
+        private var held: Set<HistoryKey> = []
+        private var waiters: [HistoryKey: [CheckedContinuation<Void, Never>]] = [:]
 
-        func wait() async {
-            if isOpen {
-                return
+        func hold(_ key: HistoryKey) {
+            held.insert(key)
+        }
+
+        func wait(_ key: HistoryKey) async {
+            guard held.contains(key) else { return }
+            await withCheckedContinuation { waiters[key, default: []].append($0) }
+        }
+
+        func release(_ key: HistoryKey) {
+            held.remove(key)
+            waiters.removeValue(forKey: key)?.forEach { $0.resume() }
+        }
+    }
+
+    /// A sleeper the test fires by hand; records every delay it was asked for.
+    private final nonisolated class Sleeper: @unchecked Sendable {
+        private let lock = NSLock()
+        private var pending: [(id: Int, continuation: CheckedContinuation<Void, Error>)] = []
+        private var nextID = 0
+        private var requested: [TimeInterval] = []
+
+        var requestedDelays: [TimeInterval] {
+            lock.withLock { requested }
+        }
+
+        /// Sleeps currently waiting to be fired (cancelled ones are gone).
+        var pendingCount: Int {
+            lock.withLock { pending.count }
+        }
+
+        func sleep(_ delay: TimeInterval) async throws {
+            let id = lock.withLock {
+                requested.append(delay)
+                nextID += 1
+                return nextID
             }
-            await withCheckedContinuation { waiters.append($0) }
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    lock.withLock { pending.append((id, continuation)) }
+                }
+            } onCancel: {
+                lock.withLock {
+                    if let index = pending.firstIndex(where: { $0.id == id }) {
+                        pending.remove(at: index).continuation.resume(throwing: CancellationError())
+                    }
+                }
+            }
         }
 
-        func open() {
-            isOpen = true
-            waiters.forEach { $0.resume() }
-            waiters = []
+        func fire() {
+            let waiting = lock.withLock {
+                let all = pending
+                pending = []
+                return all
+            }
+            waiting.forEach { $0.continuation.resume() }
         }
     }
 
-    private func entry(text: String = "one two three", timestamp: Date, duration: TimeInterval = 2) -> DictationHistoryEntry {
-        DictationHistoryEntry(
-            text: text, rawText: text, timestamp: timestamp, targetAppBundleID: nil, duration: duration, engine: "parakeet"
-        )
-    }
-
-    /// The real engine's computations, wrapped to tally each call. Built in a
-    /// nonisolated context so the closures aren't pinned to the main actor
-    /// and "ran off the main thread" measures the store's real hand-off.
-    private nonisolated static func tallied(
-        _ recorder: Recorder, gate: Gate?
+    /// Computations that report `count` as the word count and sample count, so
+    /// a result identifies the history it was computed for, and that stay
+    /// valid until `expiry(now)`.
+    private nonisolated static func fakeComputations(
+        recorder: Recorder, gate: Gate?, expiry: @escaping @Sendable (Date) -> Date?
     ) -> (summarize: InsightsStore.Summarize, computeCoach: InsightsStore.ComputeCoach) {
-        let engine = InsightsEngine(didStartWork: recorder.engineStartedWork)
-        return (
-            { entries, now, names in
-                recorder.recordSummary()
-                await gate?.wait()
-                return await engine.summary(of: entries, now: now, displayNames: names)
+        (
+            { key, now in
+                recorder.recordSummary(key)
+                await gate?.wait(key)
+                return InsightsSnapshot(
+                    insights: HistoryInsights(wordCount: key.count, dictationTime: 0, estimatedTimeSaved: 0, perApp: []),
+                    coachSampleCount: key.count, validUntil: expiry(now)
+                )
             },
-            { entries, now in
-                recorder.recordCoach()
-                return await engine.coach(of: entries, now: now)
+            { key, now in
+                recorder.recordCoach(key)
+                await gate?.wait(key)
+                let trend = DictationCoachInsights.Trend(current: 0, previous: nil)
+                return CoachSnapshot(
+                    coach: DictationCoachInsights(
+                        fillerWordRate: trend, selfCorrectionRate: trend, pace: trend, topCorrectedWords: [], sampleCount: key.count
+                    ),
+                    validUntil: expiry(now)
+                )
             }
         )
     }
 
-    private func makeStore(clock: FakeClock, recorder: Recorder, gate: Gate? = nil) -> InsightsStore {
-        let computations = Self.tallied(recorder, gate: gate)
-        return InsightsStore(
-            now: { clock.current }, summarize: computations.summarize, computeCoach: computations.computeCoach
+    private struct Rig {
+        let store: InsightsStore
+        let clock: FakeClock
+        let recorder: Recorder
+        let gate: Gate
+        let sleeper: Sleeper
+    }
+
+    private func makeRig(expiry: @escaping @Sendable (Date) -> Date? = { _ in nil }) -> Rig {
+        let clock = FakeClock(base)
+        let recorder = Recorder()
+        let gate = Gate()
+        let sleeper = Sleeper()
+        let computations = Self.fakeComputations(recorder: recorder, gate: gate, expiry: expiry)
+        let store = InsightsStore(
+            now: { clock.current }, sleep: { try await sleeper.sleep($0) },
+            summarize: computations.summarize, computeCoach: computations.computeCoach
         )
+        return Rig(store: store, clock: clock, recorder: recorder, gate: gate, sleeper: sleeper)
+    }
+
+    /// Valid until `cutoff`, then never expiring: a result computed before it
+    /// reports `cutoff`, one computed after it reports nothing.
+    private nonisolated static func validUntil(_ cutoff: Date) -> @Sendable (Date) -> Date? {
+        { now in now < cutoff ? cutoff : nil }
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0 ..< 2000 where !condition() {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(1))
+        }
     }
 
     // MARK: - Reuse
 
     @Test func repeatedRefreshesOfUnchangedHistoryComputeOnce() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let entries = [entry(timestamp: clock.current)]
-
+        let rig = makeRig()
         for _ in 0 ..< 6 {
-            await store.refresh(newestFirst: entries)
+            await rig.store.refresh(for: key(3))
         }
-        #expect(store.snapshot?.insights.wordCount == 3)
-        #expect(recorder.summaryCount == 1, "five more refreshes over unchanged history must reuse the first result")
+        #expect(rig.store.snapshot?.insights.wordCount == 3)
+        #expect(rig.recorder.summaryCount == 1)
     }
 
-    @Test func timePassingInsideTheSameWindowsDoesNotRecompute() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let entries = [entry(timestamp: clock.current)]
-        await store.refresh(newestFirst: entries)
-
-        clock.advance(by: 10 * day)
-        await store.refresh(newestFirst: entries)
-        #expect(recorder.summaryCount == 1)
+    @Test func aChangedHistoryRecomputes() async {
+        let rig = makeRig()
+        await rig.store.refresh(for: key(3))
+        await rig.store.refresh(for: key(5))
+        await rig.store.refresh(for: key(2))
+        #expect(rig.store.snapshot?.insights.wordCount == 2)
+        #expect(rig.recorder.summaryCount == 3)
     }
 
-    @Test func addingAndDeletingEntriesRecompute() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let older = entry(text: "one two three", timestamp: clock.current.addingTimeInterval(-10))
-        await store.refresh(newestFirst: [older])
-        #expect(store.snapshot?.insights.wordCount == 3)
+    @Test func aResultIsReusedUntilItsExpiryThenRecomputed() async {
+        let rig = makeRig(expiry: { $0.addingTimeInterval(100) })
+        await rig.store.refresh(for: key(3))
+        rig.clock.advance(by: 99)
+        await rig.store.refresh(for: key(3))
+        #expect(rig.recorder.summaryCount == 1)
 
-        let newest = entry(text: "four five", timestamp: clock.current)
-        await store.refresh(newestFirst: [newest, older])
-        #expect(store.snapshot?.insights.wordCount == 5)
-
-        // Deleting a row that is not the newest leaves the newest timestamp
-        // alone; the count has to be the signal.
-        await store.refresh(newestFirst: [newest])
-        #expect(store.snapshot?.insights.wordCount == 2)
-
-        await store.refresh(newestFirst: [])
-        #expect(store.snapshot?.insights.wordCount == 0)
-        #expect(recorder.summaryCount == 4)
+        rig.clock.advance(by: 1)
+        await rig.store.refresh(for: key(3))
+        #expect(rig.recorder.summaryCount == 2, "at exactly validUntil the result is no longer fresh")
     }
 
-    // MARK: - Time
+    // MARK: - Overtaken requests
 
-    @Test func crossingAWindowBoundaryRecomputesWithoutAnyHistoryChange() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let dictations = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in
-            entry(timestamp: clock.current.addingTimeInterval(-29 * day), duration: 10)
-        }
-        await store.refresh(newestFirst: dictations)
-        #expect(store.snapshot?.coachHasEnoughData == true)
+    /// A → B → A: B was still computing when the cached A was shown again; B
+    /// finishing afterwards must not overwrite A.
+    @Test func aCacheHitSupersedesWhatIsStillInFlight() async {
+        let rig = makeRig()
+        await rig.store.refresh(for: key(19))
+        await rig.gate.hold(key(40))
 
-        clock.advance(by: 2 * day)
-        await store.refresh(newestFirst: dictations)
-        #expect(recorder.summaryCount == 2, "the entries left the current window; the cached result was out of date")
-        #expect(store.snapshot?.coachHasEnoughData == false)
+        let inFlight = Task { await rig.store.refresh(for: key(40)) }
+        await waitUntil { rig.recorder.summaryRequests.contains(key(40)) }
+        await rig.store.refresh(for: key(19)) // cache hit
+        await rig.gate.release(key(40))
+        await inFlight.value
+
+        #expect(rig.store.snapshot?.insights.wordCount == 19)
     }
 
-    /// An entry exactly on a window boundary must not leave the cache a full
-    /// window stale: results reused at every instant agree with a fresh
-    /// computation at that instant.
-    @Test func cachedResultsAgreeWithFreshOnesAroundEveryBoundary() async {
-        let start = Date()
-        let clock = FakeClock(start)
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let ageAtStart: TimeInterval = 30 * day - 10
-        let dictations = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in
-            entry(timestamp: start.addingTimeInterval(-ageAtStart), duration: 10)
-        }
-        let engine = InsightsEngine()
+    @Test func aCacheHitSupersedesAnInFlightCoachToo() async {
+        let rig = makeRig()
+        await rig.store.refresh(for: key(19))
+        await rig.store.loadCoach(for: key(19))
+        await rig.gate.hold(key(40))
 
-        // Just before, exactly at, and just after the current→previous
-        // boundary (10 s in) and the previous→out boundary (30 days + 10 s in).
-        let offsets: [TimeInterval] = [0, 9, 10, 11, 30 * day + 9, 30 * day + 10, 30 * day + 11]
-        for offset in offsets {
-            clock.current = start.addingTimeInterval(offset)
-            await store.refresh(newestFirst: dictations)
-            let fresh = await engine.summary(of: dictations.map(InsightsEntry.init), now: clock.current, displayNames: [:])
-            #expect(store.snapshot?.coachSampleCount == fresh.coachSampleCount, "at +\(offset)s")
-            #expect(store.snapshot?.validUntil == fresh.validUntil, "at +\(offset)s")
-        }
+        let inFlight = Task { await rig.store.loadCoach(for: key(40)) }
+        await waitUntil { rig.recorder.coachCount == 2 }
+        await rig.store.loadCoach(for: key(19)) // cache hit
+        await rig.gate.release(key(40))
+        await inFlight.value
+
+        #expect(rig.store.coach?.sampleCount == 19)
     }
 
-    @Test func historyThatCanNeverAgeOutNeverExpires() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let ancient = [entry(timestamp: clock.current.addingTimeInterval(-90 * day))]
-        await store.refresh(newestFirst: ancient)
-        clock.advance(by: 365 * day)
-        await store.refresh(newestFirst: ancient)
-        #expect(recorder.summaryCount == 1)
-    }
+    @Test func anOlderSlowerResultNeverOverwritesANewerOne() async {
+        let rig = makeRig()
+        await rig.gate.hold(key(3))
 
-    // MARK: - Off the main actor
-
-    @Test func theListIsNotBlockedWhileTheStatsCompute() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let gate = Gate()
-        let store = makeStore(clock: clock, recorder: recorder, gate: gate)
-        let entries = [entry(timestamp: clock.current)]
-
-        let refreshing = Task { await store.refresh(newestFirst: entries) }
-        // The computation is held open, yet this (main-actor) test keeps
-        // running: the main actor — where the list renders — is not blocked,
-        // and nothing is published until the result arrives.
-        while recorder.summaryCount == 0 {
-            await Task.yield()
-        }
-        #expect(store.snapshot == nil)
-
-        await gate.open()
-        await refreshing.value
-        #expect(store.snapshot?.insights.wordCount == 3)
-        #expect(recorder.alwaysRanOffTheMainThread)
-    }
-
-    @Test func aResultOvertakenByNewerHistoryIsDropped() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let gate = Gate()
-        let store = makeStore(clock: clock, recorder: recorder, gate: gate)
-        let first = [entry(text: "one two three", timestamp: clock.current.addingTimeInterval(-5))]
-        let second = [entry(text: "four five", timestamp: clock.current)] + first
-
-        let slow = Task { await store.refresh(newestFirst: first) }
-        while recorder.summaryCount == 0 {
-            await Task.yield()
-        }
-        let newer = Task { await store.refresh(newestFirst: second) }
-        while recorder.summaryCount < 2 {
-            await Task.yield()
-        }
-        await gate.open()
+        let slow = Task { await rig.store.refresh(for: key(3)) }
+        await waitUntil { rig.recorder.summaryCount == 1 }
+        await rig.store.refresh(for: key(5))
+        await rig.gate.release(key(3))
         await slow.value
-        await newer.value
-        #expect(store.snapshot?.insights.wordCount == 5, "the older, slower result must not overwrite the newer one")
+
+        #expect(rig.store.snapshot?.insights.wordCount == 5)
     }
 
-    // MARK: - Coach
+    // MARK: - Staying current while open
 
-    @Test func theCoachIsOnlyComputedOnceItIsAskedFor() async {
-        let clock = FakeClock(Date())
-        let recorder = Recorder()
-        let store = makeStore(clock: clock, recorder: recorder)
-        let entries = [entry(text: "um one two three", timestamp: clock.current, duration: 10)]
+    @Test func anOpenLibraryRecomputesWhenTheResultExpires() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        rig.store.setObserving(true)
+        await rig.store.refresh(for: key(3))
+        await waitUntil { rig.sleeper.pendingCount == 1 }
+        #expect(rig.sleeper.requestedDelays == [100])
+        #expect(rig.recorder.summaryCount == 1)
 
-        await store.refresh(newestFirst: entries)
-        #expect(recorder.coachCount == 0, "refreshing the strip must not run the expensive coach pass")
-        #expect(store.coach == nil)
-
-        await store.loadCoach(newestFirst: entries)
-        await store.loadCoach(newestFirst: entries)
-        #expect(recorder.coachCount == 1)
-        #expect(store.coach?.sampleCount == 1)
-        #expect(recorder.alwaysRanOffTheMainThread)
-
-        await store.loadCoach(newestFirst: [entry(timestamp: clock.current)] + entries)
-        #expect(recorder.coachCount == 2, "new history needs a new coach")
+        rig.clock.advance(by: 100)
+        rig.sleeper.fire()
+        await waitUntil { rig.recorder.summaryCount == 2 }
+        #expect(rig.recorder.summaryCount == 2, "expiry must trigger a refresh without any history change")
+        #expect(rig.recorder.summaryRequests == [key(3), key(3)])
     }
 
-    // MARK: - Language detection
+    @Test func aLoadedCoachIsRefreshedAtItsExpiryButAnUnloadedOneIsNot() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        rig.store.setObserving(true)
+        await rig.store.refresh(for: key(3))
+        await rig.store.loadCoach(for: key(3))
+        await waitUntil { rig.sleeper.pendingCount == 1 }
+        rig.clock.advance(by: 100)
+        rig.sleeper.fire()
+        await waitUntil { rig.recorder.summaryCount == 2 && rig.recorder.coachCount == 2 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(rig.recorder.summaryCount == 2)
+        #expect(rig.recorder.coachCount == 2, "one recompute of each, not a duplicate")
 
-    @Test func eachEntrysLanguageIsDetectedOnceAcrossRecomputes() async {
-        let detections = DetectionCounter()
-        let engine = InsightsEngine(detect: { text in
-            detections.record()
-            return DictationCoachInsights.detectedLanguage(text)
-        })
-        let now = Date()
-        let models = (0 ..< 5).map { entry(text: "um hello number \($0)", timestamp: now, duration: 10) }
-        let values = models.map(InsightsEntry.init)
-
-        _ = await engine.coach(of: values, now: now)
-        #expect(detections.count == 5)
-        _ = await engine.coach(of: values, now: now.addingTimeInterval(day))
-        #expect(detections.count == 5, "an entry whose text hasn't changed is not recognized again")
-
-        let extra = InsightsEntry(entry(text: "um one more", timestamp: now, duration: 10))
-        _ = await engine.coach(of: values + [extra], now: now)
-        #expect(detections.count == 6, "only the new entry is recognized")
+        let other = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        other.store.setObserving(true)
+        await other.store.refresh(for: key(3))
+        await waitUntil { other.sleeper.pendingCount == 1 }
+        other.clock.advance(by: 100)
+        other.sleeper.fire()
+        await waitUntil { other.recorder.summaryCount == 2 }
+        #expect(other.recorder.coachCount == 0, "the coach is expensive: never computed for a view that hasn't asked for it")
     }
 
-    private final nonisolated class DetectionCounter: @unchecked Sendable {
-        private let lock = NSLock()
-        private var value = 0
+    @Test func aClosedLibraryDoesNotWakeItself() async {
+        let rig = makeRig(expiry: { $0.addingTimeInterval(100) })
+        await rig.store.refresh(for: key(3))
+        #expect(rig.sleeper.requestedDelays.isEmpty)
 
-        var count: Int {
-            lock.withLock { value }
-        }
+        rig.store.setObserving(true)
+        await waitUntil { rig.sleeper.pendingCount == 1 }
+        rig.store.setObserving(false)
+        rig.clock.advance(by: 100)
+        rig.sleeper.fire()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(rig.recorder.summaryCount == 1)
+    }
 
-        func record() {
-            lock.withLock { value += 1 }
-        }
+    /// A result that expired while it was still being computed is replaced
+    /// straight away instead of being treated as current.
+    @Test func aResultThatExpiredMidComputationIsRecomputedImmediately() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(10)))
+        rig.store.setObserving(true)
+        await rig.gate.hold(key(3))
+
+        let refreshing = Task { await rig.store.refresh(for: key(3)) }
+        await waitUntil { rig.recorder.summaryCount == 1 }
+        rig.clock.advance(by: 20) // the validity (10 s) runs out mid-computation
+        await rig.gate.release(key(3))
+        await refreshing.value
+
+        await waitUntil { rig.recorder.summaryCount == 2 }
+        #expect(rig.recorder.summaryCount == 2)
+        #expect(rig.sleeper.requestedDelays.isEmpty, "already expired: recompute now, don't sleep")
     }
 }

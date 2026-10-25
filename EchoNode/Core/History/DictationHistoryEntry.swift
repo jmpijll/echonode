@@ -2,8 +2,10 @@ import Foundation
 import SwiftData
 
 /// One completed dictation, persisted for the searchable History tab.
+/// `nonisolated` so the Library's stats can read rows from a background
+/// `ModelContext` (`InsightsEngine`) without touching the main actor.
 @Model
-final class DictationHistoryEntry {
+final nonisolated class DictationHistoryEntry {
     var text: String
     /// The transcript before cleanup/polish — for dictation, the raw ASR
     /// output; for Command Mode, the transcribed instruction. Defaults to
