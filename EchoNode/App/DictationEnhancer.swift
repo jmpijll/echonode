@@ -13,7 +13,7 @@ final class DictationEnhancer {
     private let appCategories: AppCategoryStore
     private let settings: SettingsStore
     private let polisher: FoundationModelsPolisher
-    private let translator: DictationTranslator
+    private let translator: any DictationTranslating
 
     init(
         dictionary: DictionaryStore,
@@ -21,7 +21,7 @@ final class DictationEnhancer {
         appCategories: AppCategoryStore,
         settings: SettingsStore,
         polisher: FoundationModelsPolisher,
-        translator: DictationTranslator
+        translator: any DictationTranslating
     ) {
         self.dictionary = dictionary
         self.snippets = snippets
@@ -56,12 +56,17 @@ final class DictationEnhancer {
         // — never guess a source language to translate from.
         var textToPolish = enhanced.text
         var polishLanguage = language
+        // Read once: the target must not change under the awaited
+        // translation, or the result could be labelled with a language it
+        // wasn't translated into.
+        let targetLanguage = settings.crossLanguageTargetLanguage
         if settings.crossLanguageTranslationEnabled,
            let sourceCode = enhancementLanguage.isoCode,
-           let targetCode = settings.crossLanguageTargetLanguage.isoCode,
+           let targetCode = targetLanguage.isoCode,
            sourceCode != targetCode {
-            textToPolish = await translator.translate(enhanced.text, from: sourceCode, to: targetCode)
-            polishLanguage = settings.crossLanguageTargetLanguage
+            (textToPolish, polishLanguage) = await Self.translatedForPolish(
+                enhanced.text, language: language, from: sourceCode, to: targetLanguage, using: translator
+            )
         }
         let languageHint = PolishPromptBuilder.languageHint(selected: polishLanguage, detectedCode: transcript.detectedLanguageCode)
         let configuration = PolishPromptBuilder.Configuration(
@@ -81,5 +86,23 @@ final class DictationEnhancer {
                 tokenTimings: transcript.tokenTimings
             )
         )
+    }
+
+    /// Translates `text` into `target` and returns it with the language it is
+    /// actually in afterwards — `target` on success, the original `language`
+    /// when translation failed and the text is still the untranslated source.
+    static func translatedForPolish(
+        _ text: String,
+        language: DictationLanguage,
+        from sourceCode: String,
+        to target: DictationLanguage,
+        using translator: any DictationTranslating
+    ) async -> (text: String, language: DictationLanguage) {
+        guard let targetCode = target.isoCode,
+              let translated = await translator.translate(text, from: sourceCode, to: targetCode)
+        else {
+            return (text, language)
+        }
+        return (translated, target)
     }
 }

@@ -17,7 +17,11 @@
 /// `CrossLanguagePreparationRow` instead — this type and that view never
 /// need to know about each other beyond sharing the same source/target
 /// codes.
-@MainActor final class DictationTranslator {
+@MainActor protocol DictationTranslating {
+    func translate(_ text: String, from sourceCode: String, to targetCode: String) async -> String?
+}
+
+@MainActor final class DictationTranslator: DictationTranslating {
     /// Cached per (source, target) pair so a run of same-pair dictations
     /// reuses one session instead of re-paying its ~2.5s first-call
     /// warm-up every time (live-measured — see the M54 report's latency
@@ -32,10 +36,11 @@
     /// fixed-target-language setup never need translating at all.
     ///
     /// Never fails the dictation — ADR 0003's standing contract, same as
-    /// vocabulary boosting and AI polish: a missing language pack, a
-    /// translation error, anything at all falls back to `text` unchanged
-    /// rather than losing the dictation.
-    func translate(_ text: String, from sourceCode: String, to targetCode: String) async -> String {
+    /// vocabulary boosting and AI polish — but does say so: a missing
+    /// language pack or a translation error returns `nil`, so the caller
+    /// keeps the untranslated text *and* still knows it is in the source
+    /// language rather than labelling it as the target.
+    func translate(_ text: String, from sourceCode: String, to targetCode: String) async -> String? {
         guard sourceCode != targetCode, !text.isEmpty else { return text }
         let session = resolvedSession(source: sourceCode, target: targetCode)
         do {
@@ -43,7 +48,7 @@
             return response.targetText
         } catch {
             Log.ai.warning("Cross-language translation failed, using untranslated text: \(error.localizedDescription, privacy: .public)")
-            return text
+            return nil
         }
     }
 

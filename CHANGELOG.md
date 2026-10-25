@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cross-language dictation: when a translation fails and your original text is kept, AI polish is no longer told the text is in the target language (which could make it rewrite or translate it unpredictably).
 - Command Mode no longer adds a personal-dictionary correction when the rewritten text failed to reach the field. The result is still saved to History.
 - Saying "press enter" no longer sends a Return keystroke when the text couldn't be inserted or you've switched to a different app since you started dictating — it used to be able to submit a form in whatever app was in front.
 - Clipboard paste insertion no longer leaves your clipboard replaced by the transcript when the paste keystroke can't be sent, and no longer overwrites something you copied while the paste was settling.
