@@ -26,6 +26,9 @@ import Observation
     private let systemAudioMuter: SystemAudioMuter
     private let transformRunner: TransformRunner
 
+    /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
+    private let cancelGate: RecordingCancelGate
+
     private(set) var lastOutcome: CommandOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
     private var lastOutcomeSetAt: Date?
@@ -85,6 +88,7 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.transformRunner = transformRunner
+        cancelGate = RecordingCancelGate(appState: appState)
     }
 
     /// Call once at app start. Hold-to-talk only (ADR 0006) — no toggle mode.
@@ -102,11 +106,29 @@ import Observation
     func abortIfActive() {
         guard isRunning else { return }
         autoStopTimer.cancel()
+        cancelGate.end()
         _ = audio.stop()
         systemAudioMuter.unmute()
         // Hide before the phase transition (M13) — see the note on
         // `DictationCoordinator.abortIfActive()`.
         hud.hide()
+        appState.hudMode = .dictation
+        appState.transition(to: .idle)
+        isRunning = false
+    }
+
+    /// Drops the recording in progress without transcribing it: nothing is
+    /// run, inserted or filed to History, and `audio.stop()` deletes the
+    /// crash-recovery spool. See `RecordingCancelGate` for when this fires.
+    private func cancelRecording() {
+        guard isRunning, appState.phase == .recording else { return }
+        autoStopTimer.cancel()
+        cancelGate.end()
+        _ = audio.stop()
+        systemAudioMuter.unmute()
+        soundFeedback.playStop()
+        hud.hide()
+        appState.hudMode = .dictation
         appState.transition(to: .idle)
         isRunning = false
     }
@@ -157,6 +179,7 @@ import Observation
         guard permissions.microphone.isGranted else {
             Log.app.warning("Command Mode requested without microphone permission")
             setOutcome(.failed(CaptureFailureStatus.microphonePermissionMissing))
+            hud.flash(.microphoneAccessNeeded)
             return
         }
         // Pre-flight check (synchronous — see CommandModelSession.isAvailable):
@@ -183,10 +206,12 @@ import Observation
         isRunning = true
         do {
             try audio.start()
+            appState.hudMode = .command
             hud.show()
             soundFeedback.playStart()
             systemAudioMuter.mute()
             scheduleAutoStop()
+            cancelGate.begin { [weak self] in self?.cancelRecording() }
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)
@@ -207,6 +232,7 @@ import Observation
     private func endCommand() async {
         guard isRunning, appState.phase == .recording else { return }
         autoStopTimer.cancel()
+        cancelGate.end()
         let samples = audio.stop()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
@@ -225,16 +251,21 @@ import Observation
         let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID, url: url)
         setOutcome(outcome)
 
+        var flash = outcome.hudFlash
         if case let .completed(result) = outcome {
             appState.transition(to: .inserting)
-            await insertAndRecord(result, selection: selection, targeting: bundleID, element: element)
+            flash = await insertAndRecord(result, selection: selection, targeting: bundleID, element: element)
         }
 
         // Hide before the phase transition (M13) — see the note on
         // `abortIfActive()`.
         hud.hide()
+        appState.hudMode = .dictation
         appState.transition(to: .idle)
         isRunning = false
+        if let flash {
+            hud.flash(flash)
+        }
     }
 
     private func runCommand(from samples: [Float], selection: String?, bundleID: String?, url: String?) async -> CommandOutcome {
@@ -272,36 +303,20 @@ import Observation
     /// both via the same mechanism, ADR 0006), auto-learns a personal
     /// dictionary correction when the rewrite looks like one, and records
     /// the result to history.
-    private func insertAndRecord(_ result: CommandResult, selection: String?, targeting bundleID: String?, element: AXUIElement?) async {
-        let method = await insertion.insert(result.text, targeting: bundleID, element: element)
-        if method == nil {
+    private func insertAndRecord(
+        _ result: CommandResult, selection: String?, targeting bundleID: String?, element: AXUIElement?
+    ) async -> HUDFlash? {
+        let delivery = await InsertionDelivery(insertedVia: insertion.insert(result.text, targeting: bundleID, element: element))
+        if !delivery.succeeded {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
         }
-        Self.learnCorrection(from: result, replacing: selection, inserted: method != nil, into: dictionary)
+        Self.learnCorrection(from: result, replacing: selection, inserted: delivery.succeeded, into: dictionary)
         // No natural "duration" for a generated/rewritten result the way
         // dictation has a speech duration; recorded as 0.
         history.record(
             text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine.rawValue
         )
-    }
-
-    /// Auto-learns a personal dictionary correction when the rewrite looks
-    /// like one — but only once the text actually reached the field. A failed
-    /// insertion is not evidence the user accepted the correction, and
-    /// learning it would change later dictations for a rewrite that never
-    /// happened. Returns whether an entry was learned.
-    @discardableResult
-    static func learnCorrection(
-        from result: CommandResult, replacing selection: String?, inserted: Bool, into dictionary: DictionaryStore
-    ) -> Bool {
-        guard inserted, let selection,
-              CorrectionHeuristic.isLikelyCorrection(selection: selection, result: result.text)
-        else {
-            return false
-        }
-        dictionary.learn(phrase: selection, correction: result.text)
-        Log.ai.info("Learned a personal dictionary correction from Command Mode")
-        return true
+        return delivery.hudFlash
     }
 
     /// Runs a saved Transform preset (M16) against the current selection —

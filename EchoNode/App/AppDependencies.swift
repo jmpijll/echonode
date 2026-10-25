@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import SwiftData
 
@@ -175,9 +176,20 @@ private struct Stores {
             vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         scratchpad = ScratchpadWindowController(settings: settings)
+        wireHUDMenu(hud)
 
         activateAndKickOffLaunchTasks()
         Self.shared = self
+    }
+
+    /// The HUD is a bare panel outside any scene, so its Settings/History menu
+    /// items ask the menu bar icon (inside the scene) to open Settings.
+    private func wireHUDMenu(_ hud: HUDPanelController) {
+        hud.onOpenSettings = { NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil) }
+        hud.onOpenHistory = { [weak self] in
+            self?.selectedSettingsTab = .history
+            NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
+        }
     }
 
     /// Split out of `init()` purely to keep its body under SwiftLint's

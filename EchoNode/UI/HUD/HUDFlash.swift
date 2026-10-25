@@ -1,0 +1,120 @@
+import Foundation
+import SwiftUI
+
+/// Which recording the HUD pill is showing.
+nonisolated enum HUDMode {
+    case dictation
+    case command
+}
+
+/// A short outcome message the HUD flashes after a dictation or command, for
+/// results that were previously visible only in the menu bar's status line.
+nonisolated enum HUDFlash: Equatable {
+    case noSpeech
+    case pastedViaClipboard
+    case microphoneAccessNeeded
+    case insertionFailed
+
+    var message: String {
+        switch self {
+        case .noSpeech: String(localized: "No speech detected")
+        case .pastedViaClipboard: String(localized: "Pasted via clipboard")
+        case .microphoneAccessNeeded: String(localized: "Microphone access needed")
+        case .insertionFailed: String(localized: "Couldn't insert — saved to History")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .noSpeech: "waveform.slash"
+        case .pastedViaClipboard: "doc.on.clipboard"
+        case .microphoneAccessNeeded: "mic.slash.fill"
+        case .insertionFailed: "exclamationmark.triangle.fill"
+        }
+    }
+
+    /// Problems the user has to act on stay up a little longer than notices.
+    var isProblem: Bool {
+        switch self {
+        case .microphoneAccessNeeded, .insertionFailed: true
+        case .noSpeech, .pastedViaClipboard: false
+        }
+    }
+
+    var duration: Duration {
+        isProblem ? .seconds(3) : .milliseconds(1800)
+    }
+}
+
+extension InsertionDelivery {
+    /// What, if anything, to flash once text has been delivered (or not).
+    /// A plain Accessibility write needs no message.
+    var hudFlash: HUDFlash? {
+        switch self {
+        case .failed: .insertionFailed
+        case .delivered(via: .clipboardPaste): .pastedViaClipboard
+        case .delivered, .inProcess: nil
+        }
+    }
+}
+
+extension CaptureOutcome {
+    /// The HUD message for outcomes that need one; the rest are covered by
+    /// the inserted text itself or by their own status line.
+    var hudFlash: HUDFlash? {
+        switch self {
+        case .silence: .noSpeech
+        case let .transcribed(capture) where capture.transcript.isEmpty && !capture.shouldPressEnter: .noSpeech
+        default: nil
+        }
+    }
+}
+
+extension CommandOutcome {
+    var hudFlash: HUDFlash? {
+        switch self {
+        case .silence: .noSpeech
+        default: nil
+        }
+    }
+}
+
+/// Shows a `HUDFlash` on the HUD and takes it down again after its duration.
+///
+/// `present`/`dismiss` show and hide the panel itself; the presenter only
+/// owns the message and the timer, so a new recording (which calls `cancel()`)
+/// is never hidden by a flash that was already counting down.
+@MainActor final class HUDFlashPresenter {
+    private let appState: AppState
+    private let timer: AutoStopTimer
+    private let present: () -> Void
+    private let dismiss: () -> Void
+
+    init(
+        appState: AppState,
+        clock: any Clock<Duration> = ContinuousClock(),
+        present: @escaping () -> Void,
+        dismiss: @escaping () -> Void
+    ) {
+        self.appState = appState
+        timer = AutoStopTimer(clock: clock)
+        self.present = present
+        self.dismiss = dismiss
+    }
+
+    func flash(_ flash: HUDFlash) {
+        appState.hudFlash = flash
+        present()
+        timer.schedule(after: flash.duration) { [weak self] in
+            self?.appState.hudFlash = nil
+            self?.dismiss()
+        }
+    }
+
+    /// Drops any flash without hiding the panel — the caller is about to
+    /// show something else in it.
+    func cancel() {
+        timer.cancel()
+        appState.hudFlash = nil
+    }
+}

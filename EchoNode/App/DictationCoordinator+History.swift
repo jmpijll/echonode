@@ -9,18 +9,20 @@ extension DictationCoordinator {
     /// Inserts the transcript into the frontmost app and records a history
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
+    /// Returns what the HUD should flash about the insertion, if anything.
     func insertAndRecord(
         _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
         ownApp: OwnAppDestination?
-    ) async {
-        let delivered = await insertion.deliver(
+    ) async -> HUDFlash? {
+        let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
             ownApp: ownApp
         )
-        if !delivered {
+        if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
         recordOnly(capture, targeting: bundleID)
+        return delivery.hudFlash
     }
 
     /// Files a capture to History without inserting anywhere — shared by

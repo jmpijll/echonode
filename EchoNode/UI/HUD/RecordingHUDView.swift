@@ -12,6 +12,7 @@ struct RecordingHUDView: View {
     private static let barCount = 24
 
     @State private var levelHistory = [Float](repeating: 0, count: barCount)
+    @State private var isHovering = false
 
     var body: some View {
         Group {
@@ -29,14 +30,13 @@ struct RecordingHUDView: View {
                 }
                 .padding(14)
                 .frame(width: RecordingHUDMetrics.reviewSize.width, height: RecordingHUDMetrics.reviewSize.height)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(.separator, lineWidth: 0.5))
+                .hudSurface(in: RoundedRectangle(cornerRadius: 16))
             } else {
                 pillContent
                     .padding(.horizontal, 14)
                     .frame(width: currentSize.width, height: currentSize.height)
-                    .background(.regularMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.separator, lineWidth: 0.5))
+                    .hudSurface(in: Capsule())
+                    .onHover { isHovering = $0 }
             }
         }
         .onChange(of: audio.level) { _, newLevel in
@@ -47,48 +47,112 @@ struct RecordingHUDView: View {
 
     private var pillContent: some View {
         HStack(spacing: 8) {
-            switch appState.phase {
-            case .recording where !appState.liveTranscript.isEmpty:
-                // Live streaming text (v1.2 Nemotron; M39 Apple Speech
-                // Streaming — empty for every other engine, so this branch
-                // never affects the normal waveform recording pill below).
-                // `.truncationMode(.head)` keeps the *end* of a growing
-                // transcript visible (the most recent words) with no
-                // custom scrolling/truncation logic needed.
-                Text(appState.liveTranscript)
-                    .font(.callout)
-                    .lineLimit(2)
-                    .truncationMode(.head)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            case .recording:
-                Image(systemName: "mic.fill")
-                    .foregroundStyle(.red)
-                waveform
-            case .inserting where appState.lastInsertionFlaggedLowConfidence:
-                // M49's passive marker — purely informational, never blocks
-                // or delays anything beyond this brief flash (see
-                // `DictationCoordinator.insertAndRecord`'s doc comment).
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-                Text("Some words uncertain")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch,
-                 .enrollingVoice, .recoveringRecording:
-                // `.generating` (M16, Transforms), `.transcribingFile` (M17,
-                // file transcription), `.reviewingLowConfidence` (M49), and
-                // `.reviewingVoiceMismatch` (M51) — the latter two handled
-                // by `reviewContent`/`voiceMismatchContent` above — never
-                // actually reach this branch in practice, but the switch
-                // must stay exhaustive.
-                ProgressView()
-                    .controlSize(.small)
-                Text(appState.phase.displayName)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            if let flash = appState.hudFlash, appState.phase == .idle {
+                flashContent(flash)
+            } else {
+                phaseContent
             }
         }
+    }
+
+    @ViewBuilder
+    private var phaseContent: some View {
+        switch appState.phase {
+        case .recording where !appState.liveTranscript.isEmpty:
+            // Live streaming text (v1.2 Nemotron; M39 Apple Speech
+            // Streaming — empty for every other engine, so this branch
+            // never affects the normal waveform recording pill below).
+            // `.truncationMode(.head)` keeps the *end* of a growing
+            // transcript visible (the most recent words) with no
+            // custom scrolling/truncation logic needed.
+            Text(appState.liveTranscript)
+                .font(.callout)
+                .lineLimit(2)
+                .truncationMode(.head)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            cancelButton
+        case .recording:
+            recordingGlyph
+            if appState.cancelConfirmationPending {
+                Text("Press Esc again to cancel")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+            } else {
+                waveform
+            }
+            cancelButton
+        case .inserting where appState.lastInsertionFlaggedLowConfidence:
+            // M49's passive marker — purely informational, never blocks
+            // or delays anything beyond this brief flash (see
+            // `DictationCoordinator.insertAndRecord`'s doc comment).
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+            Text("Some words uncertain")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch,
+             .enrollingVoice, .recoveringRecording:
+            // `.generating` (M16, Transforms), `.transcribingFile` (M17,
+            // file transcription), `.reviewingLowConfidence` (M49), and
+            // `.reviewingVoiceMismatch` (M51) — the latter two handled
+            // by `reviewContent`/`voiceMismatchContent` above — never
+            // actually reach this branch in practice, but the switch
+            // must stay exhaustive.
+            ProgressView()
+                .controlSize(.small)
+            Text(appState.phase.displayName)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Dictation shows the red microphone; Command Mode swaps in its own
+    /// glyph and a label so the two pills are never mistaken for each other.
+    @ViewBuilder
+    private var recordingGlyph: some View {
+        switch appState.hudMode {
+        case .dictation:
+            Image(systemName: "mic.fill")
+                .foregroundStyle(.red)
+        case .command:
+            Image(systemName: "wand.and.sparkles")
+                .foregroundStyle(RecordingHUDMetrics.commandTint)
+            Text("Command")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(RecordingHUDMetrics.commandTint)
+        }
+    }
+
+    @ViewBuilder
+    private func flashContent(_ flash: HUDFlash) -> some View {
+        Image(systemName: flash.symbol)
+            .foregroundStyle(flash.isProblem ? Color.orange : Color.secondary)
+        Text(flash.message)
+            .font(.callout)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    /// Takes up its space even while invisible so the pill never shifts when
+    /// the pointer arrives. The panel never becomes key, so this is also the
+    /// only way to cancel with the mouse.
+    private var cancelButton: some View {
+        Button {
+            appState.requestRecordingCancel?()
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .imageScale(.large)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(Text("Cancel recording"))
+        .accessibilityLabel(Text("Cancel recording"))
+        .opacity(isHovering || appState.cancelConfirmationPending ? 1 : 0)
+        .animation(.easeOut(duration: 0.12), value: isHovering)
     }
 
     /// M49: the raw transcript with uncertain words highlighted (the same
@@ -163,8 +227,12 @@ struct RecordingHUDView: View {
     /// continuously as live text grows), so this doesn't need to track
     /// `liveTranscript`'s length, only whether it's non-empty.
     private var currentSize: CGSize {
-        if appState.phase == .recording, !appState.liveTranscript.isEmpty {
+        if appState.phase == .idle, appState.hudFlash != nil {
+            RecordingHUDMetrics.flashSize
+        } else if appState.phase == .recording, !appState.liveTranscript.isEmpty {
             RecordingHUDMetrics.expandedSize
+        } else if appState.hudMode == .command {
+            RecordingHUDMetrics.commandSize
         } else {
             RecordingHUDMetrics.size
         }
@@ -175,7 +243,7 @@ struct RecordingHUDView: View {
         HStack(alignment: .center, spacing: 2) {
             ForEach(levelHistory.indices, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 1)
-                    .fill(.tint)
+                    .fill(appState.hudMode == .command ? AnyShapeStyle(RecordingHUDMetrics.commandTint) : AnyShapeStyle(.tint))
                     .frame(width: 3, height: CGFloat(4 + levelHistory[index] * 22))
             }
         }
@@ -194,6 +262,11 @@ nonisolated enum RecordingHUDMetrics {
     /// not something that grows further as the live transcript lengthens
     /// (the text itself scrolls via `.truncationMode(.head)` instead).
     static let expandedSize = CGSize(width: 380, height: 64)
+    /// Outcome messages are longer than the waveform pill allows in Dutch.
+    static let flashSize = CGSize(width: 320, height: 44)
+    /// Command Mode's pill carries a text label, so it is wider than dictation's.
+    static let commandSize = CGSize(width: 290, height: 44)
+    static let commandTint = Color.indigo
     /// M49's low-confidence review state — room for a few lines of
     /// highlighted transcript plus the Insert/Discard buttons.
     static let reviewSize = CGSize(width: 380, height: 180)

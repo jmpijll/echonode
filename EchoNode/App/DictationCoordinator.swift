@@ -9,8 +9,8 @@ import Observation
     let settings: SettingsStore
     private let permissions: PermissionsService
     private let hotkeys: HotkeyService
-    private let audio: AudioCaptureService
-    private let hud: HUDPanelController
+    let audio: AudioCaptureService
+    let hud: HUDPanelController
     private let modelManager: ModelManager
     let insertion: InsertionService
     let history: HistoryStore
@@ -21,11 +21,11 @@ import Observation
     /// previously extracted `StreamingDictationController` (v1.2) and
     /// `DictationEnhancer` (M19); see its own doc comment.
     let transcriber: DictationOutcomeBuilder
-    private let soundFeedback: SoundFeedback
-    private let systemAudioMuter: SystemAudioMuter
+    let soundFeedback: SoundFeedback
+    let systemAudioMuter: SystemAudioMuter
     /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
     /// see its own doc comment for why it isn't just more of this class.
-    private let streamingController: StreamingDictationController
+    let streamingController: StreamingDictationController
     /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
     private let hotkeyMonitor: HotkeyMonitorController
     /// M32 — how long each hotkey source has been held, for `.hybrid` mode.
@@ -37,6 +37,9 @@ import Observation
     let voiceLockGate: VoiceLockGate
     private let voiceLockModel: VoiceLockModel
     private let voiceEnrollment: VoiceEnrollmentStore
+
+    /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
+    let cancelGate: RecordingCancelGate
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
@@ -58,7 +61,7 @@ import Observation
     /// now shared with `CommandModeCoordinator` (they're mutually exclusive
     /// via the same phase machine, but only one of them is ever the one
     /// actually running it).
-    private(set) var isDictating = false
+    var isDictating = false
     /// Fixed as recording starts when it starts in an EchoNode window; see `InsertionService.ownAppDestination`.
     var ownAppDestination: OwnAppDestination?
     /// Scheduled on a successful `beginDictation()`, cancelled on any normal
@@ -66,11 +69,11 @@ import Observation
     /// running after `SpeechTrimming.maximumRecordingDuration`, so a
     /// forgotten toggle-mode recording can't grow the in-memory sample
     /// buffer forever.
-    private let autoStopTimer = AutoStopTimer()
+    let autoStopTimer = AutoStopTimer()
     /// Locked in by `beginDictation()` when streaming, alongside
     /// `activeStreamingEngine` — a session's language/engine can't change once audio is flowing.
-    private var activeStreamingLanguage: DictationLanguage?
-    private var activeStreamingEngine: TranscriptionEngineKind?
+    var activeStreamingLanguage: DictationLanguage?
+    var activeStreamingEngine: TranscriptionEngineKind?
     /// The in-flight streaming begin work (M25 review fix): starting a
     /// streaming dictation awaits `streamingController.begin` in its own
     /// task, and `endDictation()` must wait for that task before tearing
@@ -79,7 +82,7 @@ import Observation
     /// task's `audio.start(...)` would light up the microphone (plus HUD,
     /// start chime, and system-audio mute) for a dictation that had already
     /// ended, with nothing left to ever stop it.
-    private var streamingBeginTask: Task<Void, Never>?
+    var streamingBeginTask: Task<Void, Never>?
 
     init(
         appState: AppState,
@@ -118,39 +121,13 @@ import Observation
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
+        cancelGate = RecordingCancelGate(appState: appState)
     }
 
     /// Call once at app start: wires hotkey edges, activates `hotkeyMonitor`.
     func activate() {
         hotkeys.onEdge = { [weak self] source, edge in self?.handle(source: source, edge: edge) }
         hotkeyMonitor.activate()
-    }
-
-    /// Called from the Quit menu item (M11) so a recording in progress never
-    /// leaves system audio muted after the app exits — discards any captured
-    /// audio rather than running the full transcribe/insert pipeline, since
-    /// the app is terminating regardless. Safe to call unconditionally: a
-    /// no-op when nothing is in progress, and safe even mid-transcription
-    /// since `audio.stop()`/`systemAudioMuter.unmute()` are themselves
-    /// idempotent (already-stopped/already-unmuted states just no-op).
-    func abortIfActive() {
-        guard isDictating else { return }
-        autoStopTimer.cancel()
-        // Synchronous by necessity (called from Quit) — can't await
-        // `streamingBeginTask` the way `endDictation` does, so the begin
-        // task itself re-checks `isDictating` after its await and backs out
-        // (closing its session, never starting the mic) once this has run.
-        streamingBeginTask = nil
-        _ = audio.stop()
-        systemAudioMuter.unmute()
-        clearActiveStreamingSession()
-        appState.liveTranscript = ""
-        // Hide before the phase transition (M13) — otherwise the HUD can
-        // briefly re-render its idle content for one frame while still
-        // visible, right before `hide()` actually removes it from screen.
-        hud.hide()
-        appState.transition(to: .idle)
-        isDictating = false
     }
 
     /// Menu-bar entry point: always toggles, regardless of hotkey mode,
@@ -210,6 +187,7 @@ import Observation
         guard permissions.microphone.isGranted else {
             Log.app.warning("Dictation requested without microphone permission")
             setOutcome(.failed(CaptureFailureStatus.microphonePermissionMissing))
+            hud.flash(.microphoneAccessNeeded)
             return
         }
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
@@ -245,6 +223,7 @@ import Observation
                 soundFeedback.playStart()
                 systemAudioMuter.mute()
                 scheduleAutoStop()
+                armCancel()
             } catch {
                 handleBeginCaptureFailure(error)
             }
@@ -283,6 +262,7 @@ import Observation
                 soundFeedback.playStart()
                 systemAudioMuter.mute()
                 scheduleAutoStop()
+                armCancel()
             } catch {
                 handleBeginCaptureFailure(error)
             }
@@ -302,7 +282,7 @@ import Observation
     }
 
     /// Resets what a streaming session locks in at begin time — shared by every path that can end one.
-    private func clearActiveStreamingSession() {
+    func clearActiveStreamingSession() {
         activeStreamingLanguage = nil
         activeStreamingEngine = nil
     }
@@ -333,6 +313,7 @@ import Observation
             guard isDictating, appState.phase == .recording else { return }
         }
         autoStopTimer.cancel()
+        cancelGate.end()
         let samples = audio.stop()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
@@ -363,6 +344,7 @@ import Observation
         setOutcome(outcome)
 
         appState.lastInsertionFlaggedLowConfidence = false
+        var flash = outcome.hudFlash
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
             // `trimmedSamples` (M60 fix) — voice lock verifies against the
@@ -376,7 +358,7 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                await insertAndRecord(capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination)
+                flash = await insertAndRecord(capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination)
                 if settings.insertionConfidenceMarkerEnabled, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }
@@ -394,5 +376,8 @@ import Observation
         appState.transition(to: .idle)
         appState.lastInsertionFlaggedLowConfidence = false
         isDictating = false
+        if let flash {
+            hud.flash(flash)
+        }
     }
 }

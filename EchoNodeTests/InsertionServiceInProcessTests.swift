@@ -50,7 +50,9 @@ struct InsertionServiceInProcessTests {
             service.ownAppDestination(frontmostBundleID: bundleID)
         }
 
-        func endRecording(_ text: String, pressReturn: Bool = true, ownApp: OwnAppDestination?, element: AXUIElement? = nil) async -> Bool {
+        func endRecording(
+            _ text: String, pressReturn: Bool = true, ownApp: OwnAppDestination?, element: AXUIElement? = nil
+        ) async -> InsertionDelivery {
             await service.deliver(text, pressReturn: pressReturn, targeting: "com.echonode", element: element, ownApp: ownApp)
         }
 
@@ -106,10 +108,21 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: destination)
 
-        #expect(delivered)
+        #expect(delivered == .inProcess)
+        #expect(delivered.hudFlash == nil, "a Try-it delivery is neither a paste nor a failure")
         #expect(fixture.received.texts == ["hello"])
         #expect(fixture.platform.keyPresses.isEmpty)
         #expect(fixture.platform.accessibilityWrites.isEmpty)
+    }
+
+    @Test func anEnterOnlyDictationIntoTheTryItFieldHasNothingToInsertAndNoReturn() async {
+        let fixture = Fixture()
+        let destination = fixture.startRecording()
+
+        let delivered = await fixture.endRecording("", ownApp: destination)
+
+        #expect(delivered == .delivered(via: nil))
+        #expect(fixture.untouched)
     }
 
     @Test func tryItThenClosingOnboardingFailsWithoutAnyKeystroke() async {
@@ -119,7 +132,8 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: destination)
 
-        #expect(!delivered)
+        #expect(delivered == .failed)
+        #expect(delivered.hudFlash == .insertionFailed)
         #expect(fixture.untouched)
         #expect(fixture.platform.pasteboardString == "original")
     }
@@ -133,7 +147,7 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: stale)
 
-        #expect(!delivered)
+        #expect(!delivered.succeeded)
         #expect(fixture.untouched)
     }
 
@@ -145,16 +159,16 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: destination, element: AXUIElementCreateSystemWide())
 
-        #expect(!delivered)
+        #expect(!delivered.succeeded)
         #expect(fixture.untouched)
     }
 
     @Test func anEnterOnlyDictationNeverSynthesizesReturnInEchoNode() async {
         let fixture = Fixture()
         let tryIt = fixture.startRecording()
-        #expect(await fixture.endRecording("", ownApp: tryIt))
+        #expect(await fixture.endRecording("", ownApp: tryIt).succeeded)
         fixture.box.key = fixture.settings
-        #expect(await !fixture.endRecording("", ownApp: fixture.startRecording()))
+        #expect(await !fixture.endRecording("", ownApp: fixture.startRecording()).succeeded)
 
         #expect(fixture.platform.keyPresses.isEmpty)
     }
@@ -171,7 +185,7 @@ struct InsertionServiceInProcessTests {
         )
 
         #expect(destination == nil)
-        #expect(delivered)
+        #expect(delivered.succeeded)
         #expect(fixture.platform.accessibilityWrites == ["hello"])
         #expect(fixture.received.texts.isEmpty)
     }
@@ -183,7 +197,7 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: nil)
 
-        #expect(!delivered)
+        #expect(!delivered.succeeded)
         #expect(fixture.untouched)
     }
 
@@ -218,7 +232,7 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: nil)
 
-        #expect(delivered)
+        #expect(delivered.succeeded)
         #expect(fixture.platform.keyPresses == [KeyCodes.vKey])
     }
 
@@ -228,7 +242,7 @@ struct InsertionServiceInProcessTests {
 
         let delivered = await fixture.endRecording("hello", ownApp: nil)
 
-        #expect(delivered)
+        #expect(delivered.succeeded)
         #expect(fixture.platform.keyPresses == [KeyCodes.vKey, KeyCodes.returnKey])
     }
 
