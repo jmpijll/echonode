@@ -24,7 +24,7 @@ nonisolated struct CapturedDictation {
     /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
     /// if the frontmost app has an M8 per-app engine override.
     let engine: TranscriptionEngineKind
-    /// Per-word confidence (M34, Settings → Experimental) for `rawTranscript`
+    /// Per-word confidence (Settings → General → Advanced) for `rawTranscript`
     /// specifically — not `transcript`, since cleanup/polish can reword text
     /// enough that positions wouldn't line up. `nil` unless the experimental
     /// toggle was on for this dictation. Note: if M22 vocabulary boosting
@@ -47,8 +47,7 @@ nonisolated enum CaptureOutcome {
     /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
     /// trimmed speech was too short for the ASR engine to process.
     case silence
-    /// The frontmost app is disabled for dictation (Settings → Per-App
-    /// Settings, M8) — surfaced so the hotkey doesn't look silently broken.
+    /// The frontmost app is disabled for dictation (Settings → Apps) — surfaced so the hotkey doesn't look silently broken.
     case disabled
     /// The transcription model isn't downloaded/loaded yet — surfaced
     /// upfront, before recording starts, rather than letting the user
@@ -85,7 +84,7 @@ nonisolated enum CaptureOutcome {
         case .silence:
             String(localized: "Last capture: no speech detected")
         case .disabled:
-            String(localized: "Dictation is turned off for this app (Settings → Per-App Settings).")
+            String(localized: "Dictation is turned off for this app (Settings → Apps).")
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
         case let .captureReserved(reservation):

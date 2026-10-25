@@ -1,59 +1,27 @@
 import SwiftUI
 
-/// Speech Engine selection and downloads.
-struct ModelsSettingsTab: View {
+/// Speech Engine selection and downloads: one card per engine, grouped into
+/// "Best quality" (transcribes after you finish) and "Live text" (streams as
+/// you speak). Selection lives on each card itself.
+struct SpeechEngineSections: View {
     @Environment(AppDependencies.self) private var dependencies
 
     var body: some View {
-        @Bindable var settings = dependencies.settings
-        Form {
-            // Selection lives on each card itself (M39 fix) — a separate
-            // radio-group picker above these same cards duplicated the
-            // choice in two places and made the whole tab read as two
-            // disconnected controls (pick here, then read about it below).
-            // Grouped into "Live text" / "Best quality" (M47 follow-up) —
-            // a soft filter only: both groups always show every matching
-            // engine, `preferLiveTextEngines` just orders which comes first.
-            ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in
-                Section {
-                    ForEach(group.engines, id: \.self) { kind in
-                        EngineCard(kind: kind)
-                    }
-                } header: {
-                    Text(group.isLive ? "Live text" : "Best quality")
-                } footer: {
-                    if group.engines.contains(where: { !$0.supports(.noDownload) }) {
-                        Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
+        let settings = dependencies.settings
+        Section("Speech Engine") {
+            Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+        }
+        ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in
+            Section {
+                ForEach(group.engines, id: \.self) { kind in
+                    EngineCard(kind: kind)
                 }
-            }
-
-            Section {
-                Toggle("Show live-text Speech Engines first", isOn: $settings.preferLiveTextEngines)
-            } footer: {
-                Text(
-                    "Every Speech Engine here already works for regular dictation — this only changes which group you see first."
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Show experimental Speech Engines", isOn: $settings.showExperimentalEngines)
-            } footer: {
-                Text(
-                    """
-                    Experimental Speech Engines work but aren't offered by default while they're still being evaluated. \
-                    Nemotron (live multilingual streaming) is one.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
+            } header: {
+                Text(group.isLive ? "Live text" : "Best quality")
             }
         }
-        .formStyle(.grouped)
     }
 }
 

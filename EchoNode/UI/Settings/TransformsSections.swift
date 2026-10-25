@@ -4,9 +4,8 @@ import SwiftUI
 /// Saved, named rewrite instructions (M16, "Transforms") — run from the
 /// menu bar's Transforms submenu against the current selection, without
 /// speaking the instruction each time the way Command Mode's own hotkey
-/// requires. Follows `DictionarySettingsTab`'s exact shape: an inline add
-/// row plus a plain list, no drag reordering in this first pass.
-struct TransformsSettingsTab: View {
+/// requires. An inline add row plus a plain list (Settings → Text).
+struct TransformsSections: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \TransformPreset.sortOrder) private var presets: [TransformPreset]
@@ -15,40 +14,37 @@ struct TransformsSettingsTab: View {
     @State private var newInstruction = ""
 
     var body: some View {
-        Form {
-            Section {
-                Text(
-                    """
-                    Save a rewrite instruction once, then apply it to any selected text from the menu bar's \
-                    Transforms submenu — no need to speak it every time.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                TextField("Name (e.g. \u{201C}Summarize\u{201D})", text: $newName)
-                    .textFieldStyle(.roundedBorder)
-                TextField("Instruction (e.g. \u{201C}Summarize this in one sentence\u{201D})", text: $newInstruction)
-                    .textFieldStyle(.roundedBorder)
-                Button("Add Transform", action: addPreset)
-                    .disabled(trimmed(newName).isEmpty || trimmed(newInstruction).isEmpty)
-            }
+        Section("Transforms") {
+            Text(
+                """
+                Save a rewrite instruction once, then apply it to any selected text from the menu bar's \
+                More › Transforms menu — no need to speak it every time.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            TextField("Name (e.g. \u{201C}Summarize\u{201D})", text: $newName)
+                .textFieldStyle(.roundedBorder)
+            TextField("Instruction (e.g. \u{201C}Summarize this in one sentence\u{201D})", text: $newInstruction)
+                .textFieldStyle(.roundedBorder)
+            Button("Add Transform", action: addPreset)
+                .disabled(trimmed(newName).isEmpty || trimmed(newInstruction).isEmpty)
+        }
 
-            Section("Saved Transforms") {
-                if presets.isEmpty {
-                    Text("No transforms saved yet.")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(presets) { preset in
-                        TransformRow(preset: preset) {
-                            modelContext.delete(preset)
-                            save()
-                        }
+        Section("Saved Transforms") {
+            if presets.isEmpty {
+                Text("No transforms saved yet.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(presets) { preset in
+                    TransformRow(preset: preset) {
+                        modelContext.delete(preset)
+                        save()
                     }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func addPreset() {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Aggregates dictation history into the stats the Insights tab shows (M18):
+/// Aggregates dictation history into the stats the Library's Insights strip shows:
 /// words dictated, dictation time, estimated time saved vs. typing, and a
 /// per-app breakdown. Deliberately reads only entries with a real recorded
 /// audio duration (`duration > 0`) — that's exactly live dictation and file

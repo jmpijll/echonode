@@ -1,76 +1,7 @@
 import FluidAudio
-import SwiftData
 import SwiftUI
 
-/// Searchable dictation history: read via SwiftData `@Query` against the
-/// shared `ModelContainer` attached to the Settings scene.
-struct HistorySettingsTab: View {
-    @Environment(AppDependencies.self) private var dependencies
-    @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var entries: [DictationHistoryEntry]
-    @State private var searchText = ""
-    @State private var isConfirmingClearAll = false
-
-    private var filteredEntries: [DictationHistoryEntry] {
-        guard !searchText.isEmpty else { return entries }
-        // Match the original pre-cleanup text too — the user remembers what
-        // they *said*, which cleanup/polish may have rewritten out of the
-        // final text.
-        return entries.filter {
-            $0.text.localizedCaseInsensitiveContains(searchText)
-                || $0.rawText.localizedCaseInsensitiveContains(searchText)
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 8) {
-            if entries.isEmpty {
-                ContentUnavailableView(
-                    "No Dictations Yet",
-                    systemImage: "clock.arrow.circlepath",
-                    description: Text("Text you dictate will show up here.")
-                )
-                .frame(minHeight: 220)
-            } else {
-                TextField("Search dictations", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-
-                List {
-                    ForEach(filteredEntries) { entry in
-                        HistoryRow(entry: entry)
-                    }
-                    .onDelete(perform: delete)
-                }
-                .listStyle(.inset)
-                .frame(minHeight: 220)
-
-                HStack {
-                    Spacer()
-                    Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
-                }
-            }
-        }
-        .padding(.vertical, 8)
-        // Destructive, one click, no undo (M11) — confirm before it happens.
-        .confirmationDialog(
-            "Clear all dictation history?",
-            isPresented: $isConfirmingClearAll,
-            titleVisibility: .visible
-        ) {
-            Button("Clear All", role: .destructive) { dependencies.history.deleteAll() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes every recorded dictation. This can't be undone.")
-        }
-    }
-
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            dependencies.history.delete(filteredEntries[index])
-        }
-    }
-}
-
-private struct HistoryRow: View {
+struct HistoryRow: View {
     let entry: DictationHistoryEntry
 
     /// Only worth a second line when it actually differs — most of the time
@@ -80,8 +11,7 @@ private struct HistoryRow: View {
         !entry.rawText.isEmpty && entry.rawText != entry.text
     }
 
-    /// M34, Settings → Experimental — `nil` unless the confidence-highlighting
-    /// toggle was on for this dictation. `confidenceData` decode failure is
+    /// `nil` unless "Uncertain words" was on for this dictation. `confidenceData` decode failure is
     /// treated the same as absence, not an error — this is a diagnostic
     /// feature, never load-bearing for anything else in History.
     ///

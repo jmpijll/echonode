@@ -1,7 +1,7 @@
-import FoundationModels
 import SwiftUI
 
-/// Hotkey and language configuration for the dictation loop.
+/// How dictation starts and what recognizes it: the shortcut, the language
+/// and the Speech Engine.
 struct DictationSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
 
@@ -35,32 +35,7 @@ struct DictationSettingsTab: View {
                 .foregroundStyle(.secondary)
             }
 
-            Section("Command Mode") {
-                RecordedShortcutRow(title: "Command Mode shortcut", name: .commandMode, purpose: .commandMode)
-                Text(
-                    """
-                    Select text and speak an instruction to rewrite it — or speak with nothing selected to \
-                    generate text inline. Always hold-to-talk, and separate from the dictation shortcut above.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                if case .unavailable = SystemLanguageModel.default.availability {
-                    Label(
-                        "Command Mode needs Apple Intelligence, which is currently unavailable.",
-                        systemImage: "exclamationmark.triangle.fill"
-                    )
-                    .foregroundStyle(.yellow)
-                    .font(.callout)
-                }
-            }
-
-            Section("Scratchpad") {
-                RecordedShortcutRow(title: "Show/hide shortcut", name: .scratchpad, purpose: .scratchpad)
-                Text("Opens a small floating notepad — dictate or use Command Mode in it just like any other text field.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            SpeechEngineSections()
         }
         .formStyle(.grouped)
     }

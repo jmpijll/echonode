@@ -1,14 +1,16 @@
 import SwiftData
 import SwiftUI
 
-/// Per-app overrides (M8) — a bundle identifier can disable dictation
-/// entirely, or override cleanup intensity / transcription engine /
-/// language independent of the global default and M6's per-category tone.
-/// Recognized browsers (M19, `BrowserURLReader`) additionally get nested
-/// site rules that win over the app's own override for a matching URL.
-struct AppOverridesSettingsTab: View {
+/// Everything that varies per app, in one card per app: its category (which
+/// picks the AI-polish tone), whether dictation is on, and overrides for
+/// cleanup intensity, Speech Engine and language. Recognized browsers
+/// additionally get nested site rules, behind a disclosure, that win over the
+/// app's own override for a matching URL.
+struct AppsSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
+    @Environment(\.modelContext) private var modelContext
     @Query(sort: \AppOverride.bundleID) private var overrides: [AppOverride]
+    @Query(sort: \AppCategoryAssignment.bundleID) private var assignments: [AppCategoryAssignment]
 
     @State private var newBundleID = ""
 
@@ -38,18 +40,86 @@ struct AppOverridesSettingsTab: View {
                 }
             }
 
+            Section("Tone by App Category") {
+                ForEach(AppCategory.allCases, id: \.self) { category in
+                    Picker(category.displayName, selection: toneBinding(for: category)) {
+                        ForEach(ToneStyle.allCases, id: \.self) { tone in
+                            Text(tone.displayName).tag(tone)
+                        }
+                    }
+                }
+                Text("Assign an app to a category below so its tone applies automatically. Unassigned apps use \u{201C}Other.\u{201D}")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+
             ForEach(overrides) { override in
                 Section(InstalledApplicationDirectory.displayName(forBundleID: override.bundleID)) {
+                    Picker("Category", selection: categoryBinding(for: override.bundleID)) {
+                        ForEach(AppCategory.allCases, id: \.self) { category in
+                            Text(category.displayName).tag(category)
+                        }
+                    }
                     AppOverrideRow(override: override, store: dependencies.appOverrides)
                     Button(role: .destructive) {
-                        dependencies.appOverrides.delete(override)
+                        remove(override)
                     } label: {
-                        Label("Remove override", systemImage: "trash")
+                        Label("Remove app", systemImage: "trash")
                     }
                 }
             }
         }
         .formStyle(.grouped)
+        .onAppear(perform: giveCategorizedAppsAnOverride)
+    }
+
+    private func toneBinding(for category: AppCategory) -> Binding<ToneStyle> {
+        Binding(
+            get: { dependencies.settings.tone(for: category) },
+            set: { dependencies.settings.setTone($0, for: category) }
+        )
+    }
+
+    /// Apps categorized before categories and overrides shared one card have
+    /// no override row; an empty one (all "Global default") makes them show up
+    /// without changing how they behave. Idempotent.
+    private func giveCategorizedAppsAnOverride() {
+        let known = Set(overrides.map(\.bundleID))
+        for assignment in assignments where !known.contains(assignment.bundleID) {
+            dependencies.appOverrides.update(bundleID: assignment.bundleID) { _ in }
+        }
+    }
+
+    /// "Other" is what an unassigned app resolves to, so choosing it removes
+    /// the assignment rather than storing a redundant row.
+    private func categoryBinding(for bundleID: String) -> Binding<AppCategory> {
+        Binding(
+            get: {
+                assignments.first { $0.bundleID == bundleID }.flatMap { AppCategory(rawValue: $0.category) } ?? .other
+            },
+            set: { category in
+                let existing = assignments.first { $0.bundleID == bundleID }
+                switch (existing, category) {
+                case let (existing?, .other):
+                    modelContext.delete(existing)
+                case let (existing?, _):
+                    existing.category = category.rawValue
+                case (nil, .other):
+                    break
+                case (nil, _):
+                    modelContext.insert(AppCategoryAssignment(bundleID: bundleID, category: category.rawValue))
+                }
+                try? modelContext.save()
+            }
+        )
+    }
+
+    private func remove(_ override: AppOverride) {
+        if let assignment = assignments.first(where: { $0.bundleID == override.bundleID }) {
+            modelContext.delete(assignment)
+            try? modelContext.save()
+        }
+        dependencies.appOverrides.delete(override)
     }
 
     private func addOverride() {
@@ -88,16 +158,15 @@ private struct AppOverrideRow: View {
         }
 
         if BrowserURLReader.isKnownBrowser(override.bundleID) {
-            Divider()
-            Text("Site Rules")
-                .font(.subheadline.weight(.semibold))
-            Text("A rule for a specific site wins over this app's own settings above.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            ForEach(override.urlOverrides.sorted { $0.urlPattern < $1.urlPattern }) { rule in
-                URLOverrideRow(rule: rule, appOverride: override, store: store)
+            DisclosureGroup("Site Rules") {
+                Text("A rule for a specific site wins over this app's own settings above.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                ForEach(override.urlOverrides.sorted { $0.urlPattern < $1.urlPattern }) { rule in
+                    URLOverrideRow(rule: rule, appOverride: override, store: store)
+                }
+                AddURLOverrideRow(appOverride: override, store: store)
             }
-            AddURLOverrideRow(appOverride: override, store: store)
         }
     }
 
