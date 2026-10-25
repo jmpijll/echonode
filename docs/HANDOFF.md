@@ -16,9 +16,9 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
   speech → VAD-trimmed audio → one of four engines (Parakeet default, Whisper, Apple Speech, Nemotron behind
-  Experimental) → language-aware cleanup → optional Foundation Models polish → AX insertion with a paste fallback
+  Advanced) → language-aware cleanup → optional Foundation Models polish → AX insertion with a paste fallback
   → searchable SwiftData history. The wider surface (Command Mode, Transforms, Casing, overrides, file
-  transcription, Insights, the Experimental features) is described in the README.
+  transcription, Insights, the Advanced features) is described in the README.
 - **Repo:** `jmpijll/echonode` — **must stay private**, linear conventional commits on `main`, tags through `v3.1.0`.
 - **Environment (the owner's machine):** Apple M4, 16 GB RAM, macOS 27.0.1, Xcode 27.2, `gh` as `jmpijll`.
   Homebrew: `xcodegen`, `swiftlint`, `swiftformat`, `create-dmg`, `librsvg`, `actionlint`. This is the owner's
@@ -79,14 +79,13 @@ the owner says credits are back (`gh workflow enable CI` + `gh workflow enable R
 - **Whisper + saved vocabulary** is disabled, not fixed (upstream #372 / #514); don't restore `promptTokens`
   without the released fix.
 - **Nemotron's per-word confidence is hardcoded to 1.0 upstream**, so the confidence highlighter and both
-  insertion-time toggles skip it by construction. An upstream patch is drafted but unsubmitted — a public action
+  insertion-time levels skip it by construction. An upstream patch is drafted but unsubmitted — a public action
   needs the owner's go-ahead.
 - **AI polish's "never answer, just reword" guardrail is weaker for French and Spanish** than for English, German
   and Dutch (M48, small samples) — a probabilistic ceiling, not a bug to fix blind. M29's leaked-instruction
   ceiling is the same class: an adversarial standing instruction can override the language rule.
 - **Shortcut-recorder Dutch placeholder truncation** is an unfixed `KeyboardShortcuts` limitation.
-- **`confidenceHighlightingEnabled` is on** in the owner's real defaults (left over from M34 verification; the
-  documented default is off) — harmless, and the owner can toggle it.
+- **The owner's real defaults carry "Uncertain words: Highlight in History"** — the old `confidenceHighlightingEnabled` left over from M34 verification, migrated to the new picker; the documented default is Off. Harmless, and the owner can change it.
 - **`archive/BETA-TESTING.md` is retired** (owner's call, M45). Revive only when real testers exist.
 
 ## Verify before starting
