@@ -350,7 +350,8 @@ import Observation
         // `InsertionService.insert(_:targeting:element:)`'s doc comment.
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
-        let focusedElement = FocusedAXElement.current()
+        let inProcessTarget = insertion.captureInProcessTarget(bundleID: bundleID)
+        let focusedElement = inProcessTarget == nil ? FocusedAXElement.current() : nil
 
         appState.transition(to: .transcribing)
         let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
@@ -377,7 +378,7 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                await insertAndRecord(capture, targeting: bundleID, element: focusedElement)
+                await insertAndRecord(capture, targeting: bundleID, element: focusedElement, inProcess: inProcessTarget)
                 if settings.insertionConfidenceMarkerEnabled, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }

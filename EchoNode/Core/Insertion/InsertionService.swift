@@ -36,15 +36,20 @@ import ApplicationServices
     /// now — an AX write can succeed into a background app, and an enter-only
     /// dictation never inserts at all — so sending it unconditionally could
     /// submit a form in an app the user switched to.
-    func deliver(_ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?) async -> Bool {
-        // Resolved before the empty-text branch so an enter-only dictation is
-        // consumed too: a synthesized Return would go through the event tap
-        // into our own window, and the in-process field has no use for it.
-        if targetsInProcessSink(bundleID) {
-            if !text.isEmpty, !inProcessSink.deliver(text) {
-                return false
-            }
-            return true
+    ///
+    /// `target` is the in-process destination captured when the dictation
+    /// ended its recording (`captureInProcessTarget`); when set, the text goes
+    /// there only.
+    func deliver(
+        _ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?,
+        inProcess target: InProcessTextSink.Target? = nil
+    ) async -> Bool {
+        // A dictation that started in an in-process field goes there or
+        // nowhere: if that field is gone, falling back to paste (and Return)
+        // would type into whatever is in front now. It also covers an
+        // enter-only dictation, which has no field to press Return in.
+        if let target {
+            return text.isEmpty || inProcessSink.deliver(text, to: target)
         }
         if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
             return false
@@ -74,11 +79,6 @@ import ApplicationServices
     /// documents as a real bug (wrong-app paste on a window switch).
     @discardableResult
     func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
-        // Dictation aimed at one of our own windows that registered a sink
-        // never goes through Accessibility or the clipboard.
-        if targetsInProcessSink(bundleID), inProcessSink.deliver(text) {
-            return .inProcess
-        }
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
             switch strategy {
             case .accessibility:
@@ -101,19 +101,17 @@ import ApplicationServices
                 if await insertViaClipboardPaste(text) {
                     return .clipboardPaste
                 }
-            case .inProcess:
-                // Chosen above from the target's bundle ID, never by the selector.
-                continue
             }
         }
         return nil
     }
 
-    /// Whether `bundleID` is EchoNode itself and its registered sink is
-    /// accepting (its field focused in the key window).
-    private func targetsInProcessSink(_ bundleID: String?) -> Bool {
-        guard let bundleID, bundleID == ownBundleID else { return false }
-        return inProcessSink.isAccepting
+    /// The in-process destination for a dictation that is ending now, when
+    /// it was aimed at an accepting field in one of EchoNode's own windows.
+    /// Captured alongside the AX element and passed back to `deliver`.
+    func captureInProcessTarget(bundleID: String?) -> InProcessTextSink.Target? {
+        guard let bundleID, bundleID == ownBundleID else { return nil }
+        return inProcessSink.captureTarget()
     }
 
     /// Replaces `element`'s selection with `text` — inserts at the caret
