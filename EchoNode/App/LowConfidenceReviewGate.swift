@@ -8,9 +8,9 @@ import Foundation
 /// Two behaviors, both triggered by the same condition
 /// (`ConfidenceHighlighter.hasLowConfidenceWord`) and selected by
 /// `SettingsStore.uncertainWordsMode`:
-/// - `awaitDecision` (`.reviewBeforeInserting`): pauses insertion and waits
+/// - `awaitDecision` (`reviewsBeforeInserting`): pauses insertion and waits
 ///   for an explicit Insert/Discard choice.
-/// - `showMarkerBriefly` (`.flagAfterInserting`): a passive, post-insertion
+/// - `showMarkerBriefly` (`flagsAfterInserting`): a passive, post-insertion
 ///   flash, no pause.
 ///
 /// Nemotron's confidence is hardcoded to 1.0 upstream, so neither behavior

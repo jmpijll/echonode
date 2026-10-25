@@ -91,10 +91,41 @@ struct UncertainWordsModeTests {
         #expect(SettingsStore(defaults: defaults).uncertainWordsMode == .off)
     }
 
-    @Test func eachLevelIncludesTheOnesBeforeIt() {
-        #expect(!UncertainWordsMode.off.tracksWordConfidence)
-        #expect(UncertainWordsMode.highlightInHistory.tracksWordConfidence)
-        #expect(UncertainWordsMode.flagAfterInserting.tracksWordConfidence)
-        #expect(UncertainWordsMode.reviewBeforeInserting.tracksWordConfidence)
+    @Test func eachLevelDoesEverythingTheLowerOnesDo() {
+        struct Capabilities {
+            let highlight: Bool
+            let flag: Bool
+            let review: Bool
+        }
+        let capabilities: [UncertainWordsMode: Capabilities] = [
+            .off: Capabilities(highlight: false, flag: false, review: false),
+            .highlightInHistory: Capabilities(highlight: true, flag: false, review: false),
+            .flagAfterInserting: Capabilities(highlight: true, flag: true, review: false),
+            .reviewBeforeInserting: Capabilities(highlight: true, flag: true, review: true)
+        ]
+        for mode in UncertainWordsMode.allCases {
+            let expected = capabilities[mode]
+            #expect(mode.highlightsInHistory == expected?.highlight, "\(mode) highlight")
+            #expect(mode.flagsAfterInserting == expected?.flag, "\(mode) flag")
+            #expect(mode.reviewsBeforeInserting == expected?.review, "\(mode) review")
+            #expect(mode.tracksWordConfidence == (mode != .off), "\(mode) tracks confidence")
+        }
+    }
+
+    /// No behavior a user had on before the picker is lost by the migration:
+    /// whatever combination they had, the migrated mode does at least that.
+    @Test func migrationKeepsEveryBehaviorTheLegacyTogglesHadOn() {
+        for bits in 0 ..< 8 {
+            let highlight = bits & 1 != 0
+            let flag = bits & 2 != 0
+            let review = bits & 4 != 0
+            let mode = store(highlight: highlight, flag: flag, review: review).uncertainWordsMode
+
+            #expect(!highlight || mode.highlightsInHistory, "highlight lost for \(bits)")
+            #expect(!flag || mode.flagsAfterInserting, "post-insert flag lost for \(bits)")
+            #expect(!review || mode.reviewsBeforeInserting, "review lost for \(bits)")
+            // ...and nothing is switched on that the user never had.
+            #expect(mode.tracksWordConfidence == (highlight || flag || review), "confidence tracking for \(bits)")
+        }
     }
 }

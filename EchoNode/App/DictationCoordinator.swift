@@ -359,7 +359,7 @@ import Observation
             if shouldInsert {
                 appState.transition(to: .inserting)
                 flash = await insertAndRecord(capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination)
-                if settings.uncertainWordsMode == .flagAfterInserting, hasLowConfidence {
+                if settings.uncertainWordsMode.flagsAfterInserting, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }
             } else {
