@@ -993,22 +993,6 @@
         }
       }
     },
-    "Cleanup Intensity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cleanup Intensity"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opschoonniveau"
-          }
-        }
-      }
-    },
     "Cleanup intensity": {
       "localizations": {
         "en": {
@@ -2385,6 +2369,22 @@
         }
       }
     },
+    "History…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschiedenis…"
+          }
+        }
+      }
+    },
     "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere.": {
       "localizations": {
         "en": {
@@ -2941,6 +2941,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kleine woordaanpassingen; blijft heel dicht bij wat je zei."
+          }
+        }
+      }
+    },
+    "More": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer"
           }
         }
       }

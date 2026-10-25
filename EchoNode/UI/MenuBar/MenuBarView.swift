@@ -45,38 +45,22 @@ struct MenuBarView: View {
         dictationButton
             .disabled(!canToggleDictation)
 
-        commandModeButton
-            .disabled(!canToggleCommandMode)
-            .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
-
         Divider()
-
-        engineMenu
 
         languageMenu
 
-        cleanupIntensityMenu
-
-        quickToggles
-
-        Divider()
-
-        transformsMenu
-
-        casingMenu
+        engineMenu
 
         Button("Transcribe Audio File…") {
             presentAudioFilePicker()
         }
         .disabled(dependencies.appState.phase != .idle)
 
-        Button("Open History") {
+        Button("History…") {
             dependencies.selectedSettingsTab = .library
             openSettings()
             WindowActivation.activateNewestWindow()
         }
-
-        scratchpadButton
 
         Divider()
 
@@ -86,22 +70,9 @@ struct MenuBarView: View {
         }
         .keyboardShortcut(",")
 
-        Button("Setup & Permissions…") {
-            openWindow(id: WindowID.onboarding)
-            WindowActivation.activateNewestWindow()
-        }
+        moreMenu
 
         Divider()
-
-        if AppInfo.offersUpdateCheck {
-            Button("Check for Updates…") {
-                NSWorkspace.shared.open(AppInfo.releasesURL)
-            }
-        }
-
-        Button("About EchoNode") {
-            showAboutPanel()
-        }
 
         Button("Quit EchoNode") {
             // A recording in progress must never leave system audio muted
@@ -112,6 +83,40 @@ struct MenuBarView: View {
             NSApplication.shared.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    /// The rarely used actions, kept out of the top level so the menu stays
+    /// short: Command Mode, Transforms, Casing, the scratchpad, setup, updates
+    /// (hidden until there is an updater) and About.
+    private var moreMenu: some View {
+        Menu("More") {
+            commandModeButton
+                .disabled(!canToggleCommandMode)
+                .help("Select text, then speak an instruction — or speak with nothing selected to generate inline.")
+
+            transformsMenu
+
+            casingMenu
+
+            scratchpadButton
+
+            Divider()
+
+            Button("Setup & Permissions…") {
+                openWindow(id: WindowID.onboarding)
+                WindowActivation.activateNewestWindow()
+            }
+
+            if AppInfo.offersUpdateCheck {
+                Button("Check for Updates…") {
+                    NSWorkspace.shared.open(AppInfo.releasesURL)
+                }
+            }
+
+            Button("About EchoNode") {
+                showAboutPanel()
+            }
+        }
     }
 
     @ViewBuilder
@@ -137,29 +142,12 @@ struct MenuBarView: View {
         }
     }
 
-    /// Two flat toggles, grouped with `engineMenu`/`languageMenu`/
-    /// `cleanupIntensityMenu` above by the `Divider()`s in `body` rather
-    /// than a wrapping submenu — the owner's own correction: the whole menu
-    /// is already "quick settings" (Settings itself is where everything
-    /// lives), and nesting a submenu inside a submenu to reach a single
-    /// toggle is one hover too many. Every entry here stays exactly one
-    /// level deep, same as `transformsMenu`/`casingMenu` below.
-    @ViewBuilder
-    private var quickToggles: some View {
-        @Bindable var settings = dependencies.settings
-        // Same exact strings as Settings → Dictation/General (not just
-        // similar ones) so this reuses those String Catalog entries instead
-        // of creating near-duplicate ones.
-        Toggle("Recognize whispered speech", isOn: $settings.whisperModeEnabled)
-        Toggle("Mute system audio while dictating", isOn: $settings.muteSystemAudioWhileDictating)
-    }
-
     /// Reuses `TranscriptionEngineKind.displayName` exactly as Settings →
-    /// Transcription does, so the two stay in sync automatically — same
-    /// pattern as `languageMenu` below.
+    /// Dictation does, so the two stay in sync automatically — same
+    /// pattern as `languageMenu` above.
     private var engineMenu: some View {
         Menu("Speech Engine") {
-            // Same grouping/ordering as Settings → Speech Engine
+            // Same grouping/ordering as Settings → Dictation
             // (`groupedSelectableEngines`) — a `Section` per group gives a
             // native divider + header in the dropdown.
             ForEach(dependencies.settings.groupedSelectableEngines, id: \.isLive) { group in
@@ -181,7 +169,7 @@ struct MenuBarView: View {
     }
 
     /// Quick language switch (post-1.0 roadmap) — mirrors the Dictation
-    /// settings tab's picker so a multilingual user doesn't have to open
+    /// pane's picker so a multilingual user doesn't have to open
     /// Settings just to switch languages between dictations. Reuses
     /// `DictationLanguage.selectable`/`.displayName` exactly as the
     /// Settings picker does, so the two stay in sync automatically.
@@ -195,24 +183,6 @@ struct MenuBarView: View {
                         Label(language.displayName, systemImage: "checkmark")
                     } else {
                         Text(language.displayName)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Same reasoning as `engineMenu`/`languageMenu` — mirrors Settings →
-    /// Dictation's own `CleanupIntensity` picker.
-    private var cleanupIntensityMenu: some View {
-        Menu("Cleanup Intensity") {
-            ForEach(CleanupIntensity.allCases, id: \.self) { intensity in
-                Button {
-                    dependencies.settings.cleanupIntensity = intensity
-                } label: {
-                    if dependencies.settings.cleanupIntensity == intensity {
-                        Label(intensity.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(intensity.displayName)
                     }
                 }
             }
