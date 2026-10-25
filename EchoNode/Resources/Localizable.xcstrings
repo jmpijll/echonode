@@ -4769,6 +4769,22 @@
         }
       }
     },
+    "The downloaded model couldn't be loaded. Remove the download, then download it again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded model couldn't be loaded. Remove the download, then download it again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het gedownloade model kon niet worden geladen. Verwijder de download en download het model opnieuw."
+          }
+        }
+      }
+    },
     "This Mac doesn't support Apple Intelligence, so text is cleaned up without AI polish.": {
       "localizations": {
         "en": {

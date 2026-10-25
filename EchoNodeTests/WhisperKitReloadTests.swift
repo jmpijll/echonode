@@ -217,4 +217,17 @@ struct WhisperKitReloadTests {
 
         #expect(await engine.modelDirectory == models.variantFolder)
     }
+
+    @Test func removeDownloadClearsAPartialFolderFromAFreshLaunch() async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        try models.installModel(missing: ["AudioEncoder/weights/weight.bin"])
+        let engine = makeEngine(models: models, log: CallLog())
+        #expect(await engine.hasModelFilesOnDisk)
+
+        try await engine.removeDownload(knownDirectory: nil)
+
+        #expect(!FileManager.default.fileExists(atPath: models.variantFolder.path))
+        #expect(await !engine.hasModelFilesOnDisk)
+    }
 }

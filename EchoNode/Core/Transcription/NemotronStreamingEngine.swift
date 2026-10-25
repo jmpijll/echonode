@@ -196,6 +196,10 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         Self.actualModelDirectory
     }
 
+    var hasModelFilesOnDisk: Bool {
+        FileManager.default.fileExists(atPath: Self.actualModelDirectory.path)
+    }
+
     func unload() async {
         await manager?.cleanup()
         manager = nil

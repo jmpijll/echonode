@@ -94,6 +94,10 @@ nonisolated protocol TranscriptionEngine: Sendable {
     /// still has it after a relaunch that never calls `prepare()` again.
     var modelDirectory: URL? { get async }
 
+    /// Whether any of this engine's downloaded files are on disk, complete or
+    /// not — i.e. whether `removeDownload` would delete something.
+    var hasModelFilesOnDisk: Bool { get async }
+
     /// Deletes the downloaded model's files from disk ("Remove Download",
     /// Settings → Speech Engine) and resets in-memory state so `isReady`
     /// becomes false again. `knownDirectory` is `ModelManager`'s persisted
@@ -112,6 +116,11 @@ nonisolated protocol TranscriptionEngine: Sendable {
 
 nonisolated extension TranscriptionEngine {
     func unload() async {}
+
+    /// Engines with nothing of their own to download keep this.
+    var hasModelFilesOnDisk: Bool {
+        get async { false }
+    }
 
     /// Convenience overload for the common case of no vocabulary terms and no
     /// confidence data — keeps every pre-M22/pre-M34 call site (tests) compiling

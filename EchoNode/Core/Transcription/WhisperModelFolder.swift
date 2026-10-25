@@ -16,16 +16,26 @@ nonisolated enum WhisperModelFolder {
     private static let repositoryPath = "models/argmaxinc/whisperkit-coreml"
 
     /// The downloaded folder of `variant` under `downloadBase`, or `nil` when
-    /// none is present and complete. The repo prefixes variant folders (for
-    /// example `openai_whisper-<variant>`), so this matches on the suffix like
-    /// the `*<variant>/*` search `WhisperKit.download` runs remotely.
+    /// none is present and complete.
     static func existing(variant: String, downloadBase: URL) -> URL? {
+        folders(variant: variant, downloadBase: downloadBase).first(where: isComplete)
+    }
+
+    /// Any folder of `variant` under `downloadBase`, complete or not — what
+    /// "Remove Download" has to delete to clear a damaged download.
+    static func anyExisting(variant: String, downloadBase: URL) -> URL? {
+        folders(variant: variant, downloadBase: downloadBase).first
+    }
+
+    /// The repo prefixes variant folders (for example `openai_whisper-<variant>`),
+    /// so this matches on the suffix like the `*<variant>/*` search
+    /// `WhisperKit.download` runs remotely.
+    private static func folders(variant: String, downloadBase: URL) -> [URL] {
         let repository = downloadBase.appending(path: repositoryPath, directoryHint: .isDirectory)
         let names = (try? FileManager.default.contentsOfDirectory(atPath: repository.path)) ?? []
         return names.sorted()
             .filter { $0.hasSuffix(variant) }
             .map { repository.appending(path: $0, directoryHint: .isDirectory) }
-            .first(where: isComplete)
     }
 
     /// Whether every compiled model WhisperKit loads is fully present — each
