@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 /// One installed macOS application, for the bundle-ID pickers in Settings
 /// (M13) — replaces free-text bundle ID fields, which required a user to
@@ -17,18 +18,18 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
     }
 }
 
-/// Scans standard application directories for installed apps. `@MainActor`
-/// since it's only ever used from Settings views; the scan itself is cheap
-/// enough (a directory listing plus reading each bundle's `Info.plist`, not
-/// touching file contents) to not need a background actor.
-@MainActor enum InstalledApplicationDirectory {
+/// Scans standard application directories for installed apps (a directory
+/// listing plus reading each bundle's `Info.plist`, not touching file
+/// contents). Callable from any thread, so the Library's background stats can
+/// resolve app names without a first lookup stalling the main actor.
+nonisolated enum InstalledApplicationDirectory {
     /// Installed apps don't change within a single Settings session, and
     /// re-scanning `/Applications` on every picker keystroke would be
     /// wasteful — cache once per app launch.
-    private static var cached: [InstalledApplication]?
+    private static let cache = OSAllocatedUnfairLock<[InstalledApplication]?>(initialState: nil)
 
     static func all() -> [InstalledApplication] {
-        if let cached {
+        if let cached = cache.withLock({ $0 }) {
             return cached
         }
         let directories = ([
@@ -42,8 +43,9 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
         for directory in directories {
             collectApps(in: directory, descendingOneLevel: true, seen: &seenBundleIDs, into: &apps)
         }
-        cached = sortedByName(apps)
-        return cached ?? []
+        let sorted = sortedByName(apps)
+        cache.withLock { $0 = sorted }
+        return sorted
     }
 
     /// Collects `.app` bundles in `directory` and — one level deep only —
@@ -101,7 +103,8 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
         var apps = all()
         guard !apps.contains(where: { $0.bundleID == app.bundleID }) else { return }
         apps.append(app)
-        cached = sortedByName(apps)
+        let sorted = sortedByName(apps)
+        cache.withLock { $0 = sorted }
     }
 
     private static func sortedByName(_ apps: [InstalledApplication]) -> [InstalledApplication] {
