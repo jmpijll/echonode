@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Clipboard paste insertion no longer leaves your clipboard replaced by the transcript when the paste keystroke can't be sent, and no longer overwrites something you copied while the paste was settling.
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 
 ### Changed

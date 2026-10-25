@@ -6,6 +6,12 @@ import ApplicationServices
 /// the universal fallback. Both require Accessibility trust, which the app
 /// already needs for the Fn hotkey.
 @MainActor final class InsertionService {
+    private let platform: any InsertionPlatform
+
+    init(platform: any InsertionPlatform = SystemInsertionPlatform()) {
+        self.platform = platform
+    }
+
     /// Physical key positions on an ANSI keyboard — stable across layouts
     /// for positional shortcuts, so no Carbon import needed just for
     /// `kVK_ANSI_V` / `kVK_Return`.
@@ -15,7 +21,7 @@ import ApplicationServices
     /// Synthesizes a Return keystroke — used for the "press enter" spoken
     /// command after the transcript itself has been inserted.
     func pressReturnKey() {
-        postKeyPress(Self.returnKeyCode)
+        platform.postKeyPress(Self.returnKeyCode, flags: [])
     }
 
     /// `element` — the focused UI element as of when the dictation/rewrite
@@ -68,14 +74,7 @@ import ApplicationServices
     /// skipped, falling through to the paste strategy.
     private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> Bool {
         guard let element else { return false }
-
-        var settable: DarwinBoolean = false
-        guard AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) == .success,
-              settable.boolValue
-        else {
-            return false
-        }
-        return AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
+        return platform.setSelectedText(text, on: element)
     }
 
     /// `nil` `bundleID` (no app was ever captured to compare against) is
@@ -83,45 +82,36 @@ import ApplicationServices
     /// today's unconditional-paste behavior for that edge case.
     private func frontmostAppStillMatches(_ bundleID: String?) -> Bool {
         guard let bundleID else { return true }
-        return NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleID
+        return platform.frontmostBundleID == bundleID
     }
 
     /// Saves the pasteboard's string contents, places the transcript, sends
     /// ⌘V, then restores the previous string after a delay long enough for
     /// the target app to have read the paste.
     ///
+    /// The previous string is put back on every exit: immediately when the
+    /// paste keystroke can't be posted, and after the delay only if the
+    /// pasteboard still carries this operation's write — if the user copied
+    /// something in the meantime, that newer clipboard is theirs to keep.
+    ///
     /// Only the string type is preserved — a clipboard holding rich content
     /// (an image, a file) loses that non-string data across a dictation.
     /// Documented limitation (docs/HANDOFF.md); revisit if it bites in practice.
     private func insertViaClipboardPaste(_ text: String) async -> Bool {
-        let pasteboard = NSPasteboard.general
-        let previousString = pasteboard.string(forType: .string)
+        let previousString = platform.pasteboardString
 
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        platform.replacePasteboard(with: text)
+        let ourChangeCount = platform.pasteboardChangeCount
 
-        guard postKeyPress(Self.vKeyCode, flags: .maskCommand) else { return false }
-
-        try? await Task.sleep(for: .milliseconds(400))
-        pasteboard.clearContents()
-        if let previousString {
-            pasteboard.setString(previousString, forType: .string)
-        }
-        return true
-    }
-
-    @discardableResult
-    private func postKeyPress(_ keyCode: CGKeyCode, flags: CGEventFlags = []) -> Bool {
-        guard let source = CGEventSource(stateID: .combinedSessionState),
-              let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
-              let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false)
-        else {
+        guard platform.postKeyPress(Self.vKeyCode, flags: .maskCommand) else {
+            platform.replacePasteboard(with: previousString)
             return false
         }
-        keyDown.flags = flags
-        keyUp.flags = flags
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+
+        await platform.sleep(milliseconds: 400)
+        if platform.pasteboardChangeCount == ourChangeCount {
+            platform.replacePasteboard(with: previousString)
+        }
         return true
     }
 }
