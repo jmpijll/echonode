@@ -29,7 +29,8 @@ nonisolated enum PrepareFailure: Equatable {
         var current: (any Error)? = error
         for _ in 0 ..< 8 {
             guard let error = current else { return false }
-            if error is DownloadError || error is URLError || (error as NSError).domain == NSURLErrorDomain {
+            if error is ModelDownloadFailed || error is DownloadError || error is URLError || (error as NSError)
+                .domain == NSURLErrorDomain {
                 return true
             }
             current = (error as NSError).userInfo[NSUnderlyingErrorKey] as? any Error
