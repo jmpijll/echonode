@@ -55,16 +55,15 @@ private nonisolated struct ModelsDirectory {
 }
 
 struct WhisperKitReloadTests {
-    /// `loadFailures` is how many loads fail before the next one succeeds.
+    /// `loadError`, when set, is thrown by every load.
     private func makeEngine(
         models: ModelsDirectory,
         log: CallLog,
         downloadedFolder: URL? = nil,
         offline: Bool = false,
-        loadFailures: Int = 0
+        loadError: (any Error)? = nil
     ) -> WhisperKitTranscriptionEngine {
-        let remainingFailures = FailureCounter(loadFailures)
-        return WhisperKitTranscriptionEngine(
+        WhisperKitTranscriptionEngine(
             modelsDirectory: models.url,
             download: { _ in
                 await log.recordDownload()
@@ -75,8 +74,8 @@ struct WhisperKitReloadTests {
             },
             load: { folder in
                 await log.recordLoad(folder)
-                if await remainingFailures.consume() {
-                    throw LoadFailure()
+                if let loadError {
+                    throw loadError
                 }
                 return try await WhisperKit(WhisperKitConfig(
                     modelFolder: folder.path, verbose: false, logLevel: .none, load: false, download: false
@@ -130,18 +129,50 @@ struct WhisperKitReloadTests {
         #expect(await engine.isReady)
     }
 
-    @Test func aFolderThatFailsToLoadIsDownloadedAgain() async throws {
+    @Test func aFailingLoadOfACompleteFolderIsRethrownWithoutDownloading() async throws {
         let models = ModelsDirectory()
         defer { models.remove() }
         try models.installModel()
         let log = CallLog()
-        let engine = makeEngine(models: models, log: log, loadFailures: 1)
+        let engine = makeEngine(models: models, log: log, loadError: LoadFailure())
 
-        try await engine.prepare { _ in }
+        await #expect(throws: LoadFailure.self) { try await engine.prepare { _ in } }
 
-        #expect(await log.downloads == 1)
-        #expect(await log.loadedFolders.count == 2)
-        #expect(await engine.isReady)
+        #expect(await log.downloads == 0)
+        #expect(await log.loadedFolders == [models.variantFolder])
+        #expect(await !engine.isReady)
+        // The folder stays known so "Remove Download" can still delete it.
+        #expect(await engine.modelDirectory == models.variantFolder)
+    }
+
+    @Test func aCancellationDuringLoadPropagatesWithoutDownloading() async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        try models.installModel()
+        let log = CallLog()
+        let engine = makeEngine(models: models, log: log, loadError: CancellationError())
+
+        await #expect(throws: CancellationError.self) { try await engine.prepare { _ in } }
+
+        #expect(await log.downloads == 0)
+    }
+
+    @Test func aCancelledPrepareDoesNotStartADownload() async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        let log = CallLog()
+        let engine = makeEngine(models: models, log: log)
+
+        let task = Task {
+            while !Task.isCancelled {
+                await Task.yield()
+            }
+            try await engine.prepare { _ in }
+        }
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(await log.downloads == 0)
     }
 
     @Test func reloadAfterUnloadDoesNotTouchTheNetwork() async throws {
@@ -180,25 +211,10 @@ struct WhisperKitReloadTests {
         let models = ModelsDirectory()
         defer { models.remove() }
         let log = CallLog()
-        let engine = makeEngine(models: models, log: log, loadFailures: 1)
+        let engine = makeEngine(models: models, log: log, loadError: LoadFailure())
 
         await #expect(throws: LoadFailure.self) { try await engine.prepare { _ in } }
 
         #expect(await engine.modelDirectory == models.variantFolder)
-    }
-}
-
-/// Hands out `count` failures, then none.
-private actor FailureCounter {
-    private var remaining: Int
-
-    init(_ count: Int) {
-        remaining = count
-    }
-
-    func consume() -> Bool {
-        guard remaining > 0 else { return false }
-        remaining -= 1
-        return true
     }
 }
