@@ -79,16 +79,16 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .whisper:
             String(localized: """
             Broad language coverage — 99+ languages — with a modest speed tradeoff. Pick this for a language \
-            the other engines don't cover.
+            the other Speech Engines don't cover.
             """)
         case .nemotronStreaming:
             String(localized: """
             Streams your words onto the screen as you speak, across 100+ languages including Dutch. An \
-            experimental engine — enable it in Settings → Experimental.
+            experimental Speech Engine — enable it in Settings → Experimental.
             """)
         case .appleSpeech:
             String(localized: """
-            Apple's built-in on-device speech engine — nothing to download, ready the moment you install \
+            Apple's built-in on-device speech recognition — nothing to download, ready the moment you install \
             EchoNode, and your words appear live as you speak.
             """)
         }
@@ -140,7 +140,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
 
 /// A capability that varies across `TranscriptionEngineKind`s, rendered as a
 /// small SF Symbol badge next to each engine in every comparison UI
-/// (Settings → Transcription, onboarding) — dimmed with a `.help()` tooltip
+/// (Settings → Speech Engine) — dimmed with a `.help()` tooltip
 /// when `TranscriptionEngineKind.supports(_:)` says an engine doesn't have
 /// it (yet). Replaces baking a feature like "live" into the engine's own
 /// name (M39) — a name should tell two engines apart, not double as the

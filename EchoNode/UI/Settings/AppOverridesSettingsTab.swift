@@ -25,8 +25,8 @@ struct AppOverridesSettingsTab: View {
                 .foregroundStyle(.secondary)
                 Text(
                     """
-                    Switching to a transcription mode you haven't used before downloads what it needs the first \
-                    time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress.
+                    Switching to a Speech Engine you haven't used before downloads what it needs the first \
+                    time you dictate into that app — check the Speech Engine settings beforehand if you'd rather see the progress.
                     """
                 )
                 .font(.callout)
@@ -74,7 +74,7 @@ private struct AppOverrideRow: View {
                 Text(level.displayName).tag(Optional(level))
             }
         }
-        Picker("Transcription mode", selection: transcriptionEngineBinding) {
+        Picker("Speech Engine", selection: transcriptionEngineBinding) {
             Text("Global default").tag(TranscriptionEngineKind?.none)
             ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
                 Text(engine.displayName).tag(Optional(engine))
@@ -153,7 +153,7 @@ private struct URLOverrideRow: View {
                     Text(level.displayName).tag(Optional(level))
                 }
             }
-            Picker("Transcription mode", selection: transcriptionEngineBinding) {
+            Picker("Speech Engine", selection: transcriptionEngineBinding) {
                 Text("Inherit").tag(TranscriptionEngineKind?.none)
                 ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
                     Text(engine.displayName).tag(Optional(engine))

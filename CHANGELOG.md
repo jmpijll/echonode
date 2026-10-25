@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Voice enrollment now owns the microphone exclusively: starting it while a dictation or Command Mode capture is running is refused in the sheet (it used to appear to start and then stop your dictation), and a dictation or Command Mode hotkey pressed during enrollment is refused with a menu bar status instead of colliding with it. Cancelling or closing the sheet at any point — including while the voice model is preparing or the embedding is being extracted — can no longer save an enrollment afterwards.
 - Recovering an interrupted recording at launch now holds the app busy while it transcribes, so a hotkey press during it can no longer overlap the same engine; the menu bar shows "Recovering recording…".
+- The Parakeet and Whisper descriptions on the Speech Engine cards had no Dutch translation and showed in English under a Dutch UI.
 - Vocabulary boosting: if the model downloaded but its tokenizer failed to load, boosting used to stay silently disabled and show "ready" with no way to retry short of removing the model. It now reports the failure and retries on the next prepare.
 - Cross-language dictation: when a translation fails and your original text is kept, AI polish is no longer told the text is in the target language (which could make it rewrite or translate it unpredictably).
 - Command Mode no longer adds a personal-dictionary correction when the rewritten text failed to reach the field. The result is still saved to History.
@@ -39,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vocabulary boosting reuses its encoded terms and rescorer across dictations instead of rebuilding them each time; they are rebuilt when your terms, aliases or the CTC model change.
 - Transcribing an audio file now decodes it off the main thread, one chunk at a time (so only a chunk of the source audio is in memory at once), and the decode can be cancelled. A file transcription cancelled during decoding, recognition or vocabulary rescoring now commits nothing: no History entry, clipboard copy or text file.
 - The crash-recovery backup of a recording is now written by a background queue instead of from the audio thread, so a slow disk can't stall capture. Stopping a recording no longer waits on the disk either. If the disk falls about a minute behind (counted across recordings), the backup stops (and is logged) while the recording itself carries on.
+- One name for the speech recognizer everywhere: **Speech Engine** (Dutch: *Spraakengine*) in the menu, the Settings tab (formerly "Transcription"), the per-app picker (formerly "Transcription mode"), Settings search, the README and the docs.
 - "Check for Updates…" is hidden from the menu until the public launch brings a real updater.
 - Documentation: finished history moved to `docs/archive/` (the full milestone record, the research log, the code reviews, the 2026-07-30 audit, and the M44–M56 reports), `docs/ROADMAP.md` now lists only open, parked and deliberately-not-pursued work, and `docs/HANDOFF.md` was rewritten as a lean current-state file. No app changes.
 

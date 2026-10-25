@@ -10,7 +10,7 @@ import Foundation
 struct TranscribeAudioFileIntent: AppIntent {
     static let title: LocalizedStringResource = "Transcribe Audio File"
     static let description = IntentDescription(
-        "Transcribes an audio file with EchoNode's on-device engine and returns the text."
+        "Transcribes an audio file with EchoNode's on-device Speech Engine and returns the text."
     )
     static var supportedModes: IntentModes {
         .background

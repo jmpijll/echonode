@@ -95,7 +95,7 @@ nonisolated protocol TranscriptionEngine: Sendable {
     var modelDirectory: URL? { get async }
 
     /// Deletes the downloaded model's files from disk ("Remove Download",
-    /// Settings → Transcription) and resets in-memory state so `isReady`
+    /// Settings → Speech Engine) and resets in-memory state so `isReady`
     /// becomes false again. `knownDirectory` is `ModelManager`'s persisted
     /// value (see `modelDirectory`) — implementations that can always
     /// derive their own real path ignore it; implementations that can't

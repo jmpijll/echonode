@@ -158,8 +158,8 @@ struct MenuBarView: View {
     /// Transcription does, so the two stay in sync automatically — same
     /// pattern as `languageMenu` below.
     private var engineMenu: some View {
-        Menu("Engine") {
-            // Same grouping/ordering as Settings → Transcription
+        Menu("Speech Engine") {
+            // Same grouping/ordering as Settings → Speech Engine
             // (`groupedSelectableEngines`) — a `Section` per group gives a
             // native divider + header in the dropdown.
             ForEach(dependencies.settings.groupedSelectableEngines, id: \.isLive) { group in
