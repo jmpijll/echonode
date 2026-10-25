@@ -34,8 +34,6 @@ private struct Stores {
     let appState = AppState()
     let settings = SettingsStore()
     let shortcutConflicts = ShortcutConflictMonitor()
-    /// The Library's stats; owned here so they survive switching panes.
-    let insights = InsightsStore()
     let permissions = PermissionsService()
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture: AudioCaptureService
@@ -57,6 +55,8 @@ private struct Stores {
     /// language-pack download).
     let dictationTranslator = DictationTranslator()
     let modelContainer: ModelContainer
+    /// The Library's stats; owned here so they survive switching panes.
+    @ObservationIgnored lazy var insights = InsightsStore(container: modelContainer)
     /// Grouped into one struct (rather than 5 separate stored properties
     /// each assigned in `init`) purely to keep `init`'s body under
     /// SwiftLint's length limit — exposed as plain pass-through properties

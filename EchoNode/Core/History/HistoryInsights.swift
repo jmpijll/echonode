@@ -68,7 +68,6 @@ nonisolated struct HistoryInsights {
     }
 
     /// App names for every distinct bundle ID in `entries`.
-    @MainActor
     static func displayNames(for entries: [InsightsEntry]) -> [String: String] {
         Set(entries.compactMap(\.bundleID)).reduce(into: [:]) {
             $0[$1] = InstalledApplicationDirectory.displayName(forBundleID: $1)
