@@ -577,6 +577,22 @@
         }
       }
     },
+    "Best for the most accurate dictation in 25 European languages, including Dutch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Best for the most accurate dictation in 25 European languages, including Dutch."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het beste voor zo nauwkeurig mogelijk dicteren in 25 Europese talen, waaronder Nederlands."
+          }
+        }
+      }
+    },
     "Best for languages the others don't cover — 99+ in total.": {
       "localizations": {
         "en": {
@@ -2113,6 +2129,22 @@
         }
       }
     },
+    "A newer take on Parakeet's 25 languages, including Dutch, that scored lower word error rates in our tests on real speech. A larger download. An experimental Speech Engine — enable it in Settings → General → Advanced.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A newer take on Parakeet's 25 languages, including Dutch, that scored lower word error rates in our tests on real speech. A larger download. An experimental Speech Engine — enable it in Settings → General → Advanced."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een nieuwere variant van Parakeet voor 25 talen, waaronder Nederlands, die in onze tests op echte spraak minder woordfouten maakte. Een grotere download. Een experimentele spraakengine — schakel hem in via Instellingen → Algemeen → Geavanceerd."
+          }
+        }
+      }
+    },
     "File transcription was cancelled.": {
       "localizations": {
         "en": {
@@ -3469,6 +3501,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet"
+          }
+        }
+      }
+    },
+    "Parakeet Ultra": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet Ultra"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet Ultra"
           }
         }
       }

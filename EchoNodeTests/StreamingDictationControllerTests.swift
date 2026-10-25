@@ -90,7 +90,7 @@ struct StreamingDictationControllerTests {
         let settings = SettingsStore(defaults: defaults)
         settings.setModelReady(true, for: .nemotronStreaming)
         let manager = ModelManager(
-            settings: settings, parakeet: StubEngine(), whisper: StubEngine(),
+            settings: settings, parakeet: StubEngine(), parakeetUltra: StubEngine(), whisper: StubEngine(),
             nemotronStreaming: nemotron, appleSpeech: StubEngine()
         )
         let controller = StreamingDictationController(

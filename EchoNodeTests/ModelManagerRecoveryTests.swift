@@ -59,6 +59,7 @@ struct ModelManagerRecoveryTests {
         return ModelManager(
             settings: SettingsStore(defaults: defaults),
             parakeet: parakeet,
+            parakeetUltra: FailingEngine(),
             whisper: whisper,
             nemotronStreaming: FailingEngine(),
             appleSpeech: FailingEngine()

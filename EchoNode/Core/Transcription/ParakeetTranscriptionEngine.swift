@@ -6,8 +6,36 @@ import Foundation
 ///
 /// Models (~634 MB) download lazily on first use into
 /// `ModelStorage.appSupportDirectory/Models`, alongside the Silero VAD model.
+///
+/// One type serves both TDT v3 and Parakeet Ultra (a post-training of the same
+/// architecture): FluidAudio selects the weights by `AsrModelVersion`, and
+/// everything else (tokenizer, decoding, token timings) is shared.
 actor ParakeetTranscriptionEngine: TranscriptionEngine {
+    enum Model {
+        case v3
+        case ultra
+
+        var version: AsrModelVersion {
+            switch self {
+            case .v3: .v3
+            case .ultra: .ultra
+            }
+        }
+
+        var repo: Repo {
+            switch self {
+            case .v3: .parakeetV3
+            case .ultra: .parakeetUltra
+            }
+        }
+    }
+
+    private let model: Model
     private var manager: AsrManager?
+
+    init(model: Model = .v3) {
+        self.model = model
+    }
 
     var isReady: Bool {
         manager != nil
@@ -15,10 +43,10 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
 
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         guard manager == nil else { return }
-        Log.asr.info("Loading Parakeet TDT v3 model")
+        Log.asr.info("Loading Parakeet model \(self.model.repo.folderName, privacy: .public)")
         let models = try await AsrModels.downloadAndLoad(
             to: Self.downloadDirectoryPlaceholder,
-            version: .v3
+            version: model.version
         ) { downloadProgress in
             progress(downloadProgress.fractionCompleted)
         }
@@ -50,18 +78,32 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         var state = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
         let hint = language.isoCode.flatMap { Language(rawValue: $0) }
         let result = try await manager.transcribe(samples, decoderState: &state, language: hint)
-        return Transcript(text: result.text, tokenTimings: result.tokenTimings)
+        guard model == .ultra else {
+            return Transcript(text: result.text, tokenTimings: result.tokenTimings)
+        }
+        return Self.strippingUnknownToken(text: result.text, tokenTimings: result.tokenTimings)
+    }
+
+    /// Ultra emits the vocabulary's `<unk>` marker where it would put dashes,
+    /// quotes and some commas (about 2% of real-speech clips in the harness
+    /// audition); v3 almost never does. Dropped from the text and from the
+    /// timings so vocabulary rescoring still lines up with the words.
+    nonisolated static func strippingUnknownToken(text: String, tokenTimings: [TokenTiming]?) -> Transcript {
+        Transcript(
+            text: NemotronArtifactFilter.stripLeakedTokens(text),
+            tokenTimings: tokenTimings?.filter { !$0.token.contains("<unk>") }
+        )
     }
 
     /// Always knowable — computed purely from public FluidAudio API, no
     /// captured runtime state needed. Ignores `knownDirectory` (the
     /// persisted fallback other engines need) entirely.
     var modelDirectory: URL? {
-        Self.actualModelDirectory
+        actualModelDirectory
     }
 
     var hasModelFilesOnDisk: Bool {
-        FileManager.default.fileExists(atPath: Self.actualModelDirectory.path)
+        FileManager.default.fileExists(atPath: actualModelDirectory.path)
     }
 
     func unload() async {
@@ -76,7 +118,7 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// never `downloadDirectoryPlaceholder` or `knownDirectory`.
     func removeDownload(knownDirectory _: URL?) async throws {
         manager = nil
-        let directory = Self.actualModelDirectory
+        let directory = actualModelDirectory
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)
     }
@@ -100,8 +142,8 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// (`Repo.parakeetV3.folderName`) — empirically confirmed to resolve
     /// to `Models/parakeet-tdt-0.6b-v3` (461 MB, verified via `du`/`find`
     /// on the owner's machine; see docs/HANDOFF.md's M13 section).
-    private nonisolated static var actualModelDirectory: URL {
-        downloadDirectoryPlaceholder.deletingLastPathComponent()
-            .appendingPathComponent(Repo.parakeetV3.folderName)
+    private nonisolated var actualModelDirectory: URL {
+        Self.downloadDirectoryPlaceholder.deletingLastPathComponent()
+            .appendingPathComponent(model.repo.folderName)
     }
 }
