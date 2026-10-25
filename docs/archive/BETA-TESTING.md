@@ -11,7 +11,7 @@ A guide to features shipped since `v1.0.0`, with step-by-step instructions for t
 1. Get the latest build from the [Releases page](https://github.com/jmpijll/echonode/releases) — download the `.dmg`, open it, drag EchoNode to Applications.
 2. Launch it. First launch walks you through granting Microphone and Accessibility access — both are required for dictation to work at all.
 3. Check which version you're running: menu bar icon → About EchoNode. If it's older than the version you meant to test, redownload from the Releases page above.
-4. Nothing you do while testing ever leaves your Mac — see the [Privacy section](../README.md#privacy) if you want the details. That also means none of this testing sends us anything automatically; **the only way we find out what happened is if you tell us**, using the report format below.
+4. Nothing you do while testing ever leaves your Mac — see the [Privacy section](../../README.md#privacy) if you want the details. That also means none of this testing sends us anything automatically; **the only way we find out what happened is if you tell us**, using the report format below.
 
 ## How to report something you find
 
@@ -411,4 +411,4 @@ Dictation and Command Mode both auto-stop after 20 minutes of continuous recordi
 
 ## Full technical changelog
 
-This guide covers what to *do*; [`CHANGELOG.md`](../CHANGELOG.md) has the full, precise, technical description of everything listed above (and everything before `v1.0.0`).
+This guide covers what to *do*; [`CHANGELOG.md`](../../CHANGELOG.md) has the full, precise, technical description of everything listed above (and everything before `v1.0.0`).

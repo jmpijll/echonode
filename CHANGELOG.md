@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.1.0] - 2026-07-30
 
-The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit (`docs/AUDIT-2026-07-30.md`), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.
+The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit (`docs/archive/AUDIT-2026-07-30.md`), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.
 
 ### Fixed
 
@@ -23,25 +23,25 @@ The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full code
 
 ### Changed
 
-- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in `docs/ROADMAP.md`'s new "Post-v3.0.0: audit-seeded backlog" section. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
+- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/archive/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in `docs/ROADMAP.md`'s new "Post-v3.0.0: audit-seeded backlog" section. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
 - M58 (audit small-fixes batch, 2026-07-30): the two review gates' (`LowConfidenceReviewGate`/`VoiceLockGate`) duplicated continuation/timeout machinery is now one shared `ReviewDecisionAwaiter`, which also cancels its timeout task on early resolution instead of leaving it running for up to 20s; `AppleSpeechStreamingTranscriptionEngine`'s live Float→Int16 conversion is now a bulk `vDSP` pass instead of a per-sample loop (same class of fix M25 made in `writeCAFFile`); a small duplicated `recoverPendingRecording` snippet now calls `recordOnly` instead; `RecordingRecovery` takes an injectable base directory so its spool/claim contract has real test coverage; local release DMGs now land in gitignored `dist/` instead of the repo root (the 17 pre-existing root DMGs, all already on GitHub Releases, were deleted on the owner's go-ahead). `TransformStore` gained a test file (the only SwiftData store missing one). Re-confirmed live: the M13 Dutch shortcut-recorder placeholder truncation is still present on `KeyboardShortcuts` 3.0.1 (standing flag unchanged).
 - Settings → Insights no longer re-runs its full stats pass over your dictation history on every render of the tab — only when history actually changes (M61, 2026-07-30).
 
 ## [3.0.0] - 2026-07-29
 
-M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/M46-BENCH-REPORT.md`, `docs/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See `docs/ROADMAP.md`'s "Post-v2.8.1 roadmap" section and `docs/REVIEW-2026-07-29.md` for full detail.
+M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/archive/reports/M46-BENCH-REPORT.md`, `docs/archive/reports/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See `docs/ROADMAP.md`'s "Post-v2.8.1 roadmap" section and `docs/archive/REVIEW-2026-07-29.md` for full detail.
 
 ### Added
 
 - Settings → Experimental gained two new toggles, both off by default: "Flag uncertain words after inserting" briefly flashes a warning in the floating pill right after a dictation with uncertain words is typed — purely informational, never delays anything. "Review uncertain dictations before inserting" pauses insertion instead, showing the raw transcript with uncertain words highlighted and waiting for you to choose Insert Anyway or Discard (a click, not a keyboard shortcut) before anything is typed. Nemotron transcripts never trigger either one — its confidence signal isn't reliable enough yet, same reason it's skipped in the existing History highlight.
-- Settings → Experimental gained "Only transcribe my voice" (off by default): enroll your voice with a few seconds of speech, and any dictation that doesn't sound like you — a TV, a colleague, someone else in the room — pauses before inserting so you can choose Insert Anyway or Discard, instead of silently typing someone else's words. Validated against real speech (`docs/M51-VOICELOCK-REPORT.md`) before building; a small one-time model download happens the first time you enroll.
-- Settings → Experimental gained "Translate dictation to another language" (off by default): speak in whatever language comes naturally and EchoNode inserts it translated into a language you pick — fully on-device via Apple's Translation framework, no cloud round-trip. Does nothing when you're already dictating in the target language. The first time you use a new language pair it needs a one-time download; a status row shows readiness and a Prepare button to do that ahead of time. Real translation quality validated first (`docs/M54-CROSS-LANGUAGE-REPORT.md`) across all 5 of EchoNode's languages.
+- Settings → Experimental gained "Only transcribe my voice" (off by default): enroll your voice with a few seconds of speech, and any dictation that doesn't sound like you — a TV, a colleague, someone else in the room — pauses before inserting so you can choose Insert Anyway or Discard, instead of silently typing someone else's words. Validated against real speech (`docs/archive/reports/M51-VOICELOCK-REPORT.md`) before building; a small one-time model download happens the first time you enroll.
+- Settings → Experimental gained "Translate dictation to another language" (off by default): speak in whatever language comes naturally and EchoNode inserts it translated into a language you pick — fully on-device via Apple's Translation framework, no cloud round-trip. Does nothing when you're already dictating in the target language. The first time you use a new language pair it needs a one-time download; a status row shows readiness and a Prepare button to do that ahead of time. Real translation quality validated first (`docs/archive/reports/M54-CROSS-LANGUAGE-REPORT.md`) across all 5 of EchoNode's languages.
 - Settings → Insights gained a "Coach" section: your filler-word rate, self-correction rate, and speaking pace over the last 30 days, each compared to the 30 days before that, plus a list of the words you correct yourself on most often. Entirely local, computed from history you already have — nothing new is recorded to get this.
 
 ### Fixed
 
-- German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.
-- Whisper engine with any saved vocabulary term (Settings → Vocabulary): dictation would silently produce nothing — no error, no text inserted — because of a bug in the underlying WhisperKit library's vocabulary-hint mechanism. Found while researching M52 (`docs/M52-AMBIENT-VOCAB-REPORT.md`); fixed by disabling that hint for Whisper until the upstream bug is resolved, so Whisper dictation with saved vocabulary works normally again (without the hint — the "Custom vocabulary" badge on Whisper's Settings row now reflects that honestly). Parakeet, Nemotron, and both Apple Speech engines were never affected.
+- German dictation: saying "ich meine" ("I my...") as part of an ordinary sentence — e.g. "Dann werde ich meine graue Hose anziehen" — could silently delete everything before it, because the self-correction cleanup mistook the possessive "meine" ("my") for the discourse marker "I mean." Found via M48's real-text validation (`docs/archive/reports/M48-LANGUAGE-PARITY-REPORT.md`); genuine self-corrections ("Ich meine, das muss nicht sein") still work correctly.
+- Whisper engine with any saved vocabulary term (Settings → Vocabulary): dictation would silently produce nothing — no error, no text inserted — because of a bug in the underlying WhisperKit library's vocabulary-hint mechanism. Found while researching M52 (`docs/archive/reports/M52-AMBIENT-VOCAB-REPORT.md`); fixed by disabling that hint for Whisper until the upstream bug is resolved, so Whisper dictation with saved vocabulary works normally again (without the hint — the "Custom vocabulary" badge on Whisper's Settings row now reflects that honestly). Parakeet, Nemotron, and both Apple Speech engines were never affected.
 - A per-app override (Settings → Per-App Settings) set to a since-retired transcription engine (the pre-M47 "Apple Speech (Streaming)") silently stopped applying at dictation time — falling back to the global default engine instead — even though the Settings picker itself kept showing the override correctly. Found in the M57 review; fixed to migrate forward the same way a matching per-site rule already did.
 - Turning on both "Only transcribe my voice" and "Review uncertain dictations before inserting" (both Settings → Experimental): a dictation that triggered *both* a voice mismatch and a low-confidence warning, and was inserted anyway from the voice-mismatch prompt, could show a second, broken review panel — a blank warning with no transcript to review, instead of the actual uncertain-words review it was supposed to show. Found in the M57 review; fixed so a voice-mismatch review (either outcome) is always the only review a given dictation shows, matching the original design intent.
 
@@ -137,7 +137,7 @@ M35, "Settings window redesign" — minor release: the sidebar's inline search i
 
 ## [2.4.0] - 2026-07-19
 
-M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+M34, "Universal per-word confidence signal" — minor release: a genuine new capability. The first feature to land behind a new **Settings → Experimental** tab: a place for capabilities that are real but not yet validated by the planned 100-sample test pass (M44), so they can be tried without being presented as production-ready. Part of the M33 research arc — see `docs/archive/RESEARCH.md`/`docs/ROADMAP.md`.
 
 ### Added
 
@@ -146,7 +146,7 @@ M34, "Universal per-word confidence signal" — minor release: a genuine new cap
 
 ## [2.3.0] - 2026-07-19
 
-M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/RESEARCH.md`/`docs/ROADMAP.md`.
+M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new capabilities. Part 1 matches VoiceInk's own shipped per-shortcut Toggle/Push-to-Talk/Hybrid design (PR #579), confirmed by reading its merged diff before implementing. Part 2 builds the lower-risk half of the engine-guidance research (better in-app comparison); real content-aware auto-routing was researched but deliberately deferred to its own future milestone (M33) — see `docs/archive/RESEARCH.md`/`docs/ROADMAP.md`.
 
 ### Added
 
@@ -157,7 +157,7 @@ M32, "Hotkey ergonomics & engine guidance" — minor release: two genuine new ca
 
 ## [2.2.1] - 2026-07-19
 
-M31, "Whisper hallucination guard" — patch release: a fix, not a new feature. Reproduced live against the real Whisper large-v3-turbo model before fixing. See `docs/RESEARCH.md`'s newest entry.
+M31, "Whisper hallucination guard" — patch release: a fix, not a new feature. Reproduced live against the real Whisper large-v3-turbo model before fixing. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Fixed
 
@@ -165,7 +165,7 @@ M31, "Whisper hallucination guard" — patch release: a fix, not a new feature. 
 
 ## [2.2.0] - 2026-07-19
 
-M30, "Scriptability lite" — minor release: a genuine new feature. Reading the real macOS 26 App Intents SDK settled the mechanism before any code was written; a real `shortcuts run` against the actual running app confirmed it behaves as documented. See `docs/RESEARCH.md`'s newest entry.
+M30, "Scriptability lite" — minor release: a genuine new feature. Reading the real macOS 26 App Intents SDK settled the mechanism before any code was written; a real `shortcuts run` against the actual running app confirmed it behaves as documented. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Added
 
@@ -173,7 +173,7 @@ M30, "Scriptability lite" — minor release: a genuine new feature. Reading the 
 
 ## [2.1.0] - 2026-07-19
 
-M29, "Standing instructions" — minor release: a genuine new feature (unlike M26–M28's patches), plus a bundled fix for a pre-existing bug found while testing it against the real on-device model. See `docs/RESEARCH.md`'s newest entry.
+M29, "Standing instructions" — minor release: a genuine new feature (unlike M26–M28's patches), plus a bundled fix for a pre-existing bug found while testing it against the real on-device model. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Added
 
@@ -185,7 +185,7 @@ M29, "Standing instructions" — minor release: a genuine new feature (unlike M2
 
 ## [2.0.3] - 2026-07-19
 
-M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Research confirmed one real bug by direct code reading and defended against a second, driver-level one that isn't reproducible on this machine's own hardware. See `docs/RESEARCH.md`'s newest entry.
+M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Research confirmed one real bug by direct code reading and defended against a second, driver-level one that isn't reproducible on this machine's own hardware. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Fixed
 
@@ -193,7 +193,7 @@ M28, "Mute-audio robustness" — patch release: a fix, not a new feature. Resear
 
 ## [2.0.2] - 2026-07-19
 
-M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/ROADMAP.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/RESEARCH.md`'s newest entry.
+M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new feature (see `docs/ROADMAP.md`'s versioning note). Research found one real, confirmed gap and ruled out two other suspects with direct measurement rather than assumption. See `docs/archive/RESEARCH.md`'s newest entry.
 
 ### Fixed
 
@@ -201,7 +201,7 @@ M27, "Insertion & capture bulletproofing" — patch release: a fix, not a new fe
 
 ## [2.0.1] - 2026-07-19
 
-M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A research spike (real `say`-generated audio through the real `StreamingNemotronMultilingualAsrManager` and this machine's already-downloaded model) found the parked v1.2.0 Auto-detect bug's real, reproducible mechanism: word loss at the very start or end of a streaming session, not the AI-polish language-hint assertion originally suspected. See `docs/RESEARCH.md`'s newest entry for the full sweep data.
+M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A research spike (real `say`-generated audio through the real `StreamingNemotronMultilingualAsrManager` and this machine's already-downloaded model) found the parked v1.2.0 Auto-detect bug's real, reproducible mechanism: word loss at the very start or end of a streaming session, not the AI-polish language-hint assertion originally suspected. See `docs/archive/RESEARCH.md`'s newest entry for the full sweep data.
 
 ### Fixed
 
@@ -213,7 +213,7 @@ M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A r
 
 ## [2.0.0] - 2026-07-17
 
-M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/REVIEW-2026-07-17.md`](docs/REVIEW-2026-07-17.md) for the full review, [`docs/RESEARCH.md`](docs/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
+M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/archive/REVIEW-2026-07-17.md`](docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
 
 ### Fixed
 
@@ -331,7 +331,7 @@ M15, "capture control & reliability" — the first milestone of the post-1.0 roa
 
 ## [1.2.0] - 2026-07-16
 
-Live streaming transcription — the "Bigger bets" roadmap item, researched and built the previous day, tagged after a real on-device pass turned up two rough edges tracked below. See `docs/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).
+Live streaming transcription — the "Bigger bets" roadmap item, researched and built the previous day, tagged after a real on-device pass turned up two rough edges tracked below. See `docs/archive/RESEARCH.md`'s three-part v1.2 entry for the full research trail (an initial candidate was tested and rejected before this one).
 
 ### Added
 
@@ -362,7 +362,7 @@ The first post-1.0 release: all four items from `docs/ROADMAP.md`'s "near term" 
 
 ## [1.0.0] - 2026-07-15
 
-The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's planned next.
+The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what's planned next.
 
 ### Added
 
@@ -371,7 +371,7 @@ The first stable release. EchoNode has been feature-complete since `v0.9.0`; thi
 
 ### Fixed
 
-Small gaps found in the 2026-07-15 final pre-1.0 review pass (`docs/REVIEW-2026-07-15-FINAL.md`):
+Small gaps found in the 2026-07-15 final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`):
 
 - The app picker now also finds apps that live one folder deep — Terminal, Disk Utility, and the rest of `/System/Applications/Utilities`, plus apps grouped in vendor folders inside `/Applications` — instead of only apps at the top level of the standard application directories.
 - Searching dictation history now also matches the original, pre-cleanup text — previously a word you actually said (but cleanup or AI polish rewrote) couldn't be found, even though that original text is stored and shown.
@@ -386,7 +386,7 @@ Same-day follow-up to `v0.13.0`'s app picker, based on direct owner feedback tha
 
 ## [0.13.0] - 2026-07-15
 
-M13, "native polish" — the third milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §4): closing the gap between "works" and "feels finished."
+M13, "native polish" — the third milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`, §4): closing the gap between "works" and "feels finished."
 
 ### Added
 
@@ -409,7 +409,7 @@ M13, "native polish" — the third milestone from the 2026-07-15 full review (`d
 
 ## [0.12.0] - 2026-07-15
 
-M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`, §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.
+M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`, §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.
 
 ### Added
 
@@ -423,7 +423,7 @@ M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-1
 
 ## [0.11.0] - 2026-07-15
 
-M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review (`docs/REVIEW-2026-07-15.md`): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.
+M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.
 
 ### Fixed
 
