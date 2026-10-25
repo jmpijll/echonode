@@ -49,38 +49,6 @@
         }
       }
     },
-    "100+ languages including Dutch. Still in beta.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "100+ languages including Dutch. Still in beta."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "100+ talen waaronder Nederlands. Nog in bèta."
-          }
-        }
-      }
-    },
-    "A little slower, but understands 99+ languages.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A little slower, but understands 99+ languages."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iets langzamer, maar begrijpt 99+ talen."
-          }
-        }
-      }
-    },
     "A quick tap toggles recording on and off, like Toggle. Hold the key down instead and it stops the moment you release, like Hold to talk.": {
       "localizations": {
         "en": {
@@ -449,22 +417,6 @@
         }
       }
     },
-    "Apple Speech (Streaming)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Speech (Streaming)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apple Speech (Streaming)"
-          }
-        }
-      }
-    },
     "Apple's built-in on-device speech engine — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak.": {
       "localizations": {
         "en": {
@@ -637,22 +589,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ingebouwd in macOS — niets om te downloaden voor het eerste gebruik."
-          }
-        }
-      }
-    },
-    "Built into macOS, ready to use right away — no download.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Built into macOS, ready to use right away — no download."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ingebouwd in macOS, meteen klaar voor gebruik — geen download nodig."
           }
         }
       }
@@ -1217,18 +1153,18 @@
         }
       }
     },
-    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech engines use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation.": {
+    "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is your Speech Engine. Off by default — this adds a small amount of processing time to every dictation.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech engines use it immediately, no extra download. Off by default — this adds a small amount of processing time to every dictation."
+            "value": "Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is your Speech Engine. Off by default — this adds a small amount of processing time to every dictation."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en Nemotron hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Whisper en beide Apple Speech-engines gebruiken het meteen, zonder extra download. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
+            "value": "Corrigeert namen of vakjargon die vaak verkeerd worden verstaan, aan de hand van de termen hieronder. Parakeet en Nemotron hebben de eerste keer dat je dit inschakelt een eenmalige download van ongeveer 97,5 MB nodig; Apple Speech gebruikt het meteen, zonder extra download. Whisper kan nog niets met vocabulairetermen, dus ze hebben geen effect zolang Whisper je Spraakengine is. Standaard uitgeschakeld — dit voegt voor elk dictaat een klein beetje verwerkingstijd toe."
           }
         }
       }
@@ -1713,18 +1649,18 @@
         }
       }
     },
-    "EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded.": {
+    "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded."
+            "value": "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode luistert alleen zolang je de dictaattoets ingedrukt houdt. Audio wordt op het apparaat getranscribeerd en nooit opgeslagen of geüpload."
+            "value": "EchoNode luistert alleen terwijl je dicteert. Audio wordt op deze Mac getranscribeerd en nooit geüpload; tijdens het opnemen staat het in een tijdelijk herstelbestand dat meteen wordt verwijderd zodra het dictaat klaar is."
           }
         }
       }
@@ -3425,38 +3361,6 @@
         }
       }
     },
-    "Quick and accurate — 25 languages including Dutch. The default choice.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick and accurate — 25 languages including Dutch. The default choice."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Snel en nauwkeurig — 25 talen waaronder Nederlands. De standaardkeuze."
-          }
-        }
-      }
-    },
-    "Quicker, and covers 25 languages including Dutch.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quicker, and covers 25 languages including Dutch."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sneller, en ondersteunt 25 talen waaronder Nederlands."
-          }
-        }
-      }
-    },
     "Quit EchoNode": {
       "localizations": {
         "en": {
@@ -3501,22 +3405,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Klaar"
-          }
-        }
-      }
-    },
-    "Ready the moment you install EchoNode — nothing to download.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ready the moment you install EchoNode — nothing to download."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meteen klaar zodra je EchoNode installeert — niets om te downloaden."
           }
         }
       }
@@ -3885,22 +3773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zoek in dictaten"
-          }
-        }
-      }
-    },
-    "See your words appear as you speak — English, Dutch, and more.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "See your words appear as you speak — English, Dutch, and more."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zie je woorden verschijnen terwijl je spreekt — Engels, Nederlands en meer."
           }
         }
       }
@@ -4493,22 +4365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "De Fn-toets heeft toegankelijkheidstoegang nodig. Geef deze via Instellen & Machtigingen in de menubalk."
-          }
-        }
-      }
-    },
-    "The same on-device engine as Apple Speech. New — not yet tested with real speech.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The same on-device engine as Apple Speech. New — not yet tested with real speech."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dezelfde on-device-engine als Apple Speech. Nieuw — nog niet getest met echte spraak."
           }
         }
       }

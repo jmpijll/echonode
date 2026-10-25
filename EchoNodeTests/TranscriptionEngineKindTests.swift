@@ -20,9 +20,11 @@ struct TranscriptionEngineKindTests {
         }
     }
 
-    @Test func everyEngineSupportsConfidence() {
+    /// Nemotron's per-word confidence is a constant upstream, so it must not
+    /// advertise a signal it can't deliver.
+    @Test func onlyNemotronLacksConfidenceSupport() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.supports(.confidence))
+            #expect(kind.supports(.confidence) == (kind != .nemotronStreaming))
         }
     }
 

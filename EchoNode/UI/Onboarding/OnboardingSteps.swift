@@ -41,10 +41,15 @@ struct MicrophoneStepView: View {
                 .foregroundStyle(.tint)
             Text("Microphone Access")
                 .font(.title2.bold())
-            Text("EchoNode listens only while you hold the dictation key. Audio is transcribed on-device and never stored or uploaded.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 400)
+            Text(
+                """
+                EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; \
+                it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends.
+                """
+            )
+            .multilineTextAlignment(.center)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: 400)
 
             PermissionStatusBadge(status: status)
 
