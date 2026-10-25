@@ -144,7 +144,9 @@ struct MenuBarView: View {
 
     /// Reuses `TranscriptionEngineKind.displayName` exactly as Settings →
     /// Dictation does, so the two stay in sync automatically — same
-    /// pattern as `languageMenu` above.
+    /// pattern as `languageMenu` above. The current choice is a `Toggle`
+    /// (the system's own checkmark) rather than a `Label` with a checkmark
+    /// image: macOS 27 hides menu item images.
     private var engineMenu: some View {
         Menu("Speech Engine") {
             // Same grouping/ordering as Settings → Dictation
@@ -153,15 +155,10 @@ struct MenuBarView: View {
             ForEach(dependencies.settings.groupedSelectableEngines, id: \.isLive) { group in
                 Section(group.isLive ? String(localized: "Live text") : String(localized: "Best quality")) {
                     ForEach(group.engines, id: \.self) { kind in
-                        Button {
-                            dependencies.settings.transcriptionEngine = kind
-                        } label: {
-                            if dependencies.settings.transcriptionEngine == kind {
-                                Label(kind.displayName, systemImage: "checkmark")
-                            } else {
-                                Text(kind.displayName)
-                            }
-                        }
+                        Toggle(kind.displayName, isOn: Binding(
+                            get: { dependencies.settings.transcriptionEngine == kind },
+                            set: { _ in dependencies.settings.transcriptionEngine = kind }
+                        ))
                     }
                 }
             }
@@ -176,15 +173,10 @@ struct MenuBarView: View {
     private var languageMenu: some View {
         Menu("Language") {
             ForEach(DictationLanguage.selectable) { language in
-                Button {
-                    dependencies.settings.dictationLanguage = language
-                } label: {
-                    if dependencies.settings.dictationLanguage == language {
-                        Label(language.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(language.displayName)
-                    }
-                }
+                Toggle(language.displayName, isOn: Binding(
+                    get: { dependencies.settings.dictationLanguage == language },
+                    set: { _ in dependencies.settings.dictationLanguage = language }
+                ))
             }
         }
     }
