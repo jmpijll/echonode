@@ -417,18 +417,18 @@
         }
       }
     },
-    "Apple's built-in on-device speech engine — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak.": {
+    "Apple's built-in on-device speech recognition — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple's built-in on-device speech engine — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak."
+            "value": "Apple's built-in on-device speech recognition — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple's ingebouwde on-device-spraakengine — niets te downloaden, meteen klaar zodra je EchoNode installeert, en je woorden verschijnen live terwijl je praat."
+            "value": "Apple's ingebouwde spraakherkenning op je Mac — niets te downloaden, meteen klaar zodra je EchoNode installeert, en je woorden verschijnen live terwijl je praat."
           }
         }
       }
@@ -525,6 +525,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beste kwaliteit"
+          }
+        }
+      }
+    },
+    "Broad language coverage — 99+ languages — with a modest speed tradeoff. Pick this for a language the other Speech Engines don't cover.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broad language coverage — 99+ languages — with a modest speed tradeoff. Pick this for a language the other Speech Engines don't cover."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ondersteunt 99+ talen, met een iets lagere snelheid. Kies deze voor een taal die de andere spraakengines niet dekken."
           }
         }
       }
@@ -1809,22 +1825,6 @@
         }
       }
     },
-    "Engine": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Engine"
-          }
-        }
-      }
-    },
     "Enroll Voice": {
       "localizations": {
         "en": {
@@ -1873,18 +1873,18 @@
         }
       }
     },
-    "Every engine here already works for regular dictation — this only changes which group you see first.": {
+    "Every Speech Engine here already works for regular dictation — this only changes which group you see first.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every engine here already works for regular dictation — this only changes which group you see first."
+            "value": "Every Speech Engine here already works for regular dictation — this only changes which group you see first."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elke engine hier werkt al voor gewoon dicteren — dit verandert alleen welke groep je als eerste ziet."
+            "value": "Elke spraakengine hier werkt al voor gewoon dicteren — dit verandert alleen welke groep je als eerste ziet."
           }
         }
       }
@@ -1937,18 +1937,34 @@
         }
       }
     },
-    "Experimental engines work but aren't offered by default while they're still being evaluated. Nemotron (live multilingual streaming) is one.": {
+    "Experimental Speech Engines work but aren't offered by default while they're still being evaluated. Nemotron (live multilingual streaming) is one.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Experimental engines work but aren't offered by default while they're still being evaluated. Nemotron (live multilingual streaming) is one."
+            "value": "Experimental Speech Engines work but aren't offered by default while they're still being evaluated. Nemotron (live multilingual streaming) is one."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Experimentele engines werken wel, maar worden niet standaard aangeboden zolang ze nog worden geëvalueerd. Nemotron (live meertalige streaming) is er een."
+            "value": "Experimentele spraakengines werken wel, maar worden niet standaard aangeboden zolang ze nog worden geëvalueerd. Nemotron (live meertalige streaming) is er een."
+          }
+        }
+      }
+    },
+    "Fast, accurate on-device speech recognition covering 25 languages including Dutch. The recommended default for everyday dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast, accurate on-device speech recognition covering 25 languages including Dutch. The recommended default for everyday dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snelle, nauwkeurige spraakherkenning op je Mac voor 25 talen, waaronder Nederlands. De aanbevolen keuze voor dagelijks dicteren."
           }
         }
       }
@@ -2092,7 +2108,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markeert woorden waar de engine niet zeker over was, zichtbaar in Geschiedenis."
+            "value": "Markeert woorden waar de spraakengine niet zeker over was, zichtbaar in Geschiedenis."
           }
         }
       }
@@ -2769,18 +2785,18 @@
         }
       }
     },
-    "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights.": {
+    "Most Speech Engines can report how confident they were about each word they heard. When this is on, words the Speech Engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most engines can report how confident they were about each word they heard. When this is on, words an engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights."
+            "value": "Most Speech Engines can report how confident they were about each word they heard. When this is on, words the Speech Engine was unsure about are highlighted in the original transcript shown in Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech do a small amount of extra work to compute this; Parakeet already computes it for other reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts won't show highlights."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De meeste engines kunnen aangeven hoe zeker ze waren van elk woord dat ze hoorden. Als dit is ingeschakeld, worden woorden waar een engine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en Apple Speech doen hiervoor een klein beetje extra werk; Parakeet berekent dit al om andere redenen. Nemotron levert momenteel geen betrouwbaar signaal per woord, dus bij die transcripten verschijnen geen markeringen."
+            "value": "De meeste spraakengines kunnen aangeven hoe zeker ze waren van elk woord dat ze hoorden. Als dit is ingeschakeld, worden woorden waar de spraakengine onzeker over was gemarkeerd in het oorspronkelijke transcript in Instellingen → Geschiedenis — handig om echte herkenningsproblemen op te sporen. Whisper en Apple Speech doen hiervoor een klein beetje extra werk; Parakeet berekent dit al om andere redenen. Nemotron levert momenteel geen betrouwbaar signaal per woord, dus bij die transcripten verschijnen geen markeringen."
           }
         }
       }
@@ -3985,34 +4001,34 @@
         }
       }
     },
-    "Show experimental engines": {
+    "Show experimental Speech Engines": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show experimental engines"
+            "value": "Show experimental Speech Engines"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Experimentele engines tonen"
+            "value": "Experimentele spraakengines tonen"
           }
         }
       }
     },
-    "Show live-text engines first": {
+    "Show live-text Speech Engines first": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show live-text engines first"
+            "value": "Show live-text Speech Engines first"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live-tekstengines eerst tonen"
+            "value": "Live-tekst-spraakengines eerst tonen"
           }
         }
       }
@@ -4125,6 +4141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spreek een paar seconden natuurlijk — lees een zin hardop voor, of vertel gewoon over je dag. Dit blijft volledig op deze Mac."
+          }
+        }
+      }
+    },
+    "Speech Engine": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Engine"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakengine"
           }
         }
       }
@@ -4305,18 +4337,18 @@
         }
       }
     },
-    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental engine — enable it in Settings → Experimental.": {
+    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Experimental.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental engine — enable it in Settings → Experimental."
+            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Experimental."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele engine — schakel hem in via Instellingen → Experimenteel."
+            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Experimenteel."
           }
         }
       }
@@ -4337,18 +4369,18 @@
         }
       }
     },
-    "Switching to a transcription mode you haven't used before downloads what it needs the first time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress.": {
+    "Switching to a Speech Engine you haven't used before downloads what it needs the first time you dictate into that app — check the Speech Engine settings beforehand if you'd rather see the progress.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switching to a transcription mode you haven't used before downloads what it needs the first time you dictate into that app — check the Transcription tab beforehand if you'd rather see the progress."
+            "value": "Switching to a Speech Engine you haven't used before downloads what it needs the first time you dictate into that app — check the Speech Engine settings beforehand if you'd rather see the progress."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overschakelen naar een transcriptiemodus die je nog niet eerder hebt gebruikt, downloadt wat nodig is zodra je voor het eerst in die app dicteert — bekijk vooraf het tabblad Transcriptie als je liever de voortgang ziet."
+            "value": "Overschakelen naar een Spraakengine die je nog niet eerder hebt gebruikt, downloadt wat nodig is zodra je voor het eerst in die app dicteert — bekijk vooraf de instellingen van de Spraakengine als je liever de voortgang ziet."
           }
         }
       }
@@ -4673,18 +4705,18 @@
         }
       }
     },
-    "Transcribes an audio file with EchoNode's on-device engine and returns the text.": {
+    "Transcribes an audio file with EchoNode's on-device Speech Engine and returns the text.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcribes an audio file with EchoNode's on-device engine and returns the text."
+            "value": "Transcribes an audio file with EchoNode's on-device Speech Engine and returns the text."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcribeert een audiobestand met de on-device engine van EchoNode en geeft de tekst terug."
+            "value": "Transcribeert een audiobestand met de on-device spraakengine van EchoNode en geeft de tekst terug."
           }
         }
       }
@@ -4717,38 +4749,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcriberen…"
-          }
-        }
-      }
-    },
-    "Transcription": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcription"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriptie"
-          }
-        }
-      }
-    },
-    "Transcription mode": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcription mode"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcriptiemodus"
           }
         }
       }
@@ -5025,18 +5025,18 @@
         }
       }
     },
-    "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any transcription engine's size) happens the first time you enroll.": {
+    "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any Speech Engine's size) happens the first time you enroll.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any transcription engine's size) happens the first time you enroll."
+            "value": "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any Speech Engine's size) happens the first time you enroll."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als een dictaat niet klinkt als je geregistreerde stem — een tv, een collega, iemand anders in de kamer — wordt het invoegen gepauzeerd zodat je kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Vereist eenmalige stemregistratie hieronder; doet niets totdat je dit hebt geregistreerd. De eerste keer dat je je stem registreert, wordt eenmalig een klein model gedownload (ruim kleiner dan elke transcriptie-engine)."
+            "value": "Als een dictaat niet klinkt als je geregistreerde stem — een tv, een collega, iemand anders in de kamer — wordt het invoegen gepauzeerd zodat je kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Vereist eenmalige stemregistratie hieronder; doet niets totdat je dit hebt geregistreerd. De eerste keer dat je je stem registreert, wordt eenmalig een klein model gedownload (ruim kleiner dan elke spraakengine)."
           }
         }
       }

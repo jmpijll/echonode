@@ -31,8 +31,8 @@ struct ExperimentalSettingsTab: View {
                 Toggle("Highlight uncertain words in History", isOn: $settings.confidenceHighlightingEnabled)
                 Text(
                     """
-                    Most engines can report how confident they were about each word they heard. When this is on, \
-                    words an engine was unsure about are highlighted in the original transcript shown in \
+                    Most Speech Engines can report how confident they were about each word they heard. When this is on, \
+                    words the Speech Engine was unsure about are highlighted in the original transcript shown in \
                     Settings → History — useful for spotting real recognition problems. Whisper and Apple Speech \
                     do a small amount of extra work to compute this; Parakeet already computes it for other \
                     reasons. Nemotron doesn't currently report a reliable per-word signal, so its transcripts \
@@ -73,7 +73,7 @@ struct ExperimentalSettingsTab: View {
                     When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in \
                     the room — insertion pauses so you can choose Insert Anyway or Discard before anything is \
                     typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small \
-                    one-time model download (well under any transcription engine's size) happens the first time \
+                    one-time model download (well under any Speech Engine's size) happens the first time \
                     you enroll.
                     """
                 )

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Transcription mode selection and downloads.
+/// Speech Engine selection and downloads.
 struct ModelsSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
 
@@ -31,21 +31,21 @@ struct ModelsSettingsTab: View {
             }
 
             Section {
-                Toggle("Show live-text engines first", isOn: $settings.preferLiveTextEngines)
+                Toggle("Show live-text Speech Engines first", isOn: $settings.preferLiveTextEngines)
             } footer: {
                 Text(
-                    "Every engine here already works for regular dictation — this only changes which group you see first."
+                    "Every Speech Engine here already works for regular dictation — this only changes which group you see first."
                 )
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
 
             Section {
-                Toggle("Show experimental engines", isOn: $settings.showExperimentalEngines)
+                Toggle("Show experimental Speech Engines", isOn: $settings.showExperimentalEngines)
             } footer: {
                 Text(
                     """
-                    Experimental engines work but aren't offered by default while they're still being evaluated. \
+                    Experimental Speech Engines work but aren't offered by default while they're still being evaluated. \
                     Nemotron (live multilingual streaming) is one.
                     """
                 )

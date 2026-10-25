@@ -14,7 +14,7 @@ nonisolated enum SettingsTab: Hashable, CaseIterable {
         switch self {
         case .general: "General"
         case .dictation: "Dictation"
-        case .models: "Transcription"
+        case .models: "Speech Engine"
         case .aiPolish: "AI Polish"
         case .dictionary: "Dictionary"
         case .transforms: "Transforms"
@@ -137,9 +137,8 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Recognize whispered speech"),
         SearchableSetting(tab: .dictation, label: "Command Mode shortcut"),
         SearchableSetting(tab: .dictation, label: "Show/hide shortcut"),
-        SearchableSetting(tab: .models, label: "Transcription mode"),
-        SearchableSetting(tab: .models, label: "Show live-text engines first"),
-        SearchableSetting(tab: .models, label: "Show experimental engines"),
+        SearchableSetting(tab: .models, label: "Show live-text Speech Engines first"),
+        SearchableSetting(tab: .models, label: "Show experimental Speech Engines"),
         SearchableSetting(tab: .aiPolish, label: "Cleanup intensity"),
         SearchableSetting(tab: .aiPolish, label: "Standing Instruction"),
         SearchableSetting(tab: .aiPolish, label: "Tone by App Category"),
@@ -150,6 +149,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .vocabulary, label: "Enable vocabulary boosting"),
         SearchableSetting(tab: .vocabulary, label: "Saved Terms"),
         SearchableSetting(tab: .appOverrides, label: "Disable dictation for this app"),
+        SearchableSetting(tab: .appOverrides, label: "Speech Engine"),
         SearchableSetting(tab: .appOverrides, label: "Site Rules"),
         SearchableSetting(tab: .history, label: "Search dictations"),
         SearchableSetting(tab: .history, label: "Clear All"),

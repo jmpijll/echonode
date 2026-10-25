@@ -106,7 +106,7 @@ import Observation
         didSet { defaults.set(preferLiveTextEngines, forKey: Keys.preferLiveTextEngines) }
     }
 
-    /// Engines to offer in the pickers (Settings → Transcription, onboarding,
+    /// Engines to offer in the pickers (Settings → Speech Engine, onboarding,
     /// menu bar): every non-experimental engine, plus any experimental one
     /// that's revealed or currently selected (M47 — Nemotron is experimental).
     var selectableEngines: [TranscriptionEngineKind] {
@@ -119,7 +119,7 @@ import Observation
     /// quality" (transcribes after you finish) groups, ordered per
     /// `preferLiveTextEngines` — a soft filter only: both groups are always
     /// present and always populated, never hidden. Shared by every picker
-    /// surface (Settings → Transcription, onboarding, menu bar) so the
+    /// surface (Settings → Speech Engine, onboarding, menu bar) so the
     /// grouping/ordering stays consistent everywhere.
     var groupedSelectableEngines: [(isLive: Bool, engines: [TranscriptionEngineKind])] {
         let live = selectableEngines.filter(\.isStreaming)
