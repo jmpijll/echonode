@@ -36,7 +36,7 @@ if ! git rev-parse "$TAG" >/dev/null 2>&1; then
 fi
 
 echo "==> Generating Xcode project"
-xcodegen generate
+scripts/generate-project.sh
 
 echo "==> Building archive (Release configuration, Developer ID signing)"
 rm -rf build

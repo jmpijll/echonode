@@ -31,7 +31,7 @@ jobs:
         run: brew install xcodegen create-dmg
 
       - name: Generate Xcode project
-        run: xcodegen generate
+        run: scripts/generate-project.sh
 
       - name: Determine signing mode
         id: signing
