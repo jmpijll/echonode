@@ -32,7 +32,7 @@ import Foundation
 // each with `xcrun coremlcompiler compile <name>.mlpackage .`, place the
 // resulting .mlmodelc directories + coreml_manifest.json next to this file,
 // then `swift transcribe.swift <audio.wav> <lang>` or
-// `swift transcribe.swift fleurs [manifest.json] [perLang]` (the latter
+// `swift transcribe.swift fleurs <manifest.json> [perLang]` (the latter
 // reuses Tools/ValidationHarness's bench-manifest.json for a real WER
 // check). MLModelConfiguration.computeUnits = .cpuAndGPU is required — the
 // uploader's own benchmark JSON documents ANE cold-compile of palettized
@@ -261,8 +261,11 @@ struct ManifestItem: Decodable {
 let arguments = CommandLine.arguments
 
 if arguments.count >= 2, arguments[1] == "fleurs" {
-    let manifestPath = arguments.count > 2 ? arguments[2]
-        : "/Users/jamievanderpijll/echonode/Tools/ValidationHarness/bench-manifest.json"
+    guard arguments.count > 2 else {
+        print("Usage: swift transcribe.swift fleurs <bench-manifest.json> [perLang]")
+        exit(1)
+    }
+    let manifestPath = arguments[2]
     let perLang = arguments.count > 3 ? Int(arguments[3])! : 15
     let benchManifest = try JSONDecoder().decode([ManifestItem].self, from: Data(contentsOf: URL(fileURLWithPath: manifestPath)))
     var byLang: [String: [ManifestItem]] = [:]
@@ -294,7 +297,7 @@ if arguments.count >= 2, arguments[1] == "fleurs" {
 } else {
     guard arguments.count >= 2, arguments.count % 2 == 1 else {
         print("Usage: swift transcribe.swift <audio1.wav> <lang1> [<audio2.wav> <lang2> ...]")
-        print("       swift transcribe.swift fleurs [manifest.json] [perLang]")
+        print("       swift transcribe.swift fleurs <manifest.json> [perLang]")
         exit(1)
     }
     var pairs: [(String, String)] = []

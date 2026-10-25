@@ -2,15 +2,15 @@ import AVFoundation
 import Foundation
 import OmnilingualASR
 
-// Qwen3-ASR benchmark column (M46) — see Package.swift for why this lives in
-// its own package. Reads a manifest JSON (array of {audio, language,
+// Omnilingual-ASR benchmark column (M47) — see Package.swift for why this
+// lives in its own package. Reads a manifest JSON (array of {audio, language,
 // reference}) produced by the main harness's `export-manifest` mode, runs
-// every item through Qwen3-ASR, and writes omni-report.json with the same
-// record shape as bench-report.json so the columns merge trivially.
+// every item through Meta's Omnilingual ASR (CTC-300M CoreML), and writes
+// omni-report.json with the same record shape as bench-report.json so the
+// columns merge trivially.
 //
 // Usage: swift run -c release OmniBench <manifest.json> [modelId]
-//   default modelId: aufklarer/Qwen3-ASR-0.6B-MLX-4bit (~0.5 GB)
-//   larger variant:  aufklarer/Qwen3-ASR-1.7B-MLX-8bit (~1.8 GB)
+//   default modelId: OmnilingualASRModel.defaultModelId from speech-swift
 
 struct ManifestItem: Codable {
     let id: String
