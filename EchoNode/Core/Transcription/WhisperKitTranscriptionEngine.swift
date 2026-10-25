@@ -15,7 +15,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// confidence signal (`wordTimestamps`, M34) and vocabulary prompt-tokens
     /// (M22/M38, tokenizer-level) are unchanged because the model output and
     /// bundled tokenizer are identical. See `docs/M47-MODEL-LANDSCAPE.md`.
-    private static let modelVariant = "large-v3-v20240930_turbo_632MB"
+    static let modelVariant = "large-v3-v20240930_turbo_632MB"
 
     private var pipe: WhisperKit?
     /// The real folder `WhisperKit.download` resolved and downloaded into —
@@ -39,26 +39,46 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     private let download: Downloader
     private let load: Loader
+    private let modelsDirectory: URL
 
     init(
+        modelsDirectory: URL = WhisperKitTranscriptionEngine.modelDirectory,
         download: @escaping Downloader = WhisperKitTranscriptionEngine.downloadModel,
         load: @escaping Loader = WhisperKitTranscriptionEngine.loadModel
     ) {
+        self.modelsDirectory = modelsDirectory
         self.download = download
         self.load = load
     }
 
-    /// Downloads only when the files aren't already known to be on disk: after
-    /// `unload()` the folder this process resolved earlier is reused as is, so
-    /// switching back to Whisper works offline.
+    /// Loads the model from disk whenever a complete copy is there — the folder
+    /// this process resolved earlier, or the one an earlier launch downloaded —
+    /// so Whisper starts without a network. Downloads only when no complete
+    /// copy exists, or when the copy on disk fails to load (corrupt files).
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         guard pipe == nil else { return }
         Log.asr.info("Loading Whisper large-v3-turbo model")
-        let modelFolder: URL = if let resolvedModelFolder, FileManager.default.fileExists(atPath: resolvedModelFolder.path) {
-            resolvedModelFolder
-        } else {
-            try await download(progress)
+        if let localFolder = localModelFolder() {
+            do {
+                resolvedModelFolder = localFolder
+                pipe = try await load(localFolder)
+                return
+            } catch {
+                Log.asr.error("Whisper model on disk failed to load, downloading it again: \(error.localizedDescription)")
+            }
         }
+        try await downloadAndLoad(progress: progress)
+    }
+
+    private func localModelFolder() -> URL? {
+        if let resolvedModelFolder, WhisperModelFolder.isComplete(resolvedModelFolder) {
+            return resolvedModelFolder
+        }
+        return WhisperModelFolder.existing(variant: Self.modelVariant, downloadBase: modelsDirectory)
+    }
+
+    private func downloadAndLoad(progress: @escaping @Sendable (Double) -> Void) async throws {
+        let modelFolder = try await download(progress)
         resolvedModelFolder = modelFolder
         pipe = try await load(modelFolder)
     }
@@ -132,7 +152,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
     }
 
-    private static var modelDirectory: URL {
+    static var modelDirectory: URL {
         ModelStorage.appSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
     }
 
