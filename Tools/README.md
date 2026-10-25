@@ -42,7 +42,10 @@ FLEURS corpus), `export-manifest` (the task list the external candidate tools
 consume), `whisper-variant <variant>` and `sensevoice` (single-column
 follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
 `whisper-prompt-debug`, `whisper-prompt-matrix` (Whisper vocabulary-prompt shapes ×
-audio; add `--word-timestamps` for the confidence-highlighting decode path). Run `swift run -c release ValidationHarness` with no
+audio; add `--word-timestamps` for the confidence-highlighting decode path),
+`whisper-offline` (loads the downloaded Whisper model from disk and transcribes without
+`WhisperKit.download`; run it under
+`sandbox-exec -p '(version 1)(allow default)(deny network*)'` to prove it offline). Run `swift run -c release ValidationHarness` with no
 arguments for the full list. Report files land in this directory
 (`bench-report.json`, `regression-report.json`, etc.).
 

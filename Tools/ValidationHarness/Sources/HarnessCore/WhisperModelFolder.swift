@@ -1,0 +1,1 @@
+../../../../EchoNode/Core/Transcription/WhisperModelFolder.swift
