@@ -25,6 +25,44 @@ private actor ScriptedEngine: TranscriptionEngine {
     func removeDownload(knownDirectory _: URL?) async throws {}
 }
 
+/// Holds a transcription open until `open()`, and returns normally afterwards
+/// even if the calling task was cancelled meanwhile.
+private actor GatedEngine: TranscriptionEngine {
+    private(set) var hasStarted = false
+    private var waiter: CheckedContinuation<Void, Never>?
+    private var isOpen = false
+
+    var isReady: Bool {
+        true
+    }
+
+    func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        progress(1)
+    }
+
+    func transcribe(
+        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
+    ) async throws -> Transcript {
+        hasStarted = true
+        if !isOpen {
+            await withCheckedContinuation { waiter = $0 }
+        }
+        return Transcript(text: "finished after the cancel")
+    }
+
+    func open() {
+        isOpen = true
+        waiter?.resume()
+        waiter = nil
+    }
+
+    var modelDirectory: URL? {
+        nil
+    }
+
+    func removeDownload(knownDirectory _: URL?) async throws {}
+}
+
 @MainActor
 struct FileTranscriptionCoordinatorTests {
     private final class Clipboard {
@@ -47,14 +85,14 @@ struct FileTranscriptionCoordinatorTests {
         }
     }
 
-    private func makeFixture() async throws -> Fixture {
+    private func makeFixture(engine: any TranscriptionEngine = ScriptedEngine()) async throws -> Fixture {
         let suiteName = "test.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         let settings = SettingsStore(defaults: defaults)
         settings.transcriptionEngine = .parakeet
         let manager = ModelManager(
-            settings: settings, parakeet: ScriptedEngine(), whisper: ScriptedEngine(),
+            settings: settings, parakeet: engine, whisper: ScriptedEngine(),
             nemotronStreaming: ScriptedEngine(), appleSpeech: ScriptedEngine()
         )
         _ = await manager.prepare(.parakeet)
@@ -154,6 +192,29 @@ struct FileTranscriptionCoordinatorTests {
         }
         #expect(try fixture.historyTexts().isEmpty)
         #expect(try fixture.files() == ["long.wav"])
+        #expect(fixture.appState.phase == .idle)
+    }
+
+    @Test func cancellingDuringRecognitionCommitsNothingEvenIfTheEngineStillFinishes() async throws {
+        let engine = GatedEngine()
+        let fixture = try await makeFixture(engine: engine)
+        let url = try GeneratedAudioFile.writeTone(named: "memo.wav", in: fixture.directory, seconds: 1)
+
+        let task = Task { await fixture.coordinator.transcribeFile(at: url) }
+        while await !engine.hasStarted {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        task.cancel()
+        await engine.open()
+        let outcome = await task.value
+
+        guard case .cancelled = outcome else {
+            Issue.record("expected a cancellation, got \(outcome)")
+            return
+        }
+        #expect(try fixture.historyTexts().isEmpty)
+        #expect(fixture.clipboard.contents.isEmpty)
+        #expect(try fixture.files() == ["memo.wav"])
         #expect(fixture.appState.phase == .idle)
     }
 }
