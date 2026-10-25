@@ -1,19 +1,24 @@
 # Security policy
 
-EchoNode is a local-only macOS app: no server, no telemetry, and no network traffic beyond model downloads.
+EchoNode is a local-only macOS app: no server, no telemetry, and no network traffic beyond model and
+language-pack downloads.
 
 ## Reporting a vulnerability
 
-Report it privately through [GitHub's private vulnerability reporting](https://github.com/jmpijll/echonode/security/advisories/new)
-rather than in a public issue. Include what you did, what happened, and the macOS and EchoNode versions from the
-menu bar's About window. This is a spare-time solo project — expect a first reply within about a week, not within hours.
+Report privately to the maintainer via the contact options on their [GitHub profile](https://github.com/jmpijll).
+Please don't open a public issue for security problems. Include what you did, what happened, and the macOS and
+EchoNode versions from the menu bar's About window. This is a spare-time solo project — expect a first reply within
+about a week, not within hours.
+
+GitHub private vulnerability reporting will be enabled if this repository becomes public.
 
 ## What EchoNode does with your data
 
 - **No telemetry.** No analytics, no crash reporting, no usage pings.
-- **No network traffic beyond model downloads.** The app's only outbound requests fetch speech-recognition model
-  files from public model repositories into `~/Library/Application Support/EchoNode/Models`, and only when you
-  select an engine for the first time.
+- **No network traffic beyond model and language-pack downloads.** The app's only outbound requests fetch the
+  on-device assets a feature needs when it needs them: transcription models (Parakeet, Whisper, Nemotron), voice
+  lock's diarizer model, and — through macOS rather than EchoNode itself — Apple Speech and Translation language
+  packs.
 - **Audio, transcripts and history never leave the Mac.** Recognition and AI polish run on-device; history is local
   SwiftData you can clear at any time.
 - **No credentials.** EchoNode stores no API keys and asks for none.
