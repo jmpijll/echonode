@@ -1,8 +1,8 @@
 import Foundation
 
 /// What EchoNode does about words the Speech Engine was unsure of. Each level
-/// includes the ones before it: the History highlight needs the per-word
-/// confidence that the later levels act on.
+/// includes the ones before it (see the capability properties below): the
+/// History highlight needs the per-word confidence the later levels act on.
 nonisolated enum UncertainWordsMode: String, CaseIterable {
     case off
     /// Mark uncertain words in the original transcript shown in the Library.
@@ -44,9 +44,28 @@ nonisolated enum UncertainWordsMode: String, CaseIterable {
         }
     }
 
+    // What each level does. They nest — a higher level does everything the
+    // lower ones do — so every call site asks for a capability rather than
+    // comparing against a case.
+
+    /// Mark uncertain words in the original transcript in the Library.
+    var highlightsInHistory: Bool {
+        self != .off
+    }
+
+    /// Briefly flag an uncertain dictation right after it is inserted.
+    var flagsAfterInserting: Bool {
+        self == .flagAfterInserting || self == .reviewBeforeInserting
+    }
+
+    /// Pause an uncertain dictation for an Insert Anyway / Discard choice.
+    var reviewsBeforeInserting: Bool {
+        self == .reviewBeforeInserting
+    }
+
     /// Whether per-word confidence has to be computed and stored at all.
     var tracksWordConfidence: Bool {
-        self != .off
+        highlightsInHistory || flagsAfterInserting || reviewsBeforeInserting
     }
 
     /// The closest level to the three independent toggles this setting replaced.
