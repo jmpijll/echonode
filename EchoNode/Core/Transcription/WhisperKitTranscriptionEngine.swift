@@ -134,6 +134,13 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         resolvedModelFolder
     }
 
+    /// Keeps `resolvedModelFolder`: the files are untouched, and
+    /// `modelDirectory` should keep reporting where they are.
+    func unload() async {
+        await pipe?.unloadModels()
+        pipe = nil
+    }
+
     /// Deletes the downloaded model's files and resets in-memory state so
     /// `isReady` becomes false again. `resolvedModelFolder` (this process)
     /// takes priority; falls back to `knownDirectory` (persisted from a

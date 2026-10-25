@@ -7,7 +7,18 @@ import Testing
 /// tests or CI (no models on disk, no network allowed).
 private actor FakeEngine: TranscriptionEngine {
     private(set) var prepareCallCount = 0
+    private(set) var unloadCallCount = 0
+    private(set) var removeCallCount = 0
+    /// Every lifecycle call in the order it happened.
+    private(set) var events: [String] = []
     private var ready = false
+    private let transcribeDelay: Duration
+    private let unloadDelay: Duration
+
+    init(transcribeDelay: Duration = .zero, unloadDelay: Duration = .zero) {
+        self.transcribeDelay = transcribeDelay
+        self.unloadDelay = unloadDelay
+    }
 
     var isReady: Bool {
         ready
@@ -15,6 +26,7 @@ private actor FakeEngine: TranscriptionEngine {
 
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         prepareCallCount += 1
+        events.append("prepare")
         // Long enough that a second caller reliably arrives while this one
         // is still in flight — what the dedup test below depends on.
         try await Task.sleep(for: .milliseconds(50))
@@ -25,7 +37,17 @@ private actor FakeEngine: TranscriptionEngine {
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {
-        Transcript(text: "")
+        events.append("transcribe")
+        try await Task.sleep(for: transcribeDelay)
+        events.append("transcribed")
+        return Transcript(text: "")
+    }
+
+    func unload() async {
+        events.append("unload")
+        try? await Task.sleep(for: unloadDelay)
+        unloadCallCount += 1
+        ready = false
     }
 
     var modelDirectory: URL? {
@@ -33,6 +55,7 @@ private actor FakeEngine: TranscriptionEngine {
     }
 
     func removeDownload(knownDirectory _: URL?) async throws {
+        removeCallCount += 1
         ready = false
     }
 }
@@ -41,16 +64,43 @@ private actor FakeEngine: TranscriptionEngine {
 struct ModelManagerTests {
     /// A throwaway UserDefaults suite so tests never touch real preferences.
     private func makeManager(parakeet: FakeEngine) -> ModelManager {
+        makeFixture(parakeet: parakeet).manager
+    }
+
+    /// `appState.phase` stands in for "the app is busy", exactly as in the
+    /// real composition root.
+    private struct Fixture {
+        let manager: ModelManager
+        let settings: SettingsStore
+        let appState: AppState
+    }
+
+    private func makeFixture(parakeet: FakeEngine = FakeEngine(), whisper: FakeEngine = FakeEngine()) -> Fixture {
         let suiteName = "test.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
-        return ModelManager(
-            settings: SettingsStore(defaults: defaults),
+        let settings = SettingsStore(defaults: defaults)
+        settings.transcriptionEngine = .parakeet
+        let appState = AppState()
+        let manager = ModelManager(
+            settings: settings,
             parakeet: parakeet,
-            whisper: FakeEngine(),
+            whisper: whisper,
             nemotronStreaming: FakeEngine(),
-            appleSpeech: FakeEngine()
+            appleSpeech: FakeEngine(),
+            isIdle: { appState.phase == .idle }
         )
+        return Fixture(manager: manager, settings: settings, appState: appState)
+    }
+
+    private func waitUntil(_ condition: () async -> Bool) async -> Bool {
+        for _ in 0 ..< 400 {
+            if await condition() {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
     }
 
     /// M25 review fix: a second `prepare` while one is already in flight
@@ -94,5 +144,174 @@ struct ModelManagerTests {
 
         #expect(!removed)
         #expect(manager.status[.parakeet] == .ready)
+    }
+
+    // MARK: - Unloading and deleting
+
+    @Test func switchingEngineWhileIdleUnloadsThePreviousOneButKeepsItsFiles() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        _ = await manager.prepare(.whisper)
+
+        settings.transcriptionEngine = .whisper
+        await manager.requestInactiveEngineUnload()
+
+        #expect(await parakeet.unloadCallCount == 1)
+        #expect(await whisper.unloadCallCount == 0)
+        #expect(await parakeet.removeCallCount == 0)
+        #expect(manager.status[.parakeet] == .ready)
+
+        // The next use reloads it from disk through the normal prepare path.
+        settings.transcriptionEngine = .parakeet
+        #expect(await manager.prepare(.parakeet))
+        #expect(await parakeet.prepareCallCount == 2)
+        #expect(await parakeet.isReady)
+    }
+
+    @Test func observingTheSettingUnloadsAfterAnIdleSwitch() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        manager.startMonitoring()
+
+        settings.transcriptionEngine = .whisper
+
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        #expect(await whisper.unloadCallCount == 0)
+    }
+
+    @Test func aSwitchWhileBusyUnloadsOnlyOnceTheAppIsIdle() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings, appState) = (fixture.manager, fixture.settings, fixture.appState)
+        _ = await manager.prepare(.parakeet)
+        manager.startMonitoring()
+        #expect(appState.transition(to: .recording))
+
+        settings.transcriptionEngine = .whisper
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await parakeet.unloadCallCount == 0)
+
+        #expect(appState.transition(to: .idle))
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+    }
+
+    @Test func memoryPressureWhileBusyIsDeferredUntilIdle() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings, appState) = (fixture.manager, fixture.settings, fixture.appState)
+        settings.transcriptionEngine = .whisper
+        _ = await manager.prepare(.parakeet)
+        _ = await manager.prepare(.whisper)
+        manager.startMonitoring()
+        #expect(appState.transition(to: .recording))
+
+        await manager.requestInactiveEngineUnload()
+        #expect(await parakeet.unloadCallCount == 0)
+
+        #expect(appState.transition(to: .idle))
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        // Pressure never touches the engine the user has selected.
+        #expect(await whisper.unloadCallCount == 0)
+        #expect(await whisper.isReady)
+    }
+
+    @Test func anEngineTranscribingIsNotUnloaded() async {
+        let parakeet = FakeEngine(transcribeDelay: .milliseconds(80))
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        settings.transcriptionEngine = .whisper
+
+        async let transcript = manager.transcribe([0], language: .auto, using: .parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("transcribe") })
+        await manager.requestInactiveEngineUnload()
+        _ = try? await transcript
+
+        #expect(await parakeet.unloadCallCount == 0)
+        #expect(await parakeet.events == ["prepare", "transcribe", "transcribed"])
+    }
+
+    @Test func anEngineBeingPreparedIsNotUnloaded() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        settings.transcriptionEngine = .whisper
+
+        async let preparing = manager.prepare(.parakeet)
+        try? await Task.sleep(for: .milliseconds(10))
+        await manager.requestInactiveEngineUnload()
+        _ = await preparing
+
+        #expect(await parakeet.unloadCallCount == 0)
+        #expect(await parakeet.isReady)
+    }
+
+    @Test func aPrepareArrivingMidUnloadWaitsAndThenReloads() async {
+        let parakeet = FakeEngine(unloadDelay: .milliseconds(60))
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        settings.transcriptionEngine = .whisper
+
+        async let unloading: Void = manager.requestInactiveEngineUnload()
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+        let reloaded = await manager.prepare(.parakeet)
+        await unloading
+
+        #expect(reloaded)
+        #expect(await parakeet.events == ["prepare", "unload", "prepare"])
+        #expect(await parakeet.isReady)
+    }
+
+    @Test func removeDownloadIsRefusedWhileTheAppIsBusyAndAllowedAfterwards() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, appState) = (fixture.manager, fixture.appState)
+        _ = await manager.prepare(.parakeet)
+        #expect(appState.transition(to: .recording))
+
+        #expect(manager.isInUse(.parakeet))
+        #expect(await !manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 0)
+        #expect(manager.status[.parakeet] == .ready)
+
+        #expect(appState.transition(to: .idle))
+        #expect(!manager.isInUse(.parakeet))
+        #expect(await manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 1)
+        #expect(manager.status[.parakeet] == .notDownloaded)
+    }
+
+    @Test func removeDownloadIsRefusedWhileThatEngineIsTranscribing() async {
+        let parakeet = FakeEngine(transcribeDelay: .milliseconds(80))
+        let manager = makeFixture(parakeet: parakeet).manager
+
+        async let transcript = manager.transcribe([0], language: .auto, using: .parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("transcribe") })
+        let removed = await manager.removeDownload(.parakeet)
+        _ = try? await transcript
+
+        #expect(!removed)
+        #expect(await parakeet.removeCallCount == 0)
+    }
+
+    @Test func unloadingNotifiesSoCachesCanDropTheirState() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        var unloaded: [TranscriptionEngineKind] = []
+        manager.onEngineUnloaded = { unloaded.append($0) }
+        settings.transcriptionEngine = .whisper
+
+        await manager.requestInactiveEngineUnload()
+
+        #expect(unloaded == [.parakeet])
     }
 }

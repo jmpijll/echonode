@@ -113,13 +113,18 @@ private struct Stores {
         // dictation path needs, not two separate engines to the user.
         let nemotronStreaming = NemotronStreamingEngine()
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
+        let appState = appState
+        let vocabularyBoosting = vocabularyBoosting
         let modelManager = ModelManager(
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine(),
             nemotronStreaming: nemotronStreaming,
-            appleSpeech: AppleSpeechTranscriptionEngine()
+            appleSpeech: AppleSpeechTranscriptionEngine(),
+            isIdle: { appState.phase == .idle }
         )
+        modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
+        modelManager.startMonitoring()
         self.modelManager = modelManager
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],

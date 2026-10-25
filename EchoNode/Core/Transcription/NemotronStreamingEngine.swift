@@ -196,6 +196,11 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         Self.actualModelDirectory
     }
 
+    func unload() async {
+        await manager?.cleanup()
+        manager = nil
+    }
+
     /// Deletes the downloaded model files and resets in-memory state so
     /// `isReady` becomes false again.
     func removeDownload(knownDirectory _: URL?) async throws {
