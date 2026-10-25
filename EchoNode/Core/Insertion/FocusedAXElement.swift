@@ -6,9 +6,9 @@ import Synchronization
 /// (writing text) and the M6 context reader (reading surrounding text for
 /// AI polish).
 nonisolated enum FocusedAXElement {
-    /// While set, reads return `nil` whenever EchoNode itself is the active
-    /// app — see `InProcessTextSink` for why AX calls into our own windows
-    /// are avoided.
+    /// While set (an `InProcessTextSink` is accepting), reads return `nil`
+    /// whenever EchoNode itself is the active app — see that type for why AX
+    /// calls into our own windows are avoided.
     private static let skipsOwnWindows = Mutex(false)
 
     static func setSkipsOwnWindows(_ skips: Bool) {

@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 @testable import EchoNode
 import Testing
@@ -8,40 +9,99 @@ struct InsertionServiceInProcessTests {
         var texts: [String] = []
     }
 
-    private func makeService(
-        _ platform: FakeInsertionPlatform, sink: InProcessTextSink, ownBundleID: String? = "com.echonode"
-    ) -> InsertionService {
-        InsertionService(platform: platform, inProcessSink: sink, ownBundleID: ownBundleID)
+    /// A sink whose field is focused in `field`, with `keyWindow` standing in
+    /// for `NSApp.keyWindow` (a headless test run has no real key window).
+    private final class Fixture {
+        let received = Received()
+        let field = NSWindow()
+        let other = NSWindow()
+        let sink: InProcessTextSink
+        private let keyBox = KeyBox()
+
+        init(focused: Bool = true) {
+            let keyBox = keyBox
+            sink = InProcessTextSink(keyWindow: { keyBox.window })
+            keyBox.window = field
+            let received = received
+            sink.register { received.texts.append($0) }
+            sink.attach(window: field)
+            sink.setFieldFocused(focused)
+        }
+
+        func makeKey(_ window: NSWindow?) {
+            keyBox.window = window
+        }
+
+        deinit {
+            MainActor.assumeIsolated { sink.unregister() }
+        }
     }
 
-    @Test func textAimedAtEchoNodeGoesToTheRegisteredSinkNotAccessibilityOrPaste() async {
-        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
-        let sink = InProcessTextSink()
-        let received = Received()
-        sink.register { received.texts.append($0) }
-        defer { sink.unregister() }
+    private final class KeyBox {
+        var window: NSWindow?
+    }
 
-        let method = await makeService(platform, sink: sink)
+    private func makeService(_ platform: FakeInsertionPlatform, sink: InProcessTextSink) -> InsertionService {
+        InsertionService(platform: platform, inProcessSink: sink, ownBundleID: "com.echonode")
+    }
+
+    @Test func textAimedAtEchoNodeGoesToTheFocusedFieldNotAccessibilityOrPaste() async {
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+        let fixture = Fixture()
+
+        let method = await makeService(platform, sink: fixture.sink)
             .insert("hello", targeting: "com.echonode", element: nil)
 
         #expect(method == .inProcess)
-        #expect(received.texts == ["hello"])
+        #expect(fixture.received.texts == ["hello"])
         #expect(platform.accessibilityWrites.isEmpty)
         #expect(platform.keyPresses.isEmpty)
     }
 
+    @Test func anotherEchoNodeWindowBeingKeyDoesNotDeliverToTheSink() async {
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+        let fixture = Fixture()
+        fixture.makeKey(fixture.other)
+
+        let method = await makeService(platform, sink: fixture.sink)
+            .insert("hello", targeting: "com.echonode", element: nil)
+
+        #expect(method == .clipboardPaste)
+        #expect(fixture.received.texts.isEmpty)
+    }
+
+    @Test func noKeyWindowAtAllDoesNotDeliverToTheSink() async {
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+        let fixture = Fixture()
+        fixture.makeKey(nil)
+
+        let method = await makeService(platform, sink: fixture.sink)
+            .insert("hello", targeting: "com.echonode", element: nil)
+
+        #expect(method == .clipboardPaste)
+        #expect(fixture.received.texts.isEmpty)
+    }
+
+    @Test func anUnfocusedFieldDoesNotAcceptText() async {
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+        let fixture = Fixture(focused: false)
+
+        let method = await makeService(platform, sink: fixture.sink)
+            .insert("hello", targeting: "com.echonode", element: nil)
+
+        #expect(method == .clipboardPaste)
+        #expect(fixture.received.texts.isEmpty)
+    }
+
     @Test func textAimedAtAnotherAppIgnoresTheSink() async {
         let platform = FakeInsertionPlatform(frontmostBundleID: "com.app")
-        let sink = InProcessTextSink()
-        let received = Received()
-        sink.register { received.texts.append($0) }
-        defer { sink.unregister() }
+        let fixture = Fixture()
 
-        let method = await makeService(platform, sink: sink)
+        let method = await makeService(platform, sink: fixture.sink)
             .insert("hello", targeting: "com.app", element: nil)
 
         #expect(method == .clipboardPaste)
-        #expect(received.texts.isEmpty)
+        #expect(fixture.received.texts.isEmpty)
     }
 
     @Test func withoutARegisteredSinkEchoNodeIsInsertedLikeAnyOtherApp() async {
@@ -55,23 +115,33 @@ struct InsertionServiceInProcessTests {
 
     @Test func noReturnKeystrokeFollowsAnInProcessDelivery() async {
         let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
-        let sink = InProcessTextSink()
-        sink.register { _ in }
-        defer { sink.unregister() }
+        let fixture = Fixture()
 
-        let delivered = await makeService(platform, sink: sink)
+        let delivered = await makeService(platform, sink: fixture.sink)
             .deliver("hello", pressReturn: true, targeting: "com.echonode", element: nil)
 
         #expect(delivered)
+        #expect(fixture.received.texts == ["hello"])
+        #expect(platform.keyPresses.isEmpty)
+    }
+
+    @Test func anEnterOnlyDictationIsConsumedWithoutSynthesizingReturn() async {
+        let platform = FakeInsertionPlatform(frontmostBundleID: "com.echonode")
+        let fixture = Fixture()
+
+        let delivered = await makeService(platform, sink: fixture.sink)
+            .deliver("", pressReturn: true, targeting: "com.echonode", element: nil)
+
+        #expect(delivered)
+        #expect(fixture.received.texts.isEmpty)
         #expect(platform.keyPresses.isEmpty)
     }
 
     @Test func unregisteringStopsDelivery() {
-        let sink = InProcessTextSink()
-        sink.register { _ in }
-        sink.unregister()
+        let fixture = Fixture()
+        fixture.sink.unregister()
 
-        #expect(!sink.isRegistered)
-        #expect(!sink.deliver("hello"))
+        #expect(!fixture.sink.isRegistered)
+        #expect(!fixture.sink.deliver("hello"))
     }
 }

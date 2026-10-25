@@ -37,16 +37,19 @@ import ApplicationServices
     /// dictation never inserts at all — so sending it unconditionally could
     /// submit a form in an app the user switched to.
     func deliver(_ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?) async -> Bool {
-        var method: InsertionMethod?
-        if !text.isEmpty {
-            method = await insert(text, targeting: bundleID, element: element)
-            if method == nil {
+        // Resolved before the empty-text branch so an enter-only dictation is
+        // consumed too: a synthesized Return would go through the event tap
+        // into our own window, and the in-process field has no use for it.
+        if targetsInProcessSink(bundleID) {
+            if !text.isEmpty, !inProcessSink.deliver(text) {
                 return false
             }
+            return true
         }
-        // A synthesized Return would go through the event tap into our own
-        // window; the in-process field has no use for it.
-        if pressReturn, method != .inProcess {
+        if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
+            return false
+        }
+        if pressReturn {
             if frontmostAppStillMatches(bundleID) {
                 if !platform.postKeyPress(Self.returnKeyCode, flags: []) {
                     Log.insertion.warning("Could not post the Return keystroke")
@@ -73,7 +76,7 @@ import ApplicationServices
     func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
         // Dictation aimed at one of our own windows that registered a sink
         // never goes through Accessibility or the clipboard.
-        if let bundleID, bundleID == ownBundleID, inProcessSink.deliver(text) {
+        if targetsInProcessSink(bundleID), inProcessSink.deliver(text) {
             return .inProcess
         }
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
@@ -104,6 +107,13 @@ import ApplicationServices
             }
         }
         return nil
+    }
+
+    /// Whether `bundleID` is EchoNode itself and its registered sink is
+    /// accepting (its field focused in the key window).
+    private func targetsInProcessSink(_ bundleID: String?) -> Bool {
+        guard let bundleID, bundleID == ownBundleID else { return false }
+        return inProcessSink.isAccepting
     }
 
     /// Replaces `element`'s selection with `text` — inserts at the caret
