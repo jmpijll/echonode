@@ -51,10 +51,12 @@ final nonisolated class FileRecoverySink: RecoverySink, @unchecked Sendable {
 /// chunk to a serial writer queue; opening, writing, closing and deleting
 /// the spool all happen there, in the order they were requested, so a
 /// recording that starts right after another ends can never see (or delete)
-/// the previous recording's file. The queue is bounded: when the disk falls
-/// further behind than `maxPendingBytes`, the spool for that recording stops
-/// accepting audio (what is already on disk stays) and the problem is
-/// logged — capture and transcription are never blocked or altered by it.
+/// the previous recording's file. The queue is bounded in total, across
+/// recordings: when the disk falls further behind than `maxPendingBytes`
+/// (counting every recording whose writes are still queued), the spool for
+/// the recording being captured stops accepting audio (what is already on
+/// disk stays) and the problem is logged — capture and transcription are
+/// never blocked or altered by it. Capacity returns as queued writes finish.
 final nonisolated class RecordingRecovery: @unchecked Sendable {
     typealias SinkFactory = @Sendable (URL) -> (any RecoverySink)?
 
@@ -63,11 +65,14 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     private final class Session: @unchecked Sendable {
         var sink: (any RecoverySink)?
         var failed = false
-        let pendingBytes = Atomic<Int>(0)
         let overflowed = Atomic<Bool>(false)
     }
 
     private let current = Mutex<Session?>(nil)
+    /// Bytes queued but not yet written (or discarded), across every session:
+    /// a stalled disk can't be made to hold more than `maxPendingBytes` in
+    /// total by stopping and restarting recordings.
+    private let pendingBytes = Atomic<Int>(0)
     private let queue = DispatchQueue(label: "nl.jmpijll.echonode.recovery-writer", qos: .utility)
     private let baseDirectory: URL
     private let makeSink: SinkFactory
@@ -121,9 +126,9 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         guard !samples.isEmpty, let session = current.withLock({ $0 }) else { return }
         guard !session.overflowed.load(ordering: .relaxed) else { return }
         let bytes = samples.count * MemoryLayout<Float>.size
-        let pending = session.pendingBytes.wrappingAdd(bytes, ordering: .relaxed).newValue
+        let pending = pendingBytes.wrappingAdd(bytes, ordering: .relaxed).newValue
         guard pending <= maxPendingBytes else {
-            session.pendingBytes.wrappingSubtract(bytes, ordering: .relaxed)
+            pendingBytes.wrappingSubtract(bytes, ordering: .relaxed)
             // Once a chunk is dropped every later one is too, so the spool
             // never contains a gap.
             if !session.overflowed.exchange(true, ordering: .relaxed) {
@@ -134,7 +139,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             return
         }
         queue.async {
-            defer { session.pendingBytes.wrappingSubtract(bytes, ordering: .relaxed) }
+            defer { self.pendingBytes.wrappingSubtract(bytes, ordering: .relaxed) }
             guard !session.failed, let sink = session.sink else { return }
             do {
                 try sink.write(samples)
