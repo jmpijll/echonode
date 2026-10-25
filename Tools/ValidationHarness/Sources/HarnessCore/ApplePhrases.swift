@@ -85,7 +85,7 @@ func runApplePhrasesProbe() async throws {
                 inputAudioFile: audioFile, modules: [transcriber], analysisContext: context, finishAfterFile: true
             )
         }
-        let (last, assembled) = try await resultsTask.value
+        let (last, assembled) = await resultsTask.value
         print("LAST-ONLY  : \(last)")
         print("ASSEMBLED  : \(assembled)")
         let mentions = { (text: String) in text.lowercased().components(separatedBy: "sentence").count - 1 }
