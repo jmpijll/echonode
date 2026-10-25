@@ -1,98 +1,40 @@
 @testable import EchoNode
 import Foundation
-import SwiftData
 import Testing
 
-/// `InsightsStore`: stats computed off the main actor, reused until history
-/// changes or a coach window boundary passes, refreshed on their own while the
-/// Library stays open, and never overwritten by a request that was overtaken.
-/// Counting closures and a fake clock/sleeper prove each of those directly.
+/// `InsightsStore`'s one cancel-and-replace task: whatever the trigger, the
+/// newest input wins, nothing is published after a cancel, expiry restarts
+/// the work (so a first Coach load always resolves), and releasing or
+/// stopping the store ends the work. Fake clock, fake sleeper and gated
+/// computations make each of those observable.
 @MainActor
 struct InsightsStoreTests {
-    private let day: TimeInterval = 24 * 60 * 60
     private let base = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
     private func key(_ count: Int) -> HistoryKey {
         HistoryKey(count: count, newestTimestamp: base)
     }
 
-    // MARK: - Test doubles
-
-    /// Holds computations for chosen keys until the test lets them through.
-    private actor Gate {
-        private var held: Set<HistoryKey> = []
-        private var waiters: [HistoryKey: [CheckedContinuation<Void, Never>]] = [:]
-
-        func hold(_ key: HistoryKey) {
-            held.insert(key)
-        }
-
-        func wait(_ key: HistoryKey) async {
-            guard held.contains(key) else { return }
-            await withCheckedContinuation { waiters[key, default: []].append($0) }
-        }
-
-        func release(_ key: HistoryKey) {
-            held.remove(key)
-            waiters.removeValue(forKey: key)?.forEach { $0.resume() }
-        }
+    private nonisolated static func summaryName(_ key: HistoryKey) -> String {
+        "summary-\(key.count)"
     }
 
-    /// A sleeper the test fires by hand; records every delay it was asked for.
-    private final nonisolated class Sleeper: @unchecked Sendable {
-        private let lock = NSLock()
-        private var pending: [(id: Int, continuation: CheckedContinuation<Void, Error>)] = []
-        private var nextID = 0
-        private var requested: [TimeInterval] = []
-
-        var requestedDelays: [TimeInterval] {
-            lock.withLock { requested }
-        }
-
-        /// Sleeps currently waiting to be fired (cancelled ones are gone).
-        var pendingCount: Int {
-            lock.withLock { pending.count }
-        }
-
-        func sleep(_ delay: TimeInterval) async throws {
-            let id = lock.withLock {
-                requested.append(delay)
-                nextID += 1
-                return nextID
-            }
-            try await withTaskCancellationHandler {
-                try await withCheckedThrowingContinuation { continuation in
-                    lock.withLock { pending.append((id, continuation)) }
-                }
-            } onCancel: {
-                lock.withLock {
-                    if let index = pending.firstIndex(where: { $0.id == id }) {
-                        pending.remove(at: index).continuation.resume(throwing: CancellationError())
-                    }
-                }
-            }
-        }
-
-        func fire() {
-            let waiting = lock.withLock {
-                let all = pending
-                pending = []
-                return all
-            }
-            waiting.forEach { $0.continuation.resume() }
-        }
+    private nonisolated static func coachName(_ key: HistoryKey) -> String {
+        "coach-\(key.count)"
     }
 
-    /// Computations that report `count` as the word count and sample count, so
-    /// a result identifies the history it was computed for, and that stay
-    /// valid until `expiry(now)`.
+    /// Computations that report the key's count as the word count and sample
+    /// count, so a result says which history it was computed for, and that stay
+    /// valid until `expiry(now)`. Each notes whether its task had been
+    /// cancelled by the time its gate opened.
     private nonisolated static func fakeComputations(
-        recorder: Recorder, gate: Gate?, expiry: @escaping @Sendable (Date) -> Date?
+        recorder: Recorder, gate: ComputationGate, expiry: @escaping @Sendable (Date) -> Date?
     ) -> (summarize: InsightsStore.Summarize, computeCoach: InsightsStore.ComputeCoach) {
         (
             { key, now in
                 recorder.recordSummary(key)
-                await gate?.wait(key)
+                await gate.wait(summaryName(key))
+                recorder.recordCancellation(Task.isCancelled)
                 return InsightsSnapshot(
                     insights: HistoryInsights(wordCount: key.count, dictationTime: 0, estimatedTimeSaved: 0, perApp: []),
                     coachSampleCount: key.count, validUntil: expiry(now)
@@ -100,7 +42,8 @@ struct InsightsStoreTests {
             },
             { key, now in
                 recorder.recordCoach(key)
-                await gate?.wait(key)
+                await gate.wait(coachName(key))
+                recorder.recordCancellation(Task.isCancelled)
                 let trend = DictationCoachInsights.Trend(current: 0, previous: nil)
                 return CoachSnapshot(
                     coach: DictationCoachInsights(
@@ -112,18 +55,24 @@ struct InsightsStoreTests {
         )
     }
 
+    /// Valid until `cutoff`, then never expiring: a result computed before it
+    /// reports `cutoff`, one computed after it reports nothing.
+    private nonisolated static func validUntil(_ cutoff: Date) -> @Sendable (Date) -> Date? {
+        { now in now < cutoff ? cutoff : nil }
+    }
+
     private struct Rig {
         let store: InsightsStore
         let clock: FakeClock
         let recorder: Recorder
-        let gate: Gate
+        let gate: ComputationGate
         let sleeper: Sleeper
     }
 
     private func makeRig(expiry: @escaping @Sendable (Date) -> Date? = { _ in nil }) -> Rig {
         let clock = FakeClock(base)
         let recorder = Recorder()
-        let gate = Gate()
+        let gate = ComputationGate()
         let sleeper = Sleeper()
         let computations = Self.fakeComputations(recorder: recorder, gate: gate, expiry: expiry)
         let store = InsightsStore(
@@ -131,12 +80,6 @@ struct InsightsStoreTests {
             summarize: computations.summarize, computeCoach: computations.computeCoach
         )
         return Rig(store: store, clock: clock, recorder: recorder, gate: gate, sleeper: sleeper)
-    }
-
-    /// Valid until `cutoff`, then never expiring: a result computed before it
-    /// reports `cutoff`, one computed after it reports nothing.
-    private nonisolated static func validUntil(_ cutoff: Date) -> @Sendable (Date) -> Date? {
-        { now in now < cutoff ? cutoff : nil }
     }
 
     private func waitUntil(_ condition: () -> Bool) async {
@@ -148,151 +91,195 @@ struct InsightsStoreTests {
 
     // MARK: - Reuse
 
-    @Test func repeatedRefreshesOfUnchangedHistoryComputeOnce() async {
+    @Test func repeatedTriggersForUnchangedHistoryComputeOnce() async {
         let rig = makeRig()
-        for _ in 0 ..< 6 {
-            await rig.store.refresh(for: key(3))
+        for _ in 0 ..< 4 {
+            rig.store.update(historyKey: key(3), coachDemanded: false)
+            await rig.store.waitForWork()
         }
         #expect(rig.store.snapshot?.insights.wordCount == 3)
-        #expect(rig.recorder.summaryCount == 1)
+        #expect(rig.recorder.summaryCount == 1, "each trigger restarts the run, but a valid result is reused")
     }
 
     @Test func aChangedHistoryRecomputes() async {
         let rig = makeRig()
-        await rig.store.refresh(for: key(3))
-        await rig.store.refresh(for: key(5))
-        await rig.store.refresh(for: key(2))
+        for count in [3, 5, 2] {
+            rig.store.update(historyKey: key(count), coachDemanded: false)
+            await rig.store.waitForWork()
+        }
         #expect(rig.store.snapshot?.insights.wordCount == 2)
         #expect(rig.recorder.summaryCount == 3)
     }
 
-    @Test func aResultIsReusedUntilItsExpiryThenRecomputed() async {
-        let rig = makeRig(expiry: { $0.addingTimeInterval(100) })
-        await rig.store.refresh(for: key(3))
-        rig.clock.advance(by: 99)
-        await rig.store.refresh(for: key(3))
-        #expect(rig.recorder.summaryCount == 1)
+    @Test func aValidResultSurvivesARestartWhileItWaitsForItsExpiry() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        rig.store.update(historyKey: key(3), coachDemanded: false)
+        await waitUntil { rig.sleeper.pendingCount == 1 }
+        #expect(rig.sleeper.requestedDelays == [100])
 
-        rig.clock.advance(by: 1)
-        await rig.store.refresh(for: key(3))
-        #expect(rig.recorder.summaryCount == 2, "at exactly validUntil the result is no longer fresh")
+        rig.clock.advance(by: 40)
+        rig.store.update(historyKey: key(3), coachDemanded: false)
+        await waitUntil { rig.sleeper.requestedDelays.count == 2 }
+        #expect(rig.recorder.summaryCount == 1)
+        #expect(rig.sleeper.requestedDelays == [100, 60], "the old wait was replaced by one for the remaining time")
+        #expect(rig.sleeper.pendingCount == 1)
     }
 
-    // MARK: - Overtaken requests
+    // MARK: - The newest input wins
 
-    /// A → B → A: B was still computing when the cached A was shown again; B
-    /// finishing afterwards must not overwrite A.
-    @Test func aCacheHitSupersedesWhatIsStillInFlight() async {
+    /// A → B → A: B was still computing when the cached A was shown again.
+    @Test func goingBackToAnEarlierHistoryEndsOnIt() async {
         let rig = makeRig()
-        await rig.store.refresh(for: key(19))
-        await rig.gate.hold(key(40))
+        rig.store.update(historyKey: key(19), coachDemanded: false)
+        await rig.store.waitForWork()
+        await rig.gate.hold(Self.summaryName(key(40)))
 
-        let inFlight = Task { await rig.store.refresh(for: key(40)) }
+        rig.store.update(historyKey: key(40), coachDemanded: false)
         await waitUntil { rig.recorder.summaryRequests.contains(key(40)) }
-        await rig.store.refresh(for: key(19)) // cache hit
-        await rig.gate.release(key(40))
-        await inFlight.value
+        rig.store.update(historyKey: key(19), coachDemanded: false)
+        await rig.gate.release(Self.summaryName(key(40)))
+        await rig.store.waitForWork()
 
         #expect(rig.store.snapshot?.insights.wordCount == 19)
+        #expect(rig.recorder.summaryRequests == [key(19), key(40)], "A was reused, not recomputed")
     }
 
-    @Test func aCacheHitSupersedesAnInFlightCoachToo() async {
+    @Test func aTriggerDuringACoachComputationEndsOnTheNewestInput() async {
         let rig = makeRig()
-        await rig.store.refresh(for: key(19))
-        await rig.store.loadCoach(for: key(19))
-        await rig.gate.hold(key(40))
+        await rig.gate.hold(Self.coachName(key(19)))
+        rig.store.update(historyKey: key(19), coachDemanded: true)
+        await waitUntil { rig.recorder.coachCount == 1 }
 
-        let inFlight = Task { await rig.store.loadCoach(for: key(40)) }
-        await waitUntil { rig.recorder.coachCount == 2 }
-        await rig.store.loadCoach(for: key(19)) // cache hit
-        await rig.gate.release(key(40))
-        await inFlight.value
+        rig.store.update(historyKey: key(40), coachDemanded: true)
+        await rig.gate.release(Self.coachName(key(19)))
+        await rig.store.waitForWork()
 
-        #expect(rig.store.coach?.sampleCount == 19)
+        #expect(rig.store.snapshot?.insights.wordCount == 40)
+        #expect(rig.store.coach?.sampleCount == 40)
     }
 
-    @Test func anOlderSlowerResultNeverOverwritesANewerOne() async {
+    @Test func aSlowerOlderSummaryNeverOverwritesANewerOne() async {
         let rig = makeRig()
-        await rig.gate.hold(key(3))
-
-        let slow = Task { await rig.store.refresh(for: key(3)) }
+        await rig.gate.hold(Self.summaryName(key(3)))
+        rig.store.update(historyKey: key(3), coachDemanded: false)
         await waitUntil { rig.recorder.summaryCount == 1 }
-        await rig.store.refresh(for: key(5))
-        await rig.gate.release(key(3))
-        await slow.value
+
+        rig.store.update(historyKey: key(5), coachDemanded: false)
+        await rig.gate.release(Self.summaryName(key(3)))
+        await rig.store.waitForWork()
 
         #expect(rig.store.snapshot?.insights.wordCount == 5)
     }
 
-    // MARK: - Staying current while open
+    // MARK: - Coach
 
-    @Test func anOpenLibraryRecomputesWhenTheResultExpires() async {
-        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
-        rig.store.setObserving(true)
-        await rig.store.refresh(for: key(3))
-        await waitUntil { rig.sleeper.pendingCount == 1 }
-        #expect(rig.sleeper.requestedDelays == [100])
+    @Test func theCoachIsOnlyComputedWhileItIsDemanded() async {
+        let rig = makeRig()
+        rig.store.update(historyKey: key(3), coachDemanded: false)
+        await rig.store.waitForWork()
+        #expect(rig.recorder.coachCount == 0)
+        #expect(rig.store.coach == nil)
+        #expect(!rig.store.isLoadingCoach)
+
+        rig.store.update(historyKey: key(3), coachDemanded: true)
+        #expect(rig.store.isLoadingCoach)
+        await rig.store.waitForWork()
+        #expect(rig.recorder.coachCount == 1)
         #expect(rig.recorder.summaryCount == 1)
+        #expect(!rig.store.isLoadingCoach)
 
-        rig.clock.advance(by: 100)
-        rig.sleeper.fire()
-        await waitUntil { rig.recorder.summaryCount == 2 }
-        #expect(rig.recorder.summaryCount == 2, "expiry must trigger a refresh without any history change")
-        #expect(rig.recorder.summaryRequests == [key(3), key(3)])
+        rig.store.update(historyKey: key(3), coachDemanded: true)
+        await rig.store.waitForWork()
+        #expect(rig.recorder.coachCount == 1, "a valid Coach is reused")
     }
 
-    @Test func aLoadedCoachIsRefreshedAtItsExpiryButAnUnloadedOneIsNot() async {
+    // MARK: - Expiry while open
+
+    @Test func expiryWhileOpenRefreshesBothSnapshots() async {
         let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
-        rig.store.setObserving(true)
-        await rig.store.refresh(for: key(3))
-        await rig.store.loadCoach(for: key(3))
+        rig.store.update(historyKey: key(3), coachDemanded: true)
         await waitUntil { rig.sleeper.pendingCount == 1 }
-        rig.clock.advance(by: 100)
-        rig.sleeper.fire()
-        await waitUntil { rig.recorder.summaryCount == 2 && rig.recorder.coachCount == 2 }
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(rig.recorder.summaryCount == 2)
-        #expect(rig.recorder.coachCount == 2, "one recompute of each, not a duplicate")
-
-        let other = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
-        other.store.setObserving(true)
-        await other.store.refresh(for: key(3))
-        await waitUntil { other.sleeper.pendingCount == 1 }
-        other.clock.advance(by: 100)
-        other.sleeper.fire()
-        await waitUntil { other.recorder.summaryCount == 2 }
-        #expect(other.recorder.coachCount == 0, "the coach is expensive: never computed for a view that hasn't asked for it")
-    }
-
-    @Test func aClosedLibraryDoesNotWakeItself() async {
-        let rig = makeRig(expiry: { $0.addingTimeInterval(100) })
-        await rig.store.refresh(for: key(3))
-        #expect(rig.sleeper.requestedDelays.isEmpty)
-
-        rig.store.setObserving(true)
-        await waitUntil { rig.sleeper.pendingCount == 1 }
-        rig.store.setObserving(false)
-        rig.clock.advance(by: 100)
-        rig.sleeper.fire()
-        try? await Task.sleep(for: .milliseconds(50))
         #expect(rig.recorder.summaryCount == 1)
+        #expect(rig.recorder.coachCount == 1)
+
+        rig.clock.advance(by: 100)
+        rig.sleeper.fire()
+        await rig.store.waitForWork()
+
+        #expect(rig.recorder.summaryCount == 2, "no history change, yet the summary was refreshed")
+        #expect(rig.recorder.coachCount == 2, "and so was the Coach")
+        #expect(rig.store.snapshot?.validUntil == nil)
     }
 
-    /// A result that expired while it was still being computed is replaced
-    /// straight away instead of being treated as current.
-    @Test func aResultThatExpiredMidComputationIsRecomputedImmediately() async {
-        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(10)))
-        rig.store.setObserving(true)
-        await rig.gate.hold(key(3))
+    @Test func expiryDuringTheFirstCoachLoadStillEndsWithACoach() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        await rig.gate.hold(Self.coachName(key(3)))
+        rig.store.update(historyKey: key(3), coachDemanded: true)
+        await waitUntil { rig.recorder.coachCount == 1 }
+        #expect(rig.store.isLoadingCoach)
 
-        let refreshing = Task { await rig.store.refresh(for: key(3)) }
-        await waitUntil { rig.recorder.summaryCount == 1 }
-        rig.clock.advance(by: 20) // the validity (10 s) runs out mid-computation
-        await rig.gate.release(key(3))
-        await refreshing.value
+        rig.clock.advance(by: 100) // the 100 s validity runs out mid-load
+        await rig.gate.release(Self.coachName(key(3)))
+        await rig.store.waitForWork()
 
-        await waitUntil { rig.recorder.summaryCount == 2 }
+        #expect(rig.store.coach != nil)
+        #expect(!rig.store.isLoadingCoach, "the spinner must resolve")
         #expect(rig.recorder.summaryCount == 2)
+        #expect(rig.recorder.coachCount == 2, "the expired result was replaced at once")
         #expect(rig.sleeper.requestedDelays.isEmpty, "already expired: recompute now, don't sleep")
+    }
+
+    // MARK: - Cancellation
+
+    @Test func stoppingEndsTheWaitAndNothingRunsAgain() async {
+        let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
+        rig.store.update(historyKey: key(3), coachDemanded: false)
+        await waitUntil { rig.sleeper.pendingCount == 1 }
+
+        rig.store.stop()
+        await waitUntil { rig.sleeper.pendingCount == 0 }
+        #expect(rig.sleeper.pendingCount == 0, "the sleep was cancelled")
+        rig.clock.advance(by: 100)
+        rig.sleeper.fire()
+        try? await Task.sleep(for: .milliseconds(30))
+        #expect(rig.recorder.summaryCount == 1)
+    }
+
+    @Test func aCancelledRunNeverPublishes() async {
+        let rig = makeRig()
+        await rig.gate.hold(Self.summaryName(key(3)))
+        rig.store.update(historyKey: key(3), coachDemanded: false)
+        await waitUntil { rig.recorder.summaryCount == 1 }
+
+        rig.store.stop()
+        await rig.gate.release(Self.summaryName(key(3)))
+        await rig.store.waitForWork()
+        try? await Task.sleep(for: .milliseconds(30))
+
+        #expect(rig.recorder.cancellationsSeen == [true], "the computation finished after being cancelled")
+        #expect(rig.store.snapshot == nil, "…and its result was dropped")
+    }
+
+    @Test func releasingTheStoreCancelsItsWork() async {
+        let recorder = Recorder()
+        let gate = ComputationGate()
+        let clock = FakeClock(base)
+        let computations = Self.fakeComputations(recorder: recorder, gate: gate, expiry: { _ in nil })
+        weak var weakStore: InsightsStore?
+        await gate.hold(Self.summaryName(key(3)))
+        do {
+            let store = InsightsStore(
+                now: { clock.current }, sleep: { try await Sleeper().sleep($0) }, summarize: computations.summarize,
+                computeCoach: computations.computeCoach
+            )
+            weakStore = store
+            store.update(historyKey: key(3), coachDemanded: false)
+            await waitUntil { recorder.summaryCount == 1 }
+        }
+
+        #expect(weakStore == nil, "the running work holds the store weakly, so letting go of it releases it")
+        await gate.release(Self.summaryName(key(3)))
+        await waitUntil { recorder.cancellationsSeen.count == 1 }
+        #expect(recorder.cancellationsSeen == [true], "releasing the store cancelled the in-flight run")
     }
 }

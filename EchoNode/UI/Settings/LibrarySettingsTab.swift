@@ -70,14 +70,11 @@ struct LibrarySettingsTab: View {
         }
         .padding(.vertical, 8)
         .task(id: StatsRequest(count: entries.count, newestTimestamp: entries.first?.timestamp, showsCoach: showsCoach)) {
-            let key = HistoryKey(count: entries.count, newestTimestamp: entries.first?.timestamp)
-            await insights.refresh(for: key)
-            if showsCoach {
-                await insights.loadCoach(for: key)
-            }
+            insights.update(
+                historyKey: HistoryKey(count: entries.count, newestTimestamp: entries.first?.timestamp), coachDemanded: showsCoach
+            )
         }
-        .onAppear { insights.setObserving(true) }
-        .onDisappear { insights.setObserving(false) }
+        .onDisappear { insights.stop() }
         // Destructive, one click, no undo — confirm before it happens.
         .confirmationDialog(
             "Clear all dictation history?",

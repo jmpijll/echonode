@@ -109,12 +109,20 @@ actor InsightsEngine {
 /// the stats arrive when the background pass finishes; a stale result stays on
 /// screen until its replacement lands.
 ///
-/// A result is reused while history is unchanged and the clock hasn't passed
-/// its `validUntil`. While the Library is open (`setObserving`), the store
-/// also wakes itself at the earliest `validUntil` and recomputes, so numbers
-/// don't go stale under a view that stays open. Every request advances a
-/// generation *before* its cache check, so whatever was in flight when a newer
-/// request arrived — cache hit or not — is dropped on completion.
+/// All the work is one task. Any trigger (the history changed, the Coach was
+/// expanded or collapsed, the pane appeared) cancels it and starts a new one,
+/// so nothing older can land after something newer:
+///
+/// 1. compute the summary for the current history and publish it,
+/// 2. if the Coach is demanded, compute it and publish it,
+/// 3. sleep until the earliest `validUntil` (the next time an entry crosses a
+///    coach window boundary) on the injected clock,
+/// 4. start over.
+///
+/// A cancelled run never publishes. Results for the same history key that are
+/// still valid are reused instead of recomputed, which makes a restart cheap.
+/// The loop only runs while the Library is on screen (`stop()` ends it), holds
+/// the store weakly while waiting, and is cancelled when the store goes away.
 @MainActor @Observable
 final class InsightsStore {
     typealias Summarize = @Sendable (HistoryKey, Date) async -> InsightsSnapshot
@@ -124,19 +132,23 @@ final class InsightsStore {
 
     private(set) var snapshot: InsightsSnapshot?
     private(set) var coach: DictationCoachInsights?
+    /// Set by the view while the Coach is expanded.
+    private(set) var coachDemanded = false
+
+    /// The Coach is wanted but has not been computed yet.
+    var isLoadingCoach: Bool {
+        coachDemanded && coach == nil
+    }
 
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let summarize: Summarize
     @ObservationIgnored private let computeCoach: ComputeCoach
     @ObservationIgnored private let sleep: Sleep
+    @ObservationIgnored private var historyKey: HistoryKey?
     @ObservationIgnored private var snapshotKey: HistoryKey?
     @ObservationIgnored private var coachKey: HistoryKey?
     @ObservationIgnored private var coachValidUntil: Date?
-    @ObservationIgnored private var latestKey: HistoryKey?
-    @ObservationIgnored private var isObserving = false
-    @ObservationIgnored private var wakeTask: Task<Void, Never>?
-    @ObservationIgnored private var summaryGeneration = 0
-    @ObservationIgnored private var coachGeneration = 0
+    @ObservationIgnored private var work: Task<Void, Never>?
 
     init(
         container: ModelContainer,
@@ -160,91 +172,92 @@ final class InsightsStore {
         self.computeCoach = computeCoach
     }
 
-    /// The Library is on screen: keep the stats current as time passes.
-    func setObserving(_ observing: Bool) {
-        isObserving = observing
-        if observing {
-            scheduleWake()
-        } else {
-            wakeTask?.cancel()
-            wakeTask = nil
+    isolated deinit {
+        work?.cancel()
+    }
+
+    /// The history is at `historyKey` and the Coach is (not) on screen: bring
+    /// the stats up to date, and keep them up to date until `stop()`.
+    func update(historyKey: HistoryKey, coachDemanded: Bool) {
+        self.historyKey = historyKey
+        self.coachDemanded = coachDemanded
+        restart()
+    }
+
+    /// The Library left the screen: stop computing and waiting.
+    func stop() {
+        work?.cancel()
+        work = nil
+    }
+
+    /// Awaits the current run, which ends on its own only once nothing is left
+    /// to expire. For tests.
+    func waitForWork() async {
+        await work?.value
+    }
+
+    private func restart() {
+        work?.cancel()
+        let (now, summarize, computeCoach, sleep) = (now, summarize, computeCoach, sleep)
+        work = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let input = self?.nextInput(at: now()) else { return }
+
+                let summary: InsightsSnapshot
+                if let cached = input.cachedSnapshot {
+                    summary = cached
+                } else {
+                    summary = await summarize(input.key, input.time)
+                    guard !Task.isCancelled, let store = self else { return }
+                    store.snapshot = summary
+                    store.snapshotKey = input.key
+                }
+                var expiries = [summary.validUntil]
+
+                if input.coachDemanded {
+                    if let cached = input.cachedCoach {
+                        expiries.append(cached.validUntil)
+                    } else {
+                        let result = await computeCoach(input.key, input.time)
+                        guard !Task.isCancelled, let store = self else { return }
+                        store.coach = result.coach
+                        store.coachKey = input.key
+                        store.coachValidUntil = result.validUntil
+                        expiries.append(result.validUntil)
+                    }
+                }
+
+                guard let expiry = expiries.compactMap(\.self).min() else { return }
+                let delay = expiry.timeIntervalSince(now())
+                if delay > 0, await (try? sleep(delay)) == nil {
+                    return
+                }
+            }
         }
     }
 
-    /// Brings `snapshot` up to date with the history at `key` unless it
-    /// already is.
-    func refresh(for key: HistoryKey) async {
-        latestKey = key
-        // Before the cache check, so a hit also supersedes anything in flight
-        // (an older request must never overwrite what the user is looking at).
-        summaryGeneration += 1
-        coachGeneration += 1
-        let generation = summaryGeneration
-        let currentTime = now()
-        if let snapshot, key == snapshotKey, isFresh(snapshot.validUntil, at: currentTime) {
-            return
-        }
-
-        let result = await summarize(key, currentTime)
-        guard generation == summaryGeneration else { return }
-        snapshot = result
-        snapshotKey = key
-        scheduleWake()
+    /// What one pass of the loop works on, with whatever is still valid from
+    /// an earlier pass.
+    private struct Input {
+        let key: HistoryKey
+        let time: Date
+        let coachDemanded: Bool
+        let cachedSnapshot: InsightsSnapshot?
+        let cachedCoach: CoachSnapshot?
     }
 
-    /// Computes the Coach for the history at `key` unless it is already
-    /// current. Only worth calling once the Coach is on screen: it runs
-    /// language detection over every entry.
-    func loadCoach(for key: HistoryKey) async {
-        latestKey = key
-        coachGeneration += 1
-        let generation = coachGeneration
-        let currentTime = now()
-        if coach != nil, key == coachKey, isFresh(coachValidUntil, at: currentTime) {
-            return
+    private func nextInput(at time: Date) -> Input? {
+        guard let key = historyKey else { return nil }
+        let cachedSnapshot = snapshot.flatMap { snapshotKey == key && isFresh($0.validUntil, at: time) ? $0 : nil }
+        let cachedCoach = coach.flatMap { coach in
+            coachKey == key && isFresh(coachValidUntil, at: time) ? CoachSnapshot(coach: coach, validUntil: coachValidUntil) : nil
         }
-
-        let result = await computeCoach(key, currentTime)
-        guard generation == coachGeneration else { return }
-        coach = result.coach
-        coachKey = key
-        coachValidUntil = result.validUntil
-        scheduleWake()
+        return Input(
+            key: key, time: time, coachDemanded: coachDemanded, cachedSnapshot: cachedSnapshot, cachedCoach: cachedCoach
+        )
     }
 
     private func isFresh(_ validUntil: Date?, at time: Date) -> Bool {
         validUntil.map { time < $0 } ?? true
-    }
-
-    /// Arms one wake-up at the earliest instant a published result expires.
-    /// Re-armed after every publish, so a result that expired while it was
-    /// being computed is replaced straight away rather than kept as current.
-    private func scheduleWake() {
-        wakeTask?.cancel()
-        wakeTask = nil
-        guard isObserving else { return }
-        let expiries = [snapshot?.validUntil, coach == nil ? nil : coachValidUntil].compactMap(\.self)
-        guard let expiry = expiries.min() else { return }
-        wakeTask = Task { [weak self, now, sleep] in
-            let delay = expiry.timeIntervalSince(now())
-            if delay > 0 {
-                guard await (try? sleep(delay)) != nil else { return }
-            }
-            guard !Task.isCancelled else { return }
-            await self?.wake()
-        }
-    }
-
-    /// Recomputes whatever has expired for the latest key; the coach only if
-    /// it was ever loaded (it is expensive and may not be on screen).
-    private func wake() async {
-        guard let key = latestKey else { return }
-        await refresh(for: key)
-        // Publishing re-armed the wake-up, which replaced (cancelled) this
-        // one; the replacement now owns the rest, so don't compute twice.
-        guard !Task.isCancelled else { return }
-        if coach != nil {
-            await loadCoach(for: key)
-        }
     }
 }
