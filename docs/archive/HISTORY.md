@@ -182,7 +182,7 @@ make generate build test lint                    # must all pass locally
 1. [`AGENTS.md`](../../AGENTS.md) — hard rules: commit style, push-once-per-phase (CI minutes bill 10x), never-commit list, TCC constraints on tests, localization-key and locale-independent-test conventions.
 2. [`docs/REVIEW-2026-07-17.md`](REVIEW-2026-07-17.md) — the current review: M25's full-code findings over M15–M24 (five bugs fixed, residual risks, declined simplifications). [`docs/REVIEW-2026-07-15.md`](REVIEW-2026-07-15.md) is its pre-1.0 predecessor (M11–M14's source), kept for history.
 3. [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md) — pipeline layers, module map, directory layout (every milestone has a directory; nothing left unbuilt).
-4. [`docs/ROADMAP.md`](../ROADMAP.md) — milestone history M0–M25 (all checked off, kept for context on why things are shaped the way they are) — the M15–M25 post-1.0 arc (restructured 2026-07-16) closed with `v2.0.0`; nothing is queued past it yet.
+4. [`docs/archive/HISTORY.md`](#roadmap-history-m0m61) — milestone history M0–M25 (all checked off, kept for context on why things are shaped the way they are) — the M15–M25 post-1.0 arc (restructured 2026-07-16) closed with `v2.0.0`; nothing is queued past it yet.
 5. [`docs/decisions/`](../decisions/) — ADRs; 0002 (ASR engines), 0003 (enhancement strategy), and 0006 (Command Mode) matter most.
 6. [`docs/RESEARCH.md`](RESEARCH.md) — Wispr Flow feature-parity targets and the 2026 local-ASR landscape, with sources.
 7. `docs/ORIGINAL_PLAN.md` — the kickoff plan, frozen for historical rationale; not kept current. (Deleted in the 2026-10 docs pass; recoverable from git history.)
