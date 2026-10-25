@@ -34,6 +34,8 @@ private struct Stores {
     let appState = AppState()
     let settings = SettingsStore()
     let shortcutConflicts = ShortcutConflictMonitor()
+    /// The Library's stats; owned here so they survive switching panes.
+    let insights = InsightsStore()
     let permissions = PermissionsService()
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture: AudioCaptureService

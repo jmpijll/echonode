@@ -2,12 +2,13 @@ import SwiftData
 import SwiftUI
 
 /// The Library: dictation history with its Insights strip on top. One
-/// `@Query` (newest first) feeds both the list and the stats, and the stats
-/// come from a single `InsightsCache` snapshot per render.
+/// `@Query` (newest first) feeds the list, which renders immediately; the
+/// stats are computed off the main actor by `InsightsStore` and fill in when
+/// ready (the Coach only once it is expanded).
 struct LibrarySettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var entries: [DictationHistoryEntry]
-    @State private var insightsCache = InsightsCache()
+    @State private var showsCoach = false
     @State private var searchText = ""
     @State private var isConfirmingClearAll = false
 
@@ -22,8 +23,16 @@ struct LibrarySettingsTab: View {
         }
     }
 
+    /// Changes whenever the stats need another look: history changed, or the
+    /// Coach was expanded.
+    private struct StatsRequest: Hashable {
+        let count: Int
+        let newestTimestamp: Date?
+        let showsCoach: Bool
+    }
+
     var body: some View {
-        let snapshot = insightsCache.snapshot(newestFirst: entries)
+        let insights = dependencies.insights
         VStack(spacing: 8) {
             if entries.isEmpty {
                 ContentUnavailableView(
@@ -33,8 +42,12 @@ struct LibrarySettingsTab: View {
                 )
                 .frame(minHeight: 220)
             } else {
-                if snapshot.insights.wordCount > 0 {
-                    InsightsStrip(snapshot: snapshot)
+                if let snapshot = insights.snapshot {
+                    if snapshot.insights.wordCount > 0 {
+                        InsightsStrip(snapshot: snapshot, coach: insights.coach, showsCoach: $showsCoach)
+                    }
+                } else {
+                    InsightsStripPlaceholder()
                 }
 
                 TextField("Search dictations", text: $searchText)
@@ -56,6 +69,12 @@ struct LibrarySettingsTab: View {
             }
         }
         .padding(.vertical, 8)
+        .task(id: StatsRequest(count: entries.count, newestTimestamp: entries.first?.timestamp, showsCoach: showsCoach)) {
+            await insights.refresh(newestFirst: entries)
+            if showsCoach {
+                await insights.loadCoach(newestFirst: entries)
+            }
+        }
         // Destructive, one click, no undo — confirm before it happens.
         .confirmationDialog(
             "Clear all dictation history?",
