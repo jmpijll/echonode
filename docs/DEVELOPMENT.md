@@ -8,7 +8,7 @@ cd echonode
 ./scripts/bootstrap.sh
 ```
 
-The bootstrap script installs `xcodegen`, `swiftlint`, and `swiftformat` via Homebrew and generates `EchoNode.xcodeproj`. Requirements: Apple Silicon Mac, macOS 26+, Xcode 26.6+.
+The bootstrap script installs `xcodegen`, `swiftlint`, `swiftformat` and `create-dmg` via Homebrew and generates `EchoNode.xcodeproj`. Requirements: Apple Silicon Mac, macOS 26+, Xcode 26.6+.
 
 ## XcodeGen workflow
 

@@ -170,7 +170,7 @@ Signed, notarized DMGs are published on the [Releases page](https://github.com/j
 ```bash
 git clone https://github.com/jmpijll/echonode.git
 cd echonode
-./scripts/bootstrap.sh   # installs xcodegen/swiftlint/swiftformat via Homebrew, generates the Xcode project
+./scripts/bootstrap.sh   # installs xcodegen/swiftlint/swiftformat/create-dmg via Homebrew, generates the Xcode project
 make build               # or: open EchoNode.xcodeproj
 ```
 

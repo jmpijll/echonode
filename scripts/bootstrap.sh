@@ -8,7 +8,7 @@ if ! command -v brew >/dev/null 2>&1; then
   exit 1
 fi
 
-deps=(xcodegen swiftlint swiftformat)
+deps=(xcodegen swiftlint swiftformat create-dmg)
 for dep in "${deps[@]}"; do
   if command -v "$dep" >/dev/null 2>&1; then
     echo "✓ $dep already installed"
