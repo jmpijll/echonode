@@ -18,10 +18,28 @@ import ApplicationServices
     private static let vKeyCode: CGKeyCode = 9
     private static let returnKeyCode: CGKeyCode = 36
 
-    /// Synthesizes a Return keystroke — used for the "press enter" spoken
-    /// command after the transcript itself has been inserted.
-    func pressReturnKey() {
-        platform.postKeyPress(Self.returnKeyCode, flags: [])
+    /// Inserts `text` and, when `pressReturn` is set, follows it with Return
+    /// (the "press enter" spoken command). Returns whether the dictation
+    /// reached its target: `true` for empty text (an enter-only dictation has
+    /// nothing to insert), `false` when insertion failed.
+    ///
+    /// Return is sent only if the transcript landed *and* the captured app is
+    /// still frontmost. A synthesized Return goes wherever OS focus is right
+    /// now — an AX write can succeed into a background app, and an enter-only
+    /// dictation never inserts at all — so sending it unconditionally could
+    /// submit a form in an app the user switched to.
+    func deliver(_ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?) async -> Bool {
+        if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
+            return false
+        }
+        if pressReturn {
+            if frontmostAppStillMatches(bundleID) {
+                platform.postKeyPress(Self.returnKeyCode, flags: [])
+            } else {
+                Log.insertion.warning("Skipping Return — the frontmost app changed since this text was captured")
+            }
+        }
+        return true
     }
 
     /// `element` — the focused UI element as of when the dictation/rewrite
