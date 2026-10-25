@@ -5,12 +5,13 @@ import Foundation
 /// extracted `StreamingDictationController`/`DictationEnhancer`; see their
 /// own doc comments).
 ///
-/// Two independent, Experimental-gated behaviors, both triggered by the
-/// same condition (`ConfidenceHighlighter.hasLowConfidenceWord`):
-/// - `awaitDecision`: pauses insertion and waits for an explicit
-///   Insert/Discard choice (`reviewLowConfidenceBeforeInsertEnabled`).
-/// - `showMarkerBriefly`: a passive, post-insertion flash, no pause
-///   (`insertionConfidenceMarkerEnabled`).
+/// Two behaviors, both triggered by the same condition
+/// (`ConfidenceHighlighter.hasLowConfidenceWord`) and selected by
+/// `SettingsStore.uncertainWordsMode`:
+/// - `awaitDecision` (`.reviewBeforeInserting`): pauses insertion and waits
+///   for an explicit Insert/Discard choice.
+/// - `showMarkerBriefly` (`.flagAfterInserting`): a passive, post-insertion
+///   flash, no pause.
 ///
 /// Nemotron's confidence is hardcoded to 1.0 upstream, so neither behavior
 /// ever triggers for it — no separate engine check needed anywhere here.

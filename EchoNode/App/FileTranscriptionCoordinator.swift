@@ -178,7 +178,7 @@ nonisolated enum FileTranscriptionOutcome {
             let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
             var transcript = try await modelManager.transcribe(
                 decoded.samples, language: settings.dictationLanguage, using: engine,
-                terms: terms, includeWordConfidence: settings.confidenceHighlightingEnabled
+                terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence
             )
             try Task.checkCancellation()
             transcript = await boosted(transcript, terms: terms, audioSamples: decoded.samples)
