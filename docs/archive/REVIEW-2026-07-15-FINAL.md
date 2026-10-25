@@ -1,6 +1,6 @@
 # Final pre-1.0 review — state, Wispr Flow parity, post-1.0 direction (2026-07-15)
 
-The owner-requested final review before `v1.0.0`: a second pass over the app after M11–M14 closed out the same day's [full review](REVIEW-2026-07-15.md), plus a fresh check of the Wispr Flow feature set (which moved since the [initial 2026-07-11 research](RESEARCH.md)) and a proposed post-1.0 roadmap (now in [`ROADMAP.md`](ROADMAP.md)).
+The owner-requested final review before `v1.0.0`: a second pass over the app after M11–M14 closed out the same day's [full review](REVIEW-2026-07-15.md), plus a fresh check of the Wispr Flow feature set (which moved since the [initial 2026-07-11 research](RESEARCH.md)) and a proposed post-1.0 roadmap (now in [`ROADMAP.md`](../ROADMAP.md)).
 
 **Verdict: ready for `v1.0.0`, pending the owner's own hands-on test.** The codebase is clean (zero TODOs, 194 tests across 27 suites, all green on a Dutch-locale machine and on English CI), every finding from the morning's full review is closed, and the two small gaps this pass found are fixed below. Nothing code-shaped stands between here and tagging.
 
@@ -75,4 +75,4 @@ Wispr Flow moved since the 2026-07-11 research: Scratchpad (June 2026, beta) and
 
 1. **Owner hands-on review** of the running app (menu bar → Check for Updates, the M13.1 picker including one-level-deep apps, history search on original text, plus the M14 README render).
 2. On explicit owner approval: bump `MARKETING_VERSION` to `1.0.0`, roll `[Unreleased]` into `[1.0.0]`, tag, release, rebuild + relaunch locally (standing instruction).
-3. After 1.0: pick from the [post-1.0 roadmap](ROADMAP.md) — user reports always jump the queue.
+3. After 1.0: pick from the [post-1.0 roadmap](../ROADMAP.md) — user reports always jump the queue.

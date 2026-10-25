@@ -8,7 +8,7 @@ weights (confirming both the conversion and this driver are faithful), and
 better than every other engine measured so far on German. Warm latency ~1.2–1.3s
 for a ~4s utterance (~3x real-time), completely unoptimized.
 
-See `docs/M47-MODEL-LANDSCAPE.md` for the full writeup, the license situation
+See `docs/archive/reports/M47-MODEL-LANDSCAPE.md` for the full writeup, the license situation
 (only the **4-bit** conversion is Apache-2.0 — its 6-bit/8-bit/fp16 siblings from
 the same uploader are GPL-3.0), and what remains before this could become a real
 EchoNode engine (>30s audio chunking, a live-streaming variant, an actual

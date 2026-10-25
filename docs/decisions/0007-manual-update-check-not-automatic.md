@@ -5,7 +5,7 @@
 
 ## Context
 
-M14 ("v1.0 readiness," `docs/REVIEW-2026-07-15.md` §4) called for an update-availability mechanism — someone who downloaded a DMG from the Releases page has no way to learn a newer version exists, short of manually revisiting GitHub.
+M14 ("v1.0 readiness," `docs/archive/REVIEW-2026-07-15.md` §4) called for an update-availability mechanism — someone who downloaded a DMG from the Releases page has no way to learn a newer version exists, short of manually revisiting GitHub.
 
 Two conventional options exist for a native Mac app:
 

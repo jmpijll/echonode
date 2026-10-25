@@ -5,7 +5,7 @@
 
 ## Context
 
-Command Mode (per `docs/RESEARCH.md`'s Wispr Flow parity list): highlight text and speak an instruction ("make this more concise"); with no selection, it generates inline instead. Several things need deciding that the source material doesn't spell out:
+Command Mode (per `docs/archive/RESEARCH.md`'s Wispr Flow parity list): highlight text and speak an instruction ("make this more concise"); with no selection, it generates inline instead. Several things need deciding that the source material doesn't spell out:
 
 1. **Trigger UX** — is Command Mode entered via the same Fn/dictation hotkey (inferred from whether text happens to be selected), or a separate trigger?
 2. **How the rewrite/generation is produced** — this needs an LLM; M5's deterministic rule pipeline has no equivalent for open-ended instruction-following.
