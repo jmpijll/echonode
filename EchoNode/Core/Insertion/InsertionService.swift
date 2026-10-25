@@ -7,9 +7,17 @@ import ApplicationServices
 /// already needs for the Fn hotkey.
 @MainActor final class InsertionService {
     private let platform: any InsertionPlatform
+    private let inProcessSink: InProcessTextSink
+    private let ownBundleID: String?
 
-    init(platform: any InsertionPlatform = SystemInsertionPlatform()) {
+    init(
+        platform: any InsertionPlatform = SystemInsertionPlatform(),
+        inProcessSink: InProcessTextSink = InProcessTextSink(),
+        ownBundleID: String? = Bundle.main.bundleIdentifier
+    ) {
         self.platform = platform
+        self.inProcessSink = inProcessSink
+        self.ownBundleID = ownBundleID
     }
 
     /// Physical key positions on an ANSI keyboard — stable across layouts
@@ -29,10 +37,16 @@ import ApplicationServices
     /// dictation never inserts at all — so sending it unconditionally could
     /// submit a form in an app the user switched to.
     func deliver(_ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?) async -> Bool {
-        if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
-            return false
+        var method: InsertionMethod?
+        if !text.isEmpty {
+            method = await insert(text, targeting: bundleID, element: element)
+            if method == nil {
+                return false
+            }
         }
-        if pressReturn {
+        // A synthesized Return would go through the event tap into our own
+        // window; the in-process field has no use for it.
+        if pressReturn, method != .inProcess {
             if frontmostAppStillMatches(bundleID) {
                 if !platform.postKeyPress(Self.returnKeyCode, flags: []) {
                     Log.insertion.warning("Could not post the Return keystroke")
@@ -57,6 +71,11 @@ import ApplicationServices
     /// documents as a real bug (wrong-app paste on a window switch).
     @discardableResult
     func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
+        // Dictation aimed at one of our own windows that registered a sink
+        // never goes through Accessibility or the clipboard.
+        if let bundleID, bundleID == ownBundleID, inProcessSink.deliver(text) {
+            return .inProcess
+        }
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
             switch strategy {
             case .accessibility:
@@ -79,6 +98,9 @@ import ApplicationServices
                 if await insertViaClipboardPaste(text) {
                     return .clipboardPaste
                 }
+            case .inProcess:
+                // Chosen above from the target's bundle ID, never by the selector.
+                continue
             }
         }
         return nil

@@ -93,6 +93,8 @@ private struct Stores {
     let commandMode: CommandModeCoordinator
     let fileTranscription: FileTranscriptionCoordinator
     let scratchpad: ScratchpadWindowController
+    /// Where dictation aimed at EchoNode's own onboarding field is delivered.
+    let inProcessTextSink = InProcessTextSink()
 
     /// Which Settings tab is showing; not persisted — just shared UI state
     /// so menu bar actions like "Open History" can select a tab.
@@ -139,7 +141,7 @@ private struct Stores {
         // machine that keeps dictation and Command Mode mutually exclusive.
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
-        let insertion = InsertionService()
+        let insertion = InsertionService(inProcessSink: inProcessTextSink)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
