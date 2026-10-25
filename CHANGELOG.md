@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The HUD now briefly says what happened when nothing would otherwise be visible: "No speech detected", "Pasted via clipboard", "Microphone access needed", and "Couldn't insert — saved to History".
 - Right-click the HUD for Settings…, Open History and Reset Position.
 - Command Mode's pill now carries its own glyph and a "Command" label, so it can't be mistaken for dictation.
+- Parakeet Ultra as an experimental Speech Engine (Settings → General → Advanced → Show experimental Speech Engines). It is a post-training of Parakeet v3 with the same 25 languages and about 150 MB more to download, and it made fewer word errors than v3 on real speech in English, Dutch, German, French and Spanish in a 3,600-clip comparison. It leaves an `<unk>` marker where it would put some punctuation; EchoNode removes it. Parakeet v3 stays the default.
 
 ### Fixed
 

@@ -7,6 +7,13 @@
 /// migrates forward via `init(persisted:)`.
 nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeet
+    /// Parakeet Ultra: a post-training of the same TDT v3 architecture (same
+    /// languages, tokenizer and 15 s window), served by the same FluidAudio
+    /// engine type. Experimental because it is a newer, int8-quantised
+    /// release — the harness audition (`docs/archive/reports/`) shows it
+    /// ahead of v3 on real speech in all five checked languages, but the
+    /// default stays an owner decision.
+    case parakeetUltra
     case whisper
     /// Nemotron 3.5 Multilingual streaming (v1.2). **Demoted to an
     /// experimental tier in M47** (`isExperimental`) now that Apple Speech
@@ -43,7 +50,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     /// or already has one selected. Not the same as "unsupported" — an
     /// experimental engine works, it just isn't offered by default.
     var isExperimental: Bool {
-        self == .nemotronStreaming
+        self == .nemotronStreaming || self == .parakeetUltra
     }
 
     /// A clean, user-facing version of the underlying model's identity —
@@ -55,6 +62,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     var displayName: String {
         switch self {
         case .parakeet: String(localized: "Parakeet")
+        case .parakeetUltra: String(localized: "Parakeet Ultra")
         case .whisper: String(localized: "Whisper")
         case .nemotronStreaming: String(localized: "Nemotron")
         case .appleSpeech: String(localized: "Apple Speech")
@@ -75,6 +83,12 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
             String(localized: """
             Fast, accurate on-device speech recognition covering 25 languages including Dutch. The recommended \
             default for everyday dictation.
+            """)
+        case .parakeetUltra:
+            String(localized: """
+            A newer take on Parakeet's 25 languages, including Dutch, that scored lower word error rates in our \
+            tests on real speech. A larger download. An experimental Speech Engine — enable it in Settings → \
+            General → Advanced.
             """)
         case .whisper:
             String(localized: """
@@ -100,6 +114,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     var bestFor: String {
         switch self {
         case .parakeet: String(localized: "Best for everyday dictation in 25 European languages, including Dutch.")
+        case .parakeetUltra: String(localized: "Best for the most accurate dictation in 25 European languages, including Dutch.")
         case .whisper: String(localized: "Best for languages the others don't cover — 99+ in total.")
         case .nemotronStreaming: String(localized: "Best for watching your words appear live in many languages.")
         case .appleSpeech: String(localized: "Best for starting right away — nothing to download, and your words appear live.")
@@ -111,6 +126,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     var technicalName: String {
         switch self {
         case .parakeet: "Parakeet TDT v3"
+        case .parakeetUltra: "Parakeet Ultra (TDT v3 post-trained)"
         case .whisper: "Whisper large-v3-turbo"
         case .nemotronStreaming: "Nemotron 3.5 Streaming Multilingual"
         case .appleSpeech: "Apple Speech (on-device)"

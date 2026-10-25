@@ -20,6 +20,7 @@ extension SettingsStore {
     private func readyKey(for engine: TranscriptionEngineKind) -> String {
         switch engine {
         case .parakeet: Keys.parakeetModelReady
+        case .parakeetUltra: Keys.parakeetUltraModelReady
         case .whisper: Keys.whisperModelReady
         case .nemotronStreaming: Keys.nemotronStreamingModelReady
         case .appleSpeech: Keys.appleSpeechModelReady
@@ -41,6 +42,7 @@ extension SettingsStore {
     private func directoryKey(for engine: TranscriptionEngineKind) -> String {
         switch engine {
         case .parakeet: Keys.parakeetModelDirectoryPath
+        case .parakeetUltra: Keys.parakeetUltraModelDirectoryPath
         case .whisper: Keys.whisperModelDirectoryPath
         case .nemotronStreaming: Keys.nemotronStreamingModelDirectoryPath
         case .appleSpeech: Keys.appleSpeechModelDirectoryPath

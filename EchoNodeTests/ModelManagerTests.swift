@@ -85,6 +85,7 @@ struct ModelManagerTests {
         let manager = ModelManager(
             settings: settings,
             parakeet: parakeet,
+            parakeetUltra: FakeEngine(),
             whisper: whisper,
             nemotronStreaming: FakeEngine(),
             appleSpeech: FakeEngine(),

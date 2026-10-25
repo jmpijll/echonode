@@ -58,6 +58,7 @@ nonisolated enum PrepareFailure: Equatable {
 
     private(set) var status: [TranscriptionEngineKind: ModelStatus] = [
         .parakeet: .notDownloaded,
+        .parakeetUltra: .notDownloaded,
         .whisper: .notDownloaded,
         .nemotronStreaming: .notDownloaded,
         // Always ready from the start — no engine-wide download exists to
@@ -100,6 +101,7 @@ nonisolated enum PrepareFailure: Equatable {
     init(
         settings: SettingsStore,
         parakeet: any TranscriptionEngine,
+        parakeetUltra: any TranscriptionEngine,
         whisper: any TranscriptionEngine,
         nemotronStreaming: any TranscriptionEngine,
         appleSpeech: any TranscriptionEngine,
@@ -112,8 +114,8 @@ nonisolated enum PrepareFailure: Equatable {
         // and any batch path); its live-dictation streaming is served by a
         // separate instance in `StreamingDictationController` (M47 merge).
         engines = [
-            .parakeet: parakeet, .whisper: whisper, .nemotronStreaming: nemotronStreaming,
-            .appleSpeech: appleSpeech
+            .parakeet: parakeet, .parakeetUltra: parakeetUltra, .whisper: whisper,
+            .nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeech
         ]
         for kind in TranscriptionEngineKind.allCases where settings.isModelReady(for: kind) {
             status[kind] = .ready

@@ -128,7 +128,7 @@ private struct Stores {
         let vocabularyBoosting = vocabularyBoosting
         let modelManager = ModelManager(
             settings: settings,
-            parakeet: ParakeetTranscriptionEngine(),
+            parakeet: ParakeetTranscriptionEngine(), parakeetUltra: ParakeetTranscriptionEngine(model: .ultra),
             whisper: WhisperKitTranscriptionEngine(),
             nemotronStreaming: nemotronStreaming,
             appleSpeech: AppleSpeechTranscriptionEngine(),

@@ -73,11 +73,11 @@ struct TranscriptionEngineKindTests {
         #expect(TranscriptionEngineKind(persisted: "someFutureEngine") == nil)
     }
 
-    /// Nemotron is the only experimental engine (M47 demotion); the shipped
-    /// defaults are not.
-    @Test func onlyNemotronIsExperimental() {
+    /// Nemotron (M47 demotion) and Parakeet Ultra are the experimental
+    /// engines; the shipped defaults are not.
+    @Test func onlyNemotronAndParakeetUltraAreExperimental() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.isExperimental == (kind == .nemotronStreaming))
+            #expect(kind.isExperimental == (kind == .nemotronStreaming || kind == .parakeetUltra))
         }
     }
 }

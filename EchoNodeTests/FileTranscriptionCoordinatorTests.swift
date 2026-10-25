@@ -92,7 +92,7 @@ struct FileTranscriptionCoordinatorTests {
         let settings = SettingsStore(defaults: defaults)
         settings.transcriptionEngine = .parakeet
         let manager = ModelManager(
-            settings: settings, parakeet: engine, whisper: ScriptedEngine(),
+            settings: settings, parakeet: engine, parakeetUltra: ScriptedEngine(), whisper: ScriptedEngine(),
             nemotronStreaming: ScriptedEngine(), appleSpeech: ScriptedEngine()
         )
         _ = await manager.prepare(.parakeet)
