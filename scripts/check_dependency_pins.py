@@ -183,10 +183,18 @@ def check_generated():
             continue
         blocks = {package_name(m.group(1)): m.group(2) for m in re.finditer(
             r'XCRemoteSwiftPackageReference "([^"]+)" \*/ = \{(.*?)\n\t\t\};', text, re.S)}
-        if name not in blocks or "traits = (" not in blocks[name]:
+        match = re.search(r"traits = \((.*?)\);", blocks.get(name, ""), re.S)
+        if not match:
             errors.append(
                 f"project.yml sets traits for {entry['label']} but the generated project has none: "
                 "XcodeGen is older than 2.46.0 and dropped them (`brew upgrade xcodegen`)"
+            )
+            continue
+        generated = sorted(scalar(item.rstrip(",")) for item in match.group(1).split() if item.strip(","))
+        if generated != entry["traits"]:
+            errors.append(
+                f"{entry['label']}: project.yml enables traits {entry['traits']} "
+                f"but the generated project enables {generated}"
             )
     if errors:
         raise PinError("\n".join(errors))
@@ -267,7 +275,13 @@ def self_test():
     project = ROOT / "EchoNode.xcodeproj"
     project.mkdir()
     block = 'XCRemoteSwiftPackageReference "FluidAudio" */ = {\n\t\t\tisa = XCRemoteSwiftPackageReference;\n%s\t\t};'
-    for traits, ok in (("\t\t\ttraits = (\n\t\t\t);\n", True), ("", False)):
+    generated_cases = (
+        ("\t\t\ttraits = (\n\t\t\t);\n", True),
+        ("", False),
+        ("\t\t\ttraits = (\n\t\t\t\tdefault,\n\t\t\t);\n", False),
+        ("\t\t\ttraits = (\n\t\t\t\tSomeTrait,\n\t\t\t);\n", False),
+    )
+    for traits, ok in generated_cases:
         keyboard = block.replace("FluidAudio", "KeyboardShortcuts") % ""
         (project / "project.pbxproj").write_text(f"/* x */\n\t\t1 /* {block % traits}\n\t\t2 /* {keyboard}\n")
         try:
@@ -276,12 +290,12 @@ def self_test():
         except PinError:
             accepted = False
         if accepted != ok:
-            failures.append(f"generated project {'with' if ok else 'without'} traits: accepted={accepted}")
+            failures.append(f"generated project with traits {traits!r}: accepted={accepted}")
     shutil.rmtree(ROOT, ignore_errors=True)
     ROOT = real
     if failures:
         raise PinError("self-test failed:\n" + "\n".join(failures))
-    print(f"pin checker self-test passed ({len(cases)} rejected mutations, clean copy and generated-project check)")
+    print(f"pin checker self-test passed ({len(cases)} rejected mutations, clean copy and 4 generated-project cases)")
 
 
 if __name__ == "__main__":
