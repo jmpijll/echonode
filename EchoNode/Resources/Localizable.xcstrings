@@ -97,6 +97,22 @@
         }
       }
     },
+    "Add another shortcut…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add another shortcut…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog een sneltoets toevoegen…"
+          }
+        }
+      }
+    },
     "AI Polish": {
       "localizations": {
         "en": {
@@ -333,22 +349,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toont daarnaast kort een waarschuwing meteen nadat een dictaat met onzekere woorden is ingevoegd. Het invoegen zelf wordt nooit vertraagd of geblokkeerd."
-          }
-        }
-      }
-    },
-    "An additional shortcut that works even without the Fn key or Accessibility access.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An additional shortcut that works even without the Fn key or Accessibility access."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Een extra sneltoets die ook werkt zonder de Fn-toets of toegankelijkheidstoegang."
           }
         }
       }
@@ -1693,6 +1693,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictaat is uitgeschakeld voor deze app (Instellingen → Per-app-instellingen)."
+          }
+        }
+      }
+    },
+    "Dictation shortcut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation shortcut"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sneltoets voor dicteren"
           }
         }
       }
@@ -4433,6 +4449,22 @@
         }
       }
     },
+    "Spare mouse button": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spare mouse button"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extra muisknop"
+          }
+        }
+      }
+    },
     "Speak in whatever language comes naturally, and EchoNode inserts it translated into the language below — fully on-device via Apple's Translation framework. Does nothing when you're already dictating in the target language. The first time you use a new language pair, it needs to download — tap Prepare below to do that ahead of time instead of during a dictation.": {
       "localizations": {
         "en": {
@@ -4941,6 +4973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dit verwijdert elk opgeslagen dictaat. Dit kan niet ongedaan worden gemaakt."
+          }
+        }
+      }
+    },
+    "This shortcut is also assigned to %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This shortcut is also assigned to %@."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze sneltoets is ook toegewezen aan %@."
           }
         }
       }
@@ -5565,6 +5613,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Werk"
+          }
+        }
+      }
+    },
+    "Works even without Accessibility access.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works even without Accessibility access."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werkt ook zonder toegankelijkheidstoegang."
           }
         }
       }

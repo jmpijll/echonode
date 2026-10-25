@@ -308,6 +308,25 @@ struct SettingsStoreTests {
         #expect(reloaded.whisperModeEnabled)
     }
 
+    // MARK: - Primary dictation shortcut
+
+    @Test func primaryHotkeySourceIsChosenOnceFromTheExistingSetupThenPersists() {
+        let defaults = makeDefaults()
+        defaults.set(false, forKey: SettingsStore.Keys.fnKeyEnabled)
+        defaults.set(true, forKey: SettingsStore.Keys.mouseButtonEnabled)
+
+        let store = SettingsStore(defaults: defaults, hasCustomShortcut: { false })
+        #expect(store.primaryHotkeySource == .mouseButton)
+
+        store.primaryHotkeySource = .keyboardShortcut
+        // A later launch keeps the explicit choice, whatever the setup looks like.
+        #expect(SettingsStore(defaults: defaults, hasCustomShortcut: { false }).primaryHotkeySource == .keyboardShortcut)
+    }
+
+    @Test func primaryHotkeySourceDefaultsToFn() {
+        #expect(SettingsStore(defaults: makeDefaults(), hasCustomShortcut: { false }).primaryHotkeySource == .fnKey)
+    }
+
     // MARK: - Uncertain words
 
     @Test func uncertainWordsModeDefaultsToOffAndTracksNothing() {

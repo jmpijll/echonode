@@ -33,6 +33,7 @@ private struct Stores {
 
     let appState = AppState()
     let settings = SettingsStore()
+    let shortcutConflicts = ShortcutConflictMonitor()
     let permissions = PermissionsService()
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture: AudioCaptureService
