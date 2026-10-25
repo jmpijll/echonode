@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import HarnessCore
 import WhisperKit
 
 // M50's research-first spike: "where confidence dips on a segment, re-run
@@ -9,7 +10,7 @@ import WhisperKit
 // Real WER delta + real latency cost decide go/no-go — build only if the
 // data pays, the same discipline M40–M42 and M47's Cohere round two used.
 //
-// Run: `swift run -c release ValidationHarness ensemble --sample 30`
+// Run: `swift run -c release ValidationHarnessResearch ensemble --sample 30`
 // Output: ./m50-ensemble-report.json (overwritten each run)
 
 /// Same cutoff as `ConfidenceHighlighter.lowConfidenceThreshold` in the main

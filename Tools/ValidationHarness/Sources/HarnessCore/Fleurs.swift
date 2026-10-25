@@ -7,14 +7,14 @@ import Foundation
 /// LibriSpeech-style `<lang>.trans.txt` (`<id> <transcript>` per line,
 /// already lowercased and unpunctuated). Downloaded once into
 /// `.corpus/fleurs/` (gitignored), reused forever after.
-struct FleursItem {
-    let id: String
-    let language: String
-    let audioURL: URL
-    let reference: String
+public struct FleursItem {
+    public let id: String
+    public let language: String
+    public let audioURL: URL
+    public let reference: String
 }
 
-enum Fleurs {
+public enum Fleurs {
     /// EchoNode language → FLEURS directory. Spanish is `es_419`
     /// (Latin-American) — the only Spanish FLEURS ships.
     static let langDirs: [String: String] = [
@@ -26,7 +26,7 @@ enum Fleurs {
 
     /// Download any missing files for the given languages. Skips files that
     /// already exist with a plausible size, so re-runs are cheap no-ops.
-    static func fetch(languages: [String]) async throws {
+    public static func fetch(languages: [String]) async throws {
         try AudioLab.ensureDirectories()
         for language in languages {
             guard let dir = langDirs[language] else { continue }
@@ -100,7 +100,7 @@ enum Fleurs {
 
     /// Parse the local manifest for one language, optionally sampling a
     /// deterministic subset (fixed seed → same subset every run).
-    static func manifest(language: String, sample: Int?, seed: UInt64 = 46) throws -> [FleursItem] {
+    public static func manifest(language: String, sample: Int?, seed: UInt64 = 46) throws -> [FleursItem] {
         guard let dir = langDirs[language] else { return [] }
         let localDir = AudioLab.fleursDir.appendingPathComponent(dir, isDirectory: true)
         let transURL = localDir.appendingPathComponent("\(dir).trans.txt")

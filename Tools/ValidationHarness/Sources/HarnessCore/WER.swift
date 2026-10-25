@@ -8,7 +8,7 @@ import Foundation
 /// need them to distinguish real words) and strips only case + punctuation —
 /// FLEURS references arrive already lowercased/unpunctuated, and engine
 /// output arrives cased/punctuated, so both sides normalize to the same shape.
-enum WER {
+public enum WER {
     static func tokens(_ text: String) -> [String] {
         text.lowercased()
             .map { $0.isLetter || $0.isNumber ? $0 : " " }
@@ -20,7 +20,7 @@ enum WER {
     /// WER in [0, ∞) — can exceed 1.0 when the hypothesis inserts more words
     /// than the reference contains. An empty reference with a non-empty
     /// hypothesis counts as 1.0 per inserted word against a floor of 1.
-    static func compute(reference: String, hypothesis: String) -> Double {
+    public static func compute(reference: String, hypothesis: String) -> Double {
         let ref = tokens(reference)
         let hyp = tokens(hypothesis)
         if ref.isEmpty, hyp.isEmpty {

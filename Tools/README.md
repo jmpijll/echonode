@@ -1,0 +1,79 @@
+# Tools
+
+Standalone verification and research tools. Nothing here is part of the app
+target or of `make build`/`make test`; each package is built and run on its
+own. Generated audio, logs and reports under these directories are gitignored
+(only `baseline.json` and the source are checked in).
+
+## ValidationHarness/ — the standing gauntlet and release gate
+
+`Swift package` linking the exact FluidAudio/WhisperKit revisions the app
+ships. It reuses this machine's already-downloaded models (never downloads
+models for CI, never modifies them) and needs real audio synthesis via `say`.
+
+From the repository root, the release gate is:
+
+```bash
+make validate   # cd Tools/ValidationHarness && swift run -c release ValidationHarness regression
+```
+
+`regression` runs the synthetic clean subset through every engine and diffs
+mean WER per engine × language against `baseline.json`. It **fails closed**
+(exit 2): a missing/unreadable baseline, a baseline cell absent from the run,
+a skipped item, an engine/recognition error, or a WER regression past
+`max(+3 points, 1.5× baseline)` all fail the gate. The pass line reports the
+cells actually compared (25 clean cells) and the items actually measured —
+never the baseline's total cell count. Re-record the baseline only
+deliberately, with `bench --write-baseline`; the gate never writes it.
+
+Other modes: `m44`, `apple-phrases` (what the Apple Speech result stream
+actually delivers), `bench` (full benchmark; `--smoke`, `--no-fleurs`,
+`--no-sensevoice`, `--write-baseline`), `fetch-fleurs` (one-time ~1.2 GB
+FLEURS corpus), `export-manifest` (the task list the external candidate tools
+consume), `whisper-variant <variant>` and `sensevoice` (single-column
+follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
+`whisper-prompt-debug`. Run `swift run -c release ValidationHarness` with no
+arguments for the full list. Report files land in this directory
+(`bench-report.json`, `regression-report.json`, etc.).
+
+Parked M50/M52 experiments live in a separate executable so the standing
+validation binary stays focused:
+
+```bash
+swift run -c release ValidationHarnessResearch ensemble --sample 30
+swift run -c release ValidationHarnessResearch ambient-vocab
+```
+
+Offline gate tests (no models, no network, no permissions):
+
+```bash
+swift test
+```
+
+Target layout: `HarnessGate` (pure regression-gate decision + its tests),
+`HarnessCore` (engine loading, corpus, bench), `ValidationHarness` (standing
+modes), `ValidationHarnessResearch` (M50/M52 spikes).
+
+The `scripts/*.py` candidate drivers (ARK, Cohere official weights, MLX
+runtime columns) are archived M47 re-sweep tooling, not part of the standard
+runs. They need Python with `torch`, `transformers`, `librosa` (and an MLX
+runtime for `py_bench.py`), plus `bench-manifest.json` from the harness's
+`export-manifest` mode.
+
+## Qwen3Bench/ — candidate-model sandbox
+
+Separate package and dependency graph on purpose: `speech-swift` depends on
+the standalone `argmaxinc/WhisperKit` repo, which SPM refuses to coexist with
+the `argmax-oss-swift` monorepo the main harness pins. Candidates audition
+here and never enter the main graph. Targets: `Qwen3Bench`, `OmniBench`
+(Meta Omnilingual ASR) and `Qwen3StreamSpike`; all read a manifest exported
+by the main harness and write their own gitignored report.
+
+## CohereCoreMLSpike/ — archived reference driver
+
+Not a build target. `transcribe.swift` is a from-scratch CoreML driver kept
+because the tensor shapes, prompt template and KV-cache loop were reverse
+engineered and are not documented upstream. It needs the Apache-2.0 4-bit
+conversion, compiled alongside the script; see `CohereCoreMLSpike/README.md`.
+The `fleurs` mode takes the harness's `bench-manifest.json` as a required
+argument.

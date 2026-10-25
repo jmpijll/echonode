@@ -1,5 +1,6 @@
 import FluidAudio
 import Foundation
+import HarnessCore
 import NaturalLanguage
 
 // M52's research-first spike: "Ambient vocabulary" — harvest proper nouns/
@@ -71,7 +72,7 @@ import NaturalLanguage
 //     to carry into any build decision, not something one heuristic tweak
 //     closes.
 //
-// Run: `swift run -c release ValidationHarness ambient-vocab`
+// Run: `swift run -c release ValidationHarnessResearch ambient-vocab`
 // Output: ./m52-ambient-vocab-report.json (overwritten each run)
 
 enum AmbientVocabExtractor {

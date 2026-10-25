@@ -8,10 +8,19 @@ import PackageDescription
 /// (project.yml only globs EchoNode/ and EchoNodeTests/, so this is invisible
 /// to `xcodegen generate`) — it links the exact same pinned FluidAudio/
 /// WhisperKit revisions the app itself ships, so results reflect the real
-/// shipped code, not a different version. Run via `swift run` from this
-/// directory; see the top of main.swift for what it does and where output
-/// lands. Never invoked by `make build`/`make test` — it needs real
-/// downloaded models and real audio synthesis, neither available in CI.
+/// shipped code, not a different version. Run via `swift run -c release
+/// ValidationHarness` from this directory; see the top of
+/// HarnessCore/Harness.swift for what it does and where output lands. Never
+/// invoked by `make build`/`make test` — it needs real downloaded models and
+/// real audio synthesis, neither available in CI.
+///
+/// Four targets keep the pieces independently checkable:
+///   - HarnessGate: the pure, dependency-free regression-gate decision (has
+///     offline tests; no models, no SDKs).
+///   - HarnessCore: the shared engine-loading, corpus and bench code.
+///   - ValidationHarness: the standing validation executable.
+///   - ValidationHarnessResearch: parked M50/M52 experiments, kept out of the
+///     default executable but buildable and runnable on their own.
 let package = Package(
     name: "ValidationHarness",
     platforms: [.macOS(.v26)],
@@ -20,12 +29,17 @@ let package = Package(
         .package(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.0.0")
     ],
     targets: [
-        .executableTarget(
-            name: "ValidationHarness",
+        .target(name: "HarnessGate"),
+        .target(
+            name: "HarnessCore",
             dependencies: [
+                "HarnessGate",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "WhisperKit", package: "argmax-oss-swift")
             ]
-        )
+        ),
+        .executableTarget(name: "ValidationHarness", dependencies: ["HarnessCore"]),
+        .executableTarget(name: "ValidationHarnessResearch", dependencies: ["HarnessCore"]),
+        .testTarget(name: "HarnessGateTests", dependencies: ["HarnessGate"])
     ]
 )
