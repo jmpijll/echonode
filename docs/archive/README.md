@@ -1,6 +1,6 @@
 # Archive
 
-Finished history, kept for the record — **not part of the day-one read**. Nothing here is maintained: these are point-in-time reports, frozen as written. Don't update them; if a fact in one of them still matters, it belongs in a living doc ([`../HANDOFF.md`](../HANDOFF.md), [`../CODEBASE-NOTES.md`](../CODEBASE-NOTES.md), [`../ARCHITECTURE.md`](../ARCHITECTURE.md)) instead.
+Finished history, kept for the record — **not part of the day-one read**. Existing text here is a point-in-time record: it is frozen as written, never updated or rewritten. The one exception is [`HISTORY.md`](HISTORY.md), which takes new sections appended at its end (that is what "append-only" means) — nothing already written in it is edited. If a fact in an archived doc still matters, it belongs in a living doc ([`../HANDOFF.md`](../HANDOFF.md), [`../CODEBASE-NOTES.md`](../CODEBASE-NOTES.md), [`../ARCHITECTURE.md`](../ARCHITECTURE.md)) instead.
 
 - [`HISTORY.md`](HISTORY.md) — the append-only handoff record (every "Built in Mxx" section) plus the shipped roadmap history M0–M61.
 - [`RESEARCH.md`](RESEARCH.md) — the research log, from the original landscape survey through M42.
