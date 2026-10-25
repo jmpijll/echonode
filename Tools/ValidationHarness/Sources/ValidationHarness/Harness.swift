@@ -340,6 +340,12 @@ func supportedAppleLocale(for language: String?) async -> Locale {
     return await DictationTranscriber.supportedLocale(equivalentTo: requested) ?? requested
 }
 
+func wordConfidences(in result: DictationTranscriber.Result) -> [WordConfidence] {
+    result.text.runs.map {
+        WordConfidence(token: String(result.text[$0.range].characters), confidence: Float($0.transcriptionConfidence ?? 1.0))
+    }
+}
+
 func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async -> EngineRun {
     var run = EngineRun(engine: "Apple Speech")
     do {
@@ -356,16 +362,19 @@ func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async 
         try writeCAFFile(samples: samples, to: fileURL)
         let audioFile = try AVAudioFile(forReading: fileURL)
 
+        // No volatile reporting requested, so every delivered result is final
+        // (`isFinal` itself reads false here: the finalization time stays 0).
         let resultsTask = Task {
-            var lastText = ""
-            var lastTimings: [WordConfidence] = []
+            var assembler = PhraseAssembler()
             for try await result in transcriber.results {
-                lastText = String(result.text.characters)
-                lastTimings = result.text.runs.map {
-                    WordConfidence(token: String(result.text[$0.range].characters), confidence: Float($0.transcriptionConfidence ?? 1.0))
-                }
+                assembler.apply(
+                    range: result.range,
+                    isFinal: true,
+                    text: String(result.text.characters),
+                    timings: wordConfidences(in: result)
+                )
             }
-            return (lastText, lastTimings)
+            return (assembler.text, assembler.tokenTimings ?? [])
         }
         let context = AnalysisContext()
         if !terms.isEmpty {
@@ -434,21 +443,15 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
         }
 
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
-        let resultsTask = Task<(String, [WordConfidence]), Never> {
-            var lastText = ""
-            var lastTimings: [WordConfidence] = []
-            do {
-                for try await result in transcriber.results {
-                    lastText = String(result.text.characters)
-                    lastTimings = result.text.runs.map {
-                        WordConfidence(
-                            token: String(result.text[$0.range].characters),
-                            confidence: Float($0.transcriptionConfidence ?? 1.0)
-                        )
-                    }
-                }
-            } catch {}
-            return (lastText, lastTimings)
+        let resultsTask = Task<(String, [WordConfidence]), Error> {
+            var assembler = PhraseAssembler()
+            for try await result in transcriber.results {
+                assembler.apply(
+                    range: result.range, isFinal: result.isFinal, text: String(result.text.characters),
+                    timings: wordConfidences(in: result)
+                )
+            }
+            return (assembler.text, assembler.tokenTimings ?? [])
         }
         let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber], analysisContext: context)
 
@@ -481,7 +484,7 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
         }
         continuation.finish()
         try await analyzer.finalizeAndFinishThroughEndOfInput()
-        let (text, timings) = await resultsTask.value
+        let (text, timings) = try await resultsTask.value
         run.transcript = text
         run.wordConfidences = timings
         run.elapsedSeconds = Date().timeIntervalSince(start)
@@ -504,6 +507,8 @@ struct Harness {
         switch args.first {
         case "m44":
             try await runM44Gauntlet()
+        case "apple-phrases":
+            try await runApplePhrasesProbe()
         case "fetch-fleurs":
             try await Fleurs.fetch(languages: ["en", "nl", "de", "fr", "es"])
             print("FLEURS fetch complete.")
