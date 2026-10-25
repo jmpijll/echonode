@@ -27,7 +27,9 @@ struct TranscribeAudioFileIntent: AppIntent {
         let fileURL = try Self.resolvedFileURL(for: file)
         defer { Self.cleanUpIfTemporary(fileURL, original: file) }
 
-        let outcome = await dependencies.fileTranscription.transcribeFile(at: fileURL)
+        // A temporary copy has no meaningful sibling location, so the
+        // sidecar is only written next to a file the user actually has.
+        let outcome = await dependencies.fileTranscription.transcribeFile(at: fileURL, writeSidecar: file.fileURL != nil)
         switch outcome {
         case let .completed(_, _, text):
             return .result(value: text)
@@ -35,6 +37,8 @@ struct TranscribeAudioFileIntent: AppIntent {
             throw EchoNodeIntentError.busy
         case .modelPreparing:
             throw EchoNodeIntentError.modelPreparing
+        case .cancelled:
+            throw CancellationError()
         case let .failed(message):
             throw EchoNodeIntentError.transcriptionFailed(message)
         }
@@ -45,7 +49,7 @@ struct TranscribeAudioFileIntent: AppIntent {
     /// recording) — `AudioFileDecoder.decode(fileURL:)` needs a real file,
     /// so that case is written to a temp location first, keeping the
     /// original filename's extension so format detection still works.
-    private static func resolvedFileURL(for file: IntentFile) throws -> URL {
+    static func resolvedFileURL(for file: IntentFile) throws -> URL {
         if let fileURL = file.fileURL {
             return fileURL
         }
@@ -59,7 +63,7 @@ struct TranscribeAudioFileIntent: AppIntent {
     /// Only the temp file this method itself created — never the user's own
     /// original file — matching `resolvedFileURL`'s exact temp-directory
     /// naming so this can't accidentally delete anything real.
-    private static func cleanUpIfTemporary(_ url: URL, original file: IntentFile) {
+    static func cleanUpIfTemporary(_ url: URL, original file: IntentFile) {
         guard file.fileURL == nil, url.deletingLastPathComponent() == FileManager.default.temporaryDirectory else {
             return
         }

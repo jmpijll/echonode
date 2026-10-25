@@ -22,11 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A live dictation whose microphone failed to start left its recognition session open; it is now closed.
 - Dictations that hit the 20-minute maximum length stopped via a timer that cancelled the very task running the transcription. The stop path no longer inherits that cancellation, in both dictation and Command Mode.
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
+- Transcribing an audio file: if the text file next to the audio can't be written (read-only folder, full disk), the transcript is now still saved to History and copied to the clipboard instead of being thrown away, and the menu says the file couldn't be saved.
+- The "Transcribe Audio File" Shortcuts action no longer leaves a stray `.txt` in the temporary folder when it is handed audio that only exists in memory.
 
 ### Changed
 
 - Switching speech engine now frees the memory held by the engines you left. Idle engines other than the selected one are unloaded once the app is idle, and also when macOS reports memory pressure (deferred until you're done if you're dictating). Downloads are untouched and an unloaded engine reloads the next time it's used. "Remove Download" is disabled while the app is busy and the engine can no longer be deleted out from under a running dictation or transcription.
 - Vocabulary boosting reuses its encoded terms and rescorer across dictations instead of rebuilding them each time; they are rebuilt when your terms, aliases or the CTC model change.
+- Transcribing an audio file now decodes it off the main thread, one chunk at a time (so only a chunk of the source audio is in memory at once), and the decode can be cancelled.
 - Documentation: finished history moved to `docs/archive/` (the full milestone record, the research log, the code reviews, the 2026-07-30 audit, and the M44–M56 reports), `docs/ROADMAP.md` now lists only open, parked and deliberately-not-pursued work, and `docs/HANDOFF.md` was rewritten as a lean current-state file. No app changes.
 
 ## [3.1.0] - 2026-07-30

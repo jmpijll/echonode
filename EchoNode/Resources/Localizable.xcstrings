@@ -1985,6 +1985,22 @@
         }
       }
     },
+    "File transcription was cancelled.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File transcription was cancelled."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het transcriberen van het bestand is geannuleerd."
+          }
+        }
+      }
+    },
     "Filler words": {
       "localizations": {
         "en": {
@@ -4701,6 +4717,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audiobestand transcriberen…"
+          }
+        }
+      }
+    },
+    "Transcribed “%@” — copied to the clipboard, but the text file couldn’t be saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribed “%@” — copied to the clipboard, but the text file couldn’t be saved."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” getranscribeerd — gekopieerd naar het klembord, maar het tekstbestand kon niet worden opgeslagen."
+          }
+        }
+      }
+    },
+    "Transcribed “%@” — copied to the clipboard.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribed “%@” — copied to the clipboard."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” getranscribeerd — gekopieerd naar het klembord."
           }
         }
       }
