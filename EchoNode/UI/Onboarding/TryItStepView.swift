@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The last step: dictate into a text field and watch it work. The field is
-/// an ordinary text field in this window — the dictation pipeline inserts
-/// into it the way it would into any other app — so this exercises the real
-/// path end to end (permissions, model, shortcut, insertion).
+/// The last step: dictate into a text field and watch it work. The dictation
+/// pipeline runs for real (permissions, model, shortcut), but the final text
+/// is handed to the field in-process through `InProcessTextSink` rather than
+/// through Accessibility, which would route a request for our own window
+/// through our own main run loop.
 struct TryItStepView: View {
     let settings: SettingsStore
     let customShortcut: String?
@@ -14,6 +15,9 @@ struct TryItStepView: View {
     let lastOutcome: String?
     let microphone: PermissionStatus
     let accessibility: PermissionStatus
+    let sink: InProcessTextSink
+    /// Restarts the engine download after a failure (`ModelManager.prepare`).
+    let retryEngine: () -> Void
 
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
@@ -54,7 +58,15 @@ struct TryItStepView: View {
                 adHocNote
             }
         }
-        .onAppear { fieldFocused = true }
+        .onAppear {
+            fieldFocused = true
+            sink.register { dictated in
+                text = text.isEmpty || text.hasSuffix(" ") ? text + dictated : text + " " + dictated
+            }
+            // Dictation targets whichever app is frontmost; make that us.
+            WindowActivation.activateNewestWindow()
+        }
+        .onDisappear { sink.unregister() }
     }
 
     @ViewBuilder
@@ -82,6 +94,12 @@ struct TryItStepView: View {
             let percent = "\(Int(progress * 100))%"
             Text("The Speech Engine is still downloading (\(percent)) — dictation works once it's ready.")
                 .foregroundStyle(.secondary)
+        } else if case let .failed(message) = engineStatus {
+            VStack(spacing: 6) {
+                Text("The Speech Engine download failed: \(message)")
+                    .foregroundStyle(.red)
+                Button("Try Again", action: retryEngine)
+            }
         } else if let lastOutcome {
             Text(lastOutcome)
                 .foregroundStyle(.secondary)

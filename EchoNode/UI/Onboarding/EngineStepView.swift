@@ -6,9 +6,12 @@ import SwiftUI
 /// and the download goes through `ModelManager.prepare` like every other
 /// caller — this view only starts it and shows its status.
 struct EngineStepView: View {
-    let settings: SettingsStore
+    let selector: OnboardingEngineSelector
     let status: (TranscriptionEngineKind) -> ModelStatus
-    let prepare: (TranscriptionEngineKind) async -> Void
+
+    private var settings: SettingsStore {
+        selector.settings
+    }
 
     /// A fixed, short order — Parakeet first because it is the default.
     private static let order: [TranscriptionEngineKind] = [.parakeet, .appleSpeech, .whisper, .nemotronStreaming]
@@ -39,22 +42,14 @@ struct EngineStepView: View {
                 ForEach(engines, id: \.self) { kind in
                     EngineChoiceRow(
                         kind: kind, isSelected: settings.transcriptionEngine == kind, status: status(kind),
-                        retry: { Task { await prepare(kind) } },
-                        select: { settings.transcriptionEngine = kind }
+                        retry: { selector.startPreparing(kind) },
+                        select: { selector.select(kind) }
                     )
                 }
             }
             .frame(maxWidth: 440)
         }
-        .task(id: settings.transcriptionEngine) {
-            let kind = settings.transcriptionEngine
-            guard !kind.supports(.noDownload) else { return }
-            // Settle first so clicking through the choices doesn't start a
-            // download per click; the download itself outlives this task.
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            await prepare(kind)
-        }
+        .onAppear { selector.startPreparing(settings.transcriptionEngine) }
     }
 }
 
