@@ -131,7 +131,9 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         // than promising a hint that no longer fires — re-enable together
         // with that call once the fix lands.
         case .vocabulary: self != .whisper
-        case .confidence: true
+        // Nemotron's per-word confidence is a hardcoded 1.0 upstream, so it
+        // carries no usable signal (History skips it for the same reason).
+        case .confidence: self != .nemotronStreaming
         }
     }
 }

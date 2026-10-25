@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 - Transcribing an audio file: if the text file next to the audio can't be written (read-only folder, full disk), the transcript is now still saved to History and copied to the clipboard instead of being thrown away, and the menu says the file couldn't be saved.
 - The "Transcribe Audio File" Shortcuts action no longer leaves a stray `.txt` in the temporary folder when it is handed audio that only exists in memory.
+- Settings → Vocabulary no longer claims Whisper uses your terms immediately (Whisper ignores them for now) or refers to two Apple Speech engines (there is one).
+- Onboarding no longer says audio is "never stored": the microphone step now explains that audio sits in a temporary recovery file while you record and is deleted when the dictation ends.
+- The Nemotron engine no longer shows a "Confidence signal" badge — it has no usable per-word confidence.
 
 ### Changed
 

@@ -29,9 +29,10 @@ struct VocabularySettingsTab: View {
                 Text(
                     """
                     Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
-                    one-time ~97.5 MB download the first time you turn this on; Whisper and both Apple Speech \
-                    engines use it immediately, no extra download. Off by default — this adds a small amount of \
-                    processing time to every dictation.
+                    one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, \
+                    no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is \
+                    your Speech Engine. Off by default — this adds a small amount of processing time to every \
+                    dictation.
                     """
                 )
                 .font(.callout)
