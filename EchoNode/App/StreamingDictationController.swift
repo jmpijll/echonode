@@ -15,6 +15,11 @@ import Foundation
     /// need for more than one live session's worth of feed/task state below.
     private let engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine]
     private let appState: AppState
+    /// Loads a restored engine's model before its first session in this
+    /// process (`ModelManager.prepare`: a no-op once loaded, joins an
+    /// in-flight load) — a persisted "downloaded" status says nothing about
+    /// whether this process has loaded it yet. `false` means it could not be.
+    private let prepare: (TranscriptionEngineKind) async -> Bool
     /// The active session's engine, set by `begin` and cleared by `finish` —
     /// `finish()` needs to know which engine to close without the caller
     /// having to repeat the kind it already passed to `begin`.
@@ -30,23 +35,30 @@ import Foundation
     private var feedContinuation: AsyncStream<[Float]>.Continuation?
     private var feedTask: Task<Void, Never>?
 
-    init(engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine], appState: AppState) {
+    init(
+        engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine],
+        appState: AppState,
+        prepare: @escaping (TranscriptionEngineKind) async -> Bool
+    ) {
         self.engines = engines
         self.appState = appState
+        self.prepare = prepare
     }
 
     /// Starts a session on `kind`'s engine and returns the tap callback
     /// `AudioCaptureService.start(onSamples:)` needs to forward audio into
-    /// it. Throws if the session itself fails to start, or if `kind` isn't a
-    /// streaming-capable engine (a caller bug — `DictationCoordinator` only
-    /// calls this for `kind.isStreaming`).
+    /// it. Throws if the engine can't be prepared, the session itself fails to
+    /// start, or `kind` isn't a streaming-capable engine (a caller bug —
+    /// `DictationCoordinator` only calls this for `kind.isStreaming`). A
+    /// failed begin leaves the controller with no active session.
     func begin(
         language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind
     ) async throws -> @Sendable ([Float]) -> Void {
         guard let engine = engines[kind] else { throw TranscriptionError.notReady }
-        activeEngine = engine
+        guard await prepare(kind) else { throw TranscriptionError.notReady }
         appState.liveTranscript = ""
         try await engine.beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+        activeEngine = engine
         await engine.setPartialCallback { [weak appState] text in
             Task { @MainActor in appState?.liveTranscript = text }
         }
@@ -62,6 +74,13 @@ import Foundation
             }
         }
         return { samples in continuation.yield(samples) }
+    }
+
+    /// Closes a session whose transcript nobody will use (the microphone
+    /// failed to start, or the dictation ended before capture began). Safe to
+    /// call with no session.
+    func abort() async {
+        _ = try? await finish()
     }
 
     /// Closes the session and returns the final transcript. Always clears

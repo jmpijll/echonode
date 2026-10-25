@@ -267,10 +267,15 @@ import Observation
                 // longer live, close the just-begun session instead of
                 // starting a microphone nothing will ever stop.
                 guard isDictating, appState.phase == .recording else {
-                    _ = try? await streamingController.finish()
+                    await streamingController.abort()
                     return
                 }
-                try audio.start(onSamples: onSamples)
+                do {
+                    try audio.start(onSamples: onSamples)
+                } catch {
+                    await streamingController.abort()
+                    throw error
+                }
                 hud.show(expanded: true)
                 soundFeedback.playStart()
                 systemAudioMuter.mute()
@@ -287,7 +292,10 @@ import Observation
         isDictating = false
         clearActiveStreamingSession()
         streamingBeginTask = nil
-        setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
+        // A model that couldn't be prepared is a different problem from a
+        // microphone that wouldn't start; say which.
+        let message = (error as? TranscriptionError)?.errorDescription ?? CaptureFailureStatus.couldNotStartRecording
+        setOutcome(.failed(message))
     }
 
     /// Resets what a streaming session locks in at begin time — shared by every path that can end one.
