@@ -374,7 +374,11 @@ func compareToBaseline(tasks: [BenchTask], records: [BenchRecord], baselineURL: 
                 + "\(outcome.succeededItems)/\(outcome.expectedItems) items succeeded"
         )
     } else {
-        print("\nREGRESSION GATE: FAIL — \(outcome.failures.count) problem(s):")
+        print(
+            "\nREGRESSION GATE: FAIL — \(outcome.failures.count) problem(s); "
+                + "\(outcome.comparedCells)/\(outcome.expectedCells) cells compared, "
+                + "\(outcome.succeededItems)/\(outcome.expectedItems) items succeeded:"
+        )
         outcome.failures.forEach { print("  \($0)") }
         exit(2)
     }
