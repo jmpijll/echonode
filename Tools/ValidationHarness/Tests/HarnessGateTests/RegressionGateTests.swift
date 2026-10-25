@@ -29,14 +29,18 @@ private func evaluate(
     _ baseline: Baseline?,
     results: [GateResult],
     items: [GateItem] = cleanItems(),
+    constructed: [GateItem]? = nil,
     engines: [String] = gateEngines,
+    languages: [String] = gateLanguages,
     engineErrors: [String: String] = [:]
 ) -> GateOutcome {
     RegressionGate.evaluate(
         baseline: baseline,
         expectedEngines: engines,
+        expectedLanguages: languages,
         engineErrors: engineErrors,
         expectedItems: items,
+        constructedItems: constructed ?? items,
         expectedProfiles: ["clean"],
         results: results
     )
@@ -204,6 +208,53 @@ private func evaluate(
     #expect(!outcome.passed)
     #expect(outcome.expectedEngines == gateEngines.sorted())
     #expect(outcome.comparedCells == 20)
+}
+
+// MARK: - Truncated task list, not just truncated results
+
+@Test func truncatedTasksAndResultsFailClosed() {
+    // The reviewer's probe: drop Dutch from the constructed tasks and the
+    // results but keep the canonical expectation. Coverage must not shrink.
+    let canonical = cleanItems()
+    let truncated = canonical.filter { $0.language != "nl" }
+    let results = cleanResults().filter { $0.item.language != "nl" }
+    let outcome = evaluate(baseline(), results: results, items: canonical, constructed: truncated)
+    #expect(!outcome.passed)
+    #expect(outcome.expectedCells == 25)
+    #expect(outcome.comparedCells == 20)
+    #expect(outcome.expectedItems == 5)
+    #expect(outcome.failures.contains { $0.contains("clean-nl") && $0.contains("built no task") })
+}
+
+@Test func truncatedTasksAndResultsWithTruncatedBaselineFailClosed() {
+    // Same truncation, plus a baseline that also lost Dutch: both sides agree
+    // on a smaller world, and the gate must still refuse it.
+    let canonical = cleanItems()
+    let truncated = canonical.filter { $0.language != "nl" }
+    let results = cleanResults().filter { $0.item.language != "nl" }
+    var stored = baseline()
+    for key in stored.aggregates.keys where key.contains("|nl|") {
+        stored.aggregates[key] = nil
+    }
+    let outcome = evaluate(stored, results: results, items: canonical, constructed: truncated)
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("built no task") })
+    #expect(outcome.failures.contains { $0.contains("baseline is missing Parakeet|nl|clean") })
+}
+
+@Test func manifestMissingALanguageFailsClosed() {
+    let truncated = cleanItems().filter { $0.language != "nl" }
+    let results = cleanResults().filter { $0.item.language != "nl" }
+    let outcome = evaluate(baseline(), results: results, items: truncated)
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("no expected item for language nl") })
+}
+
+@Test func constructedItemOutsideTheManifestFailsClosed() {
+    let extra = GateItem(id: "not-in-corpus", language: "en", profile: "clean")
+    let outcome = evaluate(baseline(), results: cleanResults(), constructed: cleanItems() + [extra])
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("not-in-corpus") && $0.contains("canonical corpus does not define") })
 }
 
 @Test func checkedInBaselineExposesThe25CleanCellsRegressionModeRuns() throws {

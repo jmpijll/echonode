@@ -182,10 +182,25 @@ func runSenseVoice(manager: SenseVoiceManager, samples: [Float]) async -> (Strin
 
 // MARK: - Bench orchestration
 
-/// The engines regression mode promises to run. Named here rather than read
-/// from the baseline so that a baseline which lost an engine column fails the
-/// gate instead of quietly shrinking what "every engine passed" means.
+/// What regression mode promises to measure. All three are named here —
+/// never read from the baseline, and never derived from the tasks that end up
+/// constructed — so a baseline that lost a column, or a task list that lost a
+/// language, fails the gate instead of quietly shrinking what "everything
+/// passed" means. `regressionLanguages` must match the checked-in corpus'
+/// languages; `HarnessCoreTests` asserts that against the canonical manifest.
 let regressionEngines = ["Parakeet", "Whisper", "Apple Speech", "Nemotron", "Apple Speech (Streaming)"]
+let regressionLanguages = ["en", "nl", "de", "fr", "es"]
+let regressionProfile = "clean"
+
+/// The regression profile's canonical task list, taken from the checked-in
+/// corpus before any audio is built: every item the run is supposed to
+/// measure. `buildBenchTasks` filters the corpus the same way (no trailing
+/// silence), so this is the expectation the constructed tasks are held to.
+func canonicalRegressionItems() -> [GateItem] {
+    corpus
+        .filter { $0.trailingSilenceSeconds == 0 }
+        .map { GateItem(id: $0.id, language: $0.language, profile: regressionProfile) }
+}
 
 func runBench(options: BenchOptions) async throws {
     let tasks = try buildBenchTasks(options: options)
@@ -391,13 +406,14 @@ func printCategoryTable(_ records: [BenchRecord]) {
 }
 
 /// The pre-tag regression gate. A passing gate must mean the intended cases
-/// actually ran: `regressionEngines` × the run's languages/profiles is the
-/// mandatory baseline coverage, and every expected item needs a valid,
-/// successful result from every one of those engines. A missing baseline,
-/// missing or invalid baseline cell, skipped item, engine load error,
-/// recognition error, invalid measurement, or WER regression all fail — a run
-/// that measured less must never pass just because the part it did measure
-/// looks fine.
+/// actually ran: `regressionEngines` × `regressionLanguages` × the profile is
+/// the mandatory baseline coverage, the constructed tasks must match the
+/// canonical corpus manifest, and every canonical item needs a valid,
+/// successful result from every engine. A missing baseline, missing or invalid
+/// baseline cell, truncated or over-broad task list, skipped item, engine load
+/// error, recognition error, invalid measurement, or WER regression all fail —
+/// a run that measured less must never pass just because the part it did
+/// measure looks fine.
 ///
 /// Tolerance is the larger of +3 WER points absolute or 1.5× the baseline —
 /// small corpora are noisy, so the gate catches real regressions (an engine
@@ -410,9 +426,11 @@ func compareToBaseline(
     let outcome = RegressionGate.evaluate(
         baseline: baseline,
         expectedEngines: regressionEngines,
+        expectedLanguages: regressionLanguages,
         engineErrors: engineLoadErrors,
-        expectedItems: tasks.map { GateItem(id: $0.id, language: $0.language, profile: $0.profile) },
-        expectedProfiles: ["clean"],
+        expectedItems: canonicalRegressionItems(),
+        constructedItems: tasks.map { GateItem(id: $0.id, language: $0.language, profile: $0.profile) },
+        expectedProfiles: [regressionProfile],
         results: records.map {
             GateResult(
                 engine: $0.engine,
