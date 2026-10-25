@@ -113,16 +113,18 @@ private struct Stores {
         // dictation path needs, not two separate engines to the user.
         let nemotronStreaming = NemotronStreamingEngine()
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
-        modelManager = ModelManager(
+        let modelManager = ModelManager(
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(),
             whisper: WhisperKitTranscriptionEngine(),
             nemotronStreaming: nemotronStreaming,
             appleSpeech: AppleSpeechTranscriptionEngine()
         )
+        self.modelManager = modelManager
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
-            appState: appState
+            appState: appState,
+            prepare: { [modelManager] kind in await modelManager.prepare(kind) }
         )
         modelContainer = Self.makeModelContainer()
         stores = Self.makeStores(context: modelContainer.mainContext)

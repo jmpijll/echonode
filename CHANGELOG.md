@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Clipboard paste insertion no longer leaves your clipboard replaced by the transcript when the paste keystroke can't be sent, and no longer overwrites something you copied while the paste was settling.
 - Apple Speech live dictation kept only the last phrase of what you said: each pause finalizes a phrase, and the transcript was replaced by the newest result, so a multi-sentence dictation could come back as a single full stop. Every finalized phrase is now kept, with its word timings and confidence data. The batch (file) path accumulates results the same way.
 - Apple Speech live dictation reported a failure in recognition as a successful (partial) transcript, and a failure while finalizing left the speech analyzer running. Errors now surface and the session is always closed.
+- Starting a live dictation with a Nemotron model downloaded in an earlier session (after a relaunch, a switch from another engine, or a per-app engine override) failed instead of loading it. The model is now prepared before the session begins, and a failure to do so is reported before the microphone starts.
+- A live dictation whose microphone failed to start left its recognition session open; it is now closed.
 - History: the "Originally: …" raw-text line now has a Dutch translation in its plain (non-confidence) form — the previous key never matched the runtime string, so it showed English under a Dutch UI.
 
 ### Changed
