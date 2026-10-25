@@ -544,6 +544,8 @@ public func runValidationHarness() async throws {
                 + "run `swift run -c release ValidationHarnessResearch \(args[0])`."
         )
         exit(64)
+    case "whisper-offline":
+        try await runWhisperOfflineCheck()
     case "whisper-prompt-matrix":
         try await runWhisperPromptMatrix(wordTimestamps: args.contains("--word-timestamps"))
     case "whisper-prompt-debug":
@@ -879,6 +881,8 @@ public func runValidationHarness() async throws {
           whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
           whisper-prompt-matrix  Whisper vocabulary-prompt shapes × audio: flags empty and corrupted transcripts (M59 check)
             --word-timestamps    decode with word timestamps on, as confidence highlighting does
+          whisper-offline        Loads the downloaded Whisper model from disk without WhisperKit.download and transcribes
+                                 (run under `sandbox-exec -p '(version 1)(allow default)(deny network*)'` to prove it offline)
 
           Parked research (M50 ensemble, M52 ambient-vocab) lives in the separate
           research executable: swift run -c release ValidationHarnessResearch <mode>
