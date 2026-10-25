@@ -237,7 +237,7 @@ struct ModelManagerTests {
         #expect(await parakeet.events == ["prepare", "transcribe", "transcribed"])
     }
 
-    @Test func anEngineBeingPreparedIsNotUnloaded() async {
+    @Test func anEngineBeingPreparedIsUnloadedOnceItsPrepareFinishes() async {
         let parakeet = FakeEngine()
         let fixture = makeFixture(parakeet: parakeet)
         let (manager, settings) = (fixture.manager, fixture.settings)
@@ -246,10 +246,27 @@ struct ModelManagerTests {
         async let preparing = manager.prepare(.parakeet)
         try? await Task.sleep(for: .milliseconds(10))
         await manager.requestInactiveEngineUnload()
+        #expect(await parakeet.unloadCallCount == 0)
         _ = await preparing
 
-        #expect(await parakeet.unloadCallCount == 0)
-        #expect(await parakeet.isReady)
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await parakeet.unloadCallCount == 1)
+        #expect(await !parakeet.isReady)
+    }
+
+    @Test func anEngineTranscribingIsUnloadedOnceTheTranscriptionFinishes() async {
+        let parakeet = FakeEngine(transcribeDelay: .milliseconds(60))
+        let fixture = makeFixture(parakeet: parakeet)
+        fixture.settings.transcriptionEngine = .whisper
+
+        async let transcript = fixture.manager.transcribe([0], language: .auto, using: .parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("transcribe") })
+        await fixture.manager.requestInactiveEngineUnload()
+        _ = try? await transcript
+
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        #expect(await parakeet.events.last == "unload")
     }
 
     @Test func aPrepareArrivingMidUnloadWaitsAndThenReloads() async {
