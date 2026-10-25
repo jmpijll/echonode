@@ -8,16 +8,18 @@ struct OnboardingEngineSelectorTests {
         var prepared: [TranscriptionEngineKind] = []
     }
 
+    /// `settle` returns at once, so a start runs as soon as the test awaits
+    /// it; a pick that was superseded first has been cancelled by then.
     private func makeSelector(_ recorder: Recorder) -> OnboardingEngineSelector {
         let suite = "test.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
-        return OnboardingEngineSelector(settings: SettingsStore(defaults: defaults)) { kind in
+        return OnboardingEngineSelector(settings: SettingsStore(defaults: defaults), settle: {}) { kind in
             recorder.prepared.append(kind)
         }
     }
 
-    @Test func selectingAnEngineStoresItAndStartsItsDownloadImmediately() async {
+    @Test func selectingAnEngineStoresItAndStartsItsDownload() async {
         let recorder = Recorder()
         let selector = makeSelector(recorder)
 
@@ -27,16 +29,53 @@ struct OnboardingEngineSelectorTests {
         #expect(recorder.prepared == [.whisper])
     }
 
-    /// The download must not depend on the step view staying alive: the
-    /// selector owns it, so a quick Continue after selecting cannot cancel it.
-    @Test func theDownloadStartsEvenIfTheCallerNeverWaits() async {
+    /// The selector owns the download, so a quick Continue after selecting
+    /// cannot cancel it the way a view-scoped task would.
+    @Test func continueStartsThePendingPickWithoutWaiting() async {
         let recorder = Recorder()
         let selector = makeSelector(recorder)
 
-        let task = selector.select(.parakeet)
-        await task?.value
+        selector.select(.whisper)
+        await selector.flushPending()?.value
 
-        #expect(recorder.prepared == [.parakeet])
+        #expect(recorder.prepared == [.whisper])
+    }
+
+    @Test func flushWithNothingPendingStartsNothing() {
+        let recorder = Recorder()
+        let selector = makeSelector(recorder)
+
+        let task = selector.flushPending()
+
+        #expect(task == nil)
+        #expect(recorder.prepared.isEmpty)
+    }
+
+    @Test func aSupersededPickNeverDownloads() async {
+        let recorder = Recorder()
+        let selector = makeSelector(recorder)
+
+        let first = selector.select(.parakeet)
+        let second = selector.select(.whisper)
+        let third = selector.select(.appleSpeech)
+        await first?.value
+        await second?.value
+
+        #expect(third == nil)
+        #expect(selector.settings.transcriptionEngine == .appleSpeech)
+        #expect(recorder.prepared.isEmpty)
+    }
+
+    @Test func onlyTheLastPickOfSeveralDownloads() async {
+        let recorder = Recorder()
+        let selector = makeSelector(recorder)
+
+        let first = selector.select(.parakeet)
+        let last = selector.select(.whisper)
+        await first?.value
+        await last?.value
+
+        #expect(recorder.prepared == [.whisper])
     }
 
     @Test func enginesWithNothingToDownloadStartNothing() {
@@ -50,13 +89,14 @@ struct OnboardingEngineSelectorTests {
         #expect(recorder.prepared.isEmpty)
     }
 
-    @Test func retryPreparesTheSameEngineAgain() async {
+    @Test func retryStartsAtOnceAndDropsAPendingPick() async {
         let recorder = Recorder()
         let selector = makeSelector(recorder)
 
-        await selector.startPreparing(.parakeet)?.value
-        await selector.startPreparing(.parakeet)?.value
+        let pending = selector.select(.whisper)
+        await selector.startNow(.parakeet)?.value
+        await pending?.value
 
-        #expect(recorder.prepared == [.parakeet, .parakeet])
+        #expect(recorder.prepared == [.parakeet])
     }
 }

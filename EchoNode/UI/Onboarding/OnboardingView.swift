@@ -68,13 +68,9 @@ struct OnboardingView: View {
 
     private var engineStep: some View {
         EngineStepView(
-            selector: engineSelector,
+            selector: dependencies.engineSelector,
             status: { dependencies.modelManager.status[$0] ?? .notDownloaded }
         )
-    }
-
-    private var engineSelector: OnboardingEngineSelector {
-        OnboardingEngineSelector(settings: dependencies.settings) { await dependencies.modelManager.prepare($0) }
     }
 
     private var tryItStep: some View {
@@ -88,7 +84,7 @@ struct OnboardingView: View {
             microphone: dependencies.permissions.microphone,
             accessibility: dependencies.permissions.accessibility,
             sink: dependencies.inProcessTextSink,
-            retryEngine: { engineSelector.startPreparing(dependencies.settings.transcriptionEngine) }
+            retryEngine: { dependencies.engineSelector.startNow(dependencies.settings.transcriptionEngine) }
         )
     }
 
@@ -103,9 +99,14 @@ struct OnboardingView: View {
                 .frame(width: 120)
             Spacer()
             if let next = flow.next(after: step) {
-                Button("Continue") { step = next }
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canContinue)
+                Button("Continue") {
+                    if step == .engine {
+                        dependencies.engineSelector.flushPending()
+                    }
+                    step = next
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canContinue)
             } else {
                 Button("Finish") {
                     dependencies.settings.hasCompletedOnboarding = true

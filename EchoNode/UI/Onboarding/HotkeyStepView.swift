@@ -81,9 +81,12 @@ struct HotkeyStepView: View {
         .multilineTextAlignment(.center)
         .frame(maxWidth: 420)
         if !accessibilityGranted {
-            Label("The Fn key needs Accessibility access — go back to the Accessibility step to grant it.", systemImage: "exclamationmark.triangle.fill")
-                .font(.callout)
-                .foregroundStyle(.orange)
+            Label(
+                "The Fn key needs Accessibility access — go back to the Accessibility step to grant it.",
+                systemImage: "exclamationmark.triangle.fill"
+            )
+            .font(.callout)
+            .foregroundStyle(.orange)
         }
     }
 
