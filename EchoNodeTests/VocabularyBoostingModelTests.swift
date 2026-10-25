@@ -3,7 +3,9 @@ import Testing
 
 /// A loaded `VocabularyBoostingModel.Loaded` needs real CoreML models and a
 /// tokenizer file, so only the failure/retry/dedup behavior is exercised
-/// here; the success path is covered by `Tools/ValidationHarness`.
+/// here. The success path of this class's publish/readiness logic has no
+/// automated coverage: `Tools/ValidationHarness` loads the SDK components
+/// itself and never goes through `VocabularyBoostingModel`.
 @MainActor
 struct VocabularyBoostingModelTests {
     private struct LoadFailure: Error {}
