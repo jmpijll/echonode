@@ -55,25 +55,45 @@ public struct GateOutcome: Sendable {
     public let comparedResults: Int
 }
 
-/// Decides whether a regression run actually covered the baseline it claims
-/// to check. Deliberately pure and model-free so it is testable offline:
-/// a gate that passes on an empty run is worse than no gate at all.
+/// Decides whether a regression run actually covered what it claims to check.
+/// Deliberately pure and model-free so it is testable offline: a gate that
+/// passes on an empty run is worse than no gate at all.
 public enum RegressionGate {
-    /// Every baseline cell in `expectedProfiles` is a mandatory comparison,
-    /// and every expected item must have a successful result for every
-    /// engine that baseline cell names. Missing baseline, missing cells,
-    /// skipped items, load/recognition errors, and WER regressions all fail.
+    /// The required coverage is defined by the run (`expectedEngines` × the
+    /// languages and profiles `expectedItems` actually build), never by the
+    /// baseline — a baseline that lost a cell or a whole engine column must
+    /// fail, not quietly shrink what is checked. Every required cell must be
+    /// present in the baseline and be a finite, non-negative WER; every
+    /// expected item must have a valid, successful result from every expected
+    /// engine; load failures, recognition errors, invalid measurements, and
+    /// WER regressions all fail.
     public static func evaluate(
         baseline: Baseline?,
+        expectedEngines: [String],
+        engineErrors: [String: String] = [:],
         expectedItems: [GateItem],
         expectedProfiles: Set<String>,
         results: [GateResult]
     ) -> GateOutcome {
+        let engines = Set(expectedEngines).sorted()
+        let languages = Set(expectedItems.map(\.language)).sorted()
+        let profiles = expectedProfiles.sorted()
+
+        // What this run promises to measure, independent of the baseline.
+        var requiredCells: [String] = []
+        for engine in engines {
+            for language in languages {
+                for profile in profiles {
+                    requiredCells.append("\(engine)|\(language)|\(profile)")
+                }
+            }
+        }
+
         guard let baseline else {
             return GateOutcome(
                 passed: false,
                 failures: ["baseline.json is missing or unreadable — the gate cannot verify coverage"],
-                expectedEngines: [], expectedCells: 0, comparedCells: 0,
+                expectedEngines: engines, expectedCells: requiredCells.count, comparedCells: 0,
                 expectedItems: expectedItems.count, succeededItems: 0, comparedResults: 0
             )
         }
@@ -82,25 +102,37 @@ public enum RegressionGate {
         if baseline.schema != Baseline.currentSchema {
             failures.append("baseline schema \(baseline.schema) is not supported (expected \(Baseline.currentSchema))")
         }
-
-        // What the baseline promises this mode will measure.
-        var expectedCells: [String: (engine: String, language: String, profile: String)] = [:]
-        for key in baseline.aggregates.keys {
-            let parts = key.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 3 else {
-                failures.append("baseline cell '\(key)' is not engine|language|profile")
-                continue
-            }
-            guard expectedProfiles.contains(parts[2]) else { continue }
-            expectedCells[key] = (parts[0], parts[1], parts[2])
-        }
-        if expectedCells.isEmpty {
-            failures.append(
-                "baseline defines no cells for profile(s) \(expectedProfiles.sorted().joined(separator: ", ")) — nothing to compare"
-            )
+        if engines.isEmpty {
+            failures.append("regression mode named no engines — nothing could be compared")
         }
         if expectedItems.isEmpty {
             failures.append("regression run built no expected items — nothing would be measured")
+        }
+        if profiles.isEmpty {
+            failures.append("regression mode named no profiles — nothing could be compared")
+        }
+        for key in baseline.aggregates.keys.sorted() {
+            if key.split(separator: "|", omittingEmptySubsequences: false).count != 3 {
+                failures.append("baseline cell '\(key)' is not engine|language|profile")
+            }
+        }
+
+        // Every required cell must exist in the baseline and hold a usable WER.
+        var requiredBaselines: [String: Double] = [:]
+        for key in requiredCells {
+            guard let baseValue = baseline.aggregates[key] else {
+                failures.append(
+                    "baseline is missing \(key) — a run could not cover it; re-record deliberately with bench --write-baseline"
+                )
+                continue
+            }
+            guard baseValue.isFinite, baseValue >= 0 else {
+                failures.append(
+                    "baseline cell \(key): \(describe(baseValue)) is not a valid WER — re-record deliberately with bench --write-baseline"
+                )
+                continue
+            }
+            requiredBaselines[key] = baseValue
         }
 
         let expectedIDs = Set(expectedItems.map(\.id))
@@ -115,44 +147,59 @@ public enum RegressionGate {
             failures.append("[\(result.engine)] \(result.item.id): recognition failed — \(error)")
         }
 
-        // Actual cell means, from successful results only.
+        // Actual cell means, from successful, valid results only.
         var sums: [String: (total: Double, count: Int)] = [:]
         var successful: [GateResult] = []
+        var invalidEngines: [String: Set<String>] = [:] // item id → engines whose WER was unusable
         for result in relevant where result.error == nil {
+            guard result.wer.isFinite, result.wer >= 0 else {
+                invalidEngines[result.item.id, default: []].insert(result.engine)
+                failures.append(
+                    "[\(result.engine)] \(result.item.id): WER \(describe(result.wer)) is not a valid measurement"
+                )
+                continue
+            }
             successful.append(result)
             let key = "\(result.engine)|\(result.item.language)|\(result.item.profile)"
             let entry = sums[key] ?? (0, 0)
             sums[key] = (entry.total + result.wer, entry.count + 1)
         }
-        let means = sums.mapValues { $0.total / Double(max($0.count, 1)) }
+        var means = sums.mapValues { $0.total / Double(max($0.count, 1)) }
+        // Means are only as trustworthy as what went into them; a non-finite
+        // mean must never be compared (NaN would pass every `>` check).
+        for (key, mean) in means where !mean.isFinite || mean < 0 {
+            failures.append("\(key): mean WER \(describe(mean)) is not a valid measurement")
+            means[key] = nil
+        }
 
-        // Which engines each language/profile combination requires.
-        var requiredEngines: [String: Set<String>] = [:]
-        for cell in expectedCells.values {
-            requiredEngines["\(cell.language)|\(cell.profile)", default: []].insert(cell.engine)
+        let failedEngines = Set(engineErrors.keys)
+        for engine in failedEngines.sorted() {
+            failures.append("[\(engine)] failed to load — \(engineErrors[engine] ?? "unknown error")")
         }
 
         var succeededItems = 0
         for item in expectedItems {
-            guard let engines = requiredEngines["\(item.language)|\(item.profile)"], !engines.isEmpty else {
-                failures.append("baseline has no cells for \(item.language)/\(item.profile) — \(item.id) cannot be checked")
-                continue
-            }
             let measured = Set(successful.filter { $0.item.id == item.id }.map(\.engine))
             let alreadyReported = erroredEngines[item.id] ?? []
-            let missing = engines.subtracting(measured).subtracting(alreadyReported).sorted()
+            let invalid = invalidEngines[item.id] ?? []
+            let missing = Set(engines)
+                .subtracting(measured)
+                .subtracting(alreadyReported)
+                .subtracting(invalid)
+                .subtracting(failedEngines)
+                .sorted()
             if !missing.isEmpty {
                 failures.append(
                     "\(item.id) (\(item.language)/\(item.profile)): no result from \(missing.joined(separator: ", ")) — skipped input or truncated run"
                 )
-            } else if alreadyReported.isEmpty, engines.isSubset(of: measured) {
+            } else if alreadyReported.isEmpty, invalid.isEmpty, engines.allSatisfy(measured.contains) {
                 succeededItems += 1
             }
         }
 
         var comparedCells = 0
-        for (key, _) in expectedCells {
-            guard let mean = means[key], let baseValue = baseline.aggregates[key] else {
+        for (key, baseValue) in requiredBaselines.sorted(by: { $0.key < $1.key }) {
+            guard let mean = means[key] else {
                 failures.append("baseline cell \(key): no successful results in this run — engine did not run or every item failed")
                 continue
             }
@@ -164,21 +211,25 @@ public enum RegressionGate {
         }
 
         let passed = failures.isEmpty
-            && !expectedCells.isEmpty
+            && !requiredCells.isEmpty
             && !expectedItems.isEmpty
-            && comparedCells == expectedCells.count
+            && comparedCells == requiredCells.count
             && succeededItems == expectedItems.count
 
         return GateOutcome(
             passed: passed,
             failures: failures,
-            expectedEngines: Set(expectedCells.values.map(\.engine)).sorted(),
-            expectedCells: expectedCells.count,
+            expectedEngines: engines,
+            expectedCells: requiredCells.count,
             comparedCells: comparedCells,
             expectedItems: expectedItems.count,
             succeededItems: succeededItems,
             comparedResults: successful.count
         )
+    }
+
+    private static func describe(_ value: Double) -> String {
+        value.isFinite ? String(format: "%.3f", value) : "\(value)"
     }
 
     private static func percent(_ value: Double) -> String {

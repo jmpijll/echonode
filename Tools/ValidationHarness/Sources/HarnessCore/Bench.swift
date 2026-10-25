@@ -182,26 +182,72 @@ func runSenseVoice(manager: SenseVoiceManager, samples: [Float]) async -> (Strin
 
 // MARK: - Bench orchestration
 
+/// The engines regression mode promises to run. Named here rather than read
+/// from the baseline so that a baseline which lost an engine column fails the
+/// gate instead of quietly shrinking what "every engine passed" means.
+let regressionEngines = ["Parakeet", "Whisper", "Apple Speech", "Nemotron", "Apple Speech (Streaming)"]
+
 func runBench(options: BenchOptions) async throws {
     let tasks = try buildBenchTasks(options: options)
     print("Harness 2.0 bench — \(tasks.count) audio items")
 
     print("Loading engines...")
+    // Regression mode reports load failures through the gate (exit 2 with a
+    // reason) instead of aborting before it is evaluated. The full bench
+    // keeps failing loudly, since a partially loaded bench is not a bench.
+    var engineLoadErrors: [String: String] = [:]
+
     async let parakeetTask = loadParakeet()
     async let nemotronTask = loadNemotron()
-    let parakeet = try await parakeetTask
-    print("  Parakeet ready")
-    let nemotron = try await nemotronTask
-    print("  Nemotron ready")
+
+    let parakeet: AsrManager?
+    if options.regressionOnly {
+        do {
+            parakeet = try await parakeetTask
+            print("  Parakeet ready")
+        } catch {
+            parakeet = nil
+            engineLoadErrors["Parakeet"] = "\(error)"
+            print("  Parakeet load failed — \(error)")
+        }
+    } else {
+        parakeet = try await parakeetTask
+        print("  Parakeet ready")
+    }
+
+    let nemotron: StreamingNemotronMultilingualAsrManager?
+    if options.regressionOnly {
+        do {
+            nemotron = try await nemotronTask
+            print("  Nemotron ready")
+        } catch {
+            nemotron = nil
+            engineLoadErrors["Nemotron"] = "\(error)"
+            print("  Nemotron load failed — \(error)")
+        }
+    } else {
+        nemotron = try await nemotronTask
+        print("  Nemotron ready")
+    }
 
     var whisper: WhisperKit?
+    var whisperLoadError: String?
     for attempt in 1 ... 3 where whisper == nil {
-        whisper = try? await loadWhisper()
-        if whisper == nil {
-            print("  Whisper load failed (attempt \(attempt))")
+        do {
+            whisper = try await loadWhisper()
+        } catch {
+            whisperLoadError = "\(error)"
+            print("  Whisper load failed (attempt \(attempt)) — \(error)")
         }
     }
-    print(whisper == nil ? "  Whisper UNAVAILABLE — skipped this run" : "  Whisper ready")
+    if whisper == nil {
+        print("  Whisper UNAVAILABLE — skipped this run")
+        if options.regressionOnly {
+            engineLoadErrors["Whisper"] = whisperLoadError ?? "load returned no model"
+        }
+    } else {
+        print("  Whisper ready")
+    }
 
     var senseVoice: SenseVoiceManager?
     if options.includeSenseVoice {
@@ -243,8 +289,10 @@ func runBench(options: BenchOptions) async throws {
             ))
         }
 
-        let parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: task.language)
-        record("Parakeet", parakeetRun.transcript, parakeetRun.elapsedSeconds, parakeetRun.error)
+        if let parakeet {
+            let parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: task.language)
+            record("Parakeet", parakeetRun.transcript, parakeetRun.elapsedSeconds, parakeetRun.error)
+        }
 
         if let pipe = whisper {
             let run = await runWhisper(pipe: pipe, samples: samples, language: task.language, terms: [])
@@ -254,8 +302,10 @@ func runBench(options: BenchOptions) async throws {
         let appleRun = await runAppleSpeech(samples: samples, language: task.language, terms: [])
         record("Apple Speech", appleRun.transcript, appleRun.elapsedSeconds, appleRun.error)
 
-        let nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: task.language, chunked: false)
-        record("Nemotron", nemotronRun.transcript, nemotronRun.elapsedSeconds, nemotronRun.error)
+        if let nemotron {
+            let nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: task.language, chunked: false)
+            record("Nemotron", nemotronRun.transcript, nemotronRun.elapsedSeconds, nemotronRun.error)
+        }
 
         let appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: task.language, terms: [], chunked: false)
         record("Apple Speech (Streaming)", appleStreamRun.transcript, appleStreamRun.elapsedSeconds, appleStreamRun.error)
@@ -294,7 +344,7 @@ func runBench(options: BenchOptions) async throws {
         try encoder.encode(Baseline(aggregates: aggregates)).write(to: baselineURL)
         print("Baseline written to baseline.json (\(aggregates.count) cells)")
     } else if options.regressionOnly {
-        compareToBaseline(tasks: tasks, records: records, baselineURL: baselineURL)
+        compareToBaseline(tasks: tasks, records: records, engineLoadErrors: engineLoadErrors, baselineURL: baselineURL)
     }
 }
 
@@ -341,20 +391,26 @@ func printCategoryTable(_ records: [BenchRecord]) {
 }
 
 /// The pre-tag regression gate. A passing gate must mean the intended cases
-/// actually ran: every baseline cell for the clean profile is mandatory, and
-/// every expected item needs a successful result from every engine that cell
-/// names. A missing baseline, absent cell, skipped item, engine/recognition
-/// error, or WER regression all fail — a run that measured less must never
-/// pass just because the part it did measure looks fine.
+/// actually ran: `regressionEngines` × the run's languages/profiles is the
+/// mandatory baseline coverage, and every expected item needs a valid,
+/// successful result from every one of those engines. A missing baseline,
+/// missing or invalid baseline cell, skipped item, engine load error,
+/// recognition error, invalid measurement, or WER regression all fail — a run
+/// that measured less must never pass just because the part it did measure
+/// looks fine.
 ///
 /// Tolerance is the larger of +3 WER points absolute or 1.5× the baseline —
 /// small corpora are noisy, so the gate catches real regressions (an engine
 /// breaking on a language) rather than single-item jitter.
-func compareToBaseline(tasks: [BenchTask], records: [BenchRecord], baselineURL: URL) {
+func compareToBaseline(
+    tasks: [BenchTask], records: [BenchRecord], engineLoadErrors: [String: String], baselineURL: URL
+) {
     let baseline = (try? Data(contentsOf: baselineURL))
         .flatMap { try? JSONDecoder().decode(Baseline.self, from: $0) }
     let outcome = RegressionGate.evaluate(
         baseline: baseline,
+        expectedEngines: regressionEngines,
+        engineErrors: engineLoadErrors,
         expectedItems: tasks.map { GateItem(id: $0.id, language: $0.language, profile: $0.profile) },
         expectedProfiles: ["clean"],
         results: records.map {

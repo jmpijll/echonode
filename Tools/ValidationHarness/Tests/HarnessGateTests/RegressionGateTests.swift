@@ -26,9 +26,20 @@ private func cleanResults(wer: Double = 0.1) -> [GateResult] {
 }
 
 private func evaluate(
-    _ baseline: Baseline?, results: [GateResult], items: [GateItem] = cleanItems()
+    _ baseline: Baseline?,
+    results: [GateResult],
+    items: [GateItem] = cleanItems(),
+    engines: [String] = gateEngines,
+    engineErrors: [String: String] = [:]
 ) -> GateOutcome {
-    RegressionGate.evaluate(baseline: baseline, expectedItems: items, expectedProfiles: ["clean"], results: results)
+    RegressionGate.evaluate(
+        baseline: baseline,
+        expectedEngines: engines,
+        engineErrors: engineErrors,
+        expectedItems: items,
+        expectedProfiles: ["clean"],
+        results: results
+    )
 }
 
 @Test func missingBaselineFailsClosed() {
@@ -95,6 +106,106 @@ private func evaluate(
     #expect(outcome.expectedEngines.count == 5)
 }
 
+// MARK: - Invalid measurements
+
+@Test func nonFiniteResultFailsClosed() {
+    let items = cleanItems()
+    var results = cleanResults()
+    results[0] = GateResult(engine: "Parakeet", item: items[0], wer: .nan)
+    let outcome = evaluate(baseline(), results: results)
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("Parakeet") && $0.contains("not a valid measurement") })
+    #expect(outcome.comparedCells == 24)
+    #expect(outcome.succeededItems == 4)
+}
+
+@Test func infiniteResultFailsClosed() {
+    let items = cleanItems()
+    var results = cleanResults()
+    results[0] = GateResult(engine: "Parakeet", item: items[0], wer: .infinity)
+    let outcome = evaluate(baseline(), results: results)
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("not a valid measurement") })
+    #expect(outcome.comparedCells == 24)
+}
+
+@Test func negativeResultFailsClosed() {
+    let items = cleanItems()
+    var results = cleanResults()
+    results[0] = GateResult(engine: "Parakeet", item: items[0], wer: -0.5)
+    let outcome = evaluate(baseline(), results: results)
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("not a valid measurement") })
+    #expect(outcome.comparedCells == 24)
+}
+
+@Test func nonFiniteBaselineValueFailsClosed() {
+    var stored = baseline()
+    stored.aggregates["Parakeet|en|clean"] = .nan
+    let outcome = evaluate(stored, results: cleanResults())
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("baseline cell Parakeet|en|clean") })
+    #expect(outcome.expectedCells == 25)
+    #expect(outcome.comparedCells == 24)
+}
+
+@Test func negativeBaselineValueFailsClosed() {
+    var stored = baseline()
+    stored.aggregates["Parakeet|en|clean"] = -0.2
+    let outcome = evaluate(stored, results: cleanResults())
+    #expect(!outcome.passed)
+    #expect(outcome.failures.contains { $0.contains("baseline cell Parakeet|en|clean") })
+    #expect(outcome.comparedCells == 24)
+}
+
+// MARK: - Coverage comes from the run, not the baseline
+
+@Test func truncatedBaselineMissingEngineFailsClosed() {
+    var stored = baseline()
+    for key in stored.aggregates.keys where key.hasPrefix("Whisper|") {
+        stored.aggregates[key] = nil
+    }
+    // The probe that used to pass: drop the engine from the baseline *and* the run.
+    let results = cleanResults().filter { $0.engine != "Whisper" }
+    let outcome = evaluate(stored, results: results)
+    #expect(!outcome.passed)
+    #expect(outcome.expectedEngines.count == 5)
+    #expect(outcome.expectedCells == 25)
+    #expect(outcome.comparedCells == 20)
+    #expect(outcome.failures.contains { $0.contains("baseline is missing Whisper|en|clean") })
+}
+
+@Test func truncatedBaselineMissingCellFailsClosed() {
+    var stored = baseline()
+    stored.aggregates["Nemotron|de|clean"] = nil
+    let outcome = evaluate(stored, results: cleanResults())
+    #expect(!outcome.passed)
+    #expect(outcome.expectedCells == 25)
+    #expect(outcome.comparedCells == 24)
+    #expect(outcome.failures.contains { $0.contains("baseline is missing Nemotron|de|clean") })
+}
+
+@Test func engineLoadFailureFailsClosed() {
+    let results = cleanResults().filter { $0.engine != "Whisper" }
+    let outcome = evaluate(baseline(), results: results, engineErrors: ["Whisper": "model file missing"])
+    #expect(!outcome.passed)
+    #expect(outcome.comparedCells == 20)
+    #expect(outcome.failures.contains { $0.contains("Whisper") && $0.contains("failed to load") })
+    // The load failure is the reason; do not also report five "skipped input" lines.
+    #expect(!outcome.failures.contains { $0.contains("no result from") })
+}
+
+@Test func missingExpectedEngineColumnFailsClosed() {
+    var stored = baseline()
+    for key in stored.aggregates.keys where key.hasPrefix("Nemotron|") {
+        stored.aggregates[key] = nil
+    }
+    let outcome = evaluate(stored, results: cleanResults())
+    #expect(!outcome.passed)
+    #expect(outcome.expectedEngines == gateEngines.sorted())
+    #expect(outcome.comparedCells == 20)
+}
+
 @Test func checkedInBaselineExposesThe25CleanCellsRegressionModeRuns() throws {
     let packageRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
@@ -111,4 +222,10 @@ private func evaluate(
     let languages = Set(cleanCells.map { $0.split(separator: "|")[1] })
     #expect(engines.count == 5)
     #expect(languages.count == 5)
+    // Every engine × language combination the gate requires is actually recorded.
+    for engine in gateEngines {
+        for language in gateLanguages {
+            #expect(baseline.aggregates["\(engine)|\(language)|clean"] != nil)
+        }
+    }
 }
