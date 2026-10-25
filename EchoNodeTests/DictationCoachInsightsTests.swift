@@ -105,4 +105,37 @@ struct DictationCoachInsightsTests {
         #expect(insights.topCorrectedWords.first?.word == "sarah")
         #expect(insights.topCorrectedWords.first?.count == 3)
     }
+
+    @Test func nextWindowChangeIsWhenTheEarliestEntryLeavesTheCurrentWindow() throws {
+        let now = Date()
+        let day: TimeInterval = 24 * 60 * 60
+        let entries = [
+            entry(rawText: "one two", timestamp: now.addingTimeInterval(-5 * day)),
+            entry(rawText: "three four", timestamp: now.addingTimeInterval(-20 * day))
+        ]
+        let change = try #require(DictationCoachInsights.nextWindowChange(in: entries, after: now))
+        #expect(change == now.addingTimeInterval(10 * day))
+    }
+
+    @Test func nextWindowChangeIsNilOnceEveryEntryIsPastBothWindows() {
+        let now = Date()
+        let entries = [entry(rawText: "one two", timestamp: now.addingTimeInterval(-61 * 24 * 60 * 60))]
+        #expect(DictationCoachInsights.nextWindowChange(in: entries, after: now) == nil)
+        #expect(DictationCoachInsights.nextWindowChange(in: [], after: now) == nil)
+    }
+
+    @Test func coachNeedsAMinimumNumberOfRecentDictationsToHaveEnoughData() {
+        let now = Date()
+        let few = (0 ..< DictationCoachInsights.minimumSampleCount - 1).map { _ in entry(rawText: "one two", timestamp: now) }
+        #expect(!DictationCoachInsights.compute(from: few, now: now).hasEnoughData)
+
+        let enough = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in entry(rawText: "one two", timestamp: now) }
+        #expect(DictationCoachInsights.compute(from: enough, now: now).hasEnoughData)
+    }
+
+    @Test func dictationsOutsideTheCurrentWindowDoNotCountTowardEnoughData() {
+        let now = Date()
+        let old = (0 ..< 50).map { _ in entry(rawText: "one two", timestamp: now.addingTimeInterval(-40 * 24 * 60 * 60)) }
+        #expect(!DictationCoachInsights.compute(from: old, now: now).hasEnoughData)
+    }
 }

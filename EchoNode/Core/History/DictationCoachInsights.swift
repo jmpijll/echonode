@@ -55,6 +55,17 @@ struct DictationCoachInsights {
     /// `SelfCorrectionResolver.correctedWords`'s doc comment for this
     /// heuristic's real, documented limitation.
     let topCorrectedWords: [CorrectedWord]
+    /// How many real dictations fall inside the current window; the stats
+    /// above only mean something with a handful of samples behind them.
+    let sampleCount: Int
+
+    /// Fewer dictations than this in the current window and the trends are
+    /// noise, so the Library hides the Coach instead of showing them.
+    static let minimumSampleCount = 20
+
+    var hasEnoughData: Bool {
+        sampleCount >= Self.minimumSampleCount
+    }
 
     /// Rolling, not calendar-aligned — "the last 30 days" vs. "the 30
     /// days before that," so both windows always have an equal, fair word
@@ -78,14 +89,10 @@ struct DictationCoachInsights {
         let currentEntries = counted.filter { $0.timestamp >= currentWindowStart }
         let previousEntries = counted.filter { $0.timestamp >= previousWindowStart && $0.timestamp < currentWindowStart }
 
-        // Detected once per entry, not once per stat (a real efficiency bug
-        // found in the M57 review): `detectedLanguage` builds a fresh
-        // `NLLanguageRecognizer` per call, and every entry in `counted` was
-        // otherwise re-detected up to three times per `compute()` call
-        // (filler rate, self-correction rate, and the all-time corrected-
-        // words list) — recomputed on every SwiftUI render of the Insights
-        // tab, since `InsightsSettingsTab.coach` is a plain computed
-        // property with no caching of its own.
+        // Detected once per entry, not once per stat: `detectedLanguage`
+        // builds a fresh `NLLanguageRecognizer` per call, and every entry in
+        // `counted` would otherwise be re-detected up to three times (filler
+        // rate, self-correction rate, and the all-time corrected-words list).
         let languages = Dictionary(uniqueKeysWithValues: counted.map { (ObjectIdentifier($0), detectedLanguage($0.rawText)) })
 
         return DictationCoachInsights(
@@ -97,8 +104,22 @@ struct DictationCoachInsights {
                 current: wordsPerMinute(currentEntries),
                 previous: previousEntries.isEmpty ? nil : wordsPerMinute(previousEntries)
             ),
-            topCorrectedWords: correctedWordCounts(in: counted, languages: languages)
+            topCorrectedWords: correctedWordCounts(in: counted, languages: languages),
+            sampleCount: currentEntries.count
         )
+    }
+
+    /// The earliest instant after `now` at which an entry crosses a window
+    /// boundary (current → previous, or previous → out of range), i.e. when
+    /// a result computed at `now` stops being true even though history did
+    /// not change. `nil` when no entry will ever cross one again.
+    @MainActor
+    static func nextWindowChange(in entries: [DictationHistoryEntry], after now: Date) -> Date? {
+        entries
+            .filter { $0.duration > 0 && !$0.rawText.isEmpty }
+            .flatMap { [$0.timestamp.addingTimeInterval(windowLength), $0.timestamp.addingTimeInterval(2 * windowLength)] }
+            .filter { $0 > now }
+            .min()
     }
 
     private static func rate(

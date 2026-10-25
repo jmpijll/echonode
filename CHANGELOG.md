@@ -39,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings → Vocabulary no longer claims Whisper uses your terms immediately (Whisper ignores them for now) or refers to two Apple Speech engines (there is one).
 - Onboarding no longer says audio is "never stored": the microphone step now explains that audio sits in a temporary recovery file while you record and is deleted when the dictation ends.
 - The Nemotron engine no longer shows a "Confidence signal" badge — it has no usable per-word confidence.
+- Insights: the Coach stats now stay current as time passes (they used to keep showing numbers calculated before dictations aged out of the 30-day windows), and opening the view no longer rescans your whole history for every number it shows.
 
 ### Changed
 
