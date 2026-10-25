@@ -146,7 +146,13 @@ import Observation
     }
 
     private func beginCommand() {
-        guard appState.phase == .idle, let (bundleID, url) = resolvedFrontmostTarget() else { return }
+        guard appState.phase == .idle else {
+            if let reservation = appState.phase.captureReservation {
+                setOutcome(.captureReserved(reservation))
+            }
+            return
+        }
+        guard let (bundleID, url) = resolvedFrontmostTarget() else { return }
         permissions.refresh()
         guard permissions.microphone.isGranted else {
             Log.app.warning("Command Mode requested without microphone permission")

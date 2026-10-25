@@ -74,7 +74,8 @@ struct RecordingHUDView: View {
                 Text("Some words uncertain")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch:
+            case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch,
+                 .enrollingVoice, .recoveringRecording:
                 // `.generating` (M16, Transforms), `.transcribingFile` (M17,
                 // file transcription), `.reviewingLowConfidence` (M49), and
                 // `.reviewingVoiceMismatch` (M51) — the latter two handled

@@ -353,6 +353,22 @@
         }
       }
     },
+    "Another recording or transcription is in progress. Finish it, then try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another recording or transcription is in progress. Finish it, then try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er loopt al een opname of transcriptie. Rond die eerst af en probeer het daarna opnieuw."
+          }
+        }
+      }
+    },
     "App Categories": {
       "localizations": {
         "en": {
@@ -1009,6 +1025,38 @@
         }
       }
     },
+    "Command Mode did not start — a recovered recording was still being transcribed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode did not start — a recovered recording was still being transcribed."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus is niet gestart — een herstelde opname werd nog getranscribeerd."
+          }
+        }
+      }
+    },
+    "Command Mode did not start — voice enrollment was in progress.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode did not start — voice enrollment was in progress."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus is niet gestart — je stem werd net geregistreerd."
+          }
+        }
+      }
+    },
     "Command Mode is turned off for this app (Settings → Per-App Settings).": {
       "localizations": {
         "en": {
@@ -1441,6 +1489,38 @@
         }
       }
     },
+    "Dictation did not start — a recovered recording was still being transcribed.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation did not start — a recovered recording was still being transcribed."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteren is niet gestart — een herstelde opname werd nog getranscribeerd."
+          }
+        }
+      }
+    },
+    "Dictation did not start — voice enrollment was in progress.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation did not start — voice enrollment was in progress."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteren is niet gestart — je stem werd net geregistreerd."
+          }
+        }
+      }
+    },
     "Dictation is turned off for this app (Settings → Per-App Settings).": {
       "localizations": {
         "en": {
@@ -1789,6 +1869,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Je stem registreren"
+          }
+        }
+      }
+    },
+    "Enrolling voice…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enrolling voice…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stem registreren…"
           }
         }
       }
@@ -3453,6 +3549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een dictaat hersteld na een herstart — opgeslagen in Geschiedenis."
+          }
+        }
+      }
+    },
+    "Recovering recording…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recovering recording…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname herstellen…"
           }
         }
       }

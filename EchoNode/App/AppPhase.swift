@@ -38,6 +38,26 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// captured). A file transcription never records or inserts anywhere —
     /// it goes straight back to `.idle` once done.
     case transcribingFile
+    /// The voice-enrollment recording (Settings → Experimental) holds the
+    /// shared microphone from first sample to saved embedding, so a hotkey
+    /// press can never start a dictation against — or stop — its capture.
+    /// Like `.transcribingFile` it never inserts anywhere.
+    case enrollingVoice
+    /// Transcribing a recording salvaged after a crash, at launch, while the
+    /// hotkeys are already live. Reserved so live dictation cannot overlap
+    /// the same engine; the result goes to History, never into an app.
+    case recoveringRecording
+
+    /// Set for the phases that hold the microphone or an engine outside any
+    /// dictation cycle — a start refused during one needs a status line of
+    /// its own, since neither shows the HUD that would explain the wait.
+    var captureReservation: CaptureReservation? {
+        switch self {
+        case .enrollingVoice: .voiceEnrollment
+        case .recoveringRecording: .recordingRecovery
+        default: nil
+        }
+    }
 
     /// User-visible name for the menu bar status line and the HUD.
     var displayName: String {
@@ -50,6 +70,8 @@ nonisolated enum AppPhase: String, CaseIterable {
         case .inserting: String(localized: "Typing…")
         case .generating: String(localized: "Applying transform…")
         case .transcribingFile: String(localized: "Transcribing file…")
+        case .enrollingVoice: String(localized: "Enrolling voice…")
+        case .recoveringRecording: String(localized: "Recovering recording…")
         }
     }
 
@@ -63,6 +85,9 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// file transcription (M17) takes the simplest path of all: idle →
     /// transcribingFile → idle — no insertion step, since the result goes
     /// to a sibling text file and the clipboard, never into any app.
+    /// Voice enrollment and launch recovery take the same minimal shape —
+    /// idle → phase → idle — and are reachable only from `.idle`, so nothing
+    /// that is already capturing or transcribing can be interrupted.
     /// `reviewingLowConfidence` (M49) is an optional detour between
     /// transcribing and inserting: `.transcribing` → `.reviewingLowConfidence`
     /// → `.inserting` (confirmed) or → `.idle` (discarded) — never reachable
@@ -87,10 +112,21 @@ nonisolated enum AppPhase: String, CaseIterable {
              (.generating, .inserting),
              (.generating, .idle),
              (.idle, .transcribingFile),
-             (.transcribingFile, .idle):
+             (.transcribingFile, .idle),
+             (.idle, .enrollingVoice),
+             (.enrollingVoice, .idle),
+             (.idle, .recoveringRecording),
+             (.recoveringRecording, .idle):
             true
         default:
             false
         }
     }
+}
+
+/// Which exclusive operation a refused dictation or Command Mode start
+/// collided with.
+nonisolated enum CaptureReservation {
+    case voiceEnrollment
+    case recordingRecovery
 }

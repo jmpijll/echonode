@@ -34,3 +34,39 @@ struct AppStateTests {
         #expect(state.phase == .idle)
     }
 }
+
+@MainActor
+struct AppStateCaptureReservationTests {
+    @Test func enrollmentAndRecoveryAreOnlyReachableFromIdle() {
+        for phase in [AppPhase.enrollingVoice, .recoveringRecording] {
+            #expect(AppPhase.idle.canTransition(to: phase))
+            #expect(phase.canTransition(to: .idle))
+            for other in AppPhase.allCases where other != .idle {
+                #expect(!other.canTransition(to: phase), "\(other) must not be able to enter \(phase)")
+                #expect(!phase.canTransition(to: other), "\(phase) must only exit to idle")
+            }
+        }
+    }
+
+    @Test func onlyTheReservingPhasesCarryAReservation() {
+        #expect(AppPhase.enrollingVoice.captureReservation == .voiceEnrollment)
+        #expect(AppPhase.recoveringRecording.captureReservation == .recordingRecovery)
+        for phase in AppPhase.allCases where phase != .enrollingVoice && phase != .recoveringRecording {
+            #expect(phase.captureReservation == nil)
+        }
+    }
+
+    @Test func recoveryWaitsForIdleInsteadOfOverlappingLiveWork() async {
+        let state = AppState()
+        state.transition(to: .recording)
+
+        let entered = Task { await state.enterWhenIdle(.recoveringRecording, pollInterval: .milliseconds(5)) }
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(state.phase == .recording, "live dictation is never displaced")
+
+        state.transition(to: .idle)
+        await entered.value
+        #expect(state.phase == .recoveringRecording)
+        #expect(!state.transition(to: .recording), "a hotkey during recovery is refused")
+    }
+}

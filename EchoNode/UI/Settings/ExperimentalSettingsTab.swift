@@ -132,7 +132,8 @@ struct ExperimentalSettingsTab: View {
             Spacer()
             Button(dependencies.voiceEnrollment.isEnrolled ? String(localized: "Re-enroll") : String(localized: "Enroll Voice")) {
                 enrollmentRecorder = VoiceEnrollmentRecorder(
-                    audio: dependencies.audioCapture, model: dependencies.voiceLockModel, store: dependencies.voiceEnrollment
+                    audio: dependencies.audioCapture, model: dependencies.voiceLockModel, store: dependencies.voiceEnrollment,
+                    appState: dependencies.appState
                 )
             }
             if dependencies.voiceEnrollment.isEnrolled {

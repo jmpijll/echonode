@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Voice enrollment now owns the microphone exclusively: starting it while a dictation or Command Mode capture is running is refused in the sheet (it used to appear to start and then stop your dictation), and a dictation or Command Mode hotkey pressed during enrollment is refused with a menu bar status instead of colliding with it. Cancelling or closing the sheet at any point — including while the voice model is preparing or the embedding is being extracted — can no longer save an enrollment afterwards.
+- Recovering an interrupted recording at launch now holds the app busy while it transcribes, so a hotkey press during it can no longer overlap the same engine; the menu bar shows "Recovering recording…".
 - Vocabulary boosting: if the model downloaded but its tokenizer failed to load, boosting used to stay silently disabled and show "ready" with no way to retry short of removing the model. It now reports the failure and retries on the next prepare.
 - Cross-language dictation: when a translation fails and your original text is kept, AI polish is no longer told the text is in the target language (which could make it rewrite or translate it unpredictably).
 - Command Mode no longer adds a personal-dictionary correction when the rewritten text failed to reach the field. The result is still saved to History.
