@@ -39,6 +39,17 @@ To bump a package: change the version in `project.yml` and in `Tools/ValidationH
 
 FluidAudio links a prebuilt text-normalisation library (NemoTextProcessing) that EchoNode does not use. Both manifests set `traits: []` on FluidAudio to leave it out; `traits:` in `project.yml` needs XcodeGen 2.46.0 or newer.
 
+## Owner smoke test for macOS 27
+
+Automation cannot drive a real microphone or the Neural Engine from a background app, so after any SDK bump or macOS update run this by hand. Use a signed local build (`make build`) launched on its own, with another app (TextEdit is enough) frontmost while you dictate.
+
+1. **Neural Engine from the background.** Apple's macOS 27 release notes say the system restricts background Neural Engine access, and EchoNode is an `LSUIElement` app that transcribes while another app is in front. Dictate a sentence into TextEdit with Parakeet, then again with Nemotron (Settings → General → Advanced → Show experimental Speech Engines). Each should insert text within about a second of releasing the hotkey. A hang, or a stall far beyond the `make validate` timings, means the encoder is being denied the Neural Engine. Check Console.app for `ANE` or `Neural Engine` messages; the options are `.cpuAndGPU` for the encoder or the `com.apple.developer.background-tasks.continued-processing.inference` entitlement.
+2. **Real-microphone dictation per engine.** Dictate one English sentence with each of Parakeet, Whisper, Apple Speech and Nemotron. For Whisper, confirm a dictation is inserted at all; Whisper ignores saved vocabulary terms for now, so the term itself is not expected to be corrected.
+3. **Dutch dictation.** Switch the language to Dutch and repeat step 2 for Parakeet, Whisper and Apple Speech. Diacritics and Dutch number words should come through.
+4. **Menu bar menu.** Open the menu and its Speech Engine and Language submenus: the current choice must show a checkmark. macOS 27 hides menu item images, so a missing checkmark means the selection indicator regressed to an image.
+5. **HUD and onboarding.** Start a dictation and check the HUD appears, shows live feedback, and Esc cancels it without inserting text. Then open Setup & Permissions… from the menu and step through onboarding; the engine step must offer the engines and download, and finish without a stuck state.
+6. **Paste fallback.** Dictate into an app where Accessibility insertion is refused (a terminal or Electron app, say) and confirm the paste fallback works without a pasteboard prompt, or that macOS shows one the first time.
+
 ## Commit conventions
 
 - **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`.

@@ -150,7 +150,7 @@ Version, privacy statement, and links back to this repository.
 | **v3.0.0** | **Third stable release** | ✅ **Released** (2026-07-29) |
 | Audit | Full post-v3.0.0 codebase audit — every source file read, dependencies checked, findings scheduled as M58–M61 | ✅ Done — see `docs/archive/AUDIT-2026-07-30.md` |
 | M58 | Audit small-fixes batch — Settings search index refresh, a shared `ReviewDecisionAwaiter` for the two review gates, `vDSP` conversion fix, `TransformStore`/`RecordingRecovery` test coverage, release DMGs moved to `dist/` | ✅ Done — built, **released** in `v3.1.0` |
-| M59 | Upstream watch: FluidAudio next release + WhisperKit vocabulary fix | ⏳ Trigger-based, not scheduled — neither has shipped yet, see `docs/ROADMAP.md` |
+| M59 | Upstream watch: FluidAudio next release + WhisperKit vocabulary fix | 🔶 Both shipped. FluidAudio 0.17.7 and argmax 1.1.1 are pinned; Whisper vocabulary hints stay off — the fix works for plain decoding but not yet for confidence highlighting or short term lists in Dutch/German, see `docs/ROADMAP.md` |
 | M60 | Voice lock performance + robustness — moved speaker-embedding extraction off the main actor; a harness spike found and fixed a real false-reject risk from verifying against untrimmed audio | ✅ Done — built, **released** in `v3.1.0`; real-mic verification still blocked (no mic this session) |
 | M61 | Insights memoization — the stats pass over your dictation history no longer re-runs on every render, only when history actually changes | ✅ Done — built, **released** in `v3.1.0` |
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
