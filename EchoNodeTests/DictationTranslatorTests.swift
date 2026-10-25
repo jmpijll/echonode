@@ -1,4 +1,6 @@
 @testable import EchoNode
+import Foundation
+import SwiftData
 import Testing
 
 /// M54: only the no-op short-circuits are safely unit-testable — a real
@@ -86,5 +88,125 @@ struct DictationEnhancerTranslationTests {
 
         #expect(hint?.text == english.englishName)
         #expect(hint?.isCertain == true)
+    }
+}
+
+private actor RecordingPolisher: DictationPolishing {
+    private(set) var texts: [String] = []
+    private(set) var hints: [PolishPromptBuilder.LanguageHint?] = []
+
+    func polish(_ text: String, context _: String?, configuration: PolishPromptBuilder.Configuration) async -> String {
+        texts.append(text)
+        hints.append(configuration.languageHint)
+        return text
+    }
+}
+
+/// Suspends inside `translate` until the test lets it finish, so the test
+/// can change settings while the enhancer is mid-await.
+@MainActor
+private final class GatedTranslator: DictationTranslating {
+    var result: String?
+    private(set) var isSuspended = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    init(result: String?) {
+        self.result = result
+    }
+
+    func translate(_: String, from _: String, to _: String) async -> String? {
+        isSuspended = true
+        await withCheckedContinuation { continuation = $0 }
+        return result
+    }
+
+    func release() {
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
+@MainActor
+struct DictationEnhancerSettingsSnapshotTests {
+    private struct Rig {
+        let enhancer: DictationEnhancer
+        let settings: SettingsStore
+        let polisher: RecordingPolisher
+        let container: ModelContainer
+    }
+
+    private func makeRig(translator: any DictationTranslating) throws -> Rig {
+        let container = try ModelContainer(
+            for: DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let suiteName = "test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        let settings = SettingsStore(defaults: defaults)
+        settings.crossLanguageTranslationEnabled = true
+        settings.crossLanguageTargetLanguage = DictationLanguage(isoCode: "en")
+        let polisher = RecordingPolisher()
+        let context = container.mainContext
+        let enhancer = DictationEnhancer(
+            dictionary: DictionaryStore(context: context),
+            snippets: SnippetStore(context: context),
+            appCategories: AppCategoryStore(context: context),
+            settings: settings,
+            polisher: polisher,
+            translator: translator
+        )
+        return Rig(enhancer: enhancer, settings: settings, polisher: polisher, container: container)
+    }
+
+    private func dutchDictation(_ rig: Rig) async -> CaptureOutcome {
+        let resolution = DictationResolution(
+            language: DictationLanguage(isoCode: "nl"), intensity: .standard, fieldContext: nil, bundleID: nil
+        )
+        return await rig.enhancer.enhanceAndPolish(
+            Transcript(text: "goedemorgen", detectedLanguageCode: nil, tokenTimings: nil),
+            resolution: resolution, duration: 1, engine: .parakeet
+        )
+    }
+
+    @Test func targetChangedMidTranslationDoesNotRelabelTheResult() async throws {
+        let translator = GatedTranslator(result: "good morning")
+        let rig = try makeRig(translator: translator)
+        defer { withExtendedLifetime(rig.container) {} }
+
+        let run = Task { await dutchDictation(rig) }
+        while !translator.isSuspended {
+            await Task.yield()
+        }
+        rig.settings.crossLanguageTargetLanguage = DictationLanguage(isoCode: "de")
+        translator.release()
+        _ = await run.value
+
+        let texts = await rig.polisher.texts
+        #expect(texts.count == 1)
+        #expect(texts.first?.lowercased().hasPrefix("good morning") == true)
+        let hint = try #require(await rig.polisher.hints.first ?? nil)
+        #expect(hint.text == DictationLanguage(isoCode: "en").englishName)
+        #expect(hint.isCertain)
+    }
+
+    @Test func failedTranslationPassesTheSourceTextAndSourceLanguageHintToPolish() async throws {
+        let translator = GatedTranslator(result: nil)
+        let rig = try makeRig(translator: translator)
+        defer { withExtendedLifetime(rig.container) {} }
+
+        let run = Task { await dutchDictation(rig) }
+        while !translator.isSuspended {
+            await Task.yield()
+        }
+        translator.release()
+        _ = await run.value
+
+        // The rule pipeline may recapitalize or punctuate; what matters is that it is still the Dutch source.
+        let texts = await rig.polisher.texts
+        #expect(texts.count == 1)
+        #expect(texts.first?.lowercased().hasPrefix("goedemorgen") == true)
+        let hint = try #require(await rig.polisher.hints.first ?? nil)
+        #expect(hint.text == DictationLanguage(isoCode: "nl").englishName)
     }
 }
