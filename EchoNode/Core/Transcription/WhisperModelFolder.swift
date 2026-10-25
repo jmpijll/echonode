@@ -27,6 +27,16 @@ nonisolated enum WhisperModelFolder {
         folders(variant: variant, downloadBase: downloadBase).first
     }
 
+    /// `folder` if it is safe to delete: after resolving symlinks it must sit
+    /// strictly inside `root` (also resolved). A symlinked repo folder could
+    /// otherwise point the match at files outside the Models directory.
+    static func deletable(_ folder: URL, under root: URL) -> URL? {
+        let resolvedFolder = folder.resolvingSymlinksInPath().standardizedFileURL
+        let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL
+        guard resolvedFolder.path.hasPrefix(resolvedRoot.path + "/") else { return nil }
+        return folder
+    }
+
     /// The repo prefixes variant folders (for example `openai_whisper-<variant>`),
     /// so this matches on the suffix like the `*<variant>/*` search
     /// `WhisperKit.download` runs remotely.
