@@ -231,6 +231,18 @@ struct InsightsStoreTests {
 
     // MARK: - Cancellation
 
+    /// The test double itself: a sleep started by an already-cancelled task
+    /// must end at once, not stay pending forever.
+    @Test func theTestSleeperEndsAnAlreadyCancelledSleep() async {
+        let sleeper = Sleeper()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await (try? sleeper.sleep(10)) == nil
+        }
+        #expect(await task.value, "the sleep threw CancellationError")
+        #expect(sleeper.pendingCount == 0)
+    }
+
     @Test func stoppingEndsTheWaitAndNothingRunsAgain() async {
         let rig = makeRig(expiry: Self.validUntil(base.addingTimeInterval(100)))
         rig.store.update(historyKey: key(3), coachDemanded: false)
