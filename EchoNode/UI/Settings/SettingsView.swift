@@ -129,6 +129,8 @@ struct SettingsView: View {
         SearchableSetting(tab: .general, label: "Mute system audio while dictating"),
         SearchableSetting(tab: .general, label: "Input device"),
         SearchableSetting(tab: .general, label: "Prefer built-in microphone"),
+        SearchableSetting(tab: .dictation, label: "Dictation shortcut"),
+        SearchableSetting(tab: .dictation, label: "Add another shortcut…"),
         SearchableSetting(tab: .dictation, label: "Use the Fn (Globe) key"),
         SearchableSetting(tab: .dictation, label: "Use a spare mouse button"),
         SearchableSetting(tab: .dictation, label: "Custom shortcut"),

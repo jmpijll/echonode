@@ -1,5 +1,4 @@
 import FoundationModels
-import KeyboardShortcuts
 import SwiftUI
 
 /// Hotkey and language configuration for the dictation loop.
@@ -10,70 +9,7 @@ struct DictationSettingsTab: View {
         @Bindable var settings = dependencies.settings
 
         Form {
-            Section {
-                Toggle("Use the Fn (Globe) key", isOn: $settings.fnKeyEnabled)
-                if settings.fnKeyEnabled {
-                    hotkeyModePicker(mode: $settings.fnKeyMode)
-                }
-                if settings.fnKeyEnabled, !dependencies.hotkeys.isFnMonitorActive {
-                    Label {
-                        Text("The Fn key needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.yellow)
-                    }
-                    .font(.callout)
-                }
-                Text(
-                    """
-                    Tip: set System Settings › Keyboard › “Press 🌐 key to” to “Do Nothing” \
-                    so macOS dictation does not open alongside EchoNode.
-                    """
-                )
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            }
-
-            Section {
-                Toggle("Use a spare mouse button", isOn: $settings.mouseButtonEnabled)
-                if settings.mouseButtonEnabled {
-                    Picker("Button", selection: $settings.mouseButtonNumber) {
-                        ForEach(Array(3 ... 8), id: \.self) { number in
-                            Text("Button \(String(number))").tag(number)
-                        }
-                    }
-                    hotkeyModePicker(mode: $settings.mouseButtonMode)
-                    if !dependencies.hotkeys.isMouseButtonMonitorActive {
-                        Label {
-                            Text("This also needs Accessibility access. Grant it via Setup & Permissions in the menu bar.")
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .foregroundStyle(.yellow)
-                        }
-                        .font(.callout)
-                    }
-                }
-                Text("Left, right, and middle click stay reserved for their normal use; only extra side/back buttons are offered here.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section {
-                // The KeyboardShortcuts package's own unbound-state
-                // placeholder text truncates in Dutch translation — its
-                // recorder control has a hardcoded 130pt internal width
-                // (`RecorderCocoa.minimumWidth`, private, no public
-                // override) that doesn't grow even inside a wider SwiftUI
-                // `.frame()` (tried and confirmed live, M13 review). Not
-                // fixable from this app's code short of forking the
-                // dependency — tracked as a known limitation, not silently
-                // dropped.
-                KeyboardShortcuts.Recorder("Custom shortcut", name: .dictation)
-                hotkeyModePicker(mode: $settings.keyboardShortcutMode)
-                Text("An additional shortcut that works even without the Fn key or Accessibility access.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            DictationShortcutSections()
 
             Section {
                 Picker("Language", selection: $settings.dictationLanguage) {
@@ -100,7 +36,7 @@ struct DictationSettingsTab: View {
             }
 
             Section("Command Mode") {
-                KeyboardShortcuts.Recorder("Command Mode shortcut", name: .commandMode)
+                RecordedShortcutRow(title: "Command Mode shortcut", name: .commandMode, purpose: .commandMode)
                 Text(
                     """
                     Select text and speak an instruction to rewrite it — or speak with nothing selected to \
@@ -120,28 +56,12 @@ struct DictationSettingsTab: View {
             }
 
             Section("Scratchpad") {
-                KeyboardShortcuts.Recorder("Show/hide shortcut", name: .scratchpad)
+                RecordedShortcutRow(title: "Show/hide shortcut", name: .scratchpad, purpose: .scratchpad)
                 Text("Opens a small floating notepad — dictate or use Command Mode in it just like any other text field.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-    }
-
-    /// Shared per-source hold/toggle/hybrid picker (M32) — identical for
-    /// the Fn key, mouse button, and custom shortcut, just bound to a
-    /// different `SettingsStore` property each time.
-    @ViewBuilder
-    private func hotkeyModePicker(mode: Binding<HotkeyMode>) -> some View {
-        Picker("Hotkey behavior", selection: mode) {
-            ForEach(HotkeyMode.allCases, id: \.self) { value in
-                Text(value.displayName).tag(value)
-            }
-        }
-        .pickerStyle(.segmented)
-        Text(mode.wrappedValue.explanation)
-            .font(.callout)
-            .foregroundStyle(.secondary)
     }
 }

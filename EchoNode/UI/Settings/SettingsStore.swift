@@ -1,4 +1,5 @@
 import Foundation
+import KeyboardShortcuts
 import Observation
 
 /// Observable wrapper around UserDefaults for simple app preferences.
@@ -36,6 +37,7 @@ import Observation
         static let preferredInputDeviceUID = "preferredInputDeviceUID"
         static let preferBuiltInMicrophone = "preferBuiltInMicrophone"
         static let mouseButtonEnabled = "mouseButtonEnabled"
+        static let primaryHotkeySource = "primaryHotkeySource"
         static let mouseButtonNumber = "mouseButtonNumber"
         static let whisperModeEnabled = "whisperModeEnabled"
         static let vocabularyBoostingEnabled = "vocabularyBoostingEnabled"
@@ -73,6 +75,13 @@ import Observation
     /// Same as `fnKeyMode`, for the spare mouse button (M32).
     var mouseButtonMode: HotkeyMode {
         didSet { defaults.set(mouseButtonMode.rawValue, forKey: Keys.mouseButtonMode) }
+    }
+
+    /// Which dictation shortcut Settings shows first; the other two sit
+    /// behind "Add another shortcut…". Presentation only — every source keeps
+    /// its own enabled state and works whichever one is primary.
+    var primaryHotkeySource: HotkeySource {
+        didSet { defaults.set(primaryHotkeySource.rawValue, forKey: Keys.primaryHotkeySource) }
     }
 
     /// Whether the Fn (Globe) key starts dictation (on by default, Wispr-style).
@@ -288,7 +297,13 @@ import Observation
         didSet { defaults.set(standingInstruction, forKey: Keys.standingInstruction) }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    /// - Parameter hasCustomShortcut: whether a custom dictation shortcut is
+    ///   recorded; only consulted to choose the primary shortcut the first
+    ///   time, for a user who predates that choice.
+    init(
+        defaults: UserDefaults = .standard,
+        hasCustomShortcut: () -> Bool = { KeyboardShortcuts.getShortcut(for: .dictation) != nil }
+    ) {
         self.defaults = defaults
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         // M32: hotkey mode became per-source, replacing one global setting.
@@ -324,6 +339,12 @@ import Observation
         preferBuiltInMicrophone = defaults.bool(forKey: Keys.preferBuiltInMicrophone)
         mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
+        primaryHotkeySource = defaults.string(forKey: Keys.primaryHotkeySource).flatMap(HotkeySource.init(rawValue:))
+            ?? HotkeySource.initialPrimary(
+                fnEnabled: defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true,
+                customShortcutSet: hasCustomShortcut(),
+                mouseButtonEnabled: defaults.bool(forKey: Keys.mouseButtonEnabled)
+            )
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
         UncertainWordsMode.migrateLegacyToggles(in: defaults, key: Keys.uncertainWordsMode)
