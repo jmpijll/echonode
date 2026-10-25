@@ -15,6 +15,16 @@ import SwiftUI
     private let audio: AudioCaptureService
     private let settings: SettingsStore
     private var panel: DraggableHUDPanel?
+    private lazy var flashPresenter = HUDFlashPresenter(
+        appState: appState,
+        present: { [weak self] in self?.showPanel(size: RecordingHUDMetrics.flashSize) },
+        dismiss: { [weak self] in self?.panel?.orderOut(nil) }
+    )
+
+    /// Right-click menu actions; wired by `AppDependencies`, which owns the
+    /// windows they open.
+    var onOpenSettings: (() -> Void)?
+    var onOpenHistory: (() -> Void)?
 
     init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore) {
         self.appState = appState
@@ -27,9 +37,22 @@ import SwiftUI
     /// continuously as the live transcript grows (see `RecordingHUDMetrics
     /// .expandedSize`'s doc comment).
     func show(expanded: Bool = false) {
-        let panel = panel ?? makePanel()
-        position(panel, size: expanded ? RecordingHUDMetrics.expandedSize : RecordingHUDMetrics.size)
-        panel.orderFrontRegardless()
+        flashPresenter.cancel()
+        let size = if expanded {
+            RecordingHUDMetrics.expandedSize
+        } else if appState.hudMode == .command {
+            RecordingHUDMetrics.commandSize
+        } else {
+            RecordingHUDMetrics.size
+        }
+        showPanel(size: size)
+    }
+
+    /// Briefly shows an outcome message ("No speech detected") while idle,
+    /// then hides again. A recording that starts meanwhile takes the panel
+    /// over via `show`.
+    func flash(_ flash: HUDFlash) {
+        flashPresenter.flash(flash)
     }
 
     /// M49's low-confidence review state — its own size call (not another
@@ -40,13 +63,19 @@ import SwiftUI
     /// `DictationCoordinator.awaitLowConfidenceReview`'s doc comment for
     /// what specifically depends on it never stealing key focus here.
     func showReview() {
-        let panel = panel ?? makePanel()
-        position(panel, size: RecordingHUDMetrics.reviewSize)
-        panel.orderFrontRegardless()
+        flashPresenter.cancel()
+        showPanel(size: RecordingHUDMetrics.reviewSize)
     }
 
     func hide() {
+        flashPresenter.cancel()
         panel?.orderOut(nil)
+    }
+
+    private func showPanel(size: CGSize) {
+        let panel = panel ?? makePanel()
+        position(panel, size: size)
+        panel.orderFrontRegardless()
     }
 
     private func makePanel() -> DraggableHUDPanel {
@@ -70,6 +99,7 @@ import SwiftUI
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.delegate = self
         panel.onDoubleClick = { [weak self] in self?.resetPosition() }
+        panel.onRightClick = { [weak self] event in self?.showContextMenu(for: event) }
         panel.contentViewController = NSHostingController(
             rootView: RecordingHUDView(appState: appState, audio: audio)
         )
@@ -115,6 +145,34 @@ import SwiftUI
         }
     }
 
+    private func showContextMenu(for event: NSEvent) {
+        guard let view = panel?.contentView else { return }
+        let menu = NSMenu()
+        menu.addItem(menuItem(String(localized: "Settings…"), action: #selector(openSettings)))
+        menu.addItem(menuItem(String(localized: "Open History"), action: #selector(openHistory)))
+        menu.addItem(.separator())
+        menu.addItem(menuItem(String(localized: "Reset Position"), action: #selector(resetPositionFromMenu)))
+        NSMenu.popUpContextMenu(menu, with: event, for: view)
+    }
+
+    private func menuItem(_ title: String, action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func openSettings() {
+        onOpenSettings?()
+    }
+
+    @objc private func openHistory() {
+        onOpenHistory?()
+    }
+
+    @objc private func resetPositionFromMenu() {
+        resetPosition()
+    }
+
     /// Persists a user drag as an offset from the default position (see
     /// `position(_:)`) whenever the panel's frame changes.
     func windowDidMove(_ notification: Notification) {
@@ -128,9 +186,14 @@ import SwiftUI
 /// A plain `NSPanel` that also reports a double-click anywhere in its
 /// background — `isMovableByWindowBackground` already handles the drag
 /// itself, but AppKit has no built-in "double-click the background" signal
-/// to hook into otherwise.
+/// to hook into otherwise — and a right-click, for the context menu.
 private final class DraggableHUDPanel: NSPanel {
     var onDoubleClick: (() -> Void)?
+    var onRightClick: ((NSEvent) -> Void)?
+
+    override func rightMouseDown(with event: NSEvent) {
+        onRightClick?(event)
+    }
 
     override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)

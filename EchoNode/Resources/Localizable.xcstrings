@@ -753,6 +753,22 @@
         }
       }
     },
+    "Cancel recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname annuleren"
+          }
+        }
+      }
+    },
     "Casing": {
       "localizations": {
         "en": {
@@ -1089,6 +1105,22 @@
         }
       }
     },
+    "Command": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht"
+          }
+        }
+      }
+    },
     "Command Mode": {
       "localizations": {
         "en": {
@@ -1421,6 +1453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kon geen site detecteren — zet %@ op de voorgrond met een pagina open, en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Couldn't insert — saved to History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't insert — saved to History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invoegen mislukt — bewaard in Geschiedenis"
           }
         }
       }
@@ -2897,6 +2945,22 @@
         }
       }
     },
+    "Microphone access needed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access needed"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang tot de microfoon nodig"
+          }
+        }
+      }
+    },
     "Minor wording tweaks; stays very close to what you said.": {
       "localizations": {
         "en": {
@@ -3133,6 +3197,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Er is geen microfoon beschikbaar. Controleer je audio-invoer en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "No speech detected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No speech detected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen spraak gedetecteerd"
           }
         }
       }
@@ -3441,6 +3521,22 @@
         }
       }
     },
+    "Pasted via clipboard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasted via clipboard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplakt via het klembord"
+          }
+        }
+      }
+    },
     "Per-App Settings": {
       "localizations": {
         "en": {
@@ -3533,6 +3629,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voorbereiden"
+          }
+        }
+      }
+    },
+    "Press Esc again to cancel": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press Esc again to cancel"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nogmaals Esc om te annuleren"
           }
         }
       }
@@ -3805,6 +3917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toegang aanvragen"
+          }
+        }
+      }
+    },
+    "Reset Position": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Position"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Positie herstellen"
           }
         }
       }

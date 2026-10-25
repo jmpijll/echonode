@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - First run now ends with a working dictation. Onboarding starts the chosen Speech Engine's download as soon as you pick it (Parakeet by default, with one "best for" line per engine instead of a badge comparison) and shows its progress, skips the Microphone and Accessibility steps you have already granted, adds a shortcut step (Fn by default with the Globe-key "Do Nothing" tip, hold-to-talk or toggle, and a shortcut recorder for Macs without a usable Fn key), and finishes with a "Try it" step where you dictate into a text field and watch it work.
 - The menu bar icon now shows what EchoNode is doing: its own shape while recording, while processing, and a warning triangle when a permission is missing so dictation can't work yet.
 - Opening EchoNode again while it is already running (Finder, Spotlight) now opens Settings when nothing else is on screen, so a hidden or crowded-out menu bar icon is no longer a dead end.
+- Esc cancels a recording in progress, in dictation and Command Mode: a recording under about 3 seconds is dropped immediately, a longer one asks "Press Esc again to cancel" first. A small ✕ appears on the pill when you hover it and follows the same rule. A cancelled recording is discarded entirely — nothing is transcribed, inserted or saved to History, and the crash-recovery copy is deleted. Esc is only watched while recording.
+- The HUD now briefly says what happened when nothing would otherwise be visible: "No speech detected", "Pasted via clipboard", "Microphone access needed", and "Couldn't insert — saved to History".
+- Right-click the HUD for Settings…, Open History and Reset Position.
+- Command Mode's pill now carries its own glyph and a "Command" label, so it can't be mistaken for dictation.
 
 ### Fixed
 
@@ -38,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The HUD pill and review cards use Liquid Glass. With Reduce Transparency or Increase Contrast on they fall back to a solid surface with a firm edge.
 - Switching speech engine now frees the memory held by the engines you left. Idle engines other than the selected one are unloaded once the app is idle, and also when macOS reports memory pressure (deferred until you're done if you're dictating). Downloads are untouched and an unloaded engine reloads the next time it's used. "Remove Download" is disabled while the app is busy and the engine can no longer be deleted out from under a running dictation or transcription.
 - Vocabulary boosting reuses its encoded terms and rescorer across dictations instead of rebuilding them each time; they are rebuilt when your terms, aliases or the CTC model change.
 - Transcribing an audio file now decodes it off the main thread, one chunk at a time (so only a chunk of the source audio is in memory at once), and the decode can be cancelled. A file transcription cancelled during decoding, recognition or vocabulary rescoring now commits nothing: no History entry, clipboard copy or text file.

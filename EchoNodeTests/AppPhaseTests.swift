@@ -104,4 +104,25 @@ struct AppPhaseTests {
         #expect(!AppPhase.reviewingVoiceMismatch.canTransition(to: .reviewingLowConfidence))
         #expect(!AppPhase.reviewingLowConfidence.canTransition(to: .reviewingVoiceMismatch))
     }
+
+    // MARK: - Cancelling a recording
+
+    @Test func cancellingARecordingReturnsStraightToIdle() {
+        #expect(AppPhase.recording.canTransition(to: .idle))
+    }
+
+    @Test(arguments: [
+        AppPhase.transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating,
+        .transcribingFile, .enrollingVoice, .recoveringRecording,
+    ])
+    func nothingPastRecordingEntersTheRecordingPhaseToBeCancelled(phase: AppPhase) {
+        #expect(!phase.canTransition(to: .recording))
+    }
+
+    @Test func aCancelledRecordingFreesTheMicrophoneForTheExclusivePhases() {
+        let state = AppState()
+        #expect(state.transition(to: .recording))
+        #expect(state.transition(to: .idle))
+        #expect(state.transition(to: .enrollingVoice), "the capture slot is free again right after a cancel")
+    }
 }

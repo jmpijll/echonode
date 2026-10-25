@@ -30,9 +30,9 @@ import ApplicationServices
     private static let returnKeyCode: CGKeyCode = 36
 
     /// Inserts `text` and, when `pressReturn` is set, follows it with Return
-    /// (the "press enter" spoken command). Returns whether the dictation
-    /// reached its target: `true` for empty text (an enter-only dictation has
-    /// nothing to insert), `false` when insertion failed.
+    /// (the "press enter" spoken command). Reports whether the dictation
+    /// reached its target and by which method: an enter-only dictation has
+    /// nothing to insert, so it is delivered with no method.
     ///
     /// Return is sent only if the transcript landed *and* the captured app is
     /// still frontmost. A synthesized Return goes wherever OS focus is right
@@ -47,17 +47,24 @@ import ApplicationServices
     func deliver(
         _ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?,
         ownApp: OwnAppDestination? = nil
-    ) async -> Bool {
+    ) async -> InsertionDelivery {
         switch ownApp {
         case let .sink(target):
-            return text.isEmpty || inProcessSink.deliver(text, to: target)
+            if text.isEmpty {
+                return .delivered(via: nil)
+            }
+            return inProcessSink.deliver(text, to: target) ? .inProcess : .failed
         case .refused:
-            return false
+            return .failed
         case nil:
             break
         }
-        if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
-            return false
+        var method: InsertionMethod?
+        if !text.isEmpty {
+            method = await insert(text, targeting: bundleID, element: element)
+            if method == nil {
+                return .failed
+            }
         }
         if pressReturn {
             if canSendKeystrokes(to: bundleID) {
@@ -68,7 +75,7 @@ import ApplicationServices
                 Log.insertion.warning("Skipping Return — the frontmost app changed, or EchoNode is in front")
             }
         }
-        return true
+        return .delivered(via: method)
     }
 
     /// `element` — the focused UI element as of when the dictation/rewrite

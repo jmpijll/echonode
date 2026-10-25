@@ -57,6 +57,25 @@ import Observation
     /// (never left over from a previous one).
     var lastInsertionFlaggedLowConfidence = false
 
+    /// Which kind of recording the HUD is showing. Command Mode sets it for
+    /// the duration of its recording so the pill can say so; dictation (and
+    /// every idle moment) leaves it at `.dictation`.
+    var hudMode: HUDMode = .dictation
+
+    /// A brief outcome message the HUD shows while idle ("No speech
+    /// detected" and friends); `nil` the rest of the time. Owned by
+    /// `HUDFlashPresenter`.
+    var hudFlash: HUDFlash?
+
+    /// True from the first Esc (or ✕ click) on a long recording until it is
+    /// confirmed or the confirmation window lapses; the HUD asks "press Esc
+    /// again" while it holds. Owned by `RecordingCancelGate`.
+    var cancelConfirmationPending = false
+
+    /// Set only while a recording can be cancelled; the pill's ✕ button calls
+    /// it, the same closure-for-a-decision shape as `reviewDecisionHandler`.
+    var requestRecordingCancel: (() -> Void)?
+
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.
     @discardableResult
