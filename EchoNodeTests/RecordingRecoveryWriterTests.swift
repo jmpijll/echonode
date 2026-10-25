@@ -195,6 +195,38 @@ struct RecordingRecoveryWriterTests {
         #expect(sinks[0].written == chunk(1) + chunk(2), "chunks past the bound are dropped, and none after the first drop")
     }
 
+    @Test func theByteCapHoldsAcrossStopStartCyclesWhileTheDiskIsStalledAndRecoversAfterDraining() async throws {
+        let directory = try makeDirectory()
+        let chunkBytes = 100 * MemoryLayout<Float>.size
+        let (recovery, sinks) = makeRecovery(directory: directory, maxPendingBytes: 2 * chunkBytes) {
+            FakeSink(name: $0, log: $1, gated: $0 == "A")
+        }
+
+        recovery.beginSpool()
+        recovery.append(chunk(1))
+        await waitUntil { sinks.count == 1 }
+        recovery.endSpool()
+        recovery.beginSpool()
+        recovery.append(chunk(2))
+        recovery.endSpool()
+        recovery.beginSpool()
+        recovery.append(chunk(3))
+        recovery.endSpool()
+        sinks[0].release()
+        #expect(recovery.waitUntilIdle(timeout: 5))
+
+        #expect(sinks.count == 3)
+        #expect(sinks[0].written == chunk(1))
+        #expect(sinks[1].written == chunk(2))
+        #expect(sinks[2].written.isEmpty, "a third session's chunk exceeds the shared cap while the first write is stuck")
+
+        recovery.beginSpool()
+        recovery.append(chunk(4))
+        recovery.endSpool()
+        #expect(recovery.waitUntilIdle(timeout: 5))
+        #expect(sinks[3].written == chunk(4), "capacity returns once the queue has drained")
+    }
+
     @Test func aRestartedRecordingNeverSeesTheEarlierOnesChunksOrFile() throws {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(10)) }
