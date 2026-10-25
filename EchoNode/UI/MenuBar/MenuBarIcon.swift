@@ -15,7 +15,8 @@ nonisolated enum MenuBarIconState: Equatable {
         switch phase {
         case .recording: self = .recording
         case .idle: self = permissionsGranted ? .idle : .needsAttention
-        case .transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating, .transcribingFile:
+        case .transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating, .transcribingFile,
+             .enrollingVoice, .recoveringRecording:
             self = .processing
         }
     }
