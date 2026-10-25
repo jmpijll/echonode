@@ -20,11 +20,15 @@ make validate   # cd Tools/ValidationHarness && swift run -c release ValidationH
 `regression` runs the synthetic clean subset through every engine and diffs
 mean WER per engine × language against `baseline.json`. It **fails closed**
 (exit 2): a missing/unreadable baseline, a baseline cell absent from the run,
-a skipped item, an engine/recognition error, or a WER regression past
-`max(+3 points, 1.5× baseline)` all fail the gate. The pass line reports the
-cells actually compared (25 clean cells) and the items actually measured —
-never the baseline's total cell count. Re-record the baseline only
-deliberately, with `bench --write-baseline`; the gate never writes it.
+a skipped item, an engine load or recognition error, a non-finite/negative
+WER, or a WER regression past `max(+3 points, 1.5× baseline)` all fail the
+gate. The required coverage is the five standing engines × the run's
+languages × profile, defined by the run — a `baseline.json` that lost a cell
+or a whole engine column fails instead of shrinking what is checked. The pass
+line reports the cells actually compared (25 clean cells) and the items
+actually measured — never the baseline's total cell count. Re-record the
+baseline only deliberately, with `bench --write-baseline`; the gate never
+writes it.
 
 Other modes: `m44`, `apple-phrases` (what the Apple Speech result stream
 actually delivers), `bench` (full benchmark; `--smoke`, `--no-fleurs`,
@@ -53,6 +57,13 @@ swift test
 Target layout: `HarnessGate` (pure regression-gate decision + its tests),
 `HarnessCore` (engine loading, corpus, bench), `ValidationHarness` (standing
 modes), `ValidationHarnessResearch` (M50/M52 spikes).
+
+Reports in `docs/archive/reports/` are frozen history and still name the
+pre-split paths and invocations — `Sources/ValidationHarness/Corpus.swift` is
+now `Sources/HarnessCore/Corpus.swift`, the M52 spike is now
+`Sources/ValidationHarnessResearch/AmbientVocabSpike.swift`, and its mode runs
+as `swift run -c release ValidationHarnessResearch ambient-vocab`. This file is
+the current inventory; the archive is not rewritten to match moves.
 
 The `scripts/*.py` candidate drivers (ARK, Cohere official weights, MLX
 runtime columns) are archived M47 re-sweep tooling, not part of the standard
