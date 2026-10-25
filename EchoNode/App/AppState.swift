@@ -72,15 +72,21 @@ import Observation
         return true
     }
 
-    /// Suspends until the phase is `.idle`, then enters `phase`. For work that
-    /// cannot be dropped when it loses the race for the app's single
-    /// capture/engine slot (launch recovery owns samples already claimed off
-    /// disk). Nothing suspends between the idle check and the transition, so
-    /// nothing else can take the slot in between.
-    func enterWhenIdle(_ phase: AppPhase, pollInterval: Duration = .milliseconds(250)) async {
+    /// Suspends until the phase is `.idle`, then enters `phase` and returns
+    /// `true`. For work that cannot be dropped when it loses the race for the
+    /// app's single capture/engine slot (launch recovery owns samples already
+    /// claimed off disk). Nothing suspends between the idle check and the
+    /// transition, so nothing else can take the slot in between. Returns
+    /// `false` without touching the phase if the calling task is cancelled
+    /// while waiting, so the caller never releases a phase it does not hold.
+    func enterWhenIdle(_ phase: AppPhase, pollInterval: Duration = .milliseconds(250)) async -> Bool {
         while self.phase != .idle {
-            try? await Task.sleep(for: pollInterval)
+            do {
+                try await Task.sleep(for: pollInterval)
+            } catch {
+                return false
+            }
         }
-        transition(to: phase)
+        return !Task.isCancelled && transition(to: phase)
     }
 }

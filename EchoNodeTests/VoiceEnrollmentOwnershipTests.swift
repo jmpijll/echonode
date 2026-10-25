@@ -127,7 +127,7 @@ struct VoiceEnrollmentOwnershipTests {
         #expect(rig.appState.phase == .idle)
     }
 
-    @Test func dictationAndCommandModeAreRefusedWhileEnrolling() {
+    @Test func competingPhaseTransitionsAreRefusedWhileEnrolling() {
         let rig = Rig()
         rig.recorder.startRecording()
         #expect(rig.appState.phase == .enrollingVoice)

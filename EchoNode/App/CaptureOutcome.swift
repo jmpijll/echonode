@@ -59,6 +59,13 @@ nonisolated enum CaptureOutcome {
     /// the microphone/engine — surfaced so the hotkey doesn't look broken.
     case captureReserved(CaptureReservation)
 
+    /// The outcome for a start refused in `phase`, or `nil` when the phase
+    /// is not an exclusive reservation (a busy cycle already shows its own
+    /// phase in the menu bar).
+    static func refusedStart(during phase: AppPhase) -> CaptureOutcome? {
+        phase.captureReservation.map(CaptureOutcome.captureReserved)
+    }
+
     var statusDescription: String {
         switch self {
         case let .transcribed(capture) where capture.transcript.isEmpty:

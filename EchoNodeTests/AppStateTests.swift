@@ -65,8 +65,45 @@ struct AppStateCaptureReservationTests {
         #expect(state.phase == .recording, "live dictation is never displaced")
 
         state.transition(to: .idle)
-        await entered.value
+        #expect(await entered.value)
         #expect(state.phase == .recoveringRecording)
         #expect(!state.transition(to: .recording), "a hotkey during recovery is refused")
+    }
+
+    @Test func aCancelledWaiterReturnsFalseAndLeavesTheOtherPhaseAlone() async {
+        let state = AppState()
+        state.transition(to: .recording)
+
+        let waiter = Task { await state.enterWhenIdle(.recoveringRecording, pollInterval: .milliseconds(5)) }
+        try? await Task.sleep(for: .milliseconds(20))
+        waiter.cancel()
+
+        #expect(await waiter.value == false)
+        #expect(state.phase == .recording, "a cancelled waiter must not transition, or its caller would release someone else's phase")
+    }
+
+    @Test func aWaiterCancelledBeforeStartingNeverEntersTheIdlePhase() async {
+        let state = AppState()
+        let waiter = Task { await state.enterWhenIdle(.recoveringRecording) }
+        waiter.cancel()
+
+        #expect(await waiter.value == false)
+        #expect(state.phase == .idle)
+    }
+
+    @Test func refusedStartsSurfaceTheReservationForDictationAndCommandMode() throws {
+        for phase in AppPhase.allCases {
+            let dictation = CaptureOutcome.refusedStart(during: phase)
+            let command = CommandOutcome.refusedStart(during: phase)
+            if phase.captureReservation == nil {
+                #expect(dictation == nil && command == nil, "\(phase) is not a reservation")
+                continue
+            }
+            let dictationText = try #require(dictation).statusDescription
+            let commandText = try #require(command).statusDescription
+            #expect(dictationText.isEmpty == false)
+            #expect(commandText.isEmpty == false)
+            #expect(dictationText != commandText)
+        }
     }
 }

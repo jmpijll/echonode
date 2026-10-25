@@ -42,6 +42,13 @@ nonisolated enum CommandOutcome {
     /// there's no "generate inline" fallback for a preset instruction.
     case nothingSelected
 
+    /// The outcome for a start refused in `phase`, or `nil` when the phase
+    /// is not an exclusive reservation (a busy cycle already shows its own
+    /// phase in the menu bar).
+    static func refusedStart(during phase: AppPhase) -> CommandOutcome? {
+        phase.captureReservation.map(CommandOutcome.captureReserved)
+    }
+
     var statusDescription: String {
         switch self {
         case let .completed(result):
