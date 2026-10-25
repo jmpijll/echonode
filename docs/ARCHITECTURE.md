@@ -80,7 +80,7 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
-├── App/                   @main entry, AppState (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), both coordinators, StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
+├── App/                   @main entry (EchoNodeApp), AppState + AppPhase (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), DictationCoordinator and CommandModeCoordinator (plus `DictationCoordinator+History` and `+VoiceLock`), StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), ReviewDecisionAwaiter (M58), LowConfidenceReviewGate (M49), VoiceLockGate (M51), FileTranscriptionCoordinator (M17/M30), HotkeyMonitorController (M15), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
 │   └── Intents/           StartDictationIntent, StopDictationIntent, TranscribeAudioFileIntent, EchoNodeShortcuts, EchoNodeIntentError (M30)
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
@@ -99,11 +99,13 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore, HistoryInsights (M18)
 │   ├── Enhancement/       EnhancementPipeline + rule stages, CasingConverter (M24), FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
 │   ├── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7), TransformPreset + TransformStore (saved rewrite presets, M16)
+│   ├── CrossLanguage/     DictationTranslator — on-device "speak Dutch, insert English" translation via Apple's `Translation` framework, between cleanup and AI polish (M54, Experimental)
+│   ├── VoiceLock/         VoiceEnrollmentRecorder, VoiceEnrollmentStore, VoiceLockModel, VoiceLockDiarizer, VoiceLock — speaker verification and enrollment (M51, Experimental)
 │   ├── AppOverrides/      SwiftData AppOverride + URLOverride models + AppOverrideStore — per-app disable/engine/language/intensity (M8), nested per-site rules (M19)
 │   └── Apps/              InstalledApplicationDirectory — scans /Applications for the bundle-ID picker + history app names (M13)
 EchoNodeTests/             Unit tests (Swift Testing)
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
-scripts/                   bootstrap.sh and future automation
-.github/workflows/         ci.yml (every push/PR) and release.yml (version tags, M9) — see docs/SIGNING.md
+scripts/                   bootstrap.sh (Homebrew dev tools + xcodegen) and release-local.sh (local signed/notarized release build — the Release workflow is currently disabled, see docs/HANDOFF.md)
+.github/workflows/         ci.yml (every push/PR) and release.yml (version tags, M9) — both currently disabled since 2026-07-17; see docs/HANDOFF.md and docs/SIGNING.md
 docs/                      This documentation and ADRs in docs/decisions/
 ```
