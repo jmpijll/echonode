@@ -10,14 +10,11 @@ extension DictationCoordinator {
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
     func insertAndRecord(_ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?) async {
-        if !capture.transcript.isEmpty {
-            let method = await insertion.insert(capture.transcript, targeting: bundleID, element: element)
-            if method == nil {
-                Log.insertion.warning("Could not insert dictated text into the focused app")
-            }
-        }
-        if capture.shouldPressEnter {
-            insertion.pressReturnKey()
+        let delivered = await insertion.deliver(
+            capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element
+        )
+        if !delivered {
+            Log.insertion.warning("Could not insert dictated text into the focused app")
         }
         recordOnly(capture, targeting: bundleID)
     }
