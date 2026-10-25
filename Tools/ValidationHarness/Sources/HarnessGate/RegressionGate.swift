@@ -59,27 +59,31 @@ public struct GateOutcome: Sendable {
 /// Deliberately pure and model-free so it is testable offline: a gate that
 /// passes on an empty run is worse than no gate at all.
 public enum RegressionGate {
-    /// The required coverage is defined by the run (`expectedEngines` × the
-    /// languages and profiles `expectedItems` actually build), never by the
-    /// baseline — a baseline that lost a cell or a whole engine column must
-    /// fail, not quietly shrink what is checked. Every required cell must be
-    /// present in the baseline and be a finite, non-negative WER; every
-    /// expected item must have a valid, successful result from every expected
-    /// engine; load failures, recognition errors, invalid measurements, and
-    /// WER regressions all fail.
+    /// The required coverage is fixed by the caller before any task is built
+    /// — `expectedEngines` × `expectedLanguages` × the profiles the mode
+    /// promises — never by the baseline or by the items that happen to end up
+    /// constructed. A baseline that lost a cell or an engine column, a task
+    /// list that lost an item or a language, and a result set that lost an
+    /// engine all fail, instead of quietly shrinking what is checked. Every
+    /// required cell must be present in the baseline and hold a finite,
+    /// non-negative WER; every expected item must have been built and must
+    /// have a valid, successful result from every expected engine.
     public static func evaluate(
         baseline: Baseline?,
         expectedEngines: [String],
+        expectedLanguages: [String],
         engineErrors: [String: String] = [:],
         expectedItems: [GateItem],
+        constructedItems: [GateItem],
         expectedProfiles: Set<String>,
         results: [GateResult]
     ) -> GateOutcome {
         let engines = Set(expectedEngines).sorted()
-        let languages = Set(expectedItems.map(\.language)).sorted()
+        let languages = Set(expectedLanguages).sorted()
         let profiles = expectedProfiles.sorted()
 
-        // What this run promises to measure, independent of the baseline.
+        // What this run promises to measure, independent of the baseline and
+        // of whatever the task builder produced.
         var requiredCells: [String] = []
         for engine in engines {
             for language in languages {
@@ -105,15 +109,47 @@ public enum RegressionGate {
         if engines.isEmpty {
             failures.append("regression mode named no engines — nothing could be compared")
         }
-        if expectedItems.isEmpty {
-            failures.append("regression run built no expected items — nothing would be measured")
+        if languages.isEmpty {
+            failures.append("regression mode named no languages — nothing could be compared")
         }
         if profiles.isEmpty {
             failures.append("regression mode named no profiles — nothing could be compared")
         }
+        if expectedItems.isEmpty {
+            failures.append("the canonical corpus defines no items for this mode — nothing would be measured")
+        }
         for key in baseline.aggregates.keys.sorted() {
             if key.split(separator: "|", omittingEmptySubsequences: false).count != 3 {
                 failures.append("baseline cell '\(key)' is not engine|language|profile")
+            }
+        }
+
+        // Every expected language must be represented, and no item may fall
+        // outside the promised languages.
+        for language in languages {
+            if !expectedItems.contains(where: { $0.language == language }) {
+                failures.append("no expected item for language \(language) — the run cannot measure it")
+            }
+        }
+        for item in expectedItems where !languages.contains(item.language) {
+            failures.append("\(item.id): language \(item.language) is not one regression mode promises")
+        }
+
+        // The constructed task list must match the canonical one: a builder
+        // that silently drops items would otherwise shrink item coverage
+        // before any result exists.
+        let constructed = Set(constructedItems)
+        if constructedItems.isEmpty {
+            failures.append("the run built no tasks — nothing would be measured")
+        } else {
+            for item in expectedItems where !constructed.contains(item) {
+                failures.append("\(item.id) (\(item.language)/\(item.profile)): built no task — the run would silently skip it")
+            }
+            let expectedSet = Set(expectedItems)
+            for item in constructed.sorted(by: { $0.id < $1.id }) where !expectedSet.contains(item) {
+                failures.append(
+                    "\(item.id) (\(item.language)/\(item.profile)): built a task the canonical corpus does not define for this profile"
+                )
             }
         }
 
@@ -178,7 +214,7 @@ public enum RegressionGate {
         }
 
         var succeededItems = 0
-        for item in expectedItems {
+        for item in expectedItems where constructed.contains(item) {
             let measured = Set(successful.filter { $0.item.id == item.id }.map(\.engine))
             let alreadyReported = erroredEngines[item.id] ?? []
             let invalid = invalidEngines[item.id] ?? []

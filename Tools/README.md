@@ -22,12 +22,14 @@ mean WER per engine × language against `baseline.json`. It **fails closed**
 (exit 2): a missing/unreadable baseline, a baseline cell absent from the run,
 a skipped item, an engine load or recognition error, a non-finite/negative
 WER, or a WER regression past `max(+3 points, 1.5× baseline)` all fail the
-gate. The required coverage is the five standing engines × the run's
-languages × profile, defined by the run — a `baseline.json` that lost a cell
-or a whole engine column fails instead of shrinking what is checked. The pass
-line reports the cells actually compared (25 clean cells) and the items
-actually measured — never the baseline's total cell count. Re-record the
-baseline only deliberately, with `bench --write-baseline`; the gate never
+gate. The required coverage is fixed in `Bench` before any task is built —
+the five standing engines × the five standing languages × profile, never read
+from the baseline and never derived from the tasks that were constructed — and
+the constructed task list must match the canonical corpus manifest, so a
+truncated baseline, task list or result set all fail instead of shrinking the
+check. The pass line reports the cells actually compared (25 clean cells) and
+the items actually measured — never the baseline's total cell count. Re-record
+the baseline only deliberately, with `bench --write-baseline`; the gate never
 writes it.
 
 Other modes: `m44`, `apple-phrases` (what the Apple Speech result stream
@@ -54,9 +56,11 @@ Offline gate tests (no models, no network, no permissions):
 swift test
 ```
 
-Target layout: `HarnessGate` (pure regression-gate decision + its tests),
-`HarnessCore` (engine loading, corpus, bench), `ValidationHarness` (standing
-modes), `ValidationHarnessResearch` (M50/M52 spikes).
+Target layout: `HarnessGate` (pure regression-gate decision + its offline
+tests), `HarnessCore` (engine loading, corpus, bench; its tests pin the
+canonical regression manifest to the checked-in corpus and baseline),
+`ValidationHarness` (standing modes), `ValidationHarnessResearch` (M50/M52
+spikes).
 
 Reports in `docs/archive/reports/` are frozen history and still name the
 pre-split paths and invocations — `Sources/ValidationHarness/Corpus.swift` is

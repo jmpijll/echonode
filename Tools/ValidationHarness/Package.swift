@@ -14,10 +14,11 @@ import PackageDescription
 /// invoked by `make build`/`make test` — it needs real downloaded models and
 /// real audio synthesis, neither available in CI.
 ///
-/// Four targets keep the pieces independently checkable:
+/// Five targets keep the pieces independently checkable:
 ///   - HarnessGate: the pure, dependency-free regression-gate decision (has
 ///     offline tests; no models, no SDKs).
-///   - HarnessCore: the shared engine-loading, corpus and bench code.
+///   - HarnessCore: the shared engine-loading, corpus and bench code (tests
+///     check the canonical regression manifest against the checked-in corpus).
 ///   - ValidationHarness: the standing validation executable.
 ///   - ValidationHarnessResearch: parked M50/M52 experiments, kept out of the
 ///     default executable but buildable and runnable on their own.
@@ -40,6 +41,7 @@ let package = Package(
         ),
         .executableTarget(name: "ValidationHarness", dependencies: ["HarnessCore"]),
         .executableTarget(name: "ValidationHarnessResearch", dependencies: ["HarnessCore"]),
-        .testTarget(name: "HarnessGateTests", dependencies: ["HarnessGate"])
+        .testTarget(name: "HarnessGateTests", dependencies: ["HarnessGate"]),
+        .testTarget(name: "HarnessCoreTests", dependencies: ["HarnessCore", "HarnessGate"])
     ]
 )
