@@ -1,3 +1,4 @@
+import Dispatch
 import Observation
 
 /// Download/readiness state of one engine's model, for the Models settings UI.
@@ -31,15 +32,39 @@ nonisolated enum ModelStatus: Equatable {
     /// on the same actor, which could interleave two downloads of the same
     /// files. Cleared when the prepare finishes, either way.
     private var inFlightPrepares: [TranscriptionEngineKind: Task<Bool, Never>] = [:]
+    /// `transcribe` calls currently running per engine; one of the things
+    /// that keeps an engine from being unloaded or deleted.
+    private var transcriptionsInFlight: [TranscriptionEngineKind: Int] = [:]
+    /// Unloads that have been decided but not finished. A `prepare` for the
+    /// same engine waits for it, so a dictation that starts mid-unload
+    /// reloads the model afterwards instead of finding it half released.
+    private var inFlightUnloads: [TranscriptionEngineKind: Task<Void, Never>] = [:]
+    /// Set by an engine switch or a memory-pressure event; consumed by the
+    /// next sweep that finds the app idle.
+    private var unloadSweepPending = false
+    private var observedEngine: TranscriptionEngineKind
+    /// Whether the app is between dictations, command-mode runs and file
+    /// transcriptions. Engines used by a live session (streaming engines are
+    /// driven directly, not through `transcribe`) are only safe to unload
+    /// while this holds. Reads observable state so views and `startMonitoring`
+    /// re-evaluate when it flips.
+    private let isIdle: @MainActor () -> Bool
+    /// Called after an engine's model has been released from memory, so
+    /// caches built on top of it can drop their state.
+    @ObservationIgnored var onEngineUnloaded: ((TranscriptionEngineKind) -> Void)?
+    private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
 
     init(
         settings: SettingsStore,
         parakeet: any TranscriptionEngine,
         whisper: any TranscriptionEngine,
         nemotronStreaming: any TranscriptionEngine,
-        appleSpeech: any TranscriptionEngine
+        appleSpeech: any TranscriptionEngine,
+        isIdle: @escaping @MainActor () -> Bool = { true }
     ) {
         self.settings = settings
+        self.isIdle = isIdle
+        observedEngine = settings.transcriptionEngine
         // `.appleSpeech` maps to the *batch* engine here (file transcription
         // and any batch path); its live-dictation streaming is served by a
         // separate instance in `StreamingDictationController` (M47 merge).
@@ -63,6 +88,9 @@ nonisolated enum ModelStatus: Equatable {
     /// entirely and every transcription failed with `.notReady`.
     @discardableResult
     func prepare(_ kind: TranscriptionEngineKind) async -> Bool {
+        if let unloading = inFlightUnloads[kind] {
+            await unloading.value
+        }
         if let inFlight = inFlightPrepares[kind] {
             return await inFlight.value
         }
@@ -100,13 +128,23 @@ nonisolated enum ModelStatus: Equatable {
         }
     }
 
+    /// Whether `kind`'s engine may be running right now: the app is busy
+    /// (any dictation, command or file transcription could be using it), a
+    /// `transcribe` call is under way, or it is being prepared. Deleting
+    /// its files or releasing its model is refused while this is true.
+    func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
+        !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0 || inFlightPrepares[kind] != nil
+    }
+
     /// Deletes a downloaded model's files ("Remove Download", Settings →
     /// Transcription) and resets its status back to "not downloaded".
     /// Refuses while a download is actively in progress — removing files
-    /// mid-download would just race the download's own writes.
+    /// mid-download would just race the download's own writes — and while
+    /// the engine is in use (`isInUse`).
     @discardableResult
     func removeDownload(_ kind: TranscriptionEngineKind) async -> Bool {
         guard let engine = engines[kind] else { return false }
+        guard !isInUse(kind) else { return false }
         // Covers both the visible downloading state and the brief window
         // where a prepare is in flight but hasn't set `.downloading` yet.
         if case .downloading = status[kind] ?? .notDownloaded {
@@ -146,7 +184,80 @@ nonisolated enum ModelStatus: Equatable {
         _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind,
         terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false
     ) async throws -> Transcript {
+        transcriptionsInFlight[kind, default: 0] += 1
+        defer { transcriptionsInFlight[kind, default: 0] -= 1 }
         guard await prepare(kind), let engine = engines[kind] else { throw TranscriptionError.notReady }
         return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+    }
+
+    // MARK: - Unloading inactive engines
+
+    /// Starts the two triggers that release memory held by engines other than
+    /// the selected one: the user switching engines, and the system reporting
+    /// memory pressure. Both only ever *request* an unload; it runs once the
+    /// app is idle (`requestInactiveEngineUnload`).
+    func startMonitoring() {
+        observeEngineAndIdleState()
+        guard memoryPressureSource == nil else { return }
+        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+        source.setEventHandler { [weak self] in
+            Task { @MainActor [weak self] in
+                await self?.requestInactiveEngineUnload()
+            }
+        }
+        source.resume()
+        memoryPressureSource = source
+    }
+
+    private func observeEngineAndIdleState() {
+        withObservationTracking {
+            _ = settings.transcriptionEngine
+            _ = isIdle()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                observeEngineAndIdleState()
+                if settings.transcriptionEngine != observedEngine {
+                    observedEngine = settings.transcriptionEngine
+                    unloadSweepPending = true
+                }
+                await runPendingUnloadSweep()
+            }
+        }
+    }
+
+    /// Asks for every engine except the selected one to be unloaded. Runs now
+    /// if the app is idle, otherwise at the next idle moment; the downloaded
+    /// files stay and the next use reloads the model through `prepare`.
+    func requestInactiveEngineUnload() async {
+        unloadSweepPending = true
+        await runPendingUnloadSweep()
+    }
+
+    private func runPendingUnloadSweep() async {
+        guard unloadSweepPending, isIdle() else { return }
+        unloadSweepPending = false
+        // Every unload is registered in this one synchronous pass, so a
+        // dictation starting during the awaits below sees them and waits in
+        // `prepare` rather than racing the release.
+        var unloads: [Task<Void, Never>] = []
+        for kind in TranscriptionEngineKind.allCases
+            where kind != settings.transcriptionEngine && !kind.supports(.noDownload) && !isInUse(kind) {
+            guard let engine = engines[kind], inFlightUnloads[kind] == nil else { continue }
+            let task = Task { await unload(kind, engine: engine) }
+            inFlightUnloads[kind] = task
+            unloads.append(task)
+        }
+        for task in unloads {
+            await task.value
+        }
+    }
+
+    private func unload(_ kind: TranscriptionEngineKind, engine: any TranscriptionEngine) async {
+        defer { inFlightUnloads[kind] = nil }
+        guard await engine.isReady else { return }
+        Log.asr.info("Unloading idle engine \(kind.rawValue, privacy: .public)")
+        await engine.unload()
+        onEngineUnloaded?(kind)
     }
 }

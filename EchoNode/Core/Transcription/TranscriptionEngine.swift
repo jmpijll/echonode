@@ -101,9 +101,18 @@ nonisolated protocol TranscriptionEngine: Sendable {
     /// derive their own real path ignore it; implementations that can't
     /// fall back to it, and no-op (never guess) if it's also `nil`.
     func removeDownload(knownDirectory: URL?) async throws
+
+    /// Releases the loaded model from memory while leaving its downloaded
+    /// files alone, so `isReady` becomes false and a later `prepare` reloads
+    /// from disk. Only `ModelManager` calls this, and only when no
+    /// transcription, session or `prepare` is using the engine. Engines
+    /// with nothing resident to free keep the no-op default below.
+    func unload() async
 }
 
 nonisolated extension TranscriptionEngine {
+    func unload() async {}
+
     /// Convenience overload for the common case of no vocabulary terms and no
     /// confidence data — keeps every pre-M22/pre-M34 call site (tests) compiling
     /// unchanged.

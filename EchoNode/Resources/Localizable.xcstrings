@@ -2305,6 +2305,22 @@
         }
       }
     },
+    "In use right now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use right now"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wordt nu gebruikt"
+          }
+        }
+      }
+    },
     "Inherit": {
       "localizations": {
         "en": {

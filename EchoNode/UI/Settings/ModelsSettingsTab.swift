@@ -155,8 +155,17 @@ private struct EngineCard: View {
             case .downloading:
                 EmptyView()
             case .ready:
-                Button("Remove Download", role: .destructive) {
-                    isConfirmingRemoval = true
+                let isInUse = dependencies.modelManager.isInUse(kind)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Button("Remove Download", role: .destructive) {
+                        isConfirmingRemoval = true
+                    }
+                    .disabled(isInUse)
+                    if isInUse {
+                        Text("In use right now")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .confirmationDialog(
                     "Remove the downloaded \(kind.displayName) model?",

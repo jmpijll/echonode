@@ -60,6 +60,11 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         Self.actualModelDirectory
     }
 
+    func unload() async {
+        await manager?.cleanup()
+        manager = nil
+    }
+
     /// Deletes the actual downloaded model files (see `actualModelDirectory`)
     /// and resets in-memory state so `isReady` becomes false again. A wrong
     /// guess here would delete or fail to delete real user data, so this
