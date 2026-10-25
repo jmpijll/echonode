@@ -38,14 +38,18 @@ A **cleanup release is in progress**, planned and tracked entirely in GitHub iss
 dependency bumps, efficiency, memory, an engine audition, first-run UX, settings IA, dead-code cleanup, release
 prep. Read the issues, not a prose plan — they are the plan of record, and each states its own done-when.
 
-Two standing triggers fire on upstream events, not dates:
+Two upstream items to keep an eye on:
 
-- **FluidAudio is still pinned at `v0.15.5`.** When it tags anything newer: bump the pin, run `make validate`, and
-  check whether merged-but-unreleased #805 reopens the deferred M52 ambient-vocabulary work.
-- **Whisper vocabulary hints stay disabled** until `argmaxinc/argmax-oss-swift` #514 (which supersedes #497) ships
-  in a tagged release. Re-enabling is mandatory-verification work, not a one-line revert.
+- **The SDKs are pinned exactly** (FluidAudio 0.17.7, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
+  `project.yml` and `Tools/ValidationHarness/Package.swift`; `make lint` checks they agree). A bump means both
+  files, `make validate`, and a deliberate baseline re-record. #805's `CandidateEvidence` API does not reopen M52
+  by itself (see `ROADMAP.md`'s M59).
+- **Whisper vocabulary hints stay disabled.** WhisperKit #514 shipped in 1.1.0 but
+  `ValidationHarness whisper-prompt-matrix` still finds empty transcripts with word timestamps on and corrupted
+  Dutch/German text with short term lists. Re-enabling is verification work, not a one-line revert.
 
-Re-check both before acting. M43 (per-term vocabulary sensitivity) stays deferred until a real user report asks.
+Re-check both against the live upstream before acting. After any SDK bump or macOS update, run the owner smoke test in
+[`DEVELOPMENT.md`](DEVELOPMENT.md) — nothing automated can drive a real microphone. M43 (per-term vocabulary sensitivity) stays deferred until a real user report asks.
 
 ## GitHub Actions paused — read before pushing or tagging
 
@@ -76,8 +80,9 @@ the owner says credits are back (`gh workflow enable CI` + `gh workflow enable R
   to end: voice lock's enroll → extract → match pipeline, both insertion-time-confidence UI states, the M47 engine
   changes, M25's streaming-race fixes, M26's silence priming, M24's spoken Code path, and whether German "dann" /
   French "enfin" double-trigger list formatting across sentences. A real pass is the owner's to run.
-- **Whisper + saved vocabulary** is disabled, not fixed (upstream #372 / #514); don't restore `promptTokens`
-  without the released fix.
+- **Whisper + saved vocabulary** is disabled: #372 / #514 fixed the empty transcript for plain decoding, but the
+  prompt still empties short utterances with word timestamps on and corrupts Dutch/German text; don't restore
+  `promptTokens` until `whisper-prompt-matrix` is clean (`ROADMAP.md`, M59).
 - **Nemotron's per-word confidence is hardcoded to 1.0 upstream**, so the confidence highlighter and both
   insertion-time levels skip it by construction. An upstream patch is drafted but unsubmitted — a public action
   needs the owner's go-ahead.

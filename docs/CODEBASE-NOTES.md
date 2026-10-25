@@ -45,6 +45,9 @@ Living reference for anyone (agent or human) writing code in this repo — the k
 
 ## Known gotchas (each cost time in Phase 1)
 
+- **SDK pins are exact, in two places:** `project.yml` (`exactVersion:`) and `Tools/ValidationHarness/Package.swift` (`exact:`) must name the same FluidAudio and argmax-oss-swift versions, and FluidAudio carries `traits: []` in both to leave out its unused NemoTextProcessing library (about 22 MB). `scripts/check-dependency-pins.sh` (run by `make lint`) enforces it. `traits:` in `project.yml` needs XcodeGen 2.46.0 — 2.45.4 accepts the key and silently drops it, so the library stays linked. In the harness, resolving a new FluidAudio version and adding `traits: []` in one step fails against the old checkout ("declares no traits"); resolve the version first, then add the trait.
+- **FluidAudio logs recognised words at debug level.** `EchoNodeApp.init` sets `AppLogger.minimumLevel = .warning`; keep it when touching launch code, since the default prints transcript text to the console in debug builds.
+- **macOS 27 hides menu item images.** Mark state in the menu bar menu with a `Toggle` (the system checkmark), never a `Label(…, systemImage: "checkmark")`.
 - **SwiftFormat version drift:** the `macos-26` runner's preinstalled SwiftFormat is newer than Homebrew's and has rules the local one lacks (a `redundantSendable` rule already caused one CI failure). If CI lint fails on a rule you cannot reproduce locally, fix the source, don't pin versions.
 - **`os.Logger` + SwiftFormat:** the compiler requires explicit `self.` inside `Logger` autoclosure interpolations; `.swiftformat` marks logging methods `--selfrequired`. Don't remove.
 - **Hardened runtime is Release-only:** under hardened runtime, library validation rejects ad-hoc test bundles, so Debug builds disable it; Release enables it with the audio-input entitlement (see `project.yml` + `docs/SIGNING.md`).
