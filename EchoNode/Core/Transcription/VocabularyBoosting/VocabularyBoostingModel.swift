@@ -13,14 +13,38 @@ import Observation
 /// pipeline for Parakeet/Nemotron, WhisperKit's native `promptTokens` for
 /// Whisper) don't share one download surface.
 @MainActor @Observable final class VocabularyBoostingModel {
+    /// Everything boosting needs, loaded together or not at all — readiness
+    /// is the existence of this value, so no half-loaded combination (models
+    /// without a tokenizer) can ever read as ready.
+    struct Loaded {
+        let ctcModels: CtcModels
+        let spotter: CtcKeywordSpotter
+        /// Loaded once alongside the spotter — the tokenizer is immutable and
+        /// depends only on the model directory, so `VocabularyBooster` needn't
+        /// re-parse `tokenizer.json` from disk on every boosted dictation.
+        let tokenizer: CtcTokenizer
+    }
+
     private(set) var status: ModelStatus = .notDownloaded
-    private(set) var ctcModels: CtcModels?
-    private(set) var spotter: CtcKeywordSpotter?
-    /// Loaded once alongside the spotter (M25 review fix) — the tokenizer is
-    /// immutable and depends only on the model directory, but
-    /// `VocabularyBooster` previously re-loaded and re-parsed
-    /// `tokenizer.json` from disk on every single boosted dictation.
-    private(set) var tokenizer: CtcTokenizer?
+    private var loaded: Loaded?
+    private let load: () async throws -> Loaded
+
+    var ctcModels: CtcModels? {
+        loaded?.ctcModels
+    }
+
+    var spotter: CtcKeywordSpotter? {
+        loaded?.spotter
+    }
+
+    var tokenizer: CtcTokenizer? {
+        loaded?.tokenizer
+    }
+
+    init(load: @escaping () async throws -> Loaded = VocabularyBoostingModel.downloadAndLoad) {
+        self.load = load
+    }
+
     /// In-flight prepare (M25 review fix) — the launch-time restore and a
     /// Vocabulary-tab visit can otherwise overlap and start two concurrent
     /// downloads of the same files; same dedup shape as
@@ -28,7 +52,7 @@ import Observation
     private var inFlightPrepare: Task<Void, Never>?
 
     var isReady: Bool {
-        ctcModels != nil
+        loaded != nil
     }
 
     /// Downloads (if needed) and loads the CTC model. No fractional
@@ -48,7 +72,7 @@ import Observation
         if let inFlightPrepare {
             return await inFlightPrepare.value
         }
-        guard ctcModels == nil else { return }
+        guard loaded == nil else { return }
         let task = Task { await runPrepare() }
         inFlightPrepare = task
         await task.value
@@ -58,25 +82,23 @@ import Observation
     private func runPrepare() async {
         status = .downloading(progress: 0)
         do {
-            let models = try await CtcModels.downloadAndLoad(to: Self.modelDirectory)
-            ctcModels = models
-            spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
-            // M44 fix — this previously read `CtcModels.defaultCacheDirectory
-            // (for:)`, FluidAudio's own unrelated hardcoded default cache
-            // location, not `Self.modelDirectory` above (where
-            // `downloadAndLoad(to:)` actually put the files two lines up) —
-            // `tokenizer` silently stayed `nil` on any machine that hadn't
-            // independently populated that other directory, which every
-            // "reached but not confirmed to correct" note since M22 was
-            // misattributing to a download/network issue. Confirmed and
-            // fixed via `Tools/ValidationHarness` — see
-            // `docs/M44-VALIDATION-REPORT.md`.
-            tokenizer = try await CtcTokenizer.load(from: Self.modelDirectory)
+            loaded = try await load()
             status = .ready
         } catch {
             Log.asr.error("Failed to prepare vocabulary-boosting CTC model: \(error.localizedDescription, privacy: .public)")
             status = .failed(String(localized: "Download failed — check your internet connection and try again."))
         }
+    }
+
+    /// The tokenizer must come from `modelDirectory` — where
+    /// `downloadAndLoad(to:)` just put the files — not FluidAudio's own
+    /// unrelated default cache location, which is empty on a machine that
+    /// never populated it.
+    private static func downloadAndLoad() async throws -> Loaded {
+        let models = try await CtcModels.downloadAndLoad(to: modelDirectory)
+        let spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
+        let tokenizer = try await CtcTokenizer.load(from: modelDirectory)
+        return Loaded(ctcModels: models, spotter: spotter, tokenizer: tokenizer)
     }
 
     /// Deletes the downloaded CTC model files and resets in-memory state.
@@ -87,9 +109,7 @@ import Observation
             return
         }
         guard inFlightPrepare == nil else { return }
-        ctcModels = nil
-        spotter = nil
-        tokenizer = nil
+        loaded = nil
         status = .notDownloaded
         guard FileManager.default.fileExists(atPath: Self.modelDirectory.path) else { return }
         do {

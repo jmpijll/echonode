@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Vocabulary boosting: if the model downloaded but its tokenizer failed to load, boosting used to stay silently disabled and show "ready" with no way to retry short of removing the model. It now reports the failure and retries on the next prepare.
 - Cross-language dictation: when a translation fails and your original text is kept, AI polish is no longer told the text is in the target language (which could make it rewrite or translate it unpredictably).
 - Command Mode no longer adds a personal-dictionary correction when the rewritten text failed to reach the field. The result is still saved to History.
 - Saying "press enter" no longer sends a Return keystroke when the text couldn't be inserted or you've switched to a different app since you started dictating — it used to be able to submit a form in whatever app was in front.
