@@ -27,6 +27,13 @@ import Observation
 
     private(set) var status: ModelStatus = .notDownloaded
     private var loaded: Loaded?
+    /// Changes whenever a model is loaded or dropped; part of the key the
+    /// cached rescorer is valid for.
+    private(set) var loadGeneration = 0
+    /// The rescorer built from the current terms and `loaded`, reused across
+    /// dictations. Dropped whenever `loaded` changes and when an engine is
+    /// unloaded (`invalidateRescorerCache`).
+    @ObservationIgnored let rescorerCache = VocabularyBooster.RescorerCache()
     private let load: () async throws -> Loaded
 
     var ctcModels: CtcModels? {
@@ -83,6 +90,8 @@ import Observation
         status = .downloading(progress: 0)
         do {
             loaded = try await load()
+            invalidateRescorerCache()
+            loadGeneration += 1
             status = .ready
         } catch {
             Log.asr.error("Failed to prepare vocabulary-boosting CTC model: \(error.localizedDescription, privacy: .public)")
@@ -101,6 +110,10 @@ import Observation
         return Loaded(ctcModels: models, spotter: spotter, tokenizer: tokenizer)
     }
 
+    func invalidateRescorerCache() {
+        rescorerCache.invalidate()
+    }
+
     /// Deletes the downloaded CTC model files and resets in-memory state.
     /// Refuses while a download is actively in progress, matching
     /// `ModelManager.removeDownload`'s same guard.
@@ -110,6 +123,8 @@ import Observation
         }
         guard inFlightPrepare == nil else { return }
         loaded = nil
+        invalidateRescorerCache()
+        loadGeneration += 1
         status = .notDownloaded
         guard FileManager.default.fileExists(atPath: Self.modelDirectory.path) else { return }
         do {

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Vocabulary boosting reuses its encoded terms and rescorer across dictations instead of rebuilding them each time; they are rebuilt when your terms, aliases or the CTC model change.
 - Documentation: finished history moved to `docs/archive/` (the full milestone record, the research log, the code reviews, the 2026-07-30 audit, and the M44–M56 reports), `docs/ROADMAP.md` now lists only open, parked and deliberately-not-pursued work, and `docs/HANDOFF.md` was rewritten as a lean current-state file. No app changes.
 
 ## [3.1.0] - 2026-07-30

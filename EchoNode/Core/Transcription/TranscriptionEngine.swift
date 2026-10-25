@@ -26,7 +26,7 @@ nonisolated struct Transcript {
 /// is a SwiftData `@Model` (MainActor-bound, not `Sendable`), the same
 /// reason `PhraseReplacement` exists as `DictionaryEntry`/`VoiceSnippet`'s
 /// plain counterpart. `VocabularyStore.allTerms()` does the conversion.
-nonisolated struct VocabularyBoostTerm: Sendable {
+nonisolated struct VocabularyBoostTerm: Sendable, Equatable {
     let text: String
     let aliases: [String]
 }
