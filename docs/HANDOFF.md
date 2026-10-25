@@ -42,7 +42,8 @@ Two upstream items to keep an eye on:
 
 - **The SDKs are pinned exactly** (FluidAudio 0.17.7, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
   `project.yml` and `Tools/ValidationHarness/Package.swift`; `make lint` checks they agree). A bump means both
-  files, `make validate`, and a deliberate baseline re-record. #805's `CandidateEvidence` API does not reopen M52
+  files, `make validate`, and a deliberate baseline re-record (last done 2026-10-25 on these versions; `make validate`
+  passes against it). #805's `CandidateEvidence` API does not reopen M52
   by itself (see `ROADMAP.md`'s M59).
 - **Whisper vocabulary hints stay disabled.** WhisperKit #514 shipped in 1.1.0 but
   `ValidationHarness whisper-prompt-matrix` still finds empty transcripts with word timestamps on and corrupted
