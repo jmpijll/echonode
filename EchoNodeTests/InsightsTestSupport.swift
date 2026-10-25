@@ -104,13 +104,25 @@ final nonisolated class Sleeper: @unchecked Sendable {
         }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                lock.withLock { pending.append((id, continuation)) }
+                register(continuation, id: id)
             }
         } onCancel: {
             lock.withLock {
                 if let index = pending.firstIndex(where: { $0.id == id }) {
                     pending.remove(at: index).continuation.resume(throwing: CancellationError())
                 }
+            }
+        }
+    }
+
+    private func register(_ continuation: CheckedContinuation<Void, Error>, id: Int) {
+        lock.withLock {
+            // A cancellation that arrived before this registration already ran
+            // `onCancel`, which found nothing to resume.
+            if Task.isCancelled {
+                continuation.resume(throwing: CancellationError())
+            } else {
+                pending.append((id, continuation))
             }
         }
     }
