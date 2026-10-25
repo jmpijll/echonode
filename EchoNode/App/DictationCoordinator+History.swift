@@ -46,7 +46,7 @@ extension DictationCoordinator {
     /// The hotkeys are already live by the time this runs, so if something
     /// else is mid-cycle the samples wait for `.idle` rather than being lost.
     func recoverPendingRecording(_ samples: [Float]) async {
-        await appState.enterWhenIdle(.recoveringRecording)
+        guard await appState.enterWhenIdle(.recoveringRecording) else { return }
         defer { appState.transition(to: .idle) }
         let (outcome, _) = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
@@ -58,8 +58,8 @@ extension DictationCoordinator {
     /// so in the menu bar status if voice enrollment or launch recovery is
     /// the reason (a busy dictation or transform already shows its own phase).
     func surfaceReservedStart() {
-        if let reservation = appState.phase.captureReservation {
-            setOutcome(.captureReserved(reservation))
+        if let outcome = CaptureOutcome.refusedStart(during: appState.phase) {
+            setOutcome(outcome)
         }
     }
 }

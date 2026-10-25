@@ -147,8 +147,8 @@ import Observation
 
     private func beginCommand() {
         guard appState.phase == .idle else {
-            if let reservation = appState.phase.captureReservation {
-                setOutcome(.captureReserved(reservation))
+            if let outcome = CommandOutcome.refusedStart(during: appState.phase) {
+                setOutcome(outcome)
             }
             return
         }
