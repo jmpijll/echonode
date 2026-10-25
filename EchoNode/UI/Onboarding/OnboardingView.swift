@@ -68,10 +68,13 @@ struct OnboardingView: View {
 
     private var engineStep: some View {
         EngineStepView(
-            settings: dependencies.settings,
-            status: { dependencies.modelManager.status[$0] ?? .notDownloaded },
-            prepare: { await dependencies.modelManager.prepare($0) }
+            selector: engineSelector,
+            status: { dependencies.modelManager.status[$0] ?? .notDownloaded }
         )
+    }
+
+    private var engineSelector: OnboardingEngineSelector {
+        OnboardingEngineSelector(settings: dependencies.settings) { await dependencies.modelManager.prepare($0) }
     }
 
     private var tryItStep: some View {
@@ -83,7 +86,9 @@ struct OnboardingView: View {
             engineStatus: dependencies.modelManager.status[dependencies.settings.transcriptionEngine],
             lastOutcome: dictation.lastOutcomeIsRecent ? dictation.lastOutcome?.statusDescription : nil,
             microphone: dependencies.permissions.microphone,
-            accessibility: dependencies.permissions.accessibility
+            accessibility: dependencies.permissions.accessibility,
+            sink: dependencies.inProcessTextSink,
+            retryEngine: { engineSelector.startPreparing(dependencies.settings.transcriptionEngine) }
         )
     }
 

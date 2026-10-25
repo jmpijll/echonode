@@ -4609,18 +4609,34 @@
         }
       }
     },
-    "The Fn key needs Accessibility access — go back one step to grant it.": {
+    "The Speech Engine download failed: %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Fn key needs Accessibility access — go back one step to grant it."
+            "value": "The Speech Engine download failed: %@"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De Fn-toets heeft toegankelijkheidstoegang nodig — ga een stap terug om die te geven."
+            "value": "De download van de Spraakengine is mislukt: %@"
+          }
+        }
+      }
+    },
+    "The Fn key needs Accessibility access — go back to the Accessibility step to grant it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Fn key needs Accessibility access — go back to the Accessibility step to grant it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Fn-toets heeft toegankelijkheidstoegang nodig — ga terug naar de stap Toegankelijkheid om die te geven."
           }
         }
       }
