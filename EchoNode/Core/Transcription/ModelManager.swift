@@ -98,6 +98,7 @@ nonisolated enum ModelStatus: Equatable {
         inFlightPrepares[kind] = task
         let result = await task.value
         inFlightPrepares[kind] = nil
+        retryDeferredUnloads()
         return result
     }
 
@@ -185,7 +186,10 @@ nonisolated enum ModelStatus: Equatable {
         terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false
     ) async throws -> Transcript {
         transcriptionsInFlight[kind, default: 0] += 1
-        defer { transcriptionsInFlight[kind, default: 0] -= 1 }
+        defer {
+            transcriptionsInFlight[kind, default: 0] -= 1
+            retryDeferredUnloads()
+        }
         guard await prepare(kind), let engine = engines[kind] else { throw TranscriptionError.notReady }
         return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
     }
@@ -234,6 +238,13 @@ nonisolated enum ModelStatus: Equatable {
         await runPendingUnloadSweep()
     }
 
+    /// An engine skipped because it was mid-`prepare` or mid-`transcribe` keeps
+    /// the sweep pending; this runs it again once that work has finished.
+    private func retryDeferredUnloads() {
+        guard unloadSweepPending else { return }
+        Task { await runPendingUnloadSweep() }
+    }
+
     private func runPendingUnloadSweep() async {
         guard unloadSweepPending, isIdle() else { return }
         unloadSweepPending = false
@@ -242,8 +253,12 @@ nonisolated enum ModelStatus: Equatable {
         // `prepare` rather than racing the release.
         var unloads: [Task<Void, Never>] = []
         for kind in TranscriptionEngineKind.allCases
-            where kind != settings.transcriptionEngine && !kind.supports(.noDownload) && !isInUse(kind) {
+            where kind != settings.transcriptionEngine && !kind.supports(.noDownload) {
             guard let engine = engines[kind], inFlightUnloads[kind] == nil else { continue }
+            guard !isInUse(kind) else {
+                unloadSweepPending = true
+                continue
+            }
             let task = Task { await unload(kind, engine: engine) }
             inFlightUnloads[kind] = task
             unloads.append(task)
