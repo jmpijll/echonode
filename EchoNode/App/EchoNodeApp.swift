@@ -1,3 +1,4 @@
+import FluidAudio
 import SwiftUI
 
 /// The process entry point. Under XCTest the app must not start: composing
@@ -26,6 +27,12 @@ private struct TestHostApp: App {
 struct EchoNodeApp: App {
     @NSApplicationDelegateAdaptor(EchoNodeAppDelegate.self) private var appDelegate
     @State private var dependencies = AppDependencies()
+
+    init() {
+        // FluidAudio's debug lines include recognised words. Only warnings
+        // and errors may reach the console or the unified log.
+        AppLogger.minimumLevel = .warning
+    }
 
     var body: some Scene {
         MenuBarExtra {
