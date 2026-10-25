@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// What the menu bar icon communicates. Each state has its own silhouette,
@@ -41,6 +42,7 @@ nonisolated enum MenuBarIconState: Equatable {
 /// The menu bar's own icon: a normal template glyph (never a custom color)
 /// that changes shape with `MenuBarIconState`.
 struct MenuBarIcon: View {
+    @Environment(\.openSettings) private var openSettings
     let appState: AppState
     let permissions: PermissionsService
 
@@ -52,5 +54,10 @@ struct MenuBarIcon: View {
         Image(systemName: state.symbolName)
             .symbolEffect(.pulse, isActive: state == .recording || state == .processing)
             .accessibilityLabel(state.accessibilityLabel)
+            .onReceive(NotificationCenter.default.publisher(for: .echoNodeReopenRequested)) { _ in
+                openSettings()
+                NSApp.activate()
+                WindowActivation.activateNewestWindow()
+            }
     }
 }
