@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The last step: dictate into a text field and watch it work. The dictation
@@ -44,6 +45,7 @@ struct TryItStepView: View {
                 .lineLimit(3 ... 6)
                 .textFieldStyle(.roundedBorder)
                 .focused($fieldFocused)
+                .onChange(of: fieldFocused) { _, focused in sink.setFieldFocused(focused) }
                 .frame(maxWidth: 420)
 
             status
@@ -58,6 +60,7 @@ struct TryItStepView: View {
                 adHocNote
             }
         }
+        .background(WindowReader { sink.attach(window: $0) })
         .onAppear {
             fieldFocused = true
             sink.register { dictated in
@@ -136,5 +139,20 @@ struct TryItStepView: View {
         .multilineTextAlignment(.center)
         .foregroundStyle(.secondary)
         .frame(maxWidth: 420)
+    }
+}
+
+/// Reports the `NSWindow` hosting a SwiftUI view once it has one.
+private struct WindowReader: NSViewRepresentable {
+    let onChange: (NSWindow?) -> Void
+
+    func makeNSView(context _: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { onChange(view.window) }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context _: Context) {
+        DispatchQueue.main.async { onChange(view.window) }
     }
 }
