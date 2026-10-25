@@ -9,15 +9,18 @@ import ApplicationServices
     private let platform: any InsertionPlatform
     private let inProcessSink: InProcessTextSink
     private let ownBundleID: String?
+    private let scratchpadIsKey: () -> Bool
 
     init(
         platform: any InsertionPlatform = SystemInsertionPlatform(),
         inProcessSink: InProcessTextSink = InProcessTextSink(),
-        ownBundleID: String? = Bundle.main.bundleIdentifier
+        ownBundleID: String? = Bundle.main.bundleIdentifier,
+        scratchpadIsKey: @escaping () -> Bool = { NSApp.keyWindow is ScratchpadPanel }
     ) {
         self.platform = platform
         self.inProcessSink = inProcessSink
         self.ownBundleID = ownBundleID
+        self.scratchpadIsKey = scratchpadIsKey
     }
 
     /// Physical key positions on an ANSI keyboard — stable across layouts
@@ -37,19 +40,21 @@ import ApplicationServices
     /// dictation never inserts at all — so sending it unconditionally could
     /// submit a form in an app the user switched to.
     ///
-    /// `target` is the in-process destination captured when the dictation
-    /// ended its recording (`captureInProcessTarget`); when set, the text goes
-    /// there only.
+    /// `ownApp` is the destination decided when the recording started
+    /// (`ownAppDestination`), `nil` for a dictation that started in another
+    /// app or in the scratchpad. A `.sink` goes to that registration or fails;
+    /// `.refused` fails. Neither ever falls back to paste or Return.
     func deliver(
         _ text: String, pressReturn: Bool, targeting bundleID: String?, element: AXUIElement?,
-        inProcess target: InProcessTextSink.Target? = nil
+        ownApp: OwnAppDestination? = nil
     ) async -> Bool {
-        // A dictation that started in an in-process field goes there or
-        // nowhere: if that field is gone, falling back to paste (and Return)
-        // would type into whatever is in front now. It also covers an
-        // enter-only dictation, which has no field to press Return in.
-        if let target {
+        switch ownApp {
+        case let .sink(target):
             return text.isEmpty || inProcessSink.deliver(text, to: target)
+        case .refused:
+            return false
+        case nil:
+            break
         }
         if !text.isEmpty, await insert(text, targeting: bundleID, element: element) == nil {
             return false
@@ -86,6 +91,11 @@ import ApplicationServices
                     return .accessibility
                 }
             case .clipboardPaste:
+                // Pasting would land in whichever of our own windows is in
+                // front; only the scratchpad is meant to receive that.
+                if bundleID == ownBundleID, !scratchpadIsKey() {
+                    continue
+                }
                 // Unlike the AX strategy above, a synthesized ⌘V has no way
                 // to target a specific element — it always lands wherever
                 // OS-level keyboard focus actually is right now. If the
@@ -106,12 +116,13 @@ import ApplicationServices
         return nil
     }
 
-    /// The in-process destination for a dictation that is ending now, when
-    /// it was aimed at an accepting field in one of EchoNode's own windows.
-    /// Captured alongside the AX element and passed back to `deliver`.
-    func captureInProcessTarget(bundleID: String?) -> InProcessTextSink.Target? {
-        guard let bundleID, bundleID == ownBundleID else { return nil }
-        return inProcessSink.captureTarget()
+    /// Decides, once and as the recording starts, where a dictation that
+    /// begins in one of EchoNode's own windows goes: the accepting Try-it
+    /// field, or nowhere. `nil` when it begins in another app or in the
+    /// scratchpad, which take the normal Accessibility/paste path.
+    func ownAppDestination(frontmostBundleID bundleID: String?) -> OwnAppDestination? {
+        guard let bundleID, bundleID == ownBundleID, !scratchpadIsKey() else { return nil }
+        return inProcessSink.captureTarget().map(OwnAppDestination.sink) ?? .refused
     }
 
     /// Replaces `element`'s selection with `text` — inserts at the caret

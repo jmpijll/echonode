@@ -50,7 +50,7 @@ import SwiftUI
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(
+        let panel = ScratchpadPanel(
             contentRect: NSRect(x: 0, y: 0, width: 360, height: 320),
             styleMask: [.titled, .closable, .resizable, .utilityWindow],
             backing: .buffered,
@@ -71,3 +71,7 @@ import SwiftUI
         return panel
     }
 }
+
+/// The scratchpad's window — a type of its own so insertion can tell "the user
+/// is typing into the scratchpad" from "into some other EchoNode window".
+final class ScratchpadPanel: NSPanel {}

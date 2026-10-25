@@ -11,11 +11,11 @@ extension DictationCoordinator {
     /// in history so it isn't lost, and the user can copy it from there.
     func insertAndRecord(
         _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
-        inProcess target: InProcessTextSink.Target?
+        ownApp: OwnAppDestination?
     ) async {
         let delivered = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
-            inProcess: target
+            ownApp: ownApp
         )
         if !delivered {
             Log.insertion.warning("Could not insert dictated text into the focused app")
