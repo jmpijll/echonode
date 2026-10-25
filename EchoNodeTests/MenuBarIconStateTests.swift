@@ -12,8 +12,13 @@ struct MenuBarIconStateTests {
         #expect(MenuBarIconState(phase: .idle, permissionsGranted: false) == .needsAttention)
     }
 
+    @Test func voiceEnrollmentShowsTheLiveMicrophone() {
+        #expect(MenuBarIconState(phase: .enrollingVoice, permissionsGranted: true) == .recording)
+        #expect(MenuBarIconState(phase: .enrollingVoice, permissionsGranted: false) == .recording)
+    }
+
     @Test func everyOtherPhaseIsProcessing() {
-        for phase in AppPhase.allCases where phase != .idle && phase != .recording {
+        for phase in AppPhase.allCases where phase != .idle && phase != .recording && phase != .enrollingVoice {
             #expect(MenuBarIconState(phase: phase, permissionsGranted: true) == .processing)
             #expect(MenuBarIconState(phase: phase, permissionsGranted: false) == .processing)
         }
