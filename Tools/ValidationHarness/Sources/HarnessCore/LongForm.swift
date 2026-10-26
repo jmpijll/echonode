@@ -23,6 +23,9 @@ public struct LongFormClip: Codable {
     let reference: String
     /// The clip transcribed on its own, filled in after the long pass.
     var aloneTranscript: String
+    /// Why that control transcription is missing, if it is; the clip is then
+    /// left out of every comparison against the long recording.
+    var aloneError: String?
 }
 
 public struct LongFormRecord: Codable {
@@ -115,7 +118,7 @@ enum LongFormCorpus {
             audio.append(contentsOf: samples[index])
             spans.append(LongFormClip(
                 id: clip.id, startSeconds: start, endSeconds: Double(audio.count) / Double(sampleRate),
-                reference: clip.reference, aloneTranscript: ""
+                reference: clip.reference, aloneTranscript: "", aloneError: nil
             ))
         }
         return (audio, spans)
@@ -183,16 +186,26 @@ public enum LongForm {
         let residentAfterLongForm = maxResidentBytes()
 
         print("Single-clip control pass…")
-        var alone: [String: String] = [:]
+        var alone: [String: EngineRun] = [:]
         for clip in plans.flatMap(\.clips) {
-            guard let samples = try? loadSamples(from: clip.audioURL) else { continue }
-            alone[clip.id] = await runParakeet(manager: manager, samples: samples, language: clip.language).transcript
+            guard let samples = try? loadSamples(from: clip.audioURL) else {
+                var failed = EngineRun(engine: "Parakeet")
+                failed.error = "audio load failed"
+                alone[clip.id] = failed
+                continue
+            }
+            alone[clip.id] = await runParakeet(manager: manager, samples: samples, language: clip.language)
         }
+        var failedControls = 0
         for index in records.indices {
             for clipIndex in records[index].clips.indices {
-                records[index].clips[clipIndex].aloneTranscript = alone[records[index].clips[clipIndex].id] ?? ""
+                let run = alone[records[index].clips[clipIndex].id]
+                records[index].clips[clipIndex].aloneTranscript = run?.transcript ?? ""
+                records[index].clips[clipIndex].aloneError = run == nil ? "no control transcription" : run?.error
+                failedControls += records[index].clips[clipIndex].aloneError == nil ? 0 : 1
             }
         }
+        print("Single-clip control: \(failedControls) clip occurrences without a usable transcription")
 
         let report = LongFormReport(
             variant: name, generatedAtISO8601: ISO8601DateFormatter().string(from: Date()),

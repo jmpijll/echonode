@@ -92,3 +92,26 @@ private func words(_ text: String) -> [String] {
     #expect(tight.audio.count == 56000)
     #expect(tight.clips[1].startSeconds == 1.0)
 }
+
+@Test func aClipWhoseControlFailedIsLeftOutOfTheLongVersusAloneFigures() {
+    func clip(_ id: String, start: Double, alone: String, error: String? = nil) -> LongFormClip {
+        LongFormClip(
+            id: id, startSeconds: start, endSeconds: start + 2, reference: "one two three",
+            aloneTranscript: alone, aloneError: error
+        )
+    }
+    let record = LongFormRecord(
+        id: "en-long-01-gap", language: "en", condition: "gap", audioSeconds: 5, elapsedSeconds: 1,
+        clips: [clip("a", start: 0, alone: "one two three"), clip("b", start: 3, alone: "", error: "boom")],
+        transcript: "one two three one too three"
+    )
+
+    let stats = LongFormStats.analyze(record, stripUnknown: false)
+
+    #expect(stats.excludedClips == 1)
+    #expect(stats.comparedWords == 3)
+    #expect(stats.referenceWords == 6)
+    // The second clip's one error in the long text is not charged against a control that does not exist.
+    #expect(stats.longErrors == 0)
+    #expect(stats.aloneErrors == 0)
+}
