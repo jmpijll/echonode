@@ -140,9 +140,6 @@ import ApplicationServices
         return platform.setSelectedText(text, on: element)
     }
 
-    /// `nil` `bundleID` (no app was ever captured to compare against) is
-    /// treated as still matching — nothing to detect drift against, same as
-    /// today's unconditional-paste behavior for that edge case.
     /// Whether a synthesized keystroke (⌘V, Return) may go out right now: the
     /// captured app is still frontmost, and if that is EchoNode itself, the
     /// key window is the scratchpad — the only EchoNode window meant to
@@ -153,6 +150,9 @@ import ApplicationServices
         return ownBundleID == nil || platform.frontmostBundleID != ownBundleID || scratchpadIsKey()
     }
 
+    /// A `nil` `bundleID` (no app was ever captured to compare against) is
+    /// treated as still matching — there is nothing to detect drift against,
+    /// so the keystroke goes out unconditionally.
     private func frontmostAppStillMatches(_ bundleID: String?) -> Bool {
         guard let bundleID else { return true }
         return platform.frontmostBundleID == bundleID

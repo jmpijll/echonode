@@ -221,9 +221,7 @@ private struct Stores {
         // fresh install's very first Fn press otherwise blocks on a
         // multi-minute download with no warning it's coming. Recovery
         // transcription (if any) is sequenced *after* this in the same Task,
-        // not fired concurrently — `ModelManager.prepare` isn't guarded
-        // against a second overlapping call for the same engine reaching its
-        // own `prepare()` before the first one finishes loading.
+        // not fired concurrently.
         Task {
             await modelManager.prepare(settings.transcriptionEngine)
             // M25 review fix: with vocabulary boosting (M22) enabled, the

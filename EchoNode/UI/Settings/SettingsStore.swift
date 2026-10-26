@@ -225,13 +225,12 @@ import Observation
         didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
     }
 
-    /// M22 — when on, vocabulary terms (Settings → Text) are used to
-    /// correct commonly-misheard names/jargon: acoustic CTC rescoring for
+    /// When on, vocabulary terms (Settings → Text) are used to correct
+    /// commonly-misheard names/jargon: acoustic CTC rescoring for
     /// Parakeet/Nemotron (a second ~97.5 MB model, downloaded on first
-    /// enable), a decode-time prompt hint for Whisper (no extra download).
-    /// Off by default — real cost (a download, an extra inference pass for
-    /// two of the three engines) for a feature most dictation doesn't need;
-    /// see `docs/RESEARCH.md`'s M22 entries.
+    /// enable) and contextual strings for Apple Speech (no extra download).
+    /// Whisper ignores the terms. Off by default — a download and an extra
+    /// inference pass for a feature most dictation doesn't need.
     var vocabularyBoostingEnabled: Bool {
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
