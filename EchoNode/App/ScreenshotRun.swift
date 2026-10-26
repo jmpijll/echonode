@@ -1,0 +1,189 @@
+#if DEBUG
+    import AppKit
+    import SwiftData
+
+    /// The way to regenerate the README's screenshots (`scripts/retake-screenshots.sh`,
+    /// `docs/DEVELOPMENT.md`). Launched with `-EchoNodeScreenshots <outputDir>`, the
+    /// app builds a fixture instead of its real startup: sample data in an
+    /// in-memory store, fake "ready" models and granted permissions, and none of the
+    /// shortcut listeners, audio, recovery or model preparation. It then opens each
+    /// Settings pane in the app's own window, writes that window's contents to a
+    /// PNG with `cacheDisplay` (no Screen Recording permission needed for an
+    /// app's own views) and quits.
+    ///
+    /// It writes to this process's `UserDefaults` domain, so it refuses to run as
+    /// the installed app's bundle ID; the script runs a copy under a throwaway ID.
+    @MainActor final class ScreenshotRun {
+        static let launchArgument = "-EchoNodeScreenshots"
+        static let installedAppBundleID = "com.jmpijll.EchoNode"
+
+        let dependencies: AppDependencies
+        private let outputDirectory: URL
+
+        /// The directory named after the launch flag, if the arguments carry both.
+        static func outputDirectory(in arguments: [String]) -> URL? {
+            guard let flag = arguments.firstIndex(of: launchArgument), arguments.indices.contains(flag + 1) else { return nil }
+            return URL(fileURLWithPath: arguments[flag + 1])
+        }
+
+        /// Whether `bundleID` is the installed app, whose defaults a run would erase.
+        static func isInstalledApp(bundleID: String?) -> Bool {
+            bundleID == nil || bundleID == installedAppBundleID
+        }
+
+        /// `nil` unless the launch arguments ask for a screenshot run. Exits when
+        /// they do but the process is the installed app's bundle ID.
+        static func fromLaunchArguments() -> ScreenshotRun? {
+            guard let outputDirectory = outputDirectory(in: CommandLine.arguments) else { return nil }
+            guard !isInstalledApp(bundleID: Bundle.main.bundleIdentifier), let bundleID = Bundle.main.bundleIdentifier else {
+                fail("Refusing to run \(launchArgument) as \(installedAppBundleID): it would overwrite the real defaults. "
+                    + "Use scripts/retake-screenshots.sh, which runs a copy under its own bundle ID.")
+            }
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+            Fixture.seedDefaults(UserDefaults.standard)
+            Fixture.recordDictationShortcut()
+            let container = AppDependencies.makeModelContainer(inMemory: true)
+            Fixture.seedStores(container.mainContext)
+            let permissions = PermissionsService { (microphone: .granted, accessibility: .granted) }
+            let dependencies = AppDependencies(permissions: permissions, modelContainer: container, startsServices: false)
+            return ScreenshotRun(dependencies: dependencies, outputDirectory: outputDirectory)
+        }
+
+        private init(dependencies: AppDependencies, outputDirectory: URL) {
+            self.dependencies = dependencies
+            self.outputDirectory = outputDirectory
+        }
+
+        /// Opens Settings and photographs every pane, then terminates the app.
+        func start() {
+            Task {
+                do {
+                    try await run()
+                    NSApp.terminate(nil)
+                } catch {
+                    fail("Screenshot run failed: \(error)")
+                }
+            }
+        }
+
+        private func run() async throws {
+            NSApp.appearance = NSAppearance(named: .aqua)
+            try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
+            try await pause(1.5)
+            NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
+            let window = try await settingsWindow()
+            // A background launch can lose the activation race; an inactive window
+            // draws grey controls and a dimmed sidebar.
+            for _ in 0 ..< 30 where !window.isKeyWindow {
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                try await pause(0.1)
+            }
+            for tab in SettingsTab.allCases {
+                dependencies.selectedSettingsTab = tab
+                // The Library fills its stats in off the main actor.
+                try await pause(tab == .library ? 2.5 : 1.0)
+                scrollDetail(of: window, to: Self.scrollOffsets[tab] ?? 0)
+                try await pause(0.3)
+                try write(window, as: "settings-\(tab.rawValue).png")
+            }
+            try await captureMenu()
+        }
+
+        /// How far down a pane to scroll before its picture, where the top of the
+        /// pane is mostly explanatory text.
+        private static let scrollOffsets: [SettingsTab: CGFloat] = [.apps: 190, .dictation: 480]
+
+        private func scrollDetail(of window: NSWindow, to offset: CGFloat) {
+            guard let scrollView = Self.descendants(of: window.contentView?.superview).compactMap({ $0 as? NSScrollView })
+                .first(where: { $0.documentView?.isFlipped == true && $0.frame.width > 400 })
+            else { return }
+            scrollView.contentView.scroll(to: NSPoint(x: 0, y: offset))
+            scrollView.reflectScrolledClipView(scrollView.contentView)
+        }
+
+        private static func descendants(of view: NSView?) -> [NSView] {
+            guard let view else { return [] }
+            return view.subviews + view.subviews.flatMap { descendants(of: $0) }
+        }
+
+        /// Opens the menu bar menu the way a click does and photographs its window
+        /// while it is open. Opening blocks the main thread in menu tracking, so
+        /// the capture is scheduled from the main queue ahead of the click.
+        private func captureMenu() async throws {
+            let button = NSApp.windows
+                .compactMap { Self.descendants(of: $0.contentView).compactMap { $0 as? NSStatusBarButton }.first }
+                .first
+            guard let button else { throw CaptureError.noMenuBarItem }
+            // A common-modes timer: the main queue is not drained while a menu tracks.
+            let timer = Timer(timeInterval: 1.0, repeats: false) { [self] _ in
+                MainActor.assumeIsolated {
+                    do {
+                        guard let menu = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Menu") })
+                        else { throw CaptureError.noMenuWindow }
+                        try write(menu, as: "menu-bar.png")
+                    } catch {
+                        fail("Menu capture failed: \(error)")
+                    }
+                    NSApp.terminate(nil)
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+            button.performClick(nil)
+        }
+
+        private func settingsWindow() async throws -> NSWindow {
+            for _ in 0 ..< 100 {
+                if let window = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) }) {
+                    window.makeKeyAndOrderFront(nil)
+                    return window
+                }
+                try await pause(0.1)
+            }
+            throw CaptureError.noSettingsWindow
+        }
+
+        private func pause(_ seconds: Double) async throws {
+            try await Task.sleep(for: .seconds(seconds))
+        }
+
+        /// The window as the compositor draws it: title bar, toolbar and the
+        /// sidebar's glass, which `cacheDisplay` and `CALayer.render` leave out.
+        /// `CGWindowListCreateImage` is unavailable to Swift in this SDK, hence
+        /// `dlsym`. Asking for only this process's own window ID needs no Screen
+        /// Recording permission.
+        private func write(_ window: NSWindow, as name: String) throws {
+            typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+            let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+            guard let symbol = dlsym(rtldDefault, "CGWindowListCreateImage") else { throw CaptureError.noWindowCapture }
+            let createImage = unsafeBitCast(symbol, to: CreateImage.self)
+            let includingWindow: UInt32 = 1 << 3
+            let ignoreFraming: UInt32 = 1 << 0
+            guard let image = createImage(.null, includingWindow, UInt32(window.windowNumber), ignoreFraming)?.takeRetainedValue()
+            else { throw CaptureError.noWindowCapture }
+            guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+                throw CaptureError.noWindowCapture
+            }
+            try png.write(to: outputDirectory.appending(path: name))
+        }
+
+        private enum CaptureError: Error {
+            case noSettingsWindow
+            case noWindowCapture
+            case noMenuBarItem
+            case noMenuWindow
+        }
+
+        /// Reports through stderr and, for the script that launched the app through
+        /// `open` (which drops stderr), an `ERROR.txt` beside the images.
+        private func fail(_ message: String) -> Never {
+            try? Data((message + "\n").utf8).write(to: outputDirectory.appending(path: "ERROR.txt"))
+            Self.fail(message)
+        }
+
+        private static func fail(_ message: String) -> Never {
+            FileHandle.standardError.write(Data((message + "\n").utf8))
+            exit(2)
+        }
+    }
+#endif

@@ -50,6 +50,14 @@ Automation cannot drive a real microphone or the Neural Engine from a background
 5. **HUD and onboarding.** Start a dictation and check the HUD appears, shows live feedback, and Esc cancels it without inserting text. Then open Setup & Permissions… from the menu and step through onboarding; the engine step must offer the engines and download, and finish without a stuck state.
 6. **Paste fallback.** Dictate into an app where Accessibility insertion is refused (a terminal or Electron app, say) and confirm the paste fallback works without a pasteboard prompt, or that macOS shows one the first time.
 
+## README screenshots
+
+```bash
+scripts/retake-screenshots.sh        # writes docs/images/{menu-bar,settings-*}.png
+```
+
+Builds the Debug app, then runs a copy of it under a throwaway bundle ID with `-EchoNodeScreenshots <dir>` (`EchoNode/App/ScreenshotRun.swift`, `#if DEBUG` only). That mode skips the real startup like the test host does: sample data in an in-memory store, fake "ready" models and granted permissions, no audio, shortcuts, recovery or network. It opens each Settings pane and the menu bar menu, saves their windows as @2x PNGs (light appearance, English) and quits. It needs no permission, but the window briefly takes focus while it runs, so leave the Mac alone for about 20 seconds. Never launch the installed app with that flag: the run erases its own defaults domain, so it refuses to start as `com.jmpijll.EchoNode`. Edit the sample data in `EchoNode/App/ScreenshotFixture.swift`. `SKIP_BUILD=1` reuses the last build; Pillow, if installed, recompresses the PNGs losslessly.
+
 ## Commit conventions
 
 - **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`.

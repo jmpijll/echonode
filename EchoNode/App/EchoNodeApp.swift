@@ -26,12 +26,22 @@ private struct TestHostApp: App {
 
 struct EchoNodeApp: App {
     @NSApplicationDelegateAdaptor(EchoNodeAppDelegate.self) private var appDelegate
-    @State private var dependencies = AppDependencies()
+    @State private var dependencies = EchoNodeApp.makeDependencies()
 
     init() {
         // FluidAudio's debug lines include recognised words. Only warnings
         // and errors may reach the console or the unified log.
         AppLogger.minimumLevel = .warning
+    }
+
+    private static func makeDependencies() -> AppDependencies {
+        #if DEBUG
+            if let screenshotRun = ScreenshotRun.fromLaunchArguments() {
+                screenshotRun.start()
+                return screenshotRun.dependencies
+            }
+        #endif
+        return AppDependencies()
     }
 
     var body: some Scene {
