@@ -45,7 +45,13 @@
             let container = AppDependencies.makeModelContainer(inMemory: true)
             Fixture.seedStores(container.mainContext)
             let permissions = PermissionsService { (microphone: .granted, accessibility: .granted) }
-            let dependencies = AppDependencies(permissions: permissions, modelContainer: container, startsServices: false)
+            // A path that never exists, so no enrollment is read and none can be written.
+            let enrollment = VoiceEnrollmentStore(
+                fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/enrollment.f32")
+            )
+            let dependencies = AppDependencies(
+                permissions: permissions, modelContainer: container, voiceEnrollment: enrollment, startsServices: false
+            )
             return ScreenshotRun(dependencies: dependencies, outputDirectory: outputDirectory)
         }
 
