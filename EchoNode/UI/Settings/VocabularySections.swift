@@ -6,7 +6,6 @@ import SwiftUI
 /// Text).
 struct VocabularySections: View {
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \VocabularyTerm.sortOrder) private var terms: [VocabularyTerm]
 
     @State private var newText = ""
@@ -69,8 +68,7 @@ struct VocabularySections: View {
             } else {
                 ForEach(terms) { term in
                     VocabularyTermRow(term: term) {
-                        modelContext.delete(term)
-                        save()
+                        dependencies.vocabulary.delete(term)
                     }
                 }
             }
@@ -129,10 +127,6 @@ struct VocabularySections: View {
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func save() {
-        try? modelContext.save()
     }
 }
 

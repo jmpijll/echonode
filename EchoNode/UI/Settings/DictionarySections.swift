@@ -5,7 +5,7 @@ import SwiftUI
 /// "say this, get that" shape and are read via `@Query` against the shared
 /// `ModelContainer`. Part of Settings → Text.
 struct DictionarySections: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \DictionaryEntry.phrase) private var entries: [DictionaryEntry]
     @Query(sort: \VoiceSnippet.trigger) private var snippets: [VoiceSnippet]
 
@@ -30,8 +30,7 @@ struct DictionarySections: View {
             }
             ForEach(entries) { entry in
                 ReplacementRow(from: entry.phrase, to: entry.correction, isLearned: entry.isLearned) {
-                    modelContext.delete(entry)
-                    save()
+                    dependencies.dictionary.delete(entry)
                 }
             }
         }
@@ -50,33 +49,27 @@ struct DictionarySections: View {
                     .disabled(trimmed(newTrigger).isEmpty || trimmed(newExpansion).isEmpty)
             }
             ForEach(snippets) { snippet in
-                ReplacementRow(from: snippet.trigger, to: snippet.expansion) { modelContext.delete(snippet)
-                    save()
+                ReplacementRow(from: snippet.trigger, to: snippet.expansion) {
+                    dependencies.snippets.delete(snippet)
                 }
             }
         }
     }
 
     private func addDictionaryEntry() {
-        modelContext.insert(DictionaryEntry(phrase: trimmed(newPhrase), correction: trimmed(newCorrection)))
-        save()
+        dependencies.dictionary.add(phrase: trimmed(newPhrase), correction: trimmed(newCorrection))
         newPhrase = ""
         newCorrection = ""
     }
 
     private func addSnippet() {
-        modelContext.insert(VoiceSnippet(trigger: trimmed(newTrigger), expansion: trimmed(newExpansion)))
-        save()
+        dependencies.snippets.add(trigger: trimmed(newTrigger), expansion: trimmed(newExpansion))
         newTrigger = ""
         newExpansion = ""
     }
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func save() {
-        try? modelContext.save()
     }
 }
 
