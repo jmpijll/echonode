@@ -7,6 +7,11 @@ enum LongFormStats {
     struct RecordStats {
         let record: LongFormRecord
         let referenceWords: Int
+        /// Reference words in clips whose single-clip control succeeded; the
+        /// long-versus-alone figures below cover only these.
+        let comparedWords: Int
+        /// Clips left out of those figures because their control failed.
+        let excludedClips: Int
         let wer: Double
         let longErrors: Int
         let aloneErrors: Int
@@ -27,7 +32,7 @@ enum LongFormStats {
 
         /// Errors the long recording adds over the same clips on their own, per reference word.
         var excessRate: Double {
-            Double(longErrors - aloneErrors) / Double(max(referenceWords, 1))
+            Double(longErrors - aloneErrors) / Double(max(comparedWords, 1))
         }
     }
 
@@ -63,6 +68,9 @@ enum LongFormStats {
             return span.startSeconds + min(max(fraction, 0), 1) * (span.endSeconds - span.startSeconds)
         }
 
+        var longErrors = 0
+        var comparedWords = 0
+        var excludedClips = 0
         var aloneErrors = 0
         var newErrors = 0
         var fixedErrors = 0
@@ -71,6 +79,12 @@ enum LongFormStats {
         var earlyWords = 0
         var earlyNewErrors = 0
         for (index, tokens) in clipTokens.enumerated() {
+            guard record.clips[index].aloneError == nil else {
+                excludedClips += 1
+                continue
+            }
+            comparedWords += tokens.count
+            longErrors += longPerWord[clipStartIndex[index] ..< clipStartIndex[index] + tokens.count].reduce(0, +)
             let aloneHyp = WER.tokens(clean(record.clips[index].aloneTranscript))
             let aloneOps = LongFormAnalysis.align(ref: tokens, hyp: aloneHyp)
             let alonePerWord = LongFormAnalysis.errorsPerReferenceWord(ref: tokens, ops: aloneOps)
@@ -95,9 +109,9 @@ enum LongFormStats {
 
         let damage = LongFormAnalysis.damage(ref: ref, hyp: hyp, ops: ops)
         return RecordStats(
-            record: record, referenceWords: ref.count,
+            record: record, referenceWords: ref.count, comparedWords: comparedWords, excludedClips: excludedClips,
             wer: WER.compute(reference: record.reference, hypothesis: transcript),
-            longErrors: longPerWord.reduce(0, +), aloneErrors: aloneErrors, newErrors: newErrors, fixedErrors: fixedErrors,
+            longErrors: longErrors, aloneErrors: aloneErrors, newErrors: newErrors, fixedErrors: fixedErrors,
             duplicates: damage.duplicates.map { (seconds(atReference: $0.refIndex), $0) },
             drops: damage.drops.map { (seconds(atReference: $0.refIndex), $0) },
             aloneDuplicates: aloneDuplicates, aloneDrops: aloneDrops,
@@ -228,7 +242,7 @@ enum LongFormStats {
                 }
                 guard !scoped.isEmpty else { continue }
                 for (name, picks) in [(baseName, scoped.map(\.base)), (candidateName, scoped.map(\.candidate))] {
-                    let words = Double(picks.map(\.referenceWords).reduce(0, +))
+                    let words = Double(picks.map(\.comparedWords).reduce(0, +))
                     func rate(_ total: Int) -> String {
                         String(format: "%.1f", Double(total) / words * 1000)
                     }
@@ -243,7 +257,13 @@ enum LongFormStats {
                 }
             }
         }
-        out.append("\nDuplicate and drop columns are event counts across all recordings in the row, not rates.\n")
+        out.append("\nDuplicate and drop columns are event counts across all recordings in the row, not rates.")
+        for (name, picks) in [(baseName, pairs.map(\.base)), (candidateName, pairs.map(\.candidate))] {
+            let excluded = picks.map(\.excludedClips).reduce(0, +)
+            let total = picks.map(\.record.clips.count).reduce(0, +)
+            out.append("Clips left out because the single-clip control failed, \(name): \(excluded) of \(total).")
+        }
+        out.append("")
 
         out.append("### Where the new errors fall\n")
         out.append(
@@ -256,7 +276,7 @@ enum LongFormStats {
             let scoped = pairs.filter { $0.base.record.condition == condition }
             for (name, picks) in [(baseName, scoped.map(\.base)), (candidateName, scoped.map(\.candidate))] {
                 let early = picks.map(\.earlyWords).reduce(0, +)
-                let late = picks.map(\.referenceWords).reduce(0, +) - early
+                let late = picks.map(\.comparedWords).reduce(0, +) - early
                 let earlyNew = picks.map(\.earlyNewErrors).reduce(0, +)
                 let lateNew = picks.map(\.newErrors).reduce(0, +) - earlyNew
                 out.append(
