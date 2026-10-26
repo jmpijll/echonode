@@ -104,9 +104,19 @@ struct EngineDefaultTests {
         ), encoding: .utf8)
         let enumBody = try #require(source.components(separatedBy: "enum Keys {").dropFirst().first?
             .components(separatedBy: "\n    }\n").first)
+        // Every `static let` must parse as `static let name[: String] = "value"`;
+        // one that doesn't fails the test instead of being silently skipped.
+        let declaration = #"^\s*static let\s+\w+\s*(?::\s*String\s*)?=\s*"([^"]*)"\s*(?://.*)?$"#
         let declared = enumBody.components(separatedBy: "\n").compactMap { line -> String? in
-            guard let range = line.range(of: #"static let \w+ = ""#, options: .regularExpression) else { return nil }
-            return line[range.upperBound...].split(separator: "\"").first.map(String.init)
+            guard line.range(of: #"^\s*static\s+let\b"#, options: .regularExpression) != nil else { return nil }
+            guard let match = try? NSRegularExpression(pattern: declaration)
+                .firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+                let value = Range(match.range(at: 1), in: line)
+            else {
+                Issue.record("Cannot parse this SettingsStore.Keys declaration: \(line)")
+                return nil
+            }
+            return String(line[value])
         }
         #expect(declared.count > 30)
         #expect(Set(declared) == Set(SettingsStore.Keys.all))
