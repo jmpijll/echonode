@@ -1,8 +1,8 @@
 import AppIntents
 import Foundation
 
-/// M30 — transcribes an existing audio file from outside the app, reusing
-/// the exact same `FileTranscriptionCoordinator` (M17) the menu bar's
+/// Transcribes an existing audio file from outside the app, reusing
+/// the exact same `FileTranscriptionCoordinator` the menu bar's
 /// "Transcribe Audio File…" action already uses: same engines, same sibling
 /// `.txt` file, same History entry. Returns the transcript text directly so
 /// a Shortcuts automation can chain it into further steps, instead of

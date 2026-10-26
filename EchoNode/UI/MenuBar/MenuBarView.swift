@@ -8,7 +8,7 @@ struct MenuBarView: View {
     @Environment(AppDependencies.self) private var dependencies
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
-    /// M16 — needs `.modelContainer(...)` attached to the `MenuBarExtra`
+    /// Needs `.modelContainer(...)` attached to the `MenuBarExtra`
     /// scene (`EchoNodeApp.swift`); every other SwiftData-backed query in
     /// this codebase lived only in the Settings scene before this.
     @Query(sort: \TransformPreset.sortOrder) private var transforms: [TransformPreset]
@@ -28,7 +28,7 @@ struct MenuBarView: View {
             Text(ModelPreparingStatus.message(progress: progress))
         }
 
-        // Hidden once stale (M11) — this is a long-running menu-bar app, so
+        // Hidden once stale — this is a long-running menu-bar app, so
         // a status from a much earlier session shouldn't read as current.
         if dependencies.dictation.lastOutcomeIsRecent, let outcome = dependencies.dictation.lastOutcome {
             Text(outcome.statusDescription)
@@ -76,7 +76,7 @@ struct MenuBarView: View {
 
         Button("Quit EchoNode") {
             // A recording in progress must never leave system audio muted
-            // after the app exits (M11) — discard any in-flight capture
+            // after the app exits — discard any in-flight capture
             // rather than run the full pipeline, since we're quitting.
             dependencies.dictation.abortIfActive()
             dependencies.commandMode.abortIfActive()
@@ -181,7 +181,7 @@ struct MenuBarView: View {
         }
     }
 
-    /// Saved custom rewrite prompts (M16) — apply one to the current
+    /// Saved custom rewrite prompts — apply one to the current
     /// selection without speaking an instruction. Always shown (even with
     /// no presets yet) so "Manage Transforms…" stays discoverable; disabled
     /// the same way `dictationButton`/`commandModeButton` are while
@@ -207,7 +207,7 @@ struct MenuBarView: View {
         }
     }
 
-    /// Deterministic casing conversion (M24) applied to the current
+    /// Deterministic casing conversion applied to the current
     /// selection — no AI model needed, unlike `transformsMenu` above, so
     /// gating on `canToggleCommandMode` here is purely "is anything else
     /// running," not an availability check (`CommandModeCoordinator.runCasing`
@@ -251,10 +251,8 @@ struct MenuBarView: View {
         return dependencies.appState.phase == .idle && dependencies.permissions.microphone.isGranted
     }
 
-    /// File transcription (M17, "lite") — a plain file picker, not a drag
-    /// target: EchoNode has no Dock icon to drag onto (`LSUIElement`), and a
-    /// dedicated drop-target window was scoped out in favor of this simpler
-    /// surface, an explicit owner choice among the options offered.
+    /// File transcription — a plain file picker, not a drag target:
+    /// EchoNode has no Dock icon to drag onto (`LSUIElement`).
     private func presentAudioFilePicker() {
         let panel = NSOpenPanel()
         panel.title = String(localized: "Choose an Audio File")

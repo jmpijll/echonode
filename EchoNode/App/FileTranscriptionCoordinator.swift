@@ -15,9 +15,9 @@ nonisolated enum FileTranscriptionExport {
 
 /// One completed file transcription attempt, for user-visible status.
 nonisolated enum FileTranscriptionOutcome {
-    /// `text` (M30) — the normalized transcript — lets the App Intent return
+    /// `text` — the normalized transcript — lets the App Intent return
     /// real content to Shortcuts without re-reading the sibling file; the
-    /// menu bar caller (M17) only ever reads `statusDescription`.
+    /// menu bar caller only ever reads `statusDescription`.
     case completed(sourceFileName: String, export: FileTranscriptionExport, text: String)
     /// A dictation, Command Mode session, Transform, or another file
     /// transcription is already using the shared ASR engines — never run
@@ -47,13 +47,13 @@ nonisolated enum FileTranscriptionOutcome {
             ModelPreparingStatus.message(progress: progress)
         case let .failed(message):
             // `message` is a system/engine error description — not translated,
-            // and truncated (M11 convention) so it can't blow up the menu row.
+            // and truncated so it can't blow up the menu row.
             String(localized: "Could not transcribe that file: \(StatusMessageFormatting.truncatedError(message))")
         }
     }
 }
 
-/// Conducts file transcription (M17, "lite"): pick an existing audio file
+/// Conducts file transcription: pick an existing audio file
 /// from the menu bar, transcribe it with whichever engine/language
 /// dictation is currently configured to use, write the result to a sibling
 /// `.txt` file next to the source, copy it to the clipboard, and record it
@@ -77,7 +77,7 @@ nonisolated enum FileTranscriptionOutcome {
     private let copyToClipboard: @MainActor (String) -> Void
 
     private(set) var lastOutcome: FileTranscriptionOutcome?
-    /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
+    /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism.
     private var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
 
@@ -106,13 +106,13 @@ nonisolated enum FileTranscriptionOutcome {
     }
 
     /// Every `lastOutcome` write goes through here so the staleness
-    /// timestamp can never drift out of sync with it (M11 convention).
+    /// timestamp can never drift out of sync with it.
     private func setOutcome(_ outcome: FileTranscriptionOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
     }
 
-    /// `@discardableResult` (M30): the menu bar caller (M17) still fires
+    /// `@discardableResult`: the menu bar caller still fires
     /// this and forgets, reading `lastOutcome` only if/when it wants to
     /// show status — the return value exists for the App Intent, which
     /// needs the outcome (specifically the transcribed text) synchronously,
@@ -158,22 +158,18 @@ nonisolated enum FileTranscriptionOutcome {
         if Task.isCancelled {
             return .cancelled
         }
-        // M44 fix: unlike the live-dictation path (`DictationOutcomeBuilder`),
-        // this never applied `SpeechTrimming.minimumTranscribableSamples` —
-        // a file shorter than Parakeet's real ~300ms floor reached
-        // `AsrManager.transcribe` directly and threw a raw, untranslated
-        // `invalidAudioData` error instead of the friendly "no words
-        // recognized" message the empty-transcript case already has below.
-        // Confirmed via `Tools/ValidationHarness` — see
-        // `docs/M44-VALIDATION-REPORT.md`.
+        // Like the live-dictation path (`DictationOutcomeBuilder`), apply
+        // `SpeechTrimming.minimumTranscribableSamples`: a file shorter than
+        // Parakeet's ~300ms floor would reach `AsrManager.transcribe` and
+        // throw a raw, untranslated `invalidAudioData` error instead of the
+        // friendly "no words recognized" message used for an empty
+        // transcript below.
         guard decoded.samples.count >= SpeechTrimming.minimumTranscribableSamples else {
             return .failed(String(localized: "No words were recognized in that file."))
         }
         do {
-            // M38.1 fix: this previously always transcribed with terms: []
-            // (the default), so M22's vocabulary boosting — and M38's
-            // Apple Speech contextualStrings — never applied to file
-            // transcription for any engine. Same gate as
+            // Vocabulary terms apply to file transcription too (boosting and
+            // Apple Speech contextualStrings). Same gate as
             // `DictationOutcomeBuilder`'s own `terms` resolution.
             let terms = settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
             var transcript = try await modelManager.transcribe(
@@ -211,12 +207,12 @@ nonisolated enum FileTranscriptionOutcome {
         }
     }
 
-    /// M22/M38.1: post-hoc acoustic CTC rescoring for Parakeet/Nemotron,
+    /// Post-hoc acoustic CTC rescoring for Parakeet/Nemotron,
     /// mirroring `DictationOutcomeBuilder.boosted(_:terms:audioSamples:)`
     /// exactly — passing `terms` into `modelManager.transcribe` alone only
-    /// helps Whisper's decode-time hint and Apple Speech's contextualStrings
-    /// (M38); Parakeet/Nemotron's own vocabulary mechanism runs here,
-    /// post-hoc, once the complete audio and token timings are available.
+    /// helps Apple Speech's contextualStrings; Parakeet/Nemotron's own
+    /// vocabulary mechanism runs here, post-hoc, once the complete audio
+    /// and token timings are available.
     private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
         guard !terms.isEmpty else { return transcript }
         let text = await VocabularyBooster.rescore(

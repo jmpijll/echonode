@@ -1,6 +1,6 @@
 import SwiftData
 
-/// A site-level override (M19) nested under a browser's `AppOverride` —
+/// A site-level override nested under a browser's `AppOverride` —
 /// e.g. "always disable dictation on my banking site" or "use a formal tone
 /// on the company wiki, even though this browser is otherwise casual."
 /// Every field is optional/off, meaning "inherit whatever the parent

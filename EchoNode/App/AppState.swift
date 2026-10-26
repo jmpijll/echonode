@@ -3,13 +3,13 @@ import Observation
 
 /// Central observable app state, owning the dictation phase state machine.
 ///
-/// M2+ services (hotkeys, capture, ASR, insertion) request transitions here;
+/// Services (hotkeys, capture, ASR, insertion) request transitions here;
 /// invalid requests are rejected and logged rather than trapping, so a
 /// misbehaving event source can never corrupt the phase.
 @MainActor @Observable final class AppState {
     private(set) var phase: AppPhase = .idle
 
-    /// Growing live transcript from a streaming dictation (v1.2) — plain
+    /// Growing live transcript from a streaming dictation — plain
     /// observable text, not a state-machine concept, so it isn't routed
     /// through `transition(to:)`. Empty except during an active streaming
     /// dictation; `DictationCoordinator` resets it at the start of every
@@ -21,7 +21,7 @@ import Observation
     var liveTranscript: String = ""
 
     /// The raw transcript + confidence to show while `phase ==
-    /// .reviewingLowConfidence` (M49) — `RecordingHUDView` reads these
+    /// .reviewingLowConfidence` — `RecordingHUDView` reads these
     /// directly, the same way it already reads `liveTranscript`. Empty/`nil`
     /// at every other phase; `DictationCoordinator` sets them right before
     /// transitioning into the review phase and clears them right after.
@@ -29,7 +29,7 @@ import Observation
     var reviewTokenTimings: [TokenTiming] = []
 
     /// The (final, polished) transcript to preview while `phase ==
-    /// .reviewingVoiceMismatch` (M51) — unlike the low-confidence review
+    /// .reviewingVoiceMismatch` — unlike the low-confidence review
     /// above, there's no per-word highlight to show here, just enough
     /// context for the user to judge whether this dictation is worth
     /// inserting despite the voice-mismatch warning. Its own field, not
@@ -49,7 +49,7 @@ import Observation
     /// coordinator awaits them sequentially, never concurrently).
     var reviewDecisionHandler: ((Bool) -> Void)?
 
-    /// Set for a brief window right after inserting (M49's passive marker)
+    /// Set for a brief window right after inserting (the passive marker)
     /// when the transcript had a word below the confidence threshold and
     /// the marker toggle is on — `RecordingHUDView` swaps in a warning
     /// icon/label for that window instead of the usual "Typing…" spinner.

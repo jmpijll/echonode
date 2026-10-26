@@ -23,7 +23,7 @@ import SwiftData
         save()
     }
 
-    /// Records an auto-learned correction (`CorrectionHeuristic`, M7's
+    /// Records an auto-learned correction (`CorrectionHeuristic`, from
     /// Command Mode). Updates an existing case-insensitive match rather than
     /// creating a duplicate; a same-named manual entry gets flagged learned
     /// too once its correction is reinforced this way.

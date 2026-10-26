@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Thin wrapper around a `ModelContext` for saved Transform presets (M16) —
+/// Thin wrapper around a `ModelContext` for saved Transform presets —
 /// mirrors `SnippetStore`/`DictionaryStore`.
 @MainActor final class TransformStore {
     private let context: ModelContext
@@ -25,7 +25,7 @@ import SwiftData
     }
 
     /// All saved presets, in creation order. No manual reordering in this
-    /// first pass (M16) — same scope level as Dictionary/Snippets, neither
+    /// first pass — same scope level as Dictionary/Snippets, neither
     /// of which support it either.
     func all() -> [TransformPreset] {
         (try? context.fetch(FetchDescriptor<TransformPreset>(sortBy: [SortDescriptor(\.sortOrder)]))) ?? []

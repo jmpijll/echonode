@@ -2,19 +2,17 @@ import FluidAudio
 import Foundation
 import WhisperKit
 
-/// The multilingual transcription engine option (ADR 0002): Whisper
+/// The multilingual transcription engine option: Whisper
 /// large-v3-turbo via WhisperKit, for languages Parakeet v3 doesn't cover.
 ///
 /// The model (~1.5 GB) downloads lazily on first use into
 /// `ModelStorage.appSupportDirectory/Models`, alongside the other backends.
 actor WhisperKitTranscriptionEngine: TranscriptionEngine {
-    /// Argmax's `large-v3-turbo`, quantized (`_632MB`). **M47 (2026-07-24)**
-    /// switched from the full-precision `large-v3-v20240930_turbo` (~1.5 GB)
-    /// after verifying via `Tools/ValidationHarness` that this quant produces
-    /// byte-identical transcripts at ~40% the disk — same WER, and the
-    /// confidence signal (`wordTimestamps`, M34) and vocabulary prompt-tokens
-    /// (M22/M38, tokenizer-level) are unchanged because the model output and
-    /// bundled tokenizer are identical. See `docs/M47-MODEL-LANDSCAPE.md`.
+    /// Argmax's `large-v3-turbo`, quantized (`_632MB`). Measured with
+    /// `Tools/ValidationHarness` against the full-precision
+    /// `large-v3-v20240930_turbo` (~1.5 GB): byte-identical transcripts at
+    /// ~40% the disk, so the same WER, and the same word timestamps and
+    /// tokenizer-level vocabulary prompt tokens.
     static let modelVariant = "large-v3-v20240930_turbo_632MB"
 
     private var pipe: WhisperKit?
@@ -101,12 +99,12 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     /// `terms` is **not applied** to Whisper: `DecodingOptions.promptTokens`
     /// is WhisperKit's decode-time vocabulary hint, but it is not safe to use
-    /// yet. Before WhisperKit 1.1.0 any non-empty prompt made `pipe.transcribe`
-    /// return an empty transcript with no error (upstream
-    /// `argmax-oss-swift#372`), and an empty transcript makes
-    /// `DictationCoordinator` skip insertion, silently losing the dictation.
-    /// 1.1.0 fixed that for plain decoding, but `Tools/ValidationHarness`'s
-    /// `whisper-prompt-matrix` still finds two failures on the pinned version:
+    /// yet. A non-empty prompt can make `pipe.transcribe` return an empty
+    /// transcript with no error (upstream `argmax-oss-swift#372`), and an
+    /// empty transcript makes `DictationCoordinator` skip insertion, silently
+    /// losing the dictation. WhisperKit 1.1.0 fixed that for plain decoding,
+    /// but `Tools/ValidationHarness`'s `whisper-prompt-matrix` still finds
+    /// two failures on the pinned version:
     /// with word timestamps on (confidence highlighting) short utterances come
     /// back empty again, and short or off-language term lists corrupt Dutch and
     /// German output (merged and repeated words). Re-enable only when that
@@ -115,10 +113,9 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// Parakeet and Nemotron boost through CTC rescoring and Apple Speech
     /// through `contextualStrings`; neither is affected.
     ///
-    /// `includeWordConfidence` (M34) sets `DecodingOptions.wordTimestamps` —
-    /// off by default, since it's a real (if measured-small,
-    /// `docs/RESEARCH.md`'s M33 third entry) extra decode step this engine
-    /// otherwise never needs. When on, each `WordTiming` becomes one
+    /// `includeWordConfidence` sets `DecodingOptions.wordTimestamps` — off
+    /// by default, since it's an extra decode step (measured small) this
+    /// engine otherwise never needs. When on, each `WordTiming` becomes one
     /// `TokenTiming`; `tokenId` uses the word's first subword token since
     /// `TokenTiming` models one ID per entry and a word can span several —
     /// only `confidence`/timing are meaningful for this feature, not the ID.
@@ -131,9 +128,9 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let results = try await pipe.transcribe(audioArray: samples, decodeOptions: options)
         let rawText = results.map(\.text).joined(separator: " ")
         // Defends against Whisper's own repetition-loop hallucination
-        // failure mode (docs/RESEARCH.md's M31 entry) — not needed by the
-        // other engines' TDT architecture, so this stays local to this
-        // engine rather than joining the shared enhancement pipeline.
+        // failure mode — not needed by the other engines' TDT architecture,
+        // so this stays local to this engine rather than joining the shared
+        // enhancement pipeline.
         let text = WhisperHallucinationFilter.collapseRepetitionLoops(rawText)
         // Only meaningful when auto-detecting — when a language was already
         // specified, `results.first?.language` just echoes it back.

@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// Watches a single, configurable "extra" mouse button system-wide via a
-/// listen-only `CGEventTap` (M15) — the mouse-button counterpart to
+/// listen-only `CGEventTap` — the mouse-button counterpart to
 /// `FnKeyMonitor`, sharing the exact same Accessibility-trust requirement
 /// (the same trust already covers both; no separate permission needed).
 ///

@@ -1,9 +1,6 @@
 import Foundation
 
-/// M49's insertion-time confidence feature — extracted out of
-/// `DictationCoordinator` (same file-length reasoning that already
-/// extracted `StreamingDictationController`/`DictationEnhancer`; see their
-/// own doc comments).
+/// The insertion-time confidence feature, kept out of `DictationCoordinator`.
 ///
 /// Two behaviors, both triggered by the same condition
 /// (`ConfidenceHighlighter.hasLowConfidenceWord`) and selected by

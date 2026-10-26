@@ -2,7 +2,7 @@ import AppKit
 import KeyboardShortcuts
 import SwiftUI
 
-/// Owns the floating scratchpad window (M8).
+/// Owns the floating scratchpad window.
 ///
 /// Unlike `HUDPanelController`'s panel, this one must be able to become key
 /// — the user types directly into it, and Accessibility needs its text view

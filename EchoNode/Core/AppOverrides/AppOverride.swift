@@ -1,7 +1,7 @@
 import SwiftData
 
 /// Per-app (by bundle identifier) overrides of otherwise-global settings
-/// (M8) — distinct from `AppCategoryAssignment` (M6), which only assigns a
+/// — distinct from `AppCategoryAssignment`, which only assigns a
 /// tone category. Every override field is optional/off by default so an
 /// `AppOverride` only needs to exist once a user actually overrides
 /// something for that app.
@@ -22,7 +22,7 @@ final class AppOverride {
     /// ISO 639-1 code; `nil` (with `hasLanguageOverride == true`) means an
     /// explicit Auto-detect override for this app.
     var languageISOCode: String?
-    /// Site-level overrides nested one layer under this app override (M19)
+    /// Site-level overrides nested one layer under this app override
     /// — only meaningful when `bundleID` is a browser `BrowserURLReader`
     /// recognizes; the Settings UI only offers adding these under a
     /// recognized-browser row, but nothing here enforces that at the model

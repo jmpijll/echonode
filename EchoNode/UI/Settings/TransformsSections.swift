@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Saved, named rewrite instructions (M16, "Transforms") — run from the
+/// Saved, named rewrite instructions ("Transforms") — run from the
 /// menu bar's Transforms submenu against the current selection, without
 /// speaking the instruction each time the way Command Mode's own hotkey
 /// requires. An inline add row plus a plain list (Settings → Text).

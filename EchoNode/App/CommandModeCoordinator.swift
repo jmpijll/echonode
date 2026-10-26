@@ -4,7 +4,7 @@ import Foundation
 import KeyboardShortcuts
 import Observation
 
-/// Conducts the Command Mode loop (ADR 0006): a dedicated hold-to-talk
+/// Conducts the Command Mode loop: a dedicated hold-to-talk
 /// hotkey → capture → transcribe the spoken instruction → rewrite the
 /// current selection (or generate inline if nothing is selected) via
 /// Foundation Models → insert the result. Shares `AppState`'s phase machine
@@ -30,7 +30,7 @@ import Observation
     private let cancelGate: RecordingCancelGate
 
     private(set) var lastOutcome: CommandOutcome?
-    /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism (M11).
+    /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism.
     private var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
 
@@ -46,7 +46,7 @@ import Observation
     /// machine), but only one of them is ever the one actually running it.
     private(set) var isRunning = false
     /// See `DictationCoordinator.autoStopTimer` — same mechanism, same shape.
-    /// Command Mode is hold-to-talk only (ADR 0006), so this mainly guards
+    /// Command Mode is hold-to-talk only, so this mainly guards
     /// against a stuck key rather than a forgotten toggle, but the risk
     /// (an unbounded in-memory sample buffer) is identical.
     private let autoStopTimer = AutoStopTimer()
@@ -86,7 +86,7 @@ import Observation
         cancelGate = RecordingCancelGate(appState: appState)
     }
 
-    /// Call once at app start. Hold-to-talk only (ADR 0006) — no toggle mode.
+    /// Call once at app start. Hold-to-talk only — no toggle mode.
     func activate() {
         KeyboardShortcuts.onKeyDown(for: .commandMode) { [weak self] in self?.beginCommand() }
         KeyboardShortcuts.onKeyUp(for: .commandMode) { [weak self] in
@@ -95,7 +95,7 @@ import Observation
         }
     }
 
-    /// Called from the Quit menu item (M11) so a Command Mode recording in
+    /// Called from the Quit menu item so a Command Mode recording in
     /// progress never leaves system audio muted after the app exits — see
     /// `DictationCoordinator.abortIfActive()`, the same shape.
     func abortIfActive() {
@@ -104,7 +104,7 @@ import Observation
         cancelGate.end()
         _ = audio.stop()
         systemAudioMuter.unmute()
-        // Hide before the phase transition (M13) — see the note on
+        // Hide before the phase transition — see the note on
         // `DictationCoordinator.abortIfActive()`.
         hud.hide()
         appState.hudMode = .dictation
@@ -139,7 +139,7 @@ import Observation
     }
 
     /// Every `lastOutcome` write goes through here so the staleness
-    /// timestamp can never drift out of sync with it (M11).
+    /// timestamp can never drift out of sync with it.
     private func setOutcome(_ outcome: CommandOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
@@ -147,7 +147,7 @@ import Observation
 
     /// Reads the frontmost app's bundle ID (and browser URL, if any) and
     /// checks the per-app "disable" override — identical setup shared by
-    /// `beginCommand`, `runTransform` (M16), and `runCasing` (M24), each of
+    /// `beginCommand`, `runTransform`, and `runCasing`, each of
     /// which needs this exact check before doing anything else. `nil` means
     /// the caller already has its outcome set (`.disabled`) and should
     /// return immediately.
@@ -233,7 +233,7 @@ import Observation
         soundFeedback.playStop()
         // Read before transcription so it reflects what was selected when
         // the user finished speaking, not whatever is selected by the time
-        // transcription completes. `element` (M27) pins the same focused
+        // transcription completes. `element` pins the same focused
         // element for insertion, closing the gap where the AI rewrite call
         // gives the user time to switch windows/fields before the result is
         // actually inserted — see `InsertionService.insert(_:targeting:element:)`.
@@ -252,7 +252,7 @@ import Observation
             flash = await insertAndRecord(result, selection: selection, targeting: bundleID, element: element)
         }
 
-        // Hide before the phase transition (M13) — see the note on
+        // Hide before the phase transition — see the note on
         // `abortIfActive()`.
         hud.hide()
         appState.hudMode = .dictation
@@ -273,12 +273,12 @@ import Observation
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         do {
             let transcript = try await modelManager.transcribe(trimmed, language: language, using: engine)
-            // M36: the same universal, engine-agnostic signal `DictationOutcomeBuilder`
+            // The same universal, engine-agnostic signal `DictationOutcomeBuilder`
             // uses for plain dictation — closes the same Parakeet/Apple Speech gap
             // for a spoken Command Mode instruction.
             let detectedLanguageCode = TranscriptLanguageDetector.detect(transcript.text) ?? transcript.detectedLanguageCode
             let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: detectedLanguageCode)
-            // Light cleanup only — the full M5 pipeline's dictionary/snippet/
+            // Light cleanup only — the full pipeline's dictionary/snippet/
             // list-formatting stages don't apply to a spoken instruction.
             let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text, language: enhancementLanguage))
             guard !instruction.isEmpty else { return .silence }
@@ -295,7 +295,7 @@ import Observation
 
     /// Inserts the result into the frontmost app (replacing the selection,
     /// or at the caret if there wasn't one — `InsertionService` already does
-    /// both via the same mechanism, ADR 0006), auto-learns a personal
+    /// both via the same mechanism), auto-learns a personal
     /// dictionary correction when the rewrite looks like one, and records
     /// the result to history.
     private func insertAndRecord(
@@ -314,7 +314,7 @@ import Observation
         return delivery.hudFlash
     }
 
-    /// Runs a saved Transform preset (M16) against the current selection —
+    /// Runs a saved Transform preset against the current selection —
     /// the menu-triggered counterpart to `beginCommand`/`endCommand` above,
     /// skipping straight past the recording/transcribing steps since the
     /// instruction is already known and stored. Requires a non-empty
@@ -330,7 +330,7 @@ import Observation
             setOutcome(.nothingSelected)
             return
         }
-        // Pinned alongside `selection` (M27) — the AI rewrite call below can
+        // Pinned alongside `selection` — the AI rewrite call below can
         // take a moment, and insertion should still land in the field the
         // selection came from even if focus has since moved on.
         let element = FocusedAXElement.current()
@@ -348,7 +348,7 @@ import Observation
         appState.transition(to: .idle)
     }
 
-    /// Deterministic casing conversion (M24), the menu-triggered counterpart
+    /// Deterministic casing conversion, the menu-triggered counterpart
     /// to `runTransform` — but unlike a saved Transform (or spoken Command
     /// Mode), this needs no Foundation Models call at all: camelCase/
     /// snake_case/PascalCase/kebab-case each have exactly one correct
@@ -362,7 +362,7 @@ import Observation
             setOutcome(.nothingSelected)
             return
         }
-        // Pinned alongside `selection` (M27) — same reasoning as `runTransform`,
+        // Pinned alongside `selection` — same reasoning as `runTransform`,
         // even though `CasingConverter` itself is synchronous/instant: keeps
         // both menu-triggered rewrite paths consistent.
         let element = FocusedAXElement.current()

@@ -1,6 +1,6 @@
 import AppIntents
 
-/// M30 — symmetric with `StartDictationIntent`; see that type's doc comment
+/// Symmetric with `StartDictationIntent`; see that type's doc comment
 /// for why `.background` matters here too.
 struct StopDictationIntent: AppIntent {
     static let title: LocalizedStringResource = "Stop Dictation"

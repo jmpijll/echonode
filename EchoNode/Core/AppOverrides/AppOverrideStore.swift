@@ -1,8 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Thin wrapper around a `ModelContext` for per-app overrides (M8), extended
-/// with per-URL site rules nested under a browser's override (M19).
+/// Thin wrapper around a `ModelContext` for per-app overrides, extended
+/// with per-URL site rules nested under a browser's override.
 /// Resolution methods take the global fallback value directly so call sites
 /// never need to know whether an override exists at any level — resolution
 /// order is always **site rule → app override → global fallback**.
@@ -39,15 +39,12 @@ import SwiftData
         }
         guard let raw = appOverride.transcriptionEngine else { return fallback }
         // `persisted:` (not `rawValue:`), matching the site-rule branch above —
-        // a real bug found in the M57 review: M47's own migration commit fixed
-        // the site-rule branch to carry a retired engine selection (e.g. the
-        // pre-merge "appleSpeechStreaming") forward, but missed this app-level
-        // branch. A user with a per-app override set to that retired value
-        // would silently fall back to the global default at dictation time —
+        // so a retired engine selection (e.g. "appleSpeechStreaming") carries
+        // forward. With `rawValue:` a per-app override set to a retired value
+        // would silently fall back to the global default at dictation time
         // while Settings' own picker binding (`AppOverrideRow
-        // .transcriptionEngineBinding`, already `persisted:`-aware) kept
-        // showing it correctly, so the override looked intact but silently
-        // stopped applying.
+        // .transcriptionEngineBinding`, also `persisted:`-aware) kept showing
+        // it, so the override would look intact but stop applying.
         return TranscriptionEngineKind(persisted: raw) ?? fallback
     }
 
@@ -61,16 +58,13 @@ import SwiftData
     }
 
     /// The frontmost browser tab's URL for override resolution — but only
-    /// when this app's override actually has site rules to match against
-    /// (M25 review fix). Reading the URL costs a synchronous Apple Event
-    /// round trip into the browser (`BrowserURLReader`, main thread, no
-    /// timeout) and, on first use, triggers the macOS Automation permission
-    /// prompt — a real price both coordinators were previously paying on
-    /// *every* begin and end whenever any known browser was frontmost, even
-    /// for the overwhelmingly common case of no site rules existing at all.
-    /// Behavior-preserving: when no rules exist, `matchingURLOverride`
-    /// could never match anything, so resolution with a `nil` URL is
-    /// identical.
+    /// when this app's override actually has site rules to match against.
+    /// Reading the URL costs a synchronous Apple Event round trip into the
+    /// browser (`BrowserURLReader`, main thread, no timeout) and, on first
+    /// use, triggers the macOS Automation permission prompt — too much to
+    /// pay on every begin and end when no site rules exist. With no rules,
+    /// `matchingURLOverride` could never match anything, so resolving with a
+    /// `nil` URL is identical.
     func resolutionURL(forBundleID bundleID: String?) -> String? {
         guard let appOverride = fetch(bundleID), !appOverride.urlOverrides.isEmpty else { return nil }
         return BrowserURLReader.currentURL(forBundleID: bundleID)

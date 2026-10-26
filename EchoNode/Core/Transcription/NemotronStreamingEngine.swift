@@ -1,52 +1,46 @@
 import FluidAudio
 import Foundation
 
-/// Live streaming transcription (v1.2, opt-in — Parakeet stays the default):
+/// Live streaming transcription (opt-in — Parakeet is the default):
 /// Nemotron 3.5 Multilingual via FluidAudio, chosen over FluidAudio's
-/// sliding-window pseudo-streamer after a real empirical spike showed the
-/// sliding-window path duplicating sentences on every end-of-stream flush.
-/// See `docs/RESEARCH.md`'s v1.2 entry for the full comparison.
+/// sliding-window pseudo-streamer, which duplicated sentences on every
+/// end-of-stream flush.
 ///
 /// Conforms to `TranscriptionEngine` (a `beginSession`/`appendSamples`/
 /// `finishSession` round trip in one call) purely so `ModelManager`'s
-/// existing prepare/download/status/removeDownload machinery — shared with
-/// Parakeet and Whisper, unchanged since v1.1.0 — works uniformly across
-/// all three engines with no special-casing. `DictationCoordinator` talks
-/// to the streaming-specific methods directly for live dictation, bypassing
+/// prepare/download/status/removeDownload machinery — shared with
+/// Parakeet and Whisper — works uniformly across all the engines with no
+/// special-casing. `StreamingDictationController` talks to the
+/// streaming-specific methods directly for live dictation, bypassing
 /// `ModelManager.transcribe(...)` entirely.
 actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
-    /// The chunk-latency tier: 1120ms was the tier tested (and confirmed
-    /// clean) during v1.2 research. FluidAudio also ships 560ms (punctuation
-    /// degrades on long sessions, per FluidAudio's own docs) and 2240ms
-    /// (higher latency, no clear upside for a dictation use case).
+    /// The chunk-latency tier: 1120ms is the tier tested clean. FluidAudio
+    /// also ships 560ms (punctuation degrades on long sessions, per
+    /// FluidAudio's own docs) and 2240ms (higher latency, no clear upside
+    /// for dictation).
     private nonisolated static let chunkMs = 1120
 
-    /// M26 research finding: feeding real speech starting at sample 0 of a
-    /// session can make the manager's decode drop the first spoken word (and,
-    /// less predictably, several words) entirely — reproduced with `say`-
-    /// generated audio fed through the real `StreamingNemotronMultilingualAsrManager`
-    /// at this exact chunk tier. A silence sweep (0–400ms, in 50ms steps,
-    /// across English and Dutch test utterances) found this isn't a "more
-    /// silence is always safer" effect — some intermediate durations (e.g.
-    /// 50/150ms on the Dutch case) corrupted far more of the sentence than
-    /// no padding at all — but 350ms was the one value clean across every
-    /// utterance tested, so priming the session with a fixed silence buffer
-    /// before any real audio arrives is a small, cheap, evidence-backed
-    /// mitigation for a defect that otherwise lives entirely inside
-    /// FluidAudio's chunked decode, not in this app's own wiring. Real
+    /// Feeding real speech starting at sample 0 of a session can make the
+    /// manager's decode drop the first spoken word (and, less predictably,
+    /// several words) entirely — a defect inside FluidAudio's chunked decode
+    /// at this chunk tier, reproduced with `say`-generated audio. A silence
+    /// sweep (0–400ms, in 50ms steps, English and Dutch utterances) showed
+    /// "more silence is always safer" does not hold — some intermediate
+    /// durations (e.g. 50/150ms on the Dutch case) corrupted far more of the
+    /// sentence than no padding at all — but 350ms was the one value clean
+    /// across every utterance tested (synthetic speech only, not a real
+    /// microphone). Priming the session with a fixed silence buffer before
+    /// any real audio arrives is therefore a small, cheap mitigation. Real
     /// hold-to-talk usage already has a human reaction-time gap between
-    /// pressing the hotkey and speaking, which likely explains why this was
-    /// reported as rarely occurring in practice — this priming makes that
-    /// protection unconditional instead of a lucky side effect of typing
-    /// speed. See `docs/RESEARCH.md`'s M26 entry for the full sweep data;
-    /// still only verified against synthetic speech, not a real microphone.
+    /// pressing the hotkey and speaking; this priming makes the protection
+    /// unconditional.
     private nonisolated static let leadingSilenceMs = 350
 
     private var manager: StreamingNemotronMultilingualAsrManager?
 
-    /// M44 fix — real samples appended this session, *not* counting
-    /// `beginSession`'s own leading-silence primer. Reset per session,
-    /// checked in `finishSession()` — see that method's doc comment.
+    /// Real samples appended this session, *not* counting `beginSession`'s own
+    /// leading-silence primer. Reset per session, checked in
+    /// `finishSession()` — see that method's doc comment.
     private var appendedSampleCount = 0
 
     /// Below this, an empty result is unremarkable (a brief accidental tap,
@@ -64,11 +58,10 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         guard manager == nil else { return }
         Log.asr.info("Loading Nemotron 3.5 Streaming Multilingual model")
         // "auto" at prepare-time only decides which model *ship* downloads
-        // (routes to the full-vocab "multilingual" ship, same one used for
-        // every language this app offers — see the research doc for why a
-        // single ship beats routing English to the smaller "latin" ship);
-        // the actual per-dictation language is set later via
-        // `beginSession(language:)`.
+        // (routes to the full-vocab "multilingual" ship, used for every
+        // language this app offers rather than routing English to the
+        // smaller "latin" ship); the actual per-dictation language is set
+        // later via `beginSession(language:)`.
         let shared = try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
             languageCode: "auto",
             chunkMs: Self.chunkMs,
@@ -85,20 +78,19 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// before `appendSamples`/`finishSession`. `terms`/`includeWordConfidence`
     /// are part of `StreamingTranscriptionEngine`'s shared signature but
     /// ignored here — Nemotron's own vocabulary boosting runs post-hoc via
-    /// `VocabularyBooster` (M22) and `finishSession` already always computes
-    /// token timings regardless of any flag, matching this type's existing
-    /// `transcribe(...)` conformance below.
+    /// `VocabularyBooster` and `finishSession` always computes token timings
+    /// regardless of any flag, matching the `transcribe(...)` conformance
+    /// below.
     func beginSession(language: DictationLanguage, terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false) async throws {
         guard let manager else { throw TranscriptionError.notReady }
         appendedSampleCount = 0
         // Bare ISO 639-1 codes ("nl", "en", ...) resolve directly against
-        // the model's own prompt dictionary — confirmed by reading the real
-        // downloaded metadata.json during research, no mapping table needed.
-        // `nil` (DictationLanguage.auto) already falls back to the model's
+        // the model's own prompt dictionary (metadata.json), no mapping table
+        // needed. `nil` (DictationLanguage.auto) falls back to the model's
         // own auto-detect prompt.
         await manager.setLanguage(language.isoCode)
         await manager.reset()
-        // M26: prime the session with silence before any real audio arrives
+        // Prime the session with silence before any real audio arrives
         // — see `leadingSilenceMs`'s doc comment for why. Well within one
         // `chunkMs` (1120ms), so this adds no extra encode/decode chunk, only
         // buffered samples ahead of the first real one.
@@ -110,7 +102,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// repeatedly as audio arrives live, or once with a whole buffer.
     /// Never `AVAudioPCMBuffer`: `[Float]` is a plain value type, sidestepping
     /// the Swift 6 sending-checker issue a class-typed buffer runs into when
-    /// crossing an actor boundary (see the research doc's engineering note).
+    /// crossing an actor boundary.
     func appendSamples(_ samples: [Float]) async throws {
         guard let manager else { throw TranscriptionError.notReady }
         appendedSampleCount += samples.count
@@ -118,30 +110,24 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     }
 
     /// Ends the session and returns the final transcript, including the
-    /// language Nemotron itself detected — this is what closes the
-    /// long-standing "Parakeet + Auto-detect gives AI polish no language
-    /// signal" gap, independent of anything else in this file. Also captures
-    /// token timings (M22) via `finishWithTokenTimings()` rather than the
-    /// plain `finish()` this used before — needed for post-hoc vocabulary
-    /// rescoring; harmless to always fetch since it's the same call, just a
-    /// richer return type. `text` is passed through `NemotronArtifactFilter`
-    /// (M37) first — a real, reproduced leaked `<unk>` token FluidAudio's own
-    /// tokenizer doesn't strip, unlike the `<xx-XX>` language tags it does.
+    /// language Nemotron itself detected (the AI polish step's language
+    /// signal). Captures token timings via `finishWithTokenTimings()` for
+    /// post-hoc vocabulary rescoring. `text` is passed through
+    /// `NemotronArtifactFilter` first, to drop a leaked `<unk>` token
+    /// FluidAudio's own tokenizer doesn't strip, unlike the `<xx-XX>`
+    /// language tags it does.
     ///
-    /// M44 fix — a real, reproduced failure mode (`docs/M44-VALIDATION-REPORT.md`'s
-    /// "Remediation" §C): this session's own gauntlet found specific
-    /// synthesized-voice audio (isolated to one voice's acoustic
-    /// characteristics, not a language-support gap) makes Nemotron's decode
-    /// return completely empty text even though real speech was present —
-    /// silently indistinguishable from the user genuinely saying nothing,
-    /// which the streaming path always accepted as equivalent (see
-    /// `DictationOutcomeBuilder.streamingOutcome`'s own doc comment). Root
-    /// cause isn't understood well enough yet to safely auto-recover (a
-    /// blind cross-engine retry on every empty result would also fire on
-    /// completely ordinary silence-after-accidental-tap dictations) — this
-    /// logs a real, actionable diagnostic instead: only when the session
-    /// processed enough real audio that silence is implausible, so a
-    /// pattern of these in the log is a genuine signal, not noise.
+    /// Certain audio (seen with one synthesized voice, not a language-support
+    /// gap) makes Nemotron's decode return completely empty text even though
+    /// real speech was present — indistinguishable from the user genuinely
+    /// saying nothing, which the streaming path accepts as equivalent (see
+    /// `DictationOutcomeBuilder.streamingOutcome`'s doc comment). The cause
+    /// is not understood well enough to auto-recover (a blind cross-engine
+    /// retry on every empty result would also fire on ordinary
+    /// silence-after-accidental-tap dictations), so this logs a diagnostic
+    /// instead: only when the session processed enough real audio that
+    /// silence is implausible, so a pattern of these in the log is a signal,
+    /// not noise.
     func finishSession() async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
         let (text, timings) = try await manager.finishWithTokenTimings()
@@ -172,14 +158,13 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
 
     /// Convenience, feed-then-finish fallback satisfying `TranscriptionEngine`
     /// — exists only so `ModelManager`'s generic engine dictionary works
-    /// uniformly; `DictationCoordinator`'s real (live) dictation path never
-    /// calls this, it drives `beginSession`/`appendSamples`/`finishSession`
-    /// directly instead. `terms` is ignored — same reasoning as
-    /// `ParakeetTranscriptionEngine`'s conformance: Nemotron's own
-    /// vocabulary boosting (M22) runs post-hoc via `VocabularyBooster`,
-    /// outside this call. `includeWordConfidence` is also ignored —
-    /// `finishSession()` already always calls `finishWithTokenTimings()`,
-    /// so `confidence` is populated regardless of M34's toggle.
+    /// uniformly; the real (live) dictation path never calls this, it drives
+    /// `beginSession`/`appendSamples`/`finishSession` directly instead.
+    /// `terms` is ignored — same reasoning as `ParakeetTranscriptionEngine`'s
+    /// conformance: Nemotron's own vocabulary boosting runs post-hoc via
+    /// `VocabularyBooster`, outside this call. `includeWordConfidence` is
+    /// also ignored — `finishSession()` always calls
+    /// `finishWithTokenTimings()`, so `confidence` is populated regardless.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {
@@ -219,9 +204,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// downloads into (see `ModelStorage`'s doc comment: "a user only has
     /// one folder to check disk usage or clear"). Passed as `to:` so
     /// Nemotron's files land there too, instead of FluidAudio's own default
-    /// cache root (`~/Library/Application Support/FluidAudio/Models`) —
-    /// which is where the *research spike* left its files, since the spike
-    /// was a standalone tool with no reason to match EchoNode's layout.
+    /// cache root (`~/Library/Application Support/FluidAudio/Models`).
     private nonisolated static var modelsRoot: URL {
         ModelStorage.appSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
     }
@@ -229,9 +212,8 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// Where `downloadAndPreloadShared`/`downloadVariant` actually write
     /// files: `modelsRoot` + the repo's own folder name + `<language
     /// ship>/<chunkMs>ms` (`StreamingNemotronMultilingualAsrManager
-    /// .languageDirectory(for:)`/`downloadVariant`, read directly from the
-    /// FluidAudio source during research — replicated here since those are
-    /// internal, not public API). "multilingual" because `prepare()` always
+    /// .languageDirectory(for:)`/`downloadVariant`, replicated here since
+    /// those are internal, not public API). "multilingual" because `prepare()` always
     /// requests `languageCode: "auto"`, which `languageDirectory(for:)`
     /// routes to the full-vocab ship (see `prepare()`'s comment).
     private nonisolated static var actualModelDirectory: URL {

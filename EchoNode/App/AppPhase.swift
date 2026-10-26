@@ -26,11 +26,11 @@ nonisolated enum AppPhase: String, CaseIterable {
     case reviewingVoiceMismatch
     case inserting
     /// Foundation Models producing a result with no capture step at all
-    /// (M16, Transforms) — deliberately distinct from `.transcribing`,
+    /// (Transforms) — deliberately distinct from `.transcribing`,
     /// which implies audio was actually transcribed; a Transform runs
     /// directly on already-selected text.
     case generating
-    /// Transcribing an existing audio file (M17, file transcription) — its
+    /// Transcribing an existing audio file — its
     /// own case rather than reusing `.transcribing`, since that one's
     /// transition table deliberately only allows arriving from `.recording`
     /// (skipping straight from `.idle` there would weaken a real invariant
@@ -80,15 +80,15 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// Happy path: idle → recording → transcribing → inserting → idle.
     /// Recording and transcribing may also abort straight back to idle
     /// (cancelled hold, empty transcript, engine failure). A Transform
-    /// (M16) takes the parallel idle → generating → inserting → idle path,
+    /// takes the parallel idle → generating → inserting → idle path,
     /// skipping recording/transcribing entirely since there's no audio. A
-    /// file transcription (M17) takes the simplest path of all: idle →
+    /// file transcription takes the simplest path of all: idle →
     /// transcribingFile → idle — no insertion step, since the result goes
     /// to a sibling text file and the clipboard, never into any app.
     /// Voice enrollment and launch recovery take the same minimal shape —
     /// idle → phase → idle — and are reachable only from `.idle`, so nothing
     /// that is already capturing or transcribing can be interrupted.
-    /// `reviewingLowConfidence` (M49) is an optional detour between
+    /// `reviewingLowConfidence` is an optional detour between
     /// transcribing and inserting: `.transcribing` → `.reviewingLowConfidence`
     /// → `.inserting` (confirmed) or → `.idle` (discarded) — never reachable
     /// from `.recording`/`.generating`/`.transcribingFile` directly, matching

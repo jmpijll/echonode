@@ -1,7 +1,7 @@
 import Foundation
 
 /// Pure truncation rules for text shown in the menu bar's status lines
-/// (M11 "nothing fails silently" pass) — an unbounded dictated transcript
+/// — an unbounded dictated transcript
 /// or a raw system error description could otherwise blow up the menu's
 /// row height or width.
 nonisolated enum StatusMessageFormatting {

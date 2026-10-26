@@ -2,16 +2,15 @@ import FluidAudio
 import Foundation
 import Observation
 
-/// Owns the download/load lifecycle of the auxiliary CTC model (M22, "ASR-
-/// level custom vocabulary") — a separate ~97.5 MB Parakeet CTC 110M encoder
+/// Owns the download/load lifecycle of the auxiliary CTC model (ASR-level
+/// custom vocabulary) — a separate ~97.5 MB Parakeet CTC 110M encoder
 /// used only for acoustic vocabulary matching, alongside whichever primary
 /// engine (Parakeet or Nemotron) actually transcribed. Deliberately NOT part
 /// of `ModelManager`/`TranscriptionEngineKind`: this isn't a selectable
 /// transcription engine a user picks between, it's an opt-in auxiliary model
-/// that augments whichever engine is already active — see
-/// `docs/RESEARCH.md`'s M22 entries for why the two mechanisms (this CTC
-/// pipeline for Parakeet/Nemotron, WhisperKit's native `promptTokens` for
-/// Whisper) don't share one download surface.
+/// that augments whichever engine is already active, so the two mechanisms
+/// (this CTC pipeline for Parakeet/Nemotron, WhisperKit's native
+/// `promptTokens` for Whisper) don't share one download surface.
 @MainActor @Observable final class VocabularyBoostingModel {
     /// Everything boosting needs, loaded together or not at all — readiness
     /// is the existence of this value, so no half-loaded combination (models
@@ -52,10 +51,9 @@ import Observation
         self.load = load
     }
 
-    /// In-flight prepare (M25 review fix) — the launch-time restore and a
-    /// Vocabulary-tab visit can otherwise overlap and start two concurrent
-    /// downloads of the same files; same dedup shape as
-    /// `ModelManager.inFlightPrepares`.
+    /// In-flight prepare — the launch-time restore and a Vocabulary-tab visit
+    /// would otherwise overlap and start two concurrent downloads of the same
+    /// files; same dedup shape as `ModelManager.inFlightPrepares`.
     private var inFlightPrepare: Task<Void, Never>?
 
     var isReady: Bool {
@@ -69,11 +67,10 @@ import Observation
     /// while in flight; the Vocabulary settings tab shows an indeterminate
     /// spinner rather than a percentage for this one model.
     ///
-    /// Called from three places since the M25 review: the enable toggle
-    /// (the original M22 wiring), `AppDependencies`' launch task when the
-    /// setting is already on (a relaunch previously left this model
-    /// unloaded — and rescoring silently inert — until the user toggled
-    /// the setting off and on again), and the Vocabulary tab's `.task`
+    /// Called from three places: the enable toggle, `AppDependencies`' launch
+    /// task when the setting is already on (otherwise a relaunch would leave
+    /// this model unloaded — and rescoring silently inert — until the user
+    /// toggled the setting off and on again), and the Vocabulary tab's `.task`
     /// (self-heal, so the tab's status row is also a retry point).
     func prepare() async {
         if let inFlightPrepare {
@@ -138,8 +135,8 @@ import Observation
     /// (`ModelStorage`'s doc comment: "a user only has one folder to check
     /// disk usage or clear"), plus the CTC variant's own repo folder name —
     /// mirrors `NemotronStreamingEngine.modelsRoot`'s pattern. Not
-    /// `private` (M44 fix) — `VocabularyBooster.rescore` needs this same
-    /// directory for its own, independent `CtcTokenizer.load(from:)` call.
+    /// `private`: `VocabularyBooster` passes this same directory to
+    /// `VocabularyRescorer.create(ctcModelDirectory:)`.
     static var modelDirectory: URL {
         ModelStorage.appSupportDirectory
             .appending(path: "Models", directoryHint: .isDirectory)

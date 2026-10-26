@@ -4,11 +4,10 @@ import Foundation
 /// words dictated, dictation time, estimated time saved vs. typing, and a
 /// per-app breakdown. Deliberately reads only entries with a real recorded
 /// audio duration (`duration > 0`) — that's exactly live dictation and file
-/// transcription (M17); Command Mode and Transforms (M16) both record
+/// transcription; Command Mode and Transforms both record
 /// `duration: 0` today, since neither captures a trackable audio session, so
-/// they're excluded rather than silently counted as free words. This was a
-/// deliberate scope call, not an oversight — see `docs/HANDOFF.md`'s "Built
-/// in M18" section before changing which entries count.
+/// they're excluded rather than silently counted as free words. This is a
+/// deliberate scope call, not an oversight.
 nonisolated struct HistoryInsights {
     struct AppBreakdown: Identifiable, Equatable {
         var id: String {

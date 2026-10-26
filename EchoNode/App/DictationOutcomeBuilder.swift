@@ -1,17 +1,12 @@
 import Foundation
 
 /// The "captured samples → `CaptureOutcome`" stage of a dictation: VAD trim
-/// (batch path), per-app override resolution, transcription, M22 vocabulary
+/// (batch path), per-app override resolution, transcription, vocabulary
 /// boosting, and the `DictationEnhancer` hand-off — everything between
 /// `audio.stop()` and having a finished outcome in hand.
 ///
-/// Extracted out of `DictationCoordinator` (M25 review) purely to stay under
-/// SwiftLint's file-length limit, exactly as that file's own gotcha note
-/// predicted would be needed on its third brush with the ceiling — the same
-/// reasoning that previously extracted `StreamingDictationController` (v1.2)
-/// and `DictationEnhancer` (M19). `DictationCoordinator` still owns the
-/// begin/end lifecycle, insertion, and history; this type is stateless
-/// between calls.
+/// `DictationCoordinator` owns the begin/end lifecycle, insertion, and
+/// history; this type is stateless between calls.
 @MainActor
 final class DictationOutcomeBuilder {
     private let settings: SettingsStore
@@ -43,17 +38,15 @@ final class DictationOutcomeBuilder {
         self.vocabularyBoosting = vocabularyBoosting
     }
 
-    /// `trimmedSamples` (M60 fix, `docs/AUDIT-2026-07-30.md` §2.3) is the
+    /// `trimmedSamples` is the
     /// same VAD-trimmed audio the transcription itself used — `nil` only on
     /// the `.silence` path, where there's no trimmed audio to speak of.
     /// Exists so `DictationCoordinator` can hand voice lock the *trimmed*
-    /// samples instead of the raw, untrimmed recording: a harness spike
-    /// (`voicelock-silence` mode, `Tools/ValidationHarness`) found real
-    /// leading/trailing silence measurably corrupts the speaker embedding —
-    /// even 1.5s of padding per side produced a same-clip self-distance
-    /// (0.86) worse than any impostor match M51's own validation found
-    /// (0.31) — so the untrimmed samples this method used to hand back are
-    /// a real false-reject risk, not just a theoretical one.
+    /// samples instead of the raw, untrimmed recording: leading/trailing
+    /// silence measurably corrupts the speaker embedding — even 1.5s of
+    /// padding per side produced a same-clip self-distance (0.86) worse than
+    /// any impostor match seen in validation (0.31) — so untrimmed samples
+    /// are a real false-reject risk.
     func transcribeOutcome(
         from samples: [Float], bundleID: String?, url: String?
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
@@ -84,22 +77,21 @@ final class DictationOutcomeBuilder {
         }
     }
 
-    /// The streaming (v1.2) counterpart to `transcribeOutcome` — the ASR
+    /// The streaming counterpart to `transcribeOutcome` — the ASR
     /// already ran live during recording via `appendSamples`; this just
     /// closes the session. No VAD trim needed: an all-silence recording
     /// simply comes back as empty text, falling into the same "no words
     /// recognized" status the non-streaming path already has for that case.
-    /// Takes the complete raw `samples` (not just a count, pre-M22) so
+    /// Takes the complete raw `samples` (not just a count) so
     /// vocabulary boosting has the same full audio the batch path uses.
-    /// `engine` (M39) is which streaming engine actually ran this session —
-    /// no longer always Nemotron now that Apple Speech Streaming exists too.
+    /// `engine` is which streaming engine actually ran this session.
     ///
-    /// Always returns `nil` for `trimmedSamples` (M60) — the streaming path
+    /// Always returns `nil` for `trimmedSamples` — the streaming path
     /// has no VAD trim step at all, so there's nothing trimmed to hand
     /// back; callers needing "the best available samples" for something
     /// like voice lock fall back to the raw recording for a streaming
-    /// dictation. A real, standing asymmetry versus the batch path, not an
-    /// oversight — see `docs/ROADMAP.md`'s M60 entry.
+    /// dictation. A standing asymmetry versus the batch path, not an
+    /// oversight.
     func streamingOutcome(
         samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, bundleID: String?, url: String?
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
@@ -121,7 +113,7 @@ final class DictationOutcomeBuilder {
 
     /// The vocabulary terms a dictation should use right now — resolved from
     /// the same toggle/store `transcribeOutcome` already reads. Exposed
-    /// (M39) so `DictationCoordinator` can resolve terms *before* a
+    /// so `DictationCoordinator` can resolve terms *before* a
     /// streaming session begins, not just after it ends: Apple Speech
     /// Streaming needs them at session construction (`contextualStrings`),
     /// unlike Nemotron's post-hoc CTC rescoring.
@@ -129,12 +121,11 @@ final class DictationOutcomeBuilder {
         settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
     }
 
-    /// M22: post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the
+    /// Post-hoc acoustic CTC rescoring for Parakeet/Nemotron, using the
     /// complete audio and this transcript's own token timings —
     /// `VocabularyBooster.rescore` already no-ops (returns `transcript.text`
     /// unchanged) when `terms` is empty or `tokenTimings` is `nil` (always
-    /// true for Whisper, which applied its own decode-time hint instead, if
-    /// any — see `docs/RESEARCH.md`'s M22 entries), so this is always safe
+    /// true for Whisper, which ignores vocabulary terms), so this is always safe
     /// to call, whichever engine actually ran.
     private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
         guard !terms.isEmpty else { return transcript }
@@ -145,7 +136,7 @@ final class DictationOutcomeBuilder {
         return Transcript(text: text, detectedLanguageCode: transcript.detectedLanguageCode, tokenTimings: transcript.tokenTimings)
     }
 
-    /// M36: a free, engine-agnostic detected-language signal computed from
+    /// A free, engine-agnostic detected-language signal computed from
     /// the finished transcript's own text (see `TranscriptLanguageDetector`'s
     /// doc comment) — takes over as the value `EnhancementLanguage.resolve`/
     /// `PolishPromptBuilder.languageHint` see downstream, in place of

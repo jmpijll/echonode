@@ -38,7 +38,7 @@ struct EchoNodeApp: App {
         MenuBarExtra {
             MenuBarView()
                 .environment(dependencies)
-                // Needed for the Transforms submenu's `@Query` (M16) — every
+                // Needed for the Transforms submenu's `@Query` — every
                 // other SwiftData-backed list lived only in Settings before this.
                 .modelContainer(dependencies.modelContainer)
         } label: {

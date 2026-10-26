@@ -1,4 +1,4 @@
-/// Pure prompt/instructions construction for Command Mode (M7), kept
+/// Pure prompt/instructions construction for Command Mode, kept
 /// separate from `CommandModelSession` so it's unit-testable without a
 /// live on-device model.
 nonisolated enum CommandPromptBuilder {
@@ -12,7 +12,7 @@ nonisolated enum CommandPromptBuilder {
     }
 
     /// `selectedText` nil or empty means "generate inline" rather than
-    /// "rewrite the selection" — the two Command Mode behaviors per ADR 0006.
+    /// "rewrite the selection" — the two Command Mode behaviors.
     static func prompt(instruction: String, selectedText: String?) -> String {
         guard let selectedText, !selectedText.isEmpty else {
             return "Generate text for this instruction: \"\(instruction)\""

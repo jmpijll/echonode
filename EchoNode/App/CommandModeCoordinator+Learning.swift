@@ -1,5 +1,4 @@
-/// Split out of `CommandModeCoordinator` to keep that file under the
-/// file-length ceiling.
+/// Dictionary auto-learning for `CommandModeCoordinator`.
 extension CommandModeCoordinator {
     /// Auto-learns a personal dictionary correction when the rewrite looks
     /// like one — but only once the text actually reached the field. A failed

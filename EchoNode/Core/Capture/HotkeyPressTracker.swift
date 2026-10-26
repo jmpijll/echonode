@@ -1,7 +1,7 @@
 import Foundation
 
 /// Tracks how long each hotkey source's key has been held, so `.hybrid`
-/// mode (M32) can tell a brief tap from a hold.
+/// mode can tell a brief tap from a hold.
 ///
 /// Kept separate from the pure `HotkeyIntentMapper` — this class owns the
 /// one side effect (reading elapsed time) and the one piece of state

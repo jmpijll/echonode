@@ -1,10 +1,9 @@
 import SwiftUI
 @preconcurrency import Translation
 
-/// M54: the one place in this app that touches SwiftUI's `.translationTask`
-/// modifier — Apple's own documented, and only, path to prompt the user
-/// for a language-pack download (`docs/M54-CROSS-LANGUAGE-REPORT.md` §3:
-/// there is no headless way to trigger that first-time download).
+/// The one place in this app that touches SwiftUI's `.translationTask`
+/// modifier — Apple's only path to prompt the user for a language-pack
+/// download (there is no headless way to trigger that first-time download).
 /// `DictationTranslator`'s own runtime translate calls are otherwise fully
 /// headless; this view exists purely to anchor that one system UI, and to
 /// show whether the current source/target pair is ready.

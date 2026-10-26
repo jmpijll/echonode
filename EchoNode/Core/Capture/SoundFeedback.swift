@@ -1,6 +1,6 @@
 import AppKit
 
-/// Short chimes marking the start/stop of a recording (M8) — shared by both
+/// Short chimes marking the start/stop of a recording — shared by both
 /// coordinators. Uses the built-in system sounds rather than bundling audio
 /// assets; gated on `SettingsStore.soundFeedbackEnabled` (on by default).
 @MainActor final class SoundFeedback {

@@ -1,7 +1,7 @@
 import FluidAudio
 import Foundation
 
-/// The default transcription engine (ADR 0002): Parakeet TDT 0.6B v3 via
+/// The default transcription engine: Parakeet TDT 0.6B v3 via
 /// FluidAudio, running on the Neural Engine.
 ///
 /// Models (~634 MB) download lazily on first use into
@@ -53,24 +53,21 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         manager = AsrManager(config: .default, models: models)
     }
 
-    /// `terms` is ignored here — Parakeet's own vocabulary boosting (M22)
-    /// runs post-hoc via `VocabularyBooster`, outside this call, using the
-    /// `tokenTimings` this method already returns. See `TranscriptionEngine
-    /// .transcribe(_:language:terms:)`'s doc comment for why.
+    /// `terms` is ignored here — Parakeet's own vocabulary boosting runs
+    /// post-hoc via `VocabularyBooster`, outside this call, using the
+    /// `tokenTimings` this method returns. See `TranscriptionEngine
+    /// .transcribe`'s doc comment.
     ///
-    /// A **fresh** `TdtDecoderState` per call (M25 review fix): the state
-    /// carries the RNN-T predictor's LSTM hidden/cell state and last token —
-    /// continuity meant for consecutive windows of *one* audio stream, which
-    /// FluidAudio's own CLI accordingly re-creates per independent
-    /// transcription (every `TdtDecoderState.make` call site there sits
-    /// immediately before its one `transcribe` call). This engine previously
-    /// created it once in `prepare()` and carried it across dictations,
-    /// silently conditioning each dictation's first tokens on the *previous*
-    /// dictation's final linguistic context.
+    /// A **fresh** `TdtDecoderState` per call: the state carries the RNN-T
+    /// predictor's LSTM hidden/cell state and last token — continuity meant
+    /// for consecutive windows of *one* audio stream, which FluidAudio's own
+    /// CLI accordingly re-creates per independent transcription. Reusing it
+    /// across dictations would condition each dictation's first tokens on
+    /// the *previous* dictation's final linguistic context.
     ///
     /// `includeWordConfidence` is ignored — `tokenTimings` (which already
-    /// carries `confidence`) is always populated below, since M22's
-    /// vocabulary boosting already needs it regardless of M34's toggle.
+    /// carries `confidence`) is always populated below, since vocabulary
+    /// boosting needs it regardless.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {
@@ -142,9 +139,7 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// own `repoPath(from:version:)` (private, so replicated here using
     /// only public API) derives the real folder from that placeholder's
     /// *parent* plus the model's HuggingFace repo folder name
-    /// (`Repo.parakeetV3.folderName`) — empirically confirmed to resolve
-    /// to `Models/parakeet-tdt-0.6b-v3` (461 MB, verified via `du`/`find`
-    /// on the owner's machine; see docs/HANDOFF.md's M13 section).
+    /// (`Repo.parakeetV3.folderName`), e.g. `Models/parakeet-tdt-0.6b-v3`.
     private nonisolated var actualModelDirectory: URL {
         Self.downloadDirectoryPlaceholder.deletingLastPathComponent()
             .appendingPathComponent(model.repo.folderName)

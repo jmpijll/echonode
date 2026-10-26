@@ -1,19 +1,17 @@
 import FluidAudio
 import Foundation
 
-/// Pure speaker-verification decision logic (M51, "voice lock") — kept
+/// Pure speaker-verification decision logic ("voice lock") — kept
 /// separate from `VoiceLockModel`/`VoiceLockGate` so it's unit-testable
 /// without a loaded CoreML diarizer, the same split `ConfidenceHighlighter`
 /// already established for its own threshold logic.
 nonisolated enum VoiceLock {
     /// Below this cosine distance, a dictation's voice is treated as a
-    /// match for the enrolled speaker. Chosen from `docs/M51-VOICELOCK-
-    /// REPORT.md`'s real-FLEURS-speech validation (round 2, not the
-    /// cleaner-but-optimistic synthetic round 1): at 0.5, real speech
-    /// showed ~0% false-reject (the enrolled user's own voice correctly
-    /// recognized) and ~4% false-accept (a different real voice let
-    /// through) — the best available balance found there, not a perfect
-    /// cutoff. A stricter threshold trades a higher false-reject rate
+    /// match for the enrolled speaker. Chosen from validation on real
+    /// speech (FLEURS): at 0.5, real speech showed ~0% false-reject (the
+    /// enrolled user's own voice correctly recognized) and ~4% false-accept
+    /// (a different real voice let through) — the best available balance,
+    /// not a perfect cutoff. A stricter threshold trades a higher false-reject rate
     /// (locks out the real user more often) for a lower false-accept rate,
     /// and vice versa; 0.5 was chosen because false-reject is the more
     /// user-hostile failure (a real dictation refused for no visible

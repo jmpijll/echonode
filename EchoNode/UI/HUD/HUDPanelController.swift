@@ -32,7 +32,7 @@ import SwiftUI
         self.settings = settings
     }
 
-    /// `expanded`: true for a streaming (v1.2) dictation showing live text
+    /// `expanded`: true for a streaming dictation showing live text
     /// — sized once here, at the start of the dictation, not re-decided
     /// continuously as the live transcript grows (see `RecordingHUDMetrics
     /// .expandedSize`'s doc comment).
@@ -55,7 +55,7 @@ import SwiftUI
         flashPresenter.flash(flash)
     }
 
-    /// M49's low-confidence review state — its own size call (not another
+    /// The low-confidence review state — its own size call (not another
     /// `expanded` case) since the review content (highlighted text + two
     /// buttons) needs meaningfully more room than either existing size.
     /// Still the same non-activating panel as every other HUD state — see
@@ -113,7 +113,7 @@ import SwiftUI
     /// screen's visible frame so a position saved on a since-disconnected
     /// external display can never push the pill off-screen. `size` is
     /// `RecordingHUDMetrics.size` by default, but the caller passes the
-    /// panel's actual current size where it matters (v1.2's expanded pill)
+    /// panel's actual current size where it matters (the expanded pill)
     /// so a reposition never also silently resizes the panel.
     private func position(_ panel: NSPanel, size: CGSize = RecordingHUDMetrics.size) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }

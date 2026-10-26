@@ -1,16 +1,14 @@
 import Foundation
 
-/// Owns a streaming (v1.2) dictation's live session lifecycle: starting it,
+/// Owns a streaming dictation's live session lifecycle: starting it,
 /// wiring live text into `AppState`, and closing it into a final
 /// `Transcript`. Deliberately separate from `DictationCoordinator`, which
 /// still owns everything downstream (cleanup pipeline, AI polish,
 /// insertion, history) — session management and the rest of the dictation
-/// pipeline are genuinely different concerns, and splitting them also kept
-/// `DictationCoordinator.swift` under SwiftLint's file-length limit as this
-/// feature grew it, the same reason M5 split Settings into per-tab files.
+/// pipeline are genuinely different concerns.
 @MainActor final class StreamingDictationController {
-    /// One entry per streaming-capable `TranscriptionEngineKind` (v1.2:
-    /// Nemotron; M39: Apple Speech Streaming) — `begin(...)` picks which to
+    /// One entry per streaming-capable `TranscriptionEngineKind` (Nemotron,
+    /// Apple Speech) — `begin(...)` picks which to
     /// drive per session; only one is ever active at a time, so there's no
     /// need for more than one live session's worth of feed/task state below.
     private let engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine]
@@ -24,7 +22,7 @@ import Foundation
     /// `finish()` needs to know which engine to close without the caller
     /// having to repeat the kind it already passed to `begin`.
     private var activeEngine: (any StreamingTranscriptionEngine)?
-    /// The live session's chunk feed (M25 review fix): captured chunks are
+    /// The live session's chunk feed: captured chunks are
     /// yielded into this stream by the tap callback and consumed by exactly
     /// one task, so they reach `appendSamples` strictly in arrival order.
     /// The previous shape — an unstructured `Task { appendSamples(...) }`

@@ -1,9 +1,6 @@
 import Foundation
 
-/// Per-engine model download/location tracking — split out of
-/// `SettingsStore.swift` (M54) purely to stay under SwiftLint's
-/// file-length ceiling, the same reasoning `DictationCoordinator+History.swift`/
-/// `DictationCoordinator+VoiceLock.swift` already established for that type.
+/// Per-engine model download/location tracking for `SettingsStore`.
 extension SettingsStore {
     /// Whether an engine's model has finished downloading in a previous
     /// session — an optimistic cache so the Models tab doesn't show "Not

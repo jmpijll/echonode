@@ -1,20 +1,19 @@
 import FluidAudio
 
 /// Owns FluidAudio's `DiarizerManager` and runs speaker-embedding extraction
-/// on its own actor executor, off the main thread (M60 fix, `docs/AUDIT
-/// -2026-07-30.md` §2.3).
+/// on its own actor executor, off the main thread.
 ///
-/// `DiarizerManager.extractSpeakerEmbedding` is a plain synchronous call —
-/// verified by reading FluidAudio's source, not assumed: `DiarizerManager`
+/// `DiarizerManager.extractSpeakerEmbedding` is a plain synchronous call:
+/// `DiarizerManager`
 /// is a bare `final class` (not `Sendable`, no actor isolation of its own),
 /// and its `EmbeddingExtractor.getEmbeddings` calls the *synchronous*
 /// `MLModel.prediction(from:options:)` (no `await`), unlike this app's
 /// other FluidAudio-backed CTC pipeline (`VocabularyBooster`/`CtcKeywordSpotter`),
 /// which uses CoreML's real `async` prediction API and therefore genuinely
 /// suspends instead of blocking. Calling `extractSpeakerEmbedding` straight
-/// from `@MainActor` (as `VoiceLockModel` used to) blocked the app's own
-/// main thread for the full inference duration on every voice-lock-gated
-/// dictation — worse the longer the recording (up to the 20-minute cap).
+/// from `@MainActor` would block the app's own main thread for the full
+/// inference duration on every voice-lock-gated dictation — worse the
+/// longer the recording (up to the 20-minute cap).
 ///
 /// This actor is EchoNode's own confinement boundary for that non-Sendable
 /// manager — the same shape `ParakeetTranscriptionEngine`/

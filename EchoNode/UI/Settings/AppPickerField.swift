@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A dropdown-style app picker (M13.1) — replaces free-text bundle ID
+/// A dropdown-style app picker — replaces free-text bundle ID
 /// entry. A raw bundle identifier ("com.apple.mail") is a technical concept
 /// this app's target user was never expected to know; this shows only the
 /// app's own icon and name, everywhere. The button opens a small popover: a

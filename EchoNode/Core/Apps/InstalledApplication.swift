@@ -3,7 +3,7 @@ import Foundation
 import os
 
 /// One installed macOS application, for the bundle-ID pickers in Settings
-/// (M13) — replaces free-text bundle ID fields, which required a user to
+/// — replaces free-text bundle ID fields, which required a user to
 /// already know (or go look up) an app's identifier.
 nonisolated struct InstalledApplication: Identifiable, Hashable {
     let bundleID: String
@@ -83,7 +83,7 @@ nonisolated enum InstalledApplicationDirectory {
     }
 
     /// Reads app metadata directly from an arbitrary `.app` bundle URL —
-    /// for the "Browse for App…" picker fallback (M13.1), which lets a
+    /// for the "Browse for App…" picker fallback, which lets a
     /// user pick an app living outside the standard scanned directories
     /// (`all()`'s own scan) via a real Finder-style open panel, the same
     /// pattern several other Mac apps use for this exact situation.

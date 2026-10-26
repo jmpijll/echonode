@@ -8,7 +8,7 @@ nonisolated enum HUDMode {
 }
 
 /// A short outcome message the HUD flashes after a dictation or command, for
-/// results that were previously visible only in the menu bar's status line.
+/// results that would otherwise be visible only in the menu bar's status line.
 nonisolated enum HUDFlash: Equatable {
     case noSpeech
     case pastedViaClipboard

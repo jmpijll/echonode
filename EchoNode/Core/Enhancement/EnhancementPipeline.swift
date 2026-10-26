@@ -9,13 +9,13 @@ nonisolated struct EnhancementResult: Equatable {
 /// resolution, filler removal, the "press enter" command, personal dictionary
 /// and voice snippet replacement, then final normalization.
 ///
-/// This is the always-available fallback the AI polish pass (M6) degrades to
+/// This is the always-available fallback the AI polish pass degrades to
 /// when Apple Intelligence is unavailable — it must produce a sensible result
-/// entirely on its own. `language` (M12) is resolved once by the caller
+/// entirely on its own. `language` is resolved once by the caller
 /// (`EnhancementLanguage.resolve(selected:detectedCode:)`) and threaded
 /// through every language-aware stage.
 nonisolated enum EnhancementPipeline {
-    /// `isCodeContext` (M24) is resolved by the caller from the frontmost
+    /// `isCodeContext` is resolved by the caller from the frontmost
     /// app's `AppCategory` — when true, `TextNormalizer` skips
     /// auto-capitalizing the first letter and adding a trailing period,
     /// since both corrupt dictated identifiers/code.

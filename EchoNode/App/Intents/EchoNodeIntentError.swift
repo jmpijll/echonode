@@ -1,9 +1,9 @@
 import AppIntents
 import Foundation
 
-/// Errors an App Intent (M30) can throw — surfaced by Shortcuts/whatever
+/// Errors an App Intent can throw — surfaced by Shortcuts/whatever
 /// ran the automation, so each case needs a real, actionable message the
-/// same way every other user-facing error in this app does (M11: nothing
+/// same way every other user-facing error in this app does (nothing
 /// fails silently), not a raw Swift error description.
 nonisolated enum EchoNodeIntentError: Error, LocalizedError {
     /// `AppDependencies.shared` was `nil` — should only happen in the brief
@@ -24,7 +24,7 @@ nonisolated enum EchoNodeIntentError: Error, LocalizedError {
             String(localized: "EchoNode's transcription model is still downloading — try again once it's ready.")
         case let .transcriptionFailed(message):
             // `message` is a system/engine error description — not
-            // translated, and truncated (M11 convention) so it can't blow
+            // translated, and truncated so it can't blow
             // up whatever surfaces this in Shortcuts.
             String(localized: "Could not transcribe that file: \(StatusMessageFormatting.truncatedError(message))")
         }

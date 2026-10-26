@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reformats a spoken enumeration ("first, buy milk, second, get eggs…")
-/// into a numbered list. Language-aware (M12).
+/// into a numbered list. Language-aware.
 ///
 /// Conservative by design: only clauses that lead with a recognized ordinal
 /// word start a new list item — the safety net is the leading-anchor regex,

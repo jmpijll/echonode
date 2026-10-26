@@ -17,7 +17,7 @@ struct RecordingHUDView: View {
     var body: some View {
         Group {
             if appState.phase == .reviewingLowConfidence || appState.phase == .reviewingVoiceMismatch {
-                // A taller panel with real controls (M49) reads better as a
+                // A taller panel with real controls reads better as a
                 // rounded rectangle than the pill's usual capsule — a
                 // capsule at this height/width would look like an odd oval,
                 // not a natural container for two buttons.
@@ -59,9 +59,9 @@ struct RecordingHUDView: View {
     private var phaseContent: some View {
         switch appState.phase {
         case .recording where !appState.liveTranscript.isEmpty:
-            // Live streaming text (v1.2 Nemotron; M39 Apple Speech
-            // Streaming — empty for every other engine, so this branch
-            // never affects the normal waveform recording pill below).
+            // Live streaming text (Nemotron, Apple Speech — empty for every
+            // other engine, so this branch never affects the normal waveform
+            // recording pill below).
             // `.truncationMode(.head)` keeps the *end* of a growing
             // transcript visible (the most recent words) with no
             // custom scrolling/truncation logic needed. A pending cancel
@@ -86,7 +86,7 @@ struct RecordingHUDView: View {
             }
             cancelButton
         case .inserting where appState.lastInsertionFlaggedLowConfidence:
-            // M49's passive marker — purely informational, never blocks
+            // The passive marker — purely informational, never blocks
             // or delays anything beyond this brief flash (see
             // `DictationCoordinator.insertAndRecord`'s doc comment).
             Image(systemName: "exclamationmark.triangle.fill")
@@ -96,9 +96,9 @@ struct RecordingHUDView: View {
                 .foregroundStyle(.secondary)
         case .idle, .transcribing, .inserting, .generating, .transcribingFile, .reviewingLowConfidence, .reviewingVoiceMismatch,
              .enrollingVoice, .recoveringRecording:
-            // `.generating` (M16, Transforms), `.transcribingFile` (M17,
-            // file transcription), `.reviewingLowConfidence` (M49), and
-            // `.reviewingVoiceMismatch` (M51) — the latter two handled
+            // `.generating` (Transforms), `.transcribingFile`,
+            // `.reviewingLowConfidence`, and
+            // `.reviewingVoiceMismatch` — the latter two handled
             // by `reviewContent`/`voiceMismatchContent` above — never
             // actually reach this branch in practice, but the switch
             // must stay exhaustive.
@@ -164,7 +164,7 @@ struct RecordingHUDView: View {
         .animation(.easeOut(duration: 0.12), value: isHovering)
     }
 
-    /// M49: the raw transcript with uncertain words highlighted (the same
+    /// The raw transcript with uncertain words highlighted (the same
     /// highlight History already uses), plus an explicit Insert/Discard
     /// choice. Mouse-only by design — this panel deliberately never becomes
     /// key (see `HUDPanelController.showReview`'s doc comment), so there's
@@ -198,7 +198,7 @@ struct RecordingHUDView: View {
         }
     }
 
-    /// M51: no per-word highlight (there's nothing wrong with the words
+    /// No per-word highlight (there's nothing wrong with the words
     /// themselves), just a warning that this dictation's voice doesn't
     /// match the enrolled speaker, a preview of what would be inserted, and
     /// the same explicit Insert Anyway/Discard choice `reviewContent` uses
@@ -264,7 +264,7 @@ struct RecordingHUDView: View {
 /// Fixed pill dimensions shared with the hosting panel.
 nonisolated enum RecordingHUDMetrics {
     static let size = CGSize(width: 230, height: 44)
-    /// Used only while a streaming (v1.2) dictation is showing live text —
+    /// Used only while a streaming dictation is showing live text —
     /// two lines of text need meaningfully more room than the waveform's
     /// fixed 44pt height. `HUDPanelController.show(expanded:)` picks this
     /// size once, at the start of a streaming dictation; it's a fixed cap,
@@ -276,7 +276,7 @@ nonisolated enum RecordingHUDMetrics {
     /// Command Mode's pill carries a text label, so it is wider than dictation's.
     static let commandSize = CGSize(width: 290, height: 44)
     static let commandTint = Color.indigo
-    /// M49's low-confidence review state — room for a few lines of
+    /// The low-confidence review state — room for a few lines of
     /// highlighted transcript plus the Insert/Discard buttons.
     static let reviewSize = CGSize(width: 380, height: 180)
 }

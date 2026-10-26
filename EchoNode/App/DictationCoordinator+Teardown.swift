@@ -1,6 +1,5 @@
 /// `DictationCoordinator`'s ways of abandoning a recording without
-/// transcribing it — split out to keep the main file under the
-/// file-length ceiling.
+/// transcribing it.
 extension DictationCoordinator {
     /// Called from the Quit menu item so a recording in progress never
     /// leaves system audio muted after the app exits — discards any captured

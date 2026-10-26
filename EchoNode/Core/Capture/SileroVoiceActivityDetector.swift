@@ -4,13 +4,13 @@ import Foundation
 /// Silero VAD backed by FluidAudio's CoreML port.
 ///
 /// The model (~2 MB) is fetched once on first use into
-/// `~/Library/Application Support/EchoNode/Models` — the same root M3's model
-/// manager will use. Loading happens lazily on the first dictation so app
+/// `~/Library/Application Support/EchoNode/Models` — the same root the model
+/// manager uses. Loading happens lazily on the first dictation so app
 /// launch never blocks, and never in unit tests or CI (which construct fakes
 /// behind `VoiceActivityDetecting` instead).
 actor SileroVoiceActivityDetector: VoiceActivityDetecting {
     private var manager: VadManager?
-    /// A second instance, loaded separately (M20) — `VadManager`'s speech
+    /// A second instance, loaded separately — `VadManager`'s speech
     /// threshold is fixed at construction (`VadConfig`, not adjustable per
     /// call), so whisper mode needs its own manager rather than a config
     /// value swapped into the existing one. The underlying model is the
@@ -19,15 +19,14 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
     /// actually turns whisper mode on.
     private var whisperManager: VadManager?
 
-    /// Empirically tuned (M20) against a real whispered recording — the
+    /// Empirically tuned against a real whispered recording — the
     /// app's normal 0.85 threshold detected zero speech in it (raw model
     /// confidence peaked at 0.795, never crossing 0.85), while a sweep from
     /// 0.85 down to 0.2 found 0.3 was the first value that recovered the
     /// *entire* utterance as one clean segment (0.4–0.6 only caught
     /// fragments, dropping the first word or two). 0.2 worked identically
     /// to 0.3; 0.3 was kept for a small safety margin. See
-    /// `docs/RESEARCH.md`'s M20 entry for the full sweep. Not yet
-    /// cross-validated against a second voice/room/microphone — treat as a
+    /// Not yet cross-validated against a second voice/room/microphone — treat as a
     /// well-evidenced starting point, not a universal constant.
     private static let whisperModeThreshold: Float = 0.3
 

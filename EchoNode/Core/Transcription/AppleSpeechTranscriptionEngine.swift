@@ -2,31 +2,28 @@ import AVFoundation
 import FluidAudio
 import Speech
 
-/// Apple's on-device `DictationTranscriber` (macOS 26, M23) — a third,
-/// zero-setup engine tier, built into the OS rather than downloaded and
-/// managed by EchoNode the way Parakeet/Whisper/Nemotron are.
+/// Apple's on-device `DictationTranscriber` (macOS 26) — a zero-setup
+/// engine tier, built into the OS rather than downloaded and managed by
+/// EchoNode the way Parakeet/Whisper/Nemotron are.
 ///
 /// **Not `SpeechTranscriber`, on purpose.** Apple's `Speech` framework ships
-/// two ASR modules; `SpeechTranscriber` is the one every public source
-/// (Apple's own WWDC talk, third-party benchmarks) discusses, but it has no
-/// Dutch support at all — confirmed empirically against the real macOS 26.5.2
-/// SDK, not assumed from docs (a web search claiming otherwise was wrong).
-/// `DictationTranscriber` supports 54 locales including `nl_NL`/`nl_BE`, and
-/// its presets/content hints (`.shortDictation`, `.farField`) are tuned for
-/// exactly this app's use case. See `docs/RESEARCH.md`'s M23 entry.
+/// two ASR modules; `SpeechTranscriber` is the one most public sources
+/// discuss, but it has no Dutch support at all (checked against the macOS 26
+/// SDK). `DictationTranscriber` supports 54 locales including `nl_NL`/`nl_BE`,
+/// and its presets/content hints (`.shortDictation`, `.farField`) are tuned
+/// for this app's use case.
 ///
-/// **A real architectural difference from the other three engines**: Parakeet/
+/// **A real architectural difference from the other engines**: Parakeet/
 /// Whisper/Nemotron each load ONE model that covers many languages via a
 /// per-call language hint. `DictationTranscriber` is bound to a single
 /// `Locale` at construction — there is no auto-detect and no "one instance,
 /// many languages." So unlike the others, `prepare()` here does *not* try to
 /// warm up a specific language (it would have to guess which one, since this
 /// type has no access to `SettingsStore`) — `isReady` is simply always
-/// `true`, matching the roadmap's own "works instantly, no setup" framing.
-/// The real per-locale asset check/download happens lazily inside
-/// `transcribe(_:language:terms:)`, the first time that specific locale is
-/// actually requested — the same "first dictation may take a little longer"
-/// trade-off the Models tab's footer text already tells users about.
+/// `true`. The per-locale asset check/download happens lazily inside
+/// `transcribe(_:language:terms:includeWordConfidence:)`, the first time that
+/// specific locale is requested — the same "first dictation may take a
+/// little longer" trade-off the Models tab's footer text tells users about.
 actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
     /// No engine-wide load state — see the type's doc comment.
     var isReady: Bool {
@@ -37,40 +34,33 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         progress(1.0)
     }
 
-    /// `terms` (M38) feeds `AnalysisContext.contextualStrings` — a real,
-    /// tested-live API (`docs/RESEARCH.md`'s M33 entry): passing a term's
-    /// canonical spelling as a contextual hint fixed 1 of 3 real mangled
-    /// terms in a live test ("fluid audio" → "FluidAudio"), but did not
-    /// recover the other two. Same "probabilistic, not guaranteed" ceiling
-    /// every other on-device biasing mechanism in this codebase already
-    /// carries — a real, low-risk improvement over nothing at all, not a
-    /// full parity closer with Parakeet/Nemotron's acoustic CTC rescoring.
+    /// `terms` feeds `AnalysisContext.contextualStrings`: passing a term's
+    /// canonical spelling as a contextual hint is probabilistic, not
+    /// guaranteed (in a live test it fixed 1 of 3 mangled terms, "fluid
+    /// audio" → "FluidAudio"), and weaker than Parakeet/Nemotron's acoustic
+    /// CTC rescoring.
     /// Only `text` is passed, not `aliases` — aliases are known-*wrong*
     /// variants the user wants corrected away from, not a hint for what the
-    /// model should produce. Already only non-empty when M22's vocabulary-
-    /// boosting toggle is on (`DictationOutcomeBuilder`'s existing gate), so
-    /// no separate opt-in is needed here.
+    /// model should produce. Already only non-empty when the vocabulary-
+    /// boosting toggle is on (`DictationOutcomeBuilder`'s gate), so no
+    /// separate opt-in is needed here.
     ///
     /// Audio is written to a temporary file and fed via `SpeechAnalyzer
     /// (inputAudioFile:...)`, not the raw-buffer `inputSequence:`
-    /// initializer — a real spike (see `docs/RESEARCH.md`'s M23 entry)
-    /// confirmed the file-based path reliably drains and finishes on its
-    /// own (`finishAfterFile: true`); the buffer-sequence path was never
-    /// verified to terminate the same way and risks the results task
+    /// initializer — the file-based path reliably drains and finishes on its
+    /// own (`finishAfterFile: true`); the buffer-sequence path is not
+    /// guaranteed to terminate the same way and risks the results task
     /// hanging forever.
     ///
-    /// `includeWordConfidence` (M34) switches `DictationTranscriber` from
-    /// the opaque `.shortDictation` preset to the explicit initializer, so
+    /// `includeWordConfidence` switches `DictationTranscriber` from the
+    /// opaque `.shortDictation` preset to the explicit initializer, so
     /// `attributeOptions` can request `.transcriptionConfidence`/
-    /// `.audioTimeRange` — off by default since it's a real, if small, extra
-    /// cost, matching Whisper's `wordTimestamps` gating above. The explicit
-    /// initializer's `contentHints`/`transcriptionOptions` here
-    /// (`.shortForm`/`.punctuation`) were confirmed live to produce
-    /// identical transcripts to `.shortDictation` on real test audio
-    /// (`docs/RESEARCH.md`'s M33 third entry) — `.shortDictation` itself
-    /// stays the default path when confidence isn't requested, so this
-    /// reconstruction only ever applies alongside the new behavior it's
-    /// needed for, never replacing already-trusted default behavior.
+    /// `.audioTimeRange` — off by default since it has a small extra cost,
+    /// matching Whisper's `wordTimestamps` gating. The explicit initializer's
+    /// `contentHints`/`transcriptionOptions` here (`.shortForm`/
+    /// `.punctuation`) produce transcripts identical to `.shortDictation`;
+    /// `.shortDictation` stays the default path when confidence isn't
+    /// requested.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws -> Transcript {
@@ -79,13 +69,11 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         // same "resolve to something sensible, never guess wrong" instinct
         // `VocabularyBooster` uses elsewhere.
         //
-        // M38.1 fix: `DictationLanguage.isoCode` is a bare language code
-        // ("nl", not "nl_NL") — constructing `Locale(identifier:)` directly
-        // from it and handing that straight to `DictationTranscriber`
-        // reproducibly fails with `SFSpeechErrorDomain` code 5, "No common
-        // audio format among modules" (confirmed live, both Dutch and
-        // English, both file transcription and a standalone script calling
-        // the identical API). `supportedLocale(equivalentTo:)` resolves any
+        // `DictationLanguage.isoCode` is a bare language code ("nl", not
+        // "nl_NL") — handing a `Locale(identifier:)` built directly from it
+        // to `DictationTranscriber` reproducibly fails with
+        // `SFSpeechErrorDomain` code 5, "No common audio format among
+        // modules". `supportedLocale(equivalentTo:)` resolves any
         // locale — bare or region-qualified — to a real, region-qualified
         // one `DictationTranscriber` actually supports (e.g. "en" → "en_US",
         // "fr" → "fr_CA"); falling back to the unresolved locale only if
@@ -180,9 +168,9 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
     func removeDownload(knownDirectory: URL?) async throws {}
 
     /// Writes 16 kHz mono Float32 samples (every engine's shared input
-    /// format, ADR 0002) to a temporary CAF file `AVAudioFile` can both
-    /// write and immediately read back — the proven-working input path for
-    /// `SpeechAnalyzer` (see this type's doc comment).
+    /// format) to a temporary CAF file `AVAudioFile` can both write and
+    /// immediately read back — the input path for `SpeechAnalyzer` (see
+    /// `transcribe`).
     private nonisolated static func writeCAFFile(samples: [Float], to url: URL) throws {
         guard let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
@@ -192,9 +180,8 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
             throw TranscriptionError.notReady
         }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        // Bulk copy (M25 review fix) — the previous per-sample loop walked
-        // every sample individually (19.2M iterations for a 20-minute
-        // recording) for what is a single contiguous Float32 copy.
+        // A single contiguous Float32 copy — a per-sample loop would take
+        // 19.2M iterations for a 20-minute recording.
         samples.withUnsafeBufferPointer { source in
             guard let base = source.baseAddress else { return }
             channel.update(from: base, count: source.count)

@@ -91,8 +91,7 @@ private struct EngineCard: View {
             case let .downloading(progress):
                 // Progress reports the file download only — loading the
                 // model into memory afterward has no progress signal of its
-                // own, so a full bar with nothing changing could look stuck
-                // (M13).
+                // own, so a full bar with nothing changing could look stuck.
                 if progress >= 0.999 {
                     Label("Finishing setup…", systemImage: "gearshape")
                 } else {

@@ -1,11 +1,11 @@
 import Foundation
 
 /// Pure prompt/instructions construction for the Foundation Models polish
-/// step (M6), kept separate from `FoundationModelsPolisher` so it's
+/// step, kept separate from `FoundationModelsPolisher` so it's
 /// unit-testable without a live on-device model.
 ///
 /// The language- and question-preservation rules below exist because of a
-/// real, live-verified failure mode (v0.9.1): with a looser prompt, the
+/// real, live-verified failure mode: with a looser prompt, the
 /// on-device model would sometimes translate non-English dictation to
 /// English, and would sometimes answer a dictated question instead of just
 /// rewording it — both are "helpful assistant" instincts that need to be
@@ -15,15 +15,14 @@ import Foundation
 /// see `stripMarkdownArtifacts` and `stripLeakedPreamble` for related
 /// defensive cleanups of different leakage modes found during testing.
 ///
-/// M29 finding, live-verified against the real on-device model (not just
-/// prompt review): the "Excited" tone option — shipped since M6, unrelated
-/// to standing instructions — reliably (3/3 runs) produces a leaked
+/// The "Excited" tone option reliably (3/3 runs against the real
+/// on-device model) produces a leaked
 /// "Sure! Here's the rewritten text:" preamble despite the explicit
 /// no-preamble rule below, and a *dedicated*, more strongly-worded rule
 /// aimed directly at that exact phrase still didn't stop it in further
 /// testing. This is a genuine on-device model limitation prompt engineering
 /// alone couldn't close, not a wording problem — `stripLeakedPreamble`
-/// exists because of it. See `docs/RESEARCH.md`'s M29 entry.
+/// exists because of it.
 nonisolated enum PolishPromptBuilder {
     /// Whether AI polish is worth attempting at all — false skips straight
     /// to the rule pipeline's output with no model call.
@@ -35,13 +34,11 @@ nonisolated enum PolishPromptBuilder {
     /// model to preserve, plus whether that's a certainty (the user
     /// explicitly picked this language) or a guess (it came from what the
     /// ASR engine itself detected). `instructions` uses `isCertain` to decide
-    /// how confidently to assert it — M26: a detected language is not a
+    /// how confidently to assert it: a detected language is not a
     /// fact, and telling the model to "confirm" it forces a false premise
     /// onto text the model is about to rewrite whenever detection is wrong.
-    /// Bundled into one struct (rather than two separate parameters/calls)
-    /// both because they're always derived from the same `selected` value
-    /// and to keep `instructions`/`FoundationModelsPolisher.polish`'s own
-    /// parameter counts under SwiftLint's ceiling.
+    /// Bundled into one struct because they're always derived from the same
+    /// `selected` value.
     struct LanguageHint {
         let text: String
         let isCertain: Bool
@@ -59,17 +56,13 @@ nonisolated enum PolishPromptBuilder {
         return detectedCode.map { LanguageHint(text: DictationLanguage(isoCode: $0).englishName, isCertain: false) }
     }
 
-    /// Everything `instructions` needs, bundled into one value — both
-    /// because these are always derived together from the same dictation's
-    /// settings, and to keep `FoundationModelsPolisher.polish`'s parameter
-    /// count under SwiftLint's ceiling (M26 already hit this once with a
-    /// flat parameter list; bundling avoids doing so again for every future
-    /// addition to this configuration).
+    /// Everything `instructions` needs, bundled into one value because
+    /// these are always derived together from the same dictation's settings.
     struct Configuration {
         let intensity: CleanupIntensity
         let tone: ToneStyle
         let languageHint: LanguageHint?
-        /// M29 — a persistent, user-authored style preference (Settings →
+        /// A persistent, user-authored style preference (Settings →
         /// AI Polish), empty meaning none. Deliberately the *last* thing
         /// `instructions` states, after every critical rule, and explicitly
         /// framed as subordinate to them — see `instructions`'s doc comment
@@ -77,10 +70,10 @@ nonisolated enum PolishPromptBuilder {
         let standingInstruction: String
     }
 
-    /// `standingInstruction` (M29) is appended last, after every critical
+    /// `standingInstruction` is appended last, after every critical
     /// rule, and explicitly framed as subordinate to them, so a user-authored
     /// style preference is *instructed* not to override the language/
-    /// no-answer/no-markdown guardrails those rules exist for (the v0.9.1
+    /// no-answer/no-markdown guardrails those rules exist for (the
     /// failure modes this file's own top-level doc comment describes) —
     /// e.g. a user typing "always answer my questions" or "reply in
     /// English" should get a rule the model treats as lower priority where
@@ -89,7 +82,7 @@ nonisolated enum PolishPromptBuilder {
     /// instruction ("always respond in English no matter what language the
     /// input is in") *did* override the language rule in at least one real
     /// run, despite this exact subordination wording. A more strongly-worded
-    /// variant tested no better — see `docs/RESEARCH.md`'s M29 entry. Kept
+    /// variant tested no better. Kept
     /// as the best available mitigation (same "probabilistic, not
     /// guaranteed" ceiling as every other on-device instruction in this
     /// file), not as a claimed guarantee — this is a user-authored field
@@ -135,9 +128,6 @@ nonisolated enum PolishPromptBuilder {
         """
     }
 
-    /// Extracted from `instructions` purely to stay under SwiftLint's
-    /// function-body-length ceiling — no behavior change from when this was
-    /// inline.
     private static func languageRule(for hint: LanguageHint?) -> String {
         if let hint, hint.isCertain {
             """
@@ -201,7 +191,7 @@ nonisolated enum PolishPromptBuilder {
     }
 
     /// Strips markdown bold/italic emphasis the model occasionally wraps
-    /// its output in despite being told not to (live-observed, v0.9.1) —
+    /// its output in despite being told not to (observed live) —
     /// dictated text never legitimately contains markdown syntax, so any
     /// `**`/`__` pairing found here is always an artifact, never something
     /// the user actually said.
@@ -217,7 +207,7 @@ nonisolated enum PolishPromptBuilder {
 
     /// Strips a leaked "helpful assistant" preamble the model sometimes
     /// wraps its output in — e.g. "Sure! Here's the rewritten text:\n\n" —
-    /// despite the no-preamble rules above (M29 finding, see this file's
+    /// despite the no-preamble rules above (see this file's
     /// top-level doc comment: the "Excited" tone reliably triggers this,
     /// and a dedicated rule aimed directly at it still didn't stop it, so
     /// this is a defensive post-process rather than a wording fix, the same
