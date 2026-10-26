@@ -1361,18 +1361,18 @@
         }
       }
     },
-    "Copy the original, pre-cleanup text": {
+    "Copy Original": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy the original, pre-cleanup text"
+            "value": "Copy Original"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopieer de oorspronkelijke tekst, vóór opschoning"
+            "value": "Origineel kopiëren"
           }
         }
       }
