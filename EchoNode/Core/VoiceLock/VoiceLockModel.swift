@@ -19,16 +19,13 @@ import Observation
 /// MainActor type as a plain `Bool` because the actor's own state can't be
 /// read synchronously from a computed property.
 @MainActor @Observable final class VoiceLockModel {
-    private(set) var status: ModelStatus = .notDownloaded
     private(set) var isReady = false
     private let diarizer = VoiceLockDiarizer()
     private var inFlightPrepare: Task<Void, Never>?
 
-    /// Downloads (if needed) and loads the diarizer models. No fractional
-    /// progress is available from `DiarizerModels.download` (same
-    /// limitation `VocabularyBoostingModel.prepare`'s doc comment notes for
-    /// its own FluidAudio download call) — `status` only ever reports
-    /// `.downloading(progress: 0)` while in flight.
+    /// Downloads (if needed) and loads the diarizer models. A failure is
+    /// logged and leaves `isReady` false, so callers treat voice lock as
+    /// unavailable.
     func prepare() async {
         if let inFlightPrepare {
             return await inFlightPrepare.value
@@ -41,15 +38,12 @@ import Observation
     }
 
     private func runPrepare() async {
-        status = .downloading(progress: 0)
         do {
             let models = try await DiarizerModels.download()
             await diarizer.initialize(models: models)
             isReady = true
-            status = .ready
         } catch {
             Log.asr.error("Failed to prepare voice-lock diarizer models: \(error.localizedDescription, privacy: .public)")
-            status = .failed(String(localized: "Download failed — check your internet connection and try again."))
         }
     }
 
@@ -63,26 +57,5 @@ import Observation
     func embedding(from samples: [Float]) async -> [Float]? {
         guard isReady else { return nil }
         return await diarizer.embedding(from: samples)
-    }
-
-    /// Deletes the downloaded diarizer model files and resets in-memory
-    /// state. Refuses while a download is actively in progress, matching
-    /// `VocabularyBoostingModel.removeDownload`'s same guard. Does not
-    /// touch any enrolled embedding — that's `VoiceEnrollmentStore`'s own,
-    /// separate concern.
-    func removeDownload() async {
-        if case .downloading = status {
-            return
-        }
-        guard inFlightPrepare == nil else { return }
-        await diarizer.reset()
-        isReady = false
-        status = .notDownloaded
-        guard FileManager.default.fileExists(atPath: DiarizerModels.defaultModelsDirectory().path) else { return }
-        do {
-            try FileManager.default.removeItem(at: DiarizerModels.defaultModelsDirectory())
-        } catch {
-            Log.asr.error("Failed to remove voice-lock diarizer model files: \(error.localizedDescription, privacy: .public)")
-        }
     }
 }

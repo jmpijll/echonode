@@ -11,8 +11,6 @@ import CoreGraphics
     /// Called on the main actor for every Fn press (`.down`) and release (`.up`).
     var onEdge: ((HotkeyEdge) -> Void)?
 
-    private(set) var isMonitoring = false
-
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var fnIsDown = false
@@ -45,7 +43,6 @@ import CoreGraphics
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
             Log.audio.error("Fn event tap creation failed — Accessibility trust is missing")
-            isMonitoring = false
             return false
         }
 
@@ -53,7 +50,6 @@ import CoreGraphics
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         self.tap = tap
         runLoopSource = source
-        isMonitoring = true
         Log.audio.info("Fn event tap started")
         return true
     }
@@ -68,7 +64,6 @@ import CoreGraphics
         self.tap = nil
         runLoopSource = nil
         fnIsDown = false
-        isMonitoring = false
         Log.audio.info("Fn event tap stopped")
     }
 

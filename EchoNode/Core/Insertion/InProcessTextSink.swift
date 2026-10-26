@@ -35,10 +35,6 @@ enum OwnAppDestination {
         self.keyWindow = keyWindow
     }
 
-    var isRegistered: Bool {
-        receiver != nil
-    }
-
     func register(_ receiver: @escaping (String) -> Void) {
         self.receiver = receiver
         target = Target()

@@ -124,19 +124,27 @@ struct DictationCoachInsightsTests {
         #expect(DictationCoachInsights.nextWindowChange(in: [DictationHistoryEntry](), after: now) == nil)
     }
 
-    @Test func coachNeedsAMinimumNumberOfRecentDictationsToHaveEnoughData() {
-        let now = Date()
-        let few = (0 ..< DictationCoachInsights.minimumSampleCount - 1).map { _ in entry(rawText: "one two", timestamp: now) }
-        #expect(!DictationCoachInsights.compute(from: few, now: now).hasEnoughData)
-
-        let enough = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in entry(rawText: "one two", timestamp: now) }
-        #expect(DictationCoachInsights.compute(from: enough, now: now).hasEnoughData)
+    @Test func theCoachNeedsAMinimumNumberOfRecentDictationsToHaveEnoughData() {
+        func snapshot(sampleCount: Int) -> InsightsSnapshot {
+            InsightsSnapshot(
+                insights: HistoryInsights(wordCount: 0, dictationTime: 0, estimatedTimeSaved: 0, perApp: []),
+                coachSampleCount: sampleCount, validUntil: nil
+            )
+        }
+        #expect(!snapshot(sampleCount: DictationCoachInsights.minimumSampleCount - 1).coachHasEnoughData)
+        #expect(snapshot(sampleCount: DictationCoachInsights.minimumSampleCount).coachHasEnoughData)
     }
 
-    @Test func dictationsOutsideTheCurrentWindowDoNotCountTowardEnoughData() {
+    @Test func sampleCountCountsRecentDictations() {
+        let now = Date()
+        let recent = (0 ..< DictationCoachInsights.minimumSampleCount).map { _ in entry(rawText: "one two", timestamp: now) }
+        #expect(DictationCoachInsights.compute(from: recent, now: now).sampleCount == DictationCoachInsights.minimumSampleCount)
+    }
+
+    @Test func dictationsOutsideTheCurrentWindowDoNotCountTowardTheSampleCount() {
         let now = Date()
         let old = (0 ..< 50).map { _ in entry(rawText: "one two", timestamp: now.addingTimeInterval(-40 * 24 * 60 * 60)) }
-        #expect(!DictationCoachInsights.compute(from: old, now: now).hasEnoughData)
+        #expect(DictationCoachInsights.compute(from: old, now: now).sampleCount == 0)
     }
 
     // MARK: - Window boundaries are half-open: (start, end]

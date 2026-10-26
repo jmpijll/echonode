@@ -63,10 +63,6 @@ nonisolated struct DictationCoachInsights {
     /// noise, so the Library hides the Coach instead of showing them.
     static let minimumSampleCount = 20
 
-    var hasEnoughData: Bool {
-        sampleCount >= Self.minimumSampleCount
-    }
-
     /// Rolling, not calendar-aligned — "the last 30 days" vs. "the 30
     /// days before that," so both windows always have an equal, fair word
     /// count to compare rather than inheriting a calendar month's uneven

@@ -24,10 +24,6 @@ import FluidAudio
 actor VoiceLockDiarizer {
     private var manager: DiarizerManager?
 
-    var isReady: Bool {
-        manager != nil
-    }
-
     /// `models` (`DiarizerModels`) is `Sendable` — verified in FluidAudio's
     /// source — so it crosses into this actor safely; `DiarizerManager`
     /// itself is constructed here, inside the actor, and never leaves it.
@@ -40,9 +36,5 @@ actor VoiceLockDiarizer {
     func embedding(from samples: [Float]) -> [Float]? {
         guard let manager else { return nil }
         return try? manager.extractSpeakerEmbedding(from: samples)
-    }
-
-    func reset() {
-        manager = nil
     }
 }
