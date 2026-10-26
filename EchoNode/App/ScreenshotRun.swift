@@ -121,12 +121,14 @@
                 .compactMap { Self.descendants(of: $0.contentView).compactMap { $0 as? NSStatusBarButton }.first }
                 .first
             guard let button else { throw CaptureError.noMenuBarItem }
-            // A common-modes timer: the main queue is not drained while a menu tracks.
-            let timer = Timer(timeInterval: 1.0, repeats: false) { [self] _ in
+            // Common-modes timers: the main queue is not drained while a menu tracks.
+            // The menu is Liquid Glass hosting SwiftUI, which follows the menu bar
+            // (dark over a dark wallpaper), not the app, so every view and the glass
+            // itself are switched to light first and given a moment to redraw.
+            let capture = Timer(timeInterval: 3.0, repeats: false) { [self] _ in
                 MainActor.assumeIsolated {
                     do {
-                        guard let menu = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("Menu") })
-                        else { throw CaptureError.noMenuWindow }
+                        guard let menu = Self.menuWindow() else { throw CaptureError.noMenuWindow }
                         try write(menu, as: "menu-bar.png")
                     } catch {
                         fail("Menu capture failed: \(error)")
@@ -134,8 +136,28 @@
                     NSApp.terminate(nil)
                 }
             }
-            RunLoop.main.add(timer, forMode: .common)
+            let lighten = Timer(timeInterval: 1.0, repeats: false) { _ in
+                MainActor.assumeIsolated {
+                    guard let menu = Self.menuWindow() else { return }
+                    menu.appearance = NSAppearance(named: .aqua)
+                    menu.contentView?.appearance = NSAppearance(named: .aqua)
+                    for view in Self.descendants(of: menu.contentView) {
+                        view.appearance = NSAppearance(named: .aqua)
+                    }
+                    if let glass = menu.contentView as? NSGlassEffectView {
+                        glass.style = .regular
+                        glass.tintColor = NSColor.white.withAlphaComponent(0.7)
+                    }
+                    menu.displayIfNeeded()
+                }
+            }
+            RunLoop.main.add(lighten, forMode: .common)
+            RunLoop.main.add(capture, forMode: .common)
             button.performClick(nil)
+        }
+
+        private static func menuWindow() -> NSWindow? {
+            NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Menu") }
         }
 
         private func settingsWindow() async throws -> NSWindow {
