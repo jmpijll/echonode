@@ -18,7 +18,7 @@ nonisolated enum TextNormalizer {
     // swiftlint:enable force_try
 
     /// `applySentenceCasing` gates capitalizing the first letter and adding
-    /// terminal punctuation (M24) — the two rules that turn dictated prose
+    /// terminal punctuation — the two rules that turn dictated prose
     /// into a proper sentence also actively corrupt dictated code/identifiers
     /// ("user name" meant to become `userName` should not arrive as
     /// "User name."). Whitespace/stray-punctuation cleanup still always
@@ -35,7 +35,7 @@ nonisolated enum TextNormalizer {
 
         // A dictation that was *entirely* a snippet cue (e.g. just "my
         // email") expands to a bare address/URL by this point — sentence
-        // casing and a trailing period would corrupt it (M12). Only skips
+        // casing and a trailing period would corrupt it. Only skips
         // when the whole result is one such token; an address embedded in a
         // longer sentence is untouched.
         guard !looksLikeBareEmailOrURL(result) else { return result }

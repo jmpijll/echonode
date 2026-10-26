@@ -4,30 +4,28 @@ import FluidAudio
 import Speech
 
 /// Live streaming transcription via Apple's on-device `SpeechAnalyzer`
-/// buffer-sequence path (`inputSequence:`, M39) — a second, independent
+/// buffer-sequence path (`inputSequence:`) — a second, independent
 /// streaming engine alongside `NemotronStreamingEngine`, both conforming to
 /// `StreamingTranscriptionEngine` so `StreamingDictationController` can
-/// drive either one uniformly. Verified inside a real signed build before
-/// being written — see `docs/RESEARCH.md`'s M39 entry for the full method.
+/// drive either one uniformly.
 ///
-/// Reuses `AppleSpeechTranscriptionEngine`'s locale-resolution fix (M38.1,
-/// `DictationTranscriber.supportedLocale(equivalentTo:)`) and
-/// vocabulary-boosting mechanism (M38, `AnalysisContext.contextualStrings`)
+/// Shares `AppleSpeechTranscriptionEngine`'s locale resolution
+/// (`DictationTranscriber.supportedLocale(equivalentTo:)`) and
+/// vocabulary-boosting mechanism (`AnalysisContext.contextualStrings`)
 /// — both operate at `DictationTranscriber`/`AnalysisContext` construction,
-/// independent of whether the input ends up being a file or a live buffer
-/// sequence, so they carry over unchanged.
+/// independent of whether the input is a file or a live buffer sequence.
 ///
-/// **A real, deliberate difference from the batch engine**: samples must be
+/// **A deliberate difference from the batch engine**: samples must be
 /// Int16 PCM, not this app's usual Float32 — the buffer-sequence path
-/// rejects Float32 with a real precondition failure (`"Audio sample data
-/// must be 16-bit signed integers"`, confirmed live during M39 research),
-/// unlike the file-based path, which accepts Float32 CAF without complaint.
+/// rejects Float32 with a precondition failure (`"Audio sample data
+/// must be 16-bit signed integers"`), unlike the file-based path, which
+/// accepts Float32 CAF.
 ///
 /// **Reporting must be requested explicitly.** `.shortDictation` (the batch
 /// engine's default preset) reports exactly one whole-transcript result at
 /// the very end — real streaming needs the explicit initializer with
-/// `reportingOptions: [.volatileResults, .frequentFinalization]`, confirmed
-/// live to produce a genuinely incremental, growing transcript instead.
+/// `reportingOptions: [.volatileResults, .frequentFinalization]`, which
+/// produces an incremental, growing transcript.
 actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     private var analyzer: SpeechAnalyzer?
     private var feedContinuation: AsyncStream<AnalyzerInput>.Continuation?
@@ -56,9 +54,8 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
     func beginSession(
         language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
     ) async throws {
-        // M38.1's fix, unchanged: a bare language code needs resolving to a
-        // real, region-qualified locale before `DictationTranscriber` will
-        // accept it.
+        // A bare language code needs resolving to a real, region-qualified
+        // locale before `DictationTranscriber` will accept it.
         let requestedLocale = language.isoCode.map { Locale(identifier: $0) } ?? Locale.current
         let locale = await DictationTranscriber.supportedLocale(equivalentTo: requestedLocale) ?? requestedLocale
         let transcriber = DictationTranscriber(
@@ -187,9 +184,8 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
 
     /// One `TokenTiming` per `AttributedString` run — identical to
     /// `AppleSpeechTranscriptionEngine.tokenTimings(from:)`, duplicated
-    /// rather than shared (ADR 0006's "three similar lines" precedent):
-    /// small, genuinely-owned-by-two-siblings logic, not worth a shared
-    /// abstraction for its own sake.
+    /// rather than shared: small logic owned by two siblings, not worth a
+    /// shared abstraction.
     private nonisolated static func tokenTimings(from result: DictationTranscriber.Result) -> [TokenTiming] {
         result.text.runs.map { run in
             let substring = String(result.text[run.range].characters)
@@ -206,19 +202,12 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
         commonFormat: .pcmFormatInt16, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
     )
 
-    /// Bulk Float32→Int16 conversion (audit finding, `docs/AUDIT-2026-07-30
-    /// .md` §2.1 — this replaced a per-sample scalar loop, the same class of
-    /// issue M25 fixed in `writeCAFFile`). Matches the old loop's
-    /// round-then-clamp semantics for every representable input — verified
-    /// empirically (`AppleSpeechStreamingEngineTests`) since
+    /// Bulk Float32→Int16 conversion with round-then-clamp semantics.
     /// `vDSP.floatingPointToInteger` does not itself saturate on values that
     /// overflow the scaled range: without the explicit `vDSP.clip` below,
     /// ±infinity wraps to nonsense Int16 bit patterns instead of clamping.
-    /// One deliberate, safe behavior change from the old loop: the old
-    /// `Int32(scaled)` trapped (crashed) on NaN/±infinity input; this clips
-    /// them to silence/full-scale instead — samples from a live mic tap are
-    /// never expected to be non-finite, so this only matters as a
-    /// fail-open-not-crash improvement, not a real-world case.
+    /// Non-finite input (never expected from a live mic tap) is clipped
+    /// rather than trapping.
     nonisolated static func int16Samples(from samples: [Float]) -> [Int16] {
         let scaled = vDSP.multiply(Float(Int16.max), samples)
         let clipped = vDSP.clip(scaled, to: Float(Int16.min) ... Float(Int16.max))

@@ -1,10 +1,7 @@
 import AppKit
 import ApplicationServices
 
-/// `DictationCoordinator`'s History-recording paths — split into an
-/// extension purely to keep the main file under the file-length ceiling
-/// (M25 already established this file needs periodic extraction as
-/// features add to it; see `transcriber`'s own doc comment).
+/// `DictationCoordinator`'s History-recording paths.
 extension DictationCoordinator {
     /// Inserts the transcript into the frontmost app and records a history
     /// entry. Insertion failure is logged, not fatal — the text still lands
@@ -26,8 +23,8 @@ extension DictationCoordinator {
     }
 
     /// Files a capture to History without inserting anywhere — shared by
-    /// `insertAndRecord` (after a real insertion attempt) and the M49
-    /// review gate's Discard path (no insertion attempted at all).
+    /// `insertAndRecord` (after a real insertion attempt) and the
+    /// low-confidence review gate's Discard path (no insertion attempted at all).
     func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?) {
         guard !capture.transcript.isEmpty else { return }
         history.record(
@@ -41,7 +38,7 @@ extension DictationCoordinator {
     }
 
     /// Transcribes a recording recovered via `RecordingRecovery` at launch
-    /// (M15) and files it straight to History — never `insertAndRecord`,
+    /// and files it straight to History — never `insertAndRecord`,
     /// since there's no real "frontmost app" to target right after a fresh
     /// launch. Reuses `transcribeOutcome` as-is with no target app context,
     /// then surfaces `.recovered` (not `.transcribed`) via the normal menu

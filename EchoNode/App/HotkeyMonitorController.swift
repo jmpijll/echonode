@@ -1,13 +1,10 @@
 import Observation
 
-/// Keeps the Fn and mouse-button (M15) event taps in sync with the
+/// Keeps the Fn and mouse-button event taps in sync with the
 /// Accessibility grant and their settings toggles.
 ///
-/// Split out of `DictationCoordinator` purely to keep that file under
-/// SwiftLint's length limit as M15 grew it — the same reason v1.2 split out
-/// `StreamingDictationController` — not because this has any real coupling
-/// to the rest of dictation's lifecycle beyond needing to know when
-/// Accessibility is granted.
+/// It has no coupling to the rest of dictation's lifecycle beyond needing
+/// to know when Accessibility is granted.
 @MainActor final class HotkeyMonitorController {
     private let hotkeys: HotkeyService
     private let permissions: PermissionsService

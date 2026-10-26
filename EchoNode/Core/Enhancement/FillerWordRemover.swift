@@ -3,8 +3,7 @@ import Foundation
 /// Strips a conservative set of pure filler words ("um", "uh", …) that are
 /// almost never meaningful on their own — unlike "like" or "you know",
 /// which are too ambiguous to remove with a word-list rule and are left to
-/// the AI polish pass (M6) instead. Language-aware (M12, extended M21):
-/// each language has its own distinct filler words, not just translations
+/// the AI polish pass instead. Language-aware: each language has its own distinct filler words, not just translations
 /// of the English ones.
 nonisolated enum FillerWordRemover {
     private static let englishFillerWords = ["umm", "um", "uhh", "uh", "erm", "hmm"]
@@ -12,8 +11,7 @@ nonisolated enum FillerWordRemover {
     private static let dutchFillerWords = ["eh", "ehm", "uhm", "euh"]
     /// "äh"/"ähm" only — deliberately excludes "um" (a common German
     /// preposition, e.g. "um die Ecke") and bare "ah" (a real interjection
-    /// carrying meaning, not a pure filler), the false-positive classes
-    /// M21's roadmap entry flagged up front.
+    /// carrying meaning, not a pure filler), both false-positive classes.
     private static let germanFillerWords = ["äh", "ähm"]
     private static let frenchFillerWords = ["euh", "hum"]
     /// "este" (the common filler use of the demonstrative "this") is
@@ -36,7 +34,7 @@ nonisolated enum FillerWordRemover {
     }
 
     /// How many filler words `remove(from:language:)` would strip, without
-    /// actually stripping them — M55 (Dictation Coach): the exact same
+    /// actually stripping them (for the Dictation Coach): the exact same
     /// definition of "filler word" the live cleanup pipeline already uses,
     /// so the stat shown never drifts from what dictation actually
     /// experiences.

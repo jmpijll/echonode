@@ -2,15 +2,12 @@ import ApplicationServices
 import Foundation
 
 /// The selection-rewrite tail of `CommandModeCoordinator`'s `runTransform`
-/// (M16) and `runCasing` (M24): computing the rewritten text, then
-/// inserting + recording it. Extracted out of `CommandModeCoordinator`
-/// (M24) purely to stay under SwiftLint's file-length limit — the same
-/// reasoning `DictationEnhancer` (M19) already used for
-/// `DictationCoordinator`. `CommandModeCoordinator` still owns all state
-/// (`lastOutcome`, `isRunningTransform`, the `AppState` phase transitions
-/// around insertion) and calls through this only for the actual work, so
-/// the original ordering — compute the outcome, transition to
-/// `.inserting` only if it succeeded, then insert — is unchanged.
+/// and `runCasing`: computing the rewritten text, then
+/// inserting + recording it. `CommandModeCoordinator` owns all state
+/// (`lastOutcome`, the `AppState` phase transitions around insertion) and
+/// calls through this only for the actual work, so the ordering — compute
+/// the outcome, transition to `.inserting` only if it succeeded, then
+/// insert — stays in one place.
 @MainActor
 final class TransformRunner {
     private let insertion: InsertionService

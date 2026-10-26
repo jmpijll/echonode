@@ -2,9 +2,8 @@ import FluidAudio
 import Foundation
 
 /// Per-app-override resolution `DictationCoordinator.enhanceAndPolish` needs
-/// — bundled into one type (rather than four parameters) to stay under
-/// SwiftLint's function-parameter-count limit; both the streaming and
-/// non-streaming paths already resolve these together at their call site.
+/// — bundled into one type; both the streaming and non-streaming paths
+/// resolve these together at their call site.
 nonisolated struct DictationResolution {
     let language: DictationLanguage
     let intensity: CleanupIntensity
@@ -16,18 +15,18 @@ nonisolated struct DictationResolution {
 /// recorded to history.
 nonisolated struct CapturedDictation {
     let transcript: String
-    /// The ASR output before the M5/M6 cleanup and polish stages — kept for
+    /// The ASR output before the cleanup and polish stages — kept for
     /// history so a false-positive filler/correction removal is debuggable.
     let rawTranscript: String
     let duration: TimeInterval
     let shouldPressEnter: Bool
     /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
-    /// if the frontmost app has an M8 per-app engine override.
+    /// if the frontmost app has a per-app engine override.
     let engine: TranscriptionEngineKind
     /// Per-word confidence (Settings → General → Advanced) for `rawTranscript`
     /// specifically — not `transcript`, since cleanup/polish can reword text
     /// enough that positions wouldn't line up. `nil` unless the experimental
-    /// toggle was on for this dictation. Note: if M22 vocabulary boosting
+    /// toggle was on for this dictation. Note: if vocabulary boosting
     /// also ran and actually changed a word, these timings still describe
     /// the *pre-boost* tokens — `ConfidenceHighlighter` degrades gracefully
     /// (skips a token it can't find in the text) rather than misaligning.
@@ -38,7 +37,7 @@ nonisolated struct CapturedDictation {
 nonisolated enum CaptureOutcome {
     case transcribed(CapturedDictation)
     /// A recording orphaned by a crash/force-quit mid-dictation, recovered
-    /// and transcribed on the next launch (M15) — filed straight to History,
+    /// and transcribed on the next launch — filed straight to History,
     /// never inserted anywhere (there's no real "frontmost app" context left
     /// for it after a fresh launch). Kept distinct from `.transcribed` so the
     /// status line can say what actually happened instead of looking like an
@@ -74,7 +73,7 @@ nonisolated enum CaptureOutcome {
         case let .transcribed(capture):
             // `capture.transcript` is the user's own dictated/polished text — never
             // translated, only the surrounding wrapper text is looked up. Truncated
-            // (M11) so a long dictation can't blow up the menu row.
+            // so a long dictation can't blow up the menu row.
             String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
         case .recovered:
             // Deliberately no transcript preview here — the full text is
@@ -96,7 +95,7 @@ nonisolated enum CaptureOutcome {
             }
         case let .failed(message):
             // `message` is a system/engine error description — not translated,
-            // and truncated (M11) so a raw system error can't blow up the menu row.
+            // and truncated so a raw system error can't blow up the menu row.
             String(localized: "Last capture failed: \(StatusMessageFormatting.truncatedError(message))")
         }
     }

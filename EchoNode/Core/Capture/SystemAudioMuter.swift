@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// Mutes the default system output device while dictating (M8), so
+/// Mutes the default system output device while dictating, so
 /// background music/video doesn't bleed into the microphone recording.
 ///
 /// Unlike sound feedback, this reaches into system-wide audio state outside
@@ -15,7 +15,7 @@ import Foundation
 @MainActor final class SystemAudioMuter {
     private let settings: SettingsStore
     /// Set only while this instance believes it still owes a device an
-    /// unmute — cleared only once that's *confirmed* (M28), not merely
+    /// unmute — cleared only once that's *confirmed*, not merely
     /// attempted. So `unmute()` always targets the exact device `mute()`
     /// muted, even if the system default output device changes mid-recording,
     /// and a failed unmute is never silently forgotten.
@@ -31,10 +31,9 @@ import Foundation
     func mute() {
         guard settings.muteSystemAudioWhileDictating else { return }
         // A previous unmute() may have failed to actually clear the
-        // device's mute state (M28 research: real bug reports against
-        // this exact feature class in a competitor — a mute-tracking flag
-        // reset even when the underlying unmute call failed, permanently
-        // losing track of a device stuck muted). Retry it now, before this
+        // device's mute state (a mute-tracking flag reset even when the
+        // underlying unmute call failed would permanently lose track of a
+        // device stuck muted). Retry it now, before this
         // dictation adds a second mute on top of state that isn't
         // confirmed clean, rather than only ever trying once.
         if let staleDeviceID = mutedDeviceID {
@@ -56,15 +55,12 @@ import Foundation
     /// reading the property back, not just trusting `setMuted`'s return
     /// value — so a failure here leaves state that `mute()`'s own retry
     /// (above) will attempt again next time, instead of losing track of it
-    /// forever (the exact cascading failure class this milestone's research
-    /// found reported against a competitor's identical feature).
+    /// forever.
     ///
     /// Also restores the captured pre-mute volume level directly if it's
     /// come back lower than it was — a second, independent lever alongside
-    /// the discrete mute flag. Some device drivers (a real, reported root
-    /// cause for this failure class, though not reproducible on this
-    /// machine's own well-behaved built-in output — see
-    /// `docs/RESEARCH.md`'s M28 entry) implement "mute" by zeroing the
+    /// the discrete mute flag. Some device drivers (reported in the field, though not
+    /// reproducible on a well-behaved built-in output) implement "mute" by zeroing the
     /// volume level rather than toggling a true mute state, so a driver
     /// like that could report `setMuted(false)` as successful while the
     /// device stays silent.
@@ -143,8 +139,8 @@ import Foundation
     }
 
     /// `nil` when the device doesn't expose a master volume scalar at all
-    /// (some devices only have per-channel volume, or none) — the M28
-    /// volume-restore path simply no-ops in that case, same "fail open"
+    /// (some devices only have per-channel volume, or none) — the volume-restore
+    /// path simply no-ops in that case, same "fail open"
     /// philosophy as every other Core Audio call in this file.
     private static func volume(for deviceID: AudioDeviceID) -> Float32? {
         var address = volumeAddress()

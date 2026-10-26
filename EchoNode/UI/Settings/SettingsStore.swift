@@ -9,7 +9,7 @@ import Observation
 @MainActor @Observable final class SettingsStore {
     nonisolated enum Keys {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
-        /// Legacy single global setting, replaced by the three below (M32).
+        /// Legacy single global setting, replaced by the three per-source modes below.
         /// Kept read-only, for migrating an upgrading user's prior choice
         /// forward — never written to again.
         static let hotkeyMode = "hotkeyMode"
@@ -52,9 +52,7 @@ import Observation
         static let showExperimentalEngines = "showExperimentalEngines"
     }
 
-    /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift`
-    /// (a separate file, split out purely to stay under SwiftLint's
-    /// file-length ceiling once M54 pushed this file over it) needs it too.
+    /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift` needs it too.
     let defaults: UserDefaults
 
     /// Set when the user finishes (or skips) onboarding; gates the
@@ -63,18 +61,18 @@ import Observation
         didSet { defaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
     }
 
-    /// Hold-to-talk/toggle/hybrid behavior of the Fn key (M32 — independent
-    /// per source; see `hotkeyMode(for:)`).
+    /// Hold-to-talk/toggle/hybrid behavior of the Fn key (independent per
+    /// source; see `hotkeyMode(for:)`).
     var fnKeyMode: HotkeyMode {
         didSet { defaults.set(fnKeyMode.rawValue, forKey: Keys.fnKeyMode) }
     }
 
-    /// Same as `fnKeyMode`, for the custom keyboard shortcut (M32).
+    /// Same as `fnKeyMode`, for the custom keyboard shortcut.
     var keyboardShortcutMode: HotkeyMode {
         didSet { defaults.set(keyboardShortcutMode.rawValue, forKey: Keys.keyboardShortcutMode) }
     }
 
-    /// Same as `fnKeyMode`, for the spare mouse button (M32).
+    /// Same as `fnKeyMode`, for the spare mouse button.
     var mouseButtonMode: HotkeyMode {
         didSet { defaults.set(mouseButtonMode.rawValue, forKey: Keys.mouseButtonMode) }
     }
@@ -128,7 +126,7 @@ import Observation
         didSet { defaults.set(dictationLanguage.isoCode, forKey: Keys.dictationLanguageCode) }
     }
 
-    /// How aggressively the Foundation Models AI polish (M6) rewrites the
+    /// How aggressively the Foundation Models AI polish rewrites the
     /// rule pipeline's output; `.off` skips AI polish entirely.
     var cleanupIntensity: CleanupIntensity {
         didSet { defaults.set(cleanupIntensity.rawValue, forKey: Keys.cleanupIntensity) }
@@ -140,19 +138,19 @@ import Observation
         didSet { defaults.set(toneByCategory, forKey: Keys.toneByCategory) }
     }
 
-    /// The scratchpad window's content (M8), persisted as plain text —
+    /// The scratchpad window's content, persisted as plain text —
     /// there's exactly one scratchpad, so UserDefaults is simpler than a
     /// SwiftData model for this single blob.
     var scratchpadText: String {
         didSet { defaults.set(scratchpadText, forKey: Keys.scratchpadText) }
     }
 
-    /// Short chimes marking recording start/stop (M8); on by default.
+    /// Short chimes marking recording start/stop; on by default.
     var soundFeedbackEnabled: Bool {
         didSet { defaults.set(soundFeedbackEnabled, forKey: Keys.soundFeedbackEnabled) }
     }
 
-    /// Temporarily mutes the system output device while recording (M8);
+    /// Temporarily mutes the system output device while recording;
     /// off by default — unlike sound feedback, this reaches outside the
     /// app's own boundary into system-wide audio state.
     var muteSystemAudioWhileDictating: Bool {
@@ -186,15 +184,14 @@ import Observation
 
     /// When on and no specific device is chosen above, actively selects the
     /// Mac's built-in microphone instead of whatever the system default
-    /// happens to be — the fix for the most common field-research complaint
-    /// in this category (M15): a Bluetooth headset as the default input
-    /// silently drops macOS into low-bandwidth call-quality audio and
-    /// transcription accuracy collapses with no hint why.
+    /// happens to be: a Bluetooth headset as the default input silently
+    /// drops macOS into low-bandwidth call-quality audio and transcription
+    /// accuracy collapses with no hint why.
     var preferBuiltInMicrophone: Bool {
         didSet { defaults.set(preferBuiltInMicrophone, forKey: Keys.preferBuiltInMicrophone) }
     }
 
-    /// Whether a spare mouse button also starts/stops dictation (M15),
+    /// Whether a spare mouse button also starts/stops dictation,
     /// alongside the Fn key and the KeyboardShortcuts combo. Off by default —
     /// unlike the Fn key, an accidental extra-button click during normal
     /// mouse use is a more plausible false trigger.
@@ -202,7 +199,7 @@ import Observation
         didSet { defaults.set(mouseButtonEnabled, forKey: Keys.mouseButtonEnabled) }
     }
 
-    /// The `NSEvent.buttonNumber` to watch for (M15). 0/1/2 are
+    /// The `NSEvent.buttonNumber` to watch for. 0/1/2 are
     /// left/right/middle, which stay reserved for their normal system
     /// meaning — only 3+ ("extra" side/back buttons) are offered. Defaults
     /// to 3, the most common first extra button on multi-button mice.
@@ -210,17 +207,15 @@ import Observation
         didSet { defaults.set(mouseButtonNumber, forKey: Keys.mouseButtonNumber) }
     }
 
-    /// M20 — uses a far more permissive VAD speech-probability threshold
+    /// Uses a far more permissive VAD speech-probability threshold
     /// (`SileroVoiceActivityDetector`'s dedicated whisper-sensitivity
-    /// instance) so genuinely whispered speech, which real testing showed
-    /// never crosses the app's normal 0.85 threshold, is still detected as
-    /// speech at all. Named after the *milestone* ("Whisper mode," M20/
-    /// `docs/ROADMAP.md`) — unrelated to `TranscriptionEngineKind.whisper`
-    /// (the Whisper large-v3-turbo ASR engine); this setting affects VAD
-    /// detection regardless of which transcription engine is selected. Off
-    /// by default: left on permanently, the lower threshold would likely
-    /// pick up more false positives (room tone, HVAC hum) during normal
-    /// dictation — see `docs/RESEARCH.md`'s M20 entry.
+    /// instance) so genuinely whispered speech, which never crosses the
+    /// app's normal 0.85 threshold, is still detected as speech at all.
+    /// "Whisper mode" is unrelated to `TranscriptionEngineKind.whisper` (the
+    /// Whisper ASR engine); this setting affects VAD detection regardless of
+    /// which transcription engine is selected. Off by default: left on
+    /// permanently, the lower threshold would likely pick up more false
+    /// positives (room tone, HVAC hum) during normal dictation.
     var whisperModeEnabled: Bool {
         didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
     }
@@ -250,13 +245,13 @@ import Observation
         didSet { defaults.set(uncertainWordsMode.rawValue, forKey: Keys.uncertainWordsMode) }
     }
 
-    /// M51 — "only transcribe me": warn/review (not a hard block) on a
+    /// "Only transcribe me": warn/review (not a hard block) on a
     /// voice mismatch (`VoiceEnrollmentStore`). No-op until enrolled.
     var voiceLockEnabled: Bool {
         didSet { defaults.set(voiceLockEnabled, forKey: Keys.voiceLockEnabled) }
     }
 
-    /// M54 — "speak one language, insert another": translates the
+    /// "Speak one language, insert another": translates the
     /// cleaned-up (but not yet AI-polished) transcript to
     /// `crossLanguageTargetLanguage` via Apple's on-device Translation
     /// framework before AI polish runs. Off by default; a no-op whenever
@@ -267,25 +262,24 @@ import Observation
 
     /// The language cross-language translation always translates *into* —
     /// deliberately a single fixed target, not a per-source-language
-    /// mapping: M54's own framing ("speak Dutch, insert English") is one
+    /// mapping: the use case ("speak Dutch, insert English") is one
     /// bilingual user with one habitual target, not a general N-to-N
     /// translation matrix. Restricted to `DictationLanguage
-    /// .crossLanguageTargets` (this app's 5 already-proven languages, not
-    /// every language Translation itself supports) — never `.auto`, since
-    /// a translation target has to be a concrete language.
+    /// .crossLanguageTargets` (the five languages the app has validated,
+    /// not every language Translation itself supports) — never `.auto`,
+    /// since a translation target has to be a concrete language.
     var crossLanguageTargetLanguage: DictationLanguage {
         didSet { defaults.set(crossLanguageTargetLanguage.isoCode, forKey: Keys.crossLanguageTargetLanguageCode) }
     }
 
-    /// M29 — a persistent, user-authored style preference appended to every
+    /// A persistent, user-authored style preference appended to every
     /// AI-polish call, e.g. "never use em dashes" or "always write numbers
-    /// as digits" (Aqua Voice's most user-praised differentiator). Empty by
-    /// default. Global, not per-app-category, matching `cleanupIntensity`'s
+    /// as digits". Empty by default. Global, not per-app-category, matching `cleanupIntensity`'s
     /// own scope rather than `toneByCategory`'s — this is a style rule the
     /// user wants everywhere, not one that varies by app. Subordinate to
     /// `PolishPromptBuilder`'s critical rules by construction (see that
     /// type's `Configuration` doc comment), so a careless or contradictory
-    /// instruction can't override the hard-won v0.9.1 guardrails.
+    /// instruction can't override them.
     var standingInstruction: String {
         didSet { defaults.set(standingInstruction, forKey: Keys.standingInstruction) }
     }
@@ -303,12 +297,9 @@ import Observation
         // is recognised by must still be present.
         let resolvedEngine = EngineDefault.resolve(in: defaults)
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
-        // M32: hotkey mode became per-source, replacing one global setting.
-        // An upgrading user's prior single choice carries forward to all
-        // three sources rather than silently resetting to the default —
-        // `docs/RESEARCH.md`'s post-v2.0.0 pass flagged "settings lost on
-        // upgrade" as a real category-wide failure mode worth guarding
-        // against pre-emptively.
+        // Hotkey mode is per-source; the legacy single global setting carries
+        // forward to all three sources for an upgrading user rather than
+        // silently resetting to the default.
         let legacyHotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init)
         fnKeyMode = defaults.string(forKey: Keys.fnKeyMode).flatMap(HotkeyMode.init) ?? legacyHotkeyMode ?? .pushToTalk
         keyboardShortcutMode = defaults.string(forKey: Keys.keyboardShortcutMode).flatMap(HotkeyMode.init)
@@ -352,7 +343,7 @@ import Observation
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
     }
 
-    /// Which behavior a given hotkey source should use (M32 per-source modes).
+    /// Which behavior a given hotkey source should use.
     func hotkeyMode(for source: HotkeySource) -> HotkeyMode {
         switch source {
         case .fnKey: fnKeyMode
@@ -365,7 +356,7 @@ import Observation
         if let saved = toneByCategory[category.rawValue].flatMap(ToneStyle.init) {
             return saved
         }
-        // Code (M24) defaults to Literal, not Casual — every other tone
+        // Code defaults to Literal, not Casual — every other tone
         // implies rewording, which corrupts dictated identifiers.
         return category == .code ? .literal : .casual
     }

@@ -16,24 +16,22 @@ import Observation
     let history: HistoryStore
     private let appOverrides: AppOverrideStore
     /// The "captured samples → outcome" stage (VAD trim, override
-    /// resolution, transcription, M22 boosting, enhancement) — extracted
-    /// out of this class (M25 review), the same file-length reasoning that
-    /// previously extracted `StreamingDictationController` (v1.2) and
-    /// `DictationEnhancer` (M19); see its own doc comment.
+    /// resolution, transcription, vocabulary boosting, enhancement) — kept
+    /// out of this class; see its own doc comment.
     let transcriber: DictationOutcomeBuilder
     let soundFeedback: SoundFeedback
     let systemAudioMuter: SystemAudioMuter
-    /// v1.2, opt-in — owns a live session's begin/feed/finish lifecycle;
+    /// Opt-in — owns a live session's begin/feed/finish lifecycle;
     /// see its own doc comment for why it isn't just more of this class.
     let streamingController: StreamingDictationController
-    /// M15 — keeps the Fn/mouse-button taps in sync with settings/Accessibility.
+    /// Keeps the Fn/mouse-button taps in sync with settings/Accessibility.
     private let hotkeyMonitor: HotkeyMonitorController
-    /// M32 — how long each hotkey source has been held, for `.hybrid` mode.
+    /// How long each hotkey source has been held, for `.hybrid` mode.
     private let pressTracker = HotkeyPressTracker()
-    /// M49 — the low-confidence marker/review-before-insert feature; see
+    /// The low-confidence marker/review-before-insert feature; see
     /// its own doc comment for why it's a separate type.
     let confidenceReviewGate: LowConfidenceReviewGate
-    /// M51 — the voice-lock feature; see its own doc comment.
+    /// The voice-lock feature; see its own doc comment.
     let voiceLockGate: VoiceLockGate
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
@@ -41,8 +39,7 @@ import Observation
 
     private(set) var lastOutcome: CaptureOutcome?
     /// When `lastOutcome` was last set — lets the menu bar hide a status
-    /// line once it's old enough to no longer read as "just happened" (M11;
-    /// this is a long-running menu-bar app, so a status from days ago could
+    /// line once it's old enough to no longer read as "just happened" (this is a long-running menu-bar app, so a status from days ago could
     /// otherwise sit there looking current). See `lastOutcomeIsRecent`.
     private var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
@@ -72,7 +69,7 @@ import Observation
     /// `activeStreamingEngine` — a session's language/engine can't change once audio is flowing.
     var activeStreamingLanguage: DictationLanguage?
     var activeStreamingEngine: TranscriptionEngineKind?
-    /// The in-flight streaming begin work (M25 review fix): starting a
+    /// The in-flight streaming begin work: starting a
     /// streaming dictation awaits `streamingController.begin` in its own
     /// task, and `endDictation()` must wait for that task before tearing
     /// anything down — a sub-second press-and-release could otherwise run
@@ -136,7 +133,7 @@ import Observation
         }
     }
 
-    /// M30 — deterministic start, for external triggers (a Shortcuts action
+    /// Deterministic start, for external triggers (a Shortcuts action
     /// or another script) that can't first check current state the way a
     /// menu click implicitly can (the user sees the label before clicking).
     /// A no-op if a dictation is already active, unlike `toggleDictation`,
@@ -146,7 +143,7 @@ import Observation
         beginDictation()
     }
 
-    /// M30 — deterministic stop, symmetric with `startDictation`. A no-op
+    /// Deterministic stop, symmetric with `startDictation`. A no-op
     /// if nothing is active.
     func stopDictation() async {
         guard isDictating else { return }
@@ -154,7 +151,7 @@ import Observation
     }
 
     /// Every `lastOutcome` write goes through here so the staleness
-    /// timestamp can never drift out of sync with it (M11).
+    /// timestamp can never drift out of sync with it.
     func setOutcome(_ outcome: CaptureOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
@@ -204,7 +201,7 @@ import Observation
         guard appState.transition(to: .recording) else { return }
         isDictating = true
         ownAppDestination = insertion.ownAppDestination(frontmostBundleID: bundleID)
-        // Locked in now (v1.2) — re-resolving from a possibly-different
+        // Locked in now — re-resolving from a possibly-different
         // frontmost app in endDictation() would desync the coordinator.
         if engine.isStreaming {
             let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
@@ -239,7 +236,7 @@ import Observation
                 let onSamples = try await streamingController.begin(
                     language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence, using: engine
                 )
-                // Re-check after the await (M25 review fix): `endDictation`
+                // Re-check after the await: `endDictation`
                 // itself waits for this task, but `abortIfActive` (the Quit
                 // path) is synchronous and can't — if the dictation is no
                 // longer live, close the just-begun session instead of
@@ -298,8 +295,8 @@ import Observation
         // for it to fully complete (mic started, HUD shown, mute applied)
         // before tearing any of that down, so a sub-second press-and-release
         // still goes through one clean begin→end cycle instead of the end
-        // path racing the begin path (M25 review fix; see
-        // `streamingBeginTask`'s doc comment for the failure this caused).
+        // path racing the begin path (see `streamingBeginTask`'s doc
+        // comment).
         if let beginTask = streamingBeginTask {
             await beginTask.value
             streamingBeginTask = nil
@@ -319,8 +316,8 @@ import Observation
         // engine/language/intensity/tone resolved for this dictation
         // consistent with what history records and what insertion strategy
         // is chosen, matching CommandModeCoordinator's pattern. `url` is
-        // read alongside `bundleID` for the same reason (M19), and
-        // `focusedElement` (M27) pins the AX element insertion targets, so a
+        // read alongside `bundleID` for the same reason, and
+        // `focusedElement` pins the AX element insertion targets, so a
         // slow AI-polish call can't make it land in a different field/app.
         // A dictation that started in an EchoNode window pins none: its
         // destination was fixed at the start (`ownAppDestination`).
@@ -343,7 +340,7 @@ import Observation
         var flash = outcome.hudFlash
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
-            // `trimmedSamples` (M60 fix) — voice lock verifies against the
+            // `trimmedSamples` — voice lock verifies against the
             // VAD-trimmed audio when it's available (batch path), falling
             // back to the raw recording only for streaming, which never
             // trims. See `DictationOutcomeBuilder.transcribeOutcome`'s doc
@@ -366,7 +363,7 @@ import Observation
             }
         }
 
-        // Hide before the phase transition (M13) — see the same note on
+        // Hide before the phase transition — see the same note on
         // `abortIfActive()`.
         hud.hide()
         appState.transition(to: .idle)

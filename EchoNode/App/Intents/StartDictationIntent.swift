@@ -1,15 +1,14 @@
 import AppIntents
 
-/// M30 — starts dictation from outside the app (Shortcuts, `shortcuts run`,
-/// an Automation, another script), the scriptable answer to VoiceInk's open
-/// "CLI command, agent-callable" request and Superwhisper's deep links.
+/// Starts dictation from outside the app (Shortcuts, `shortcuts run`,
+/// an Automation, another script).
 ///
 /// `supportedModes: .background` (macOS 26) is the load-bearing choice
-/// here, verified against the real SDK before writing this: without it, an
+/// here: without it, an
 /// App Intent's default behavior brings the owning app to the foreground
 /// when it runs, which would steal focus away from whatever app the user
 /// is about to dictate into — silently reopening the exact insertion-target
-/// problem M27 just fixed, from a different angle. `.background` runs
+/// problem insertion pinning exists to avoid, from a different angle. `.background` runs
 /// `perform()` without activating EchoNode at all, so the frontmost app
 /// (and therefore `DictationCoordinator`'s own frontmost-app read at
 /// record-end) stays whatever the user was actually using.

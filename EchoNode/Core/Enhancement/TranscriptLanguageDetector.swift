@@ -1,14 +1,12 @@
 import NaturalLanguage
 
-/// A free, engine-agnostic detected-language signal (M36) — runs on the
+/// A free, engine-agnostic detected-language signal — runs on the
 /// finished transcript's own text via Apple's `NaturalLanguage` framework,
 /// independent of which ASR engine produced it. Closes the "no auto-detect
 /// at all" gap for Parakeet/Apple Speech and, being the same one mechanism
 /// for every engine, also supersedes Whisper's/Nemotron's own per-engine
 /// detected-language signal for this purpose rather than running alongside
-/// it — see `docs/RESEARCH.md`'s M33 entry: tested live against 5 real
-/// English/Dutch transcripts (including short, disfluent ones), 98-100%
-/// confidence, correct every time.
+/// it.
 nonisolated enum TranscriptLanguageDetector {
     /// Below this, the signal is treated as "no real evidence" rather than
     /// risking a wrong language assertion on ambiguous or very short text —

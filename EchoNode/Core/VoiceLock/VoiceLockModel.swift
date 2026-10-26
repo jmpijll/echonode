@@ -2,19 +2,18 @@ import FluidAudio
 import Foundation
 import Observation
 
-/// Owns the download/load lifecycle of the speaker-embedding models (M51,
-/// "voice lock") — the same `pyannote_segmentation` + `wespeaker_v2`
+/// Owns the download/load lifecycle of the speaker-embedding models ("voice
+/// lock") — the same `pyannote_segmentation` + `wespeaker_v2`
 /// CoreML models FluidAudio's own diarization already ships, small (well
 /// under any ASR engine this app downloads) and unrelated to which
 /// transcription engine is selected. Deliberately NOT part of
 /// `ModelManager`/`TranscriptionEngineKind`, the same reasoning
 /// `VocabularyBoostingModel`'s doc comment gives for its own CTC model:
 /// this isn't a selectable transcription engine, it's an opt-in auxiliary
-/// model. See `docs/M51-VOICELOCK-REPORT.md` for the accuracy data behind
-/// building this at all.
+/// model.
 ///
 /// The actual `DiarizerManager` lives in `VoiceLockDiarizer` (a separate
-/// actor, M60 fix) — not here — so extraction runs off the main thread;
+/// actor) — not here — so extraction runs off the main thread;
 /// see that type's doc comment for why. `isReady` is mirrored onto this
 /// MainActor type as a plain `Bool` because the actor's own state can't be
 /// read synchronously from a computed property.

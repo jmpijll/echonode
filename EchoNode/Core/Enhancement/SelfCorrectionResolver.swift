@@ -1,8 +1,7 @@
 import Foundation
 
 /// Resolves spoken self-corrections ("no wait, I mean…") by keeping only
-/// what follows the last correction cue phrase. Language-aware (M12,
-/// extended M21): each language has its own natural correction cues, not
+/// what follows the last correction cue phrase. Language-aware: each language has its own natural correction cues, not
 /// literal translations of the English ones.
 ///
 /// Deliberately excludes ambiguous discourse words like "actually"/"eigenlijk"
@@ -24,19 +23,19 @@ nonisolated enum SelfCorrectionResolver {
 
     private static let englishRegex = makeRegex(englishCuePhrases)
     private static let dutchRegex = makeRegex(dutchCuePhrases)
-    /// German (M21, hardened M48): plain "ich meine" collides with the very
+    /// German: plain "ich meine" collides with the very
     /// common possessive "meine" ("my") under normal German word order — a
     /// fronted clause element inverts subject and verb so "ich" directly
     /// precedes "meine [noun]" ("dann werde ich meine Hose anziehen" = "then
     /// I'll put on my pants"), which `SelfCorrectionResolver` would silently
-    /// truncate. Validated against 39k real Common Voice sentences (M48):
+    /// truncate. Validated against 39k real Common Voice sentences:
     /// 79% of raw "ich meine" hits were this collision, and every genuine
     /// correction use was clause-initial. Fix: bare "ich meine" only fires
     /// at a real clause boundary (start of text, or right after `.`/`,`).
     /// "nein warte ich meine X" (a natural spoken correction chain, no
     /// punctuation between the two cues) still works because "nein warte"
     /// is extended to optionally swallow a following "ich meine" as part of
-    /// the same match — see `docs/M48-LANGUAGE-PARITY-REPORT.md`.
+    /// the same match.
     private static let germanRegex: NSRegularExpression = {
         let pattern =
             "\\bnein warte\\b(?:,?\\s+ich meine\\b)?"
@@ -71,7 +70,7 @@ nonisolated enum SelfCorrectionResolver {
         return remainder.isEmpty ? text : remainder
     }
 
-    /// M55 (Dictation Coach): the word immediately before each correction
+    /// For the Dictation Coach: the word immediately before each correction
     /// cue in `text` — a heuristic, not exact, proxy for "what you actually
     /// corrected." It's right when the corrected word sits right up
     /// against the cue ("the meeting's on Tuesday, no wait, Thursday"
@@ -82,9 +81,9 @@ nonisolated enum SelfCorrectionResolver {
     /// cleanup pipeline uses, not a separate one that could drift.
     ///
     /// Chained cues ("no wait, I mean Thursday") are one correction event,
-    /// not two — found live while testing: naively extracting a word
-    /// before *every* match caught "wait" (the tail end of "no wait") as
-    /// if it were corrected-away content before the following "I mean."
+    /// not two — extracting a word before *every* match would catch "wait"
+    /// (the tail end of "no wait") as if it were corrected-away content
+    /// before the following "I mean."
     /// A second cue is only treated as its own event when something real
     /// (not just whitespace/punctuation) separates it from the previous
     /// one. One word per real event, lowercased for stable aggregation

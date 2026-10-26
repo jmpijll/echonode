@@ -31,7 +31,7 @@ final nonisolated class FileRecoverySink: RecoverySink, @unchecked Sendable {
 }
 
 /// Safety net against losing a long dictation to a crash or force-quit
-/// mid-recording (M15 roadmap item).
+/// mid-recording.
 ///
 /// While a dictation is capturing, its raw 16 kHz mono samples are also
 /// spooled to a fixed on-disk file as they arrive — in addition to, not
@@ -79,8 +79,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     private let maxPendingBytes: Int
 
     /// `baseDirectory` defaults to the real app-support directory; tests
-    /// inject a temporary one (audit finding, `docs/AUDIT-2026-07-30.md`
-    /// §4) so the spool → claim → delete contract gets real coverage
+    /// inject a temporary one so the spool → claim → delete contract gets real coverage
     /// without touching live app-support data. 4 MiB is about a minute of
     /// 16 kHz Float32 audio.
     init(

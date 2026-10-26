@@ -20,7 +20,7 @@ protocol SpeakerEmbedding: AnyObject {
 
 extension VoiceLockModel: SpeakerEmbedding {}
 
-/// Drives the "enroll your voice" recording flow (M51) — owns the actual
+/// Drives the "enroll your voice" recording flow — owns the actual
 /// capture/extract/save lifecycle so `VoiceEnrollmentSheet` stays a plain
 /// view over this type's `state`, the same "model owns behavior, view stays
 /// dumb" split `AudioCaptureService`/`RecordingHUDView` already establish.
@@ -55,9 +55,7 @@ extension VoiceLockModel: SpeakerEmbedding {}
     private var session: UUID?
 
     /// Below this, "Stop & Save" stays disabled — matches FluidAudio's own
-    /// `DiarizerConfig.minEmbeddingUpdateDuration` guidance (`docs/M51-
-    /// VOICELOCK-REPORT.md`'s round 1 found this exact threshold is where
-    /// real false-rejects started, for very-short TTS probes).
+    /// `DiarizerConfig.minEmbeddingUpdateDuration` guidance; very short probes are where real false-rejects started.
     static let minimumDuration: TimeInterval = 2
     /// Auto-stops here even if the user never clicks "Stop & Save" —
     /// enough real speech for a reliable embedding without asking for an

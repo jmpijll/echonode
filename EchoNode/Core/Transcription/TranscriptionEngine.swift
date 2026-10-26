@@ -14,14 +14,14 @@ nonisolated struct Transcript {
     var detectedLanguageCode: String?
     /// Per-token timing from the ASR backend, when it reports it — Parakeet
     /// and Nemotron both do; WhisperKit's own vocabulary mechanism doesn't
-    /// need it (M22, see `docs/RESEARCH.md`). `nil` when the engine doesn't
+    /// need it. `nil` when the engine doesn't
     /// supply it or vocabulary boosting isn't in play. Only ever consumed by
     /// `VocabularyBooster`'s post-hoc CTC rescoring — never by the
     /// deterministic cleanup pipeline or AI polish.
     var tokenTimings: [TokenTiming]?
 }
 
-/// A plain, `Sendable` snapshot of a `VocabularyTerm` (M22) for crossing
+/// A plain, `Sendable` snapshot of a `VocabularyTerm` for crossing
 /// into the actor-isolated transcription engines — `VocabularyTerm` itself
 /// is a SwiftData `@Model` (MainActor-bound, not `Sendable`), the same
 /// reason `PhraseReplacement` exists as `DictionaryEntry`/`VoiceSnippet`'s
@@ -38,8 +38,8 @@ nonisolated enum TranscriptionError: Error, LocalizedError {
     /// A friendly fallback in case `.notReady` is ever surfaced directly to
     /// `CaptureOutcome.failed`/`CommandOutcome.failed` (it shouldn't be, in
     /// the normal case — `ModelManager.prepare` is meant to be checked
-    /// first — but the v0.9.2 bug shipped exactly this: the raw
-    /// "EchoNode.TranscriptionError error 0." reaching the user).
+    /// first) rather than a raw "EchoNode.TranscriptionError error 0."
+    /// reaching the user.
     var errorDescription: String? {
         switch self {
         case .notReady:
@@ -59,7 +59,7 @@ nonisolated struct ModelDownloadFailed: Error, LocalizedError {
     }
 }
 
-/// Abstracts the ASR backend (ADR 0002) so Parakeet and Whisper are
+/// Abstracts the ASR backend so Parakeet and Whisper are
 /// swappable and the pipeline is testable without a CoreML model.
 nonisolated protocol TranscriptionEngine: Sendable {
     /// Downloads (if needed) and loads the model. Safe to call repeatedly —
@@ -71,23 +71,22 @@ nonisolated protocol TranscriptionEngine: Sendable {
     var isReady: Bool { get async }
 
     /// Transcribes 16 kHz mono Float32 samples. `language` of `.auto` lets
-    /// the backend auto-detect. `terms` (M22, "ASR-level custom vocabulary")
+    /// the backend auto-detect. `terms` (ASR-level custom vocabulary)
     /// is used differently per backend, or not at all: Apple Speech feeds it
     /// to `contextualStrings`; WhisperKit ignores it for now (see
     /// `WhisperKitTranscriptionEngine.transcribe`); Parakeet and Nemotron
     /// ignore it completely, since their own vocabulary mechanism (CTC
     /// acoustic rescoring, `VocabularyBooster`) runs post-hoc, outside this
-    /// call, once the caller also has the complete audio and token timings
-    /// — see `docs/RESEARCH.md`'s M22 entries for why. No vocabulary terms
-    /// is the common case, handled by the no-`terms` convenience overload
-    /// below (protocol requirements can't carry default argument values).
+    /// call, once the caller also has the complete audio and token timings.
+    /// No vocabulary terms is the common case, handled by the no-`terms`
+    /// convenience overload below (protocol requirements can't carry default
+    /// argument values).
     ///
     /// `includeWordConfidence` (Settings → General → Advanced) asks the
     /// backend to populate `Transcript.tokenTimings`' `confidence` field when
     /// that isn't already free: Whisper sets `DecodingOptions.wordTimestamps`
-    /// only when this is `true` (a real, if small, extra decode cost —
-    /// `docs/RESEARCH.md`'s M33 third entry measured it as within noise, but
-    /// it's still not-nothing, so it stays opt-in); Apple Speech requests
+    /// only when this is `true` (a small extra decode cost, measured as
+    /// within noise but not nothing, so it stays opt-in); Apple Speech requests
     /// `ResultAttributeOption.transcriptionConfidence` only when `true`, for
     /// the same reason. Parakeet and Nemotron ignore this parameter — their
     /// own vocabulary-boosting mechanism already needs token timings, so they
@@ -134,8 +133,7 @@ nonisolated extension TranscriptionEngine {
     }
 
     /// Convenience overload for the common case of no vocabulary terms and no
-    /// confidence data — keeps every pre-M22/pre-M34 call site (tests) compiling
-    /// unchanged.
+    /// confidence data.
     func transcribe(_ samples: [Float], language: DictationLanguage) async throws -> Transcript {
         try await transcribe(samples, language: language, terms: [], includeWordConfidence: false)
     }

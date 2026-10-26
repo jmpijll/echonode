@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Persists the enrolled speaker embedding (M51, "voice lock") — a 256-
+/// Persists the enrolled speaker embedding ("voice lock") — a 256-
 /// float vector, not raw audio and not directly invertible back to speech,
 /// but still a derived biometric-adjacent identifier, so it gets its own
 /// file under `ModelStorage.appSupportDirectory` rather than living in

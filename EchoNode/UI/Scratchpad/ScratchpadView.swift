@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A plain, focusable text view — dictation and Command Mode insert into it
 /// via the same Accessibility path used for any other app's text field, so
-/// this needs no dedicated capture loop of its own (M8).
+/// this needs no dedicated capture loop of its own.
 struct ScratchpadView: View {
     @Bindable var settings: SettingsStore
 
@@ -12,7 +12,7 @@ struct ScratchpadView: View {
                 .font(.body)
                 .scrollContentBackground(.hidden)
 
-            // TextEditor has no built-in placeholder (M13) — an empty
+            // TextEditor has no built-in placeholder — an empty
             // scratchpad otherwise looks like a bare, unexplained rectangle.
             if settings.scratchpadText.isEmpty {
                 Text("Dictate here, or use Command Mode — just like any other text field.")

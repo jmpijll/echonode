@@ -7,10 +7,10 @@ nonisolated protocol DictationPolishing: Sendable {
     func polish(_ text: String, context: String?, configuration: PolishPromptBuilder.Configuration) async -> String
 }
 
-/// AI-grade polish layered on top of the M5 rule pipeline's output, using
+/// AI-grade polish layered on top of the rule pipeline's output, using
 /// Apple's on-device Foundation Models framework (macOS 26+).
 ///
-/// Per ADR 0003: the rule pipeline's output is never at risk — availability
+/// The rule pipeline's output is never at risk — availability
 /// is checked live on every call (never assumed), and any failure (model
 /// unavailable, guardrail refusal, rate limit, anything) falls back to the
 /// input text unchanged. A fresh `LanguageModelSession` is created per call

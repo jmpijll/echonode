@@ -1,7 +1,7 @@
 import SwiftData
 
 /// Assigns a frontmost app (by bundle identifier) to an `AppCategory`, so
-/// AI polish (M6) can apply that category's tone automatically.
+/// AI polish can apply that category's tone automatically.
 @Model
 final class AppCategoryAssignment {
     var bundleID: String

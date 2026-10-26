@@ -1,10 +1,7 @@
-/// The selectable ASR backends (ADR 0002; `.nemotronStreaming` added v1.2;
-/// `.appleSpeech` added M23). **M47 (2026-07-24)** merged the two former
-/// Apple Speech engines — a batch `.appleSpeech` and a streaming
-/// `.appleSpeechStreaming` — into this single `.appleSpeech`, which now
-/// streams for live dictation (`isStreaming`) and uses the batch path for
-/// file transcription; a persisted `"appleSpeechStreaming"` selection
-/// migrates forward via `init(persisted:)`.
+/// The selectable ASR backends. `.appleSpeech` streams for live dictation
+/// (`isStreaming`) and uses the batch path for file transcription; a
+/// persisted `"appleSpeechStreaming"` selection (a retired separate
+/// streaming engine) migrates forward via `init(persisted:)`.
 nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     /// Parakeet Ultra: a post-training of the same TDT v3 architecture (same
     /// languages, tokenizer and 15 s window), served by the same FluidAudio
@@ -15,16 +12,13 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeetUltra
     case parakeet
     case whisper
-    /// Nemotron 3.5 Multilingual streaming (v1.2). **Demoted to an
-    /// experimental tier in M47** (`isExperimental`) now that Apple Speech
-    /// also streams — kept, not dropped, for non-Apple multilingual
-    /// streaming. See `docs/RESEARCH.md`'s v1.2 entry for why this engine
-    /// and not FluidAudio's sliding-window pseudo-streamer.
+    /// Nemotron 3.5 Multilingual streaming. Experimental (`isExperimental`)
+    /// now that Apple Speech also streams — kept for non-Apple multilingual
+    /// streaming, chosen over FluidAudio's sliding-window pseudo-streamer.
     case nemotronStreaming
-    /// Apple's on-device `DictationTranscriber` (M23) — built into macOS 26,
+    /// Apple's on-device `DictationTranscriber` — built into macOS 26,
     /// no EchoNode-managed download. Streams live via `SpeechAnalyzer`'s
-    /// buffer-sequence path (the former `.appleSpeechStreaming`, M39, folded
-    /// in here by M47) and transcribes files via the batch path. See
+    /// buffer-sequence path and transcribes files via the batch path. See
     /// `AppleSpeechTranscriptionEngine`'s doc comment for why this is
     /// `DictationTranscriber`, not the more commonly-discussed
     /// `SpeechTranscriber` (which has no Dutch support).
@@ -45,7 +39,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         self.init(rawValue: Self.retiredRawValues[rawValue] ?? rawValue)
     }
 
-    /// Engines demoted to the experimental tier (M47): shown in the main
+    /// Engines in the experimental tier: shown in the main
     /// engine pickers only when the user opts in (Settings → General → Advanced)
     /// or already has one selected. Not the same as "unsupported" — an
     /// experimental engine works, it just isn't offered by default.
@@ -164,9 +158,8 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
 /// small SF Symbol badge next to each engine in every comparison UI
 /// (Settings → Speech Engine) — dimmed with a `.help()` tooltip
 /// when `TranscriptionEngineKind.supports(_:)` says an engine doesn't have
-/// it (yet). Replaces baking a feature like "live" into the engine's own
-/// name (M39) — a name should tell two engines apart, not double as the
-/// only place a capability is documented.
+/// it (yet). A name should tell two engines apart, not double as the only
+/// place a capability is documented.
 nonisolated enum EngineFeature: CaseIterable, Hashable {
     case live
     case vocabulary

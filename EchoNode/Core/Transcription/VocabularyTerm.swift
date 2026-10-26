@@ -1,13 +1,12 @@
 import SwiftData
 
-/// A term to boost during transcription (M22, "ASR-level custom vocabulary")
+/// A term to boost during transcription (ASR-level custom vocabulary)
 /// — a name, product, or piece of jargon the ASR backends commonly mishear,
 /// distinct from `DictionaryEntry`: a dictionary entry is an exact-text
 /// find/replace pair applied *after* transcription, while a vocabulary term
 /// is matched *acoustically* (Parakeet/Nemotron, via FluidAudio's CTC
 /// rescoring) or used as a soft decode-time hint (Whisper, via
-/// `DecodingOptions.promptTokens) — see `docs/RESEARCH.md`'s M22 entries for
-/// why the two features don't collapse into one.
+/// `DecodingOptions.promptTokens`), so the two features don't collapse into one.
 @Model
 final class VocabularyTerm {
     /// The canonical form — what gets substituted in when a match fires.

@@ -1,5 +1,5 @@
-/// A writing tone the AI polish (M6) can target, assigned per `AppCategory`.
-/// `.literal` (M24) is the default for the `.code` category — see
+/// A writing tone the AI polish can target, assigned per `AppCategory`.
+/// `.literal` is the default for the `.code` category — see
 /// `SettingsStore.tone(for:)` — since none of the other four tones fit
 /// dictated identifiers/code: they all imply some amount of rewording,
 /// which corrupts exact variable/function names the same way sentence

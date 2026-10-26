@@ -1,12 +1,12 @@
 import FluidAudio
 import Foundation
 
-/// Post-hoc acoustic vocabulary rescoring (M22) for the two FluidAudio-based
+/// Post-hoc acoustic vocabulary rescoring for the two FluidAudio-based
 /// engines (Parakeet batch, Nemotron streaming) — wraps FluidAudio's CTC
 /// keyword-spotting + rescoring pipeline (`CtcKeywordSpotter`,
-/// `VocabularyRescorer`), reverse-engineered from `FluidAudioCLI`'s own
+/// `VocabularyRescorer`), mirroring `FluidAudioCLI`'s own
 /// `TranscribeCommand.swift` since `AsrManager` itself exposes no single
-/// convenience call for this (see `docs/RESEARCH.md`'s M22 entries).
+/// convenience call for this.
 ///
 /// Deliberately run post-hoc — after a dictation ends, on the complete audio
 /// and the final transcript's token timings — rather than live during
@@ -34,8 +34,7 @@ enum VocabularyBooster {
     ) async -> String {
         guard !terms.isEmpty, let tokenTimings, !tokenTimings.isEmpty,
               model.ctcModels != nil, let spotter = model.spotter,
-              // Cached at load time (M25 review fix) — previously re-read and
-              // re-parsed tokenizer.json from disk on every boosted dictation.
+              // Cached at load time rather than re-parsed from disk per dictation.
               let tokenizer = model.tokenizer
         else {
             return transcript
@@ -70,9 +69,9 @@ enum VocabularyBooster {
             return output.text
         } catch {
             // Rescoring is an enhancement, never load-bearing — the same
-            // "never fails the dictation" contract AI polish already has
-            // (ADR 0003). A failed rescoring attempt falls back to the
-            // original transcript silently.
+            // "never fails the dictation" contract AI polish already has.
+            // A failed rescoring attempt falls back to the original
+            // transcript silently.
             Log.asr.error("Vocabulary rescoring failed, using original transcript: \(error.localizedDescription, privacy: .public)")
             return transcript
         }
@@ -111,42 +110,32 @@ enum VocabularyBooster {
         }
         guard !vocabularyTerms.isEmpty else { return nil }
 
-        // M44 fix — FluidAudio's own vocab-size-based default
-        // (`rescorerConfig`) treats EchoNode's usual short (<10-term)
-        // vocabulary as "small," applying its loosest similarity floor
-        // (0.50) — tuned on FluidAudio's own domain-distinct KWS
-        // benchmark, not against ordinary dictation where a short
-        // vocabulary term can phonetically resemble a common word.
-        // Live-tested against real mangled-term audio (see
-        // `docs/M44-VALIDATION-REPORT.md`'s "Remediation" §B): at the
-        // size-based default, rescoring both recovered real terms *and*
-        // replaced unrelated correct words with a vocabulary term
-        // ("for inference" → "Parakeet", "model" → "CoreML"). Raising
-        // the floor to 0.70 — never *lower* than FluidAudio's own
-        // size-based default, so a genuinely large vocabulary still
-        // gets at least its own stricter tier — eliminated every
-        // observed false positive in that test while still recovering
-        // the real terms.
+        // FluidAudio's own vocab-size-based default (`rescorerConfig`) treats
+        // EchoNode's usual short (<10-term) vocabulary as "small," applying
+        // its loosest similarity floor (0.50) — tuned on FluidAudio's own
+        // domain-distinct KWS benchmark, not ordinary dictation where a short
+        // vocabulary term can phonetically resemble a common word. At that
+        // default, rescoring both recovered real terms *and* replaced
+        // unrelated correct words with a vocabulary term ("for inference" →
+        // "Parakeet", "model" → "CoreML"). A floor of 0.70 — never *lower*
+        // than FluidAudio's size-based default, so a genuinely large
+        // vocabulary still gets at least its own stricter tier — eliminated
+        // every observed false positive while still recovering the real terms.
         let vocabConfig = ContextBiasingConstants.rescorerConfig(forVocabSize: vocabularyTerms.count)
         let minSimilarity = max(minSimilarityFloor, vocabConfig.minSimilarity)
         let vocabulary = CustomVocabularyContext(terms: vocabularyTerms, minSimilarity: minSimilarity)
 
-        // M44 fix — same bug as `VocabularyBoostingModel.runPrepare()`:
-        // this passed FluidAudio's own unrelated default cache
-        // directory, not `VocabularyBoostingModel.modelDirectory` (where
-        // the CTC model, and its tokenizer, actually live). `create`
-        // internally does its own `CtcTokenizer.load(from:)` on whatever
-        // directory it's given, so this failed independently of the
-        // `runPrepare()` bug above — fixing one without the other still
-        // left rescoring silently inert.
+        // `ctcModelDirectory` must be `VocabularyBoostingModel.modelDirectory`
+        // (where the CTC model and its tokenizer live), not FluidAudio's own
+        // default cache directory: `create` does its own
+        // `CtcTokenizer.load(from:)` on whatever directory it's given.
         //
-        // `spotterRescueEnabled: false` (M44 fix) — FluidAudio's own
+        // `spotterRescueEnabled: false` — FluidAudio's own
         // `ContextBiasingConstants.swift` documents its spotter-anchored
         // acoustic rescue pass as "the dominant source of short-keyword
-        // over-firing" (#702) and recommends disabling it for exactly
-        // this class of vocabulary; live-tested alongside the
-        // `minSimilarity` change above, the combination (not either
-        // alone) is what fully eliminated the false positives.
+        // over-firing" (#702) and recommends disabling it for this class of
+        // vocabulary; together with the `minSimilarity` floor above (neither
+        // alone) it eliminated the false positives.
         let rescorer = try await VocabularyRescorer.create(
             spotter: spotter,
             vocabulary: vocabulary,

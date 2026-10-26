@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The "enroll your voice" flow (M51), presented as a sheet from Settings →
+/// The "enroll your voice" flow, presented as a sheet from Settings →
 /// General → Advanced. A thin view over `VoiceEnrollmentRecorder`'s `state` — see
 /// that type's own doc comment for why the recording logic lives there
 /// instead of here.

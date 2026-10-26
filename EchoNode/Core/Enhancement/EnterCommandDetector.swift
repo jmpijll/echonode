@@ -8,10 +8,10 @@ nonisolated struct EnterCommandExtraction: Equatable {
 
 /// Detects and strips the "press enter" / "press return" spoken command so
 /// `DictationCoordinator` can synthesize a Return keystroke after insertion
-/// instead of typing the phrase itself. Language-aware (M12).
+/// instead of typing the phrase itself. Language-aware.
 ///
 /// Only ever produces a single `shouldPressEnter` for the whole dictation —
-/// same as the pre-M12 English-only behavior — so several mentions (e.g.
+/// same as the English-only behavior — so several mentions (e.g.
 /// three "Enter"s marking three separate lines) all collapse into one
 /// Return press at the very end, after every other line has already been
 /// inserted as one continuous block. True interspersed multi-line insertion
@@ -56,7 +56,7 @@ nonisolated enum EnterCommandDetector {
     /// there's far less ambiguity to guard against — live-observed in real
     /// Dutch dictation history using a bare "Enter" between sentences as
     /// the actual spoken command. Deliberately not extended to German/
-    /// French/Spanish (M21): this pattern was justified by a real,
+    /// French/Spanish: this pattern was justified by a real,
     /// live-observed usage case for Dutch specifically, not by general
     /// principle — there's no equivalent evidence yet for the other three.
     private static func strippingBareEnterClauses(from text: String, language: EnhancementLanguage) -> (text: String, matched: Bool) {

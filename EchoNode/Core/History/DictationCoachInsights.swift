@@ -1,14 +1,11 @@
 import Foundation
 
-/// M55 "Dictation Coach": local-only speaking-trend insights layered on top
-/// of M18's `HistoryInsights` — filler-word rate, self-correction rate,
+/// "Dictation Coach": local-only speaking-trend insights layered on top
+/// of `HistoryInsights` — filler-word rate, self-correction rate,
 /// pace, and the words you correct most often, each (except the word list)
 /// compared against the prior equal-length window so a change means
 /// something ("your filler-word rate dropped 12% from the 30 days
-/// before"). Gauntlet-irrelevant (per `ROADMAP.md`'s own M55 entry): pure
-/// stats over history already on disk, no ASR/model quality question to
-/// validate — the usual unit-test + live-verification bar applies instead,
-/// same as `HistoryInsights` itself.
+/// before"). Pure stats over history already on disk.
 ///
 /// Reuses `rawText` (the pre-cleanup, pre-polish ASR output already stored
 /// per `DictationHistoryEntry`) rather than the final `text` — filler

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Reads the frontmost tab's URL from a small, known set of AppleScript-
-/// scriptable browsers (M19) — the mechanism per-URL overrides need to know
+/// scriptable browsers — the mechanism per-URL overrides need to know
 /// *which* site is open, not just which app.
 ///
 /// **Empirically verified on this machine** (real Safari/Chrome, real tabs,

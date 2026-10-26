@@ -1,6 +1,6 @@
 import SwiftData
 
-/// A saved, named rewrite instruction (M16, "Transforms") — the same kind
+/// A saved, named rewrite instruction ("Transforms") — the same kind
 /// of instruction Command Mode's spoken flow already runs, but stored so it
 /// can be triggered from the menu bar (`CommandModeCoordinator.runTransform`)
 /// without speaking it each time.

@@ -1,11 +1,8 @@
 import Foundation
 
 /// The shared tail of `DictationCoordinator`'s two transcription paths
-/// (plain and streaming, v1.2): deterministic cleanup pipeline, then AI
-/// polish, then build the outcome. Extracted out of `DictationCoordinator`
-/// itself (M19) purely to stay under SwiftLint's file/type-length limits —
-/// the same reasoning v1.2 already used to split off
-/// `StreamingDictationController`/`CaptureOutcome.swift`, not a new pattern.
+/// (plain and streaming): deterministic cleanup pipeline, then AI polish,
+/// then build the outcome.
 @MainActor
 final class DictationEnhancer {
     private let dictionary: DictionaryStore
@@ -47,7 +44,7 @@ final class DictationEnhancer {
             language: enhancementLanguage,
             isCodeContext: category == .code
         )
-        // M54: translation runs on the *cleaned* text (filler words/self-
+        // Translation runs on the *cleaned* text (filler words/self-
         // corrections already handled) but *before* AI polish — polish
         // needs to see, and preserve, the language the text will actually
         // be inserted in, not the one it started as. `sourceLanguage`

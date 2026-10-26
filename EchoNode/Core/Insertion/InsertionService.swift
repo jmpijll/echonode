@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Delivers transcribed text into the focused element of the frontmost app,
-/// per ADR 0004: Accessibility direct insertion first, clipboard paste as
+/// Accessibility direct insertion first, clipboard paste as
 /// the universal fallback. Both require Accessibility trust, which the app
 /// already needs for the Fn hotkey.
 @MainActor final class InsertionService {
@@ -81,14 +81,10 @@ import ApplicationServices
     /// `element` — the focused UI element as of when the dictation/rewrite
     /// *started* (captured once by the caller, the same "read once, thread
     /// through" pattern already used for `bundleID`), not re-read fresh
-    /// here. M27 research: an `AXUIElement` reference stays writable even
-    /// after focus and the frontmost app have moved on — live-verified via
-    /// a real TextEdit window, switching to Finder, then writing to the
-    /// still-held reference (`docs/RESEARCH.md`'s M27 entry) — so pinning it
-    /// closes the gap where a slow AI-polish/rewrite call gives the user
-    /// time to switch windows before insertion actually happens, the same
-    /// failure class VoiceInk's users have requested a fix for and Handy
-    /// documents as a real bug (wrong-app paste on a window switch).
+    /// here. An `AXUIElement` reference stays writable even after focus and
+    /// the frontmost app have moved on, so pinning it closes the gap where a
+    /// slow AI-polish/rewrite call gives the user time to switch windows
+    /// before insertion actually happens (a wrong-app paste).
     @discardableResult
     func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
@@ -169,7 +165,7 @@ import ApplicationServices
     ///
     /// Only the string type is preserved — a clipboard holding rich content
     /// (an image, a file) loses that non-string data across a dictation.
-    /// Documented limitation (docs/HANDOFF.md); revisit if it bites in practice.
+    /// A known limitation.
     private func insertViaClipboardPaste(_ text: String) async -> Bool {
         let previousString = platform.pasteboardString
 

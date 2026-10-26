@@ -1,4 +1,4 @@
-/// Pure per-app strategy selection (ADR 0004): which insertion methods to
+/// Pure per-app strategy selection: which insertion methods to
 /// try, in order, for the frontmost app's bundle identifier.
 nonisolated enum InsertionStrategySelector {
     /// Bundle IDs where Accessibility insertion is known to be unreliable —

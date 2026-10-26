@@ -15,9 +15,8 @@ struct HistoryRow: View {
     /// treated the same as absence, not an error — this is a diagnostic
     /// feature, never load-bearing for anything else in History.
     ///
-    /// M44 fix: Nemotron's `TokenTiming.confidence` is a hardcoded `1.0` in
-    /// FluidAudio's own vendored source, not a real computed signal (see
-    /// `docs/M44-VALIDATION-REPORT.md`'s "Remediation" §D) — every token
+    /// Nemotron's `TokenTiming.confidence` is a hardcoded `1.0` in
+    /// FluidAudio's own vendored source, not a real computed signal — every token
     /// always scores above the highlight threshold, so running the
     /// highlighter against it doesn't "find nothing uncertain," it *can't*
     /// find anything, ever. Skipping it here is the honest behavior: no
@@ -43,7 +42,7 @@ struct HistoryRow: View {
         }
     }
 
-    /// App name, duration, and engine (M13) — all three were already
+    /// App name, duration, and engine — all three were already
     /// recorded per entry but never shown anywhere.
     private var metadataLine: String {
         var parts: [String] = []
@@ -53,8 +52,9 @@ struct HistoryRow: View {
         if entry.duration > 0 {
             parts.append("\(entry.duration.formatted(.number.precision(.fractionLength(1))))s")
         }
-        // `persisted:` so a pre-M47 "appleSpeechStreaming" history entry still
-        // renders as "Apple Speech" rather than losing its badge after the merge.
+        // `persisted:` so a history entry saved with the retired
+        // "appleSpeechStreaming" engine still renders as "Apple Speech"
+        // rather than losing its badge.
         if let engine = TranscriptionEngineKind(persisted: entry.engine) {
             parts.append(engine.displayName)
         }

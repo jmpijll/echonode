@@ -18,7 +18,7 @@ private struct Stores {
 /// via the SwiftUI environment. Tests build their own instances instead of
 /// reaching for globals.
 @MainActor @Observable final class AppDependencies {
-    /// Set once, at the end of `init()`, so App Intents (M30) — which run
+    /// Set once, at the end of `init()`, so App Intents — which run
     /// outside the SwiftUI view hierarchy and structurally can't read
     /// `@Environment` — can reach this same running app's state instead of
     /// constructing a second, disconnected graph. A narrow, deliberate
@@ -39,17 +39,17 @@ private struct Stores {
     let audioCapture: AudioCaptureService
     let hotkeys: HotkeyService
     let modelManager: ModelManager
-    /// M22 — the auxiliary CTC model's own download/load lifecycle,
+    /// The auxiliary CTC model's own download/load lifecycle,
     /// separate from `modelManager` since it isn't a selectable
     /// transcription engine. Shared between `dictation` and the Vocabulary
     /// settings tab so both see the same download state.
     let vocabularyBoosting = VocabularyBoostingModel()
-    /// M51 — the voice-lock feature's diarizer model download/load
+    /// The voice-lock feature's diarizer model download/load
     /// lifecycle and the enrolled speaker's embedding, same "shared between
     /// `dictation` and its Settings tab" reasoning as `vocabularyBoosting`.
     let voiceLockModel = VoiceLockModel()
     let voiceEnrollment = VoiceEnrollmentStore()
-    /// M54 — cross-language dictation's runtime translator, headless (no
+    /// Cross-language dictation's runtime translator, headless (no
     /// download/prepare lifecycle to track here; see `CrossLanguagePreparationRow`
     /// for the one place that needs SwiftUI to trigger a first-time
     /// language-pack download).
@@ -57,11 +57,8 @@ private struct Stores {
     let modelContainer: ModelContainer
     /// The Library's stats; owned here so they survive switching panes.
     @ObservationIgnored lazy var insights = InsightsStore(container: modelContainer)
-    /// Grouped into one struct (rather than 5 separate stored properties
-    /// each assigned in `init`) purely to keep `init`'s body under
-    /// SwiftLint's length limit — exposed as plain pass-through properties
-    /// below so every existing `dependencies.history`-style call site is
-    /// unaffected.
+    /// The data stores, exposed as plain pass-through properties below so
+    /// call sites read `dependencies.history`.
     private let stores: Stores
     var history: HistoryStore {
         stores.history
@@ -114,9 +111,8 @@ private struct Stores {
         hotkeys = HotkeyService(settings: settings)
         // Shared with DictationCoordinator below — one instance each, so
         // ModelManager's prepare/download/status/removeDownload machinery
-        // and the coordinator's live-session calls stay in sync (v1.2;
-        // M39 for the second streaming engine).
-        // M47: one `.appleSpeech` engine, two instances by role — a batch
+        // and the coordinator's live-session calls stay in sync.
+        // One `.appleSpeech` engine, two instances by role — a batch
         // `AppleSpeechTranscriptionEngine` in ModelManager (file
         // transcription) and a streaming `AppleSpeechStreamingTranscription
         // Engine` in the controller (live dictation). Both back the same
@@ -198,11 +194,9 @@ private struct Stores {
         }
     }
 
-    /// Split out of `init()` purely to keep its body under SwiftLint's
-    /// length limit, the same reason `Stores` above exists — everything
-    /// here still only runs once, at the very end of app construction.
+    /// Everything here runs once, at the very end of app construction.
     private func activateAndKickOffLaunchTasks() {
-        // M15 crash recovery: must claim (synchronously) before hotkey
+        // Crash recovery must claim (synchronously) before hotkey
         // monitoring activates below — otherwise a hotkey pressed moments
         // after launch could start a fresh recording (and its own
         // `beginSpool()`) before this ever gets to read the very file it's
@@ -224,16 +218,14 @@ private struct Stores {
         // not fired concurrently.
         Task {
             await modelManager.prepare(settings.transcriptionEngine)
-            // M25 review fix: with vocabulary boosting (M22) enabled, the
-            // CTC model must reload every launch too — it was previously
-            // only ever loaded by the enable toggle itself, so a relaunch
-            // left it inert (rescoring silently no-ops when the model isn't
-            // loaded) until the user toggled the setting off and on again.
+            // With vocabulary boosting enabled, the CTC model must reload
+            // every launch too: rescoring silently no-ops when the model
+            // isn't loaded.
             if settings.vocabularyBoostingEnabled {
                 await vocabularyBoosting.prepare()
             }
             // Same reload-on-relaunch reasoning as vocabulary boosting
-            // above, for M51's diarizer models.
+            // above, for the voice-lock diarizer models.
             if settings.voiceLockEnabled {
                 await voiceLockModel.prepare()
             }

@@ -68,13 +68,13 @@ nonisolated enum PrepareFailure: Equatable {
 
     private let settings: SettingsStore
     private let engines: [TranscriptionEngineKind: any TranscriptionEngine]
-    /// In-flight `prepare` per engine (M25 review fix) — a second caller
-    /// while one is already running (e.g. the launch-time proactive prepare
-    /// racing a Settings "Download" click, or a dictation whose per-app
-    /// override resolves to a not-yet-ready engine) now joins the existing
-    /// download instead of starting a second concurrent `engine.prepare()`
-    /// on the same actor, which could interleave two downloads of the same
-    /// files. Cleared when the prepare finishes, either way.
+    /// In-flight `prepare` per engine — a second caller while one is already
+    /// running (e.g. the launch-time proactive prepare racing a Settings
+    /// "Download" click, or a dictation whose per-app override resolves to a
+    /// not-yet-ready engine) joins the existing download instead of starting
+    /// a second concurrent `engine.prepare()` on the same actor, which could
+    /// interleave two downloads of the same files. Cleared when the prepare
+    /// finishes, either way.
     private var inFlightPrepares: [TranscriptionEngineKind: Task<Bool, Never>] = [:]
     /// `transcribe` calls currently running per engine; one of the things
     /// that keeps an engine from being unloaded or deleted.
@@ -112,7 +112,7 @@ nonisolated enum PrepareFailure: Equatable {
         observedEngine = settings.transcriptionEngine
         // `.appleSpeech` maps to the *batch* engine here (file transcription
         // and any batch path); its live-dictation streaming is served by a
-        // separate instance in `StreamingDictationController` (M47 merge).
+        // separate instance in `StreamingDictationController`.
         engines = [
             .parakeet: parakeet, .parakeetUltra: parakeetUltra, .whisper: whisper,
             .nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeech
@@ -129,8 +129,8 @@ nonisolated enum PrepareFailure: Equatable {
     /// the persisted "downloaded in a previous session" flag (see
     /// `SettingsStore.isModelReady`), which says nothing about whether
     /// *this* process has actually loaded the model yet. Every fresh launch
-    /// starts with a nil engine, so trusting `status` here skipped loading
-    /// entirely and every transcription failed with `.notReady`.
+    /// starts with a nil engine, so trusting `status` here would skip loading
+    /// and every transcription would fail with `.notReady`.
     @discardableResult
     func prepare(_ kind: TranscriptionEngineKind) async -> Bool {
         if let unloading = inFlightUnloads[kind] {
@@ -239,10 +239,8 @@ nonisolated enum PrepareFailure: Equatable {
 
     /// Prepares `kind` if needed, then transcribes. Throws `TranscriptionError.notReady`
     /// only if preparation itself fails after this call already reported it via `status`.
-    /// `terms` (M22) is only consumed by the Whisper engine's implementation
-    /// — see `TranscriptionEngine.transcribe(_:language:terms:)`'s doc comment.
-    /// `includeWordConfidence` (M34) is only consumed by Whisper/Apple
-    /// Speech — see that same doc comment.
+    /// How each engine uses `terms` and `includeWordConfidence` differs — see
+    /// `TranscriptionEngine.transcribe`'s doc comment.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind,
         terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false

@@ -1,16 +1,13 @@
 import Foundation
 
-/// M51's voice-lock feature — extracted out of `DictationCoordinator` for
-/// the same file-length reasoning `LowConfidenceReviewGate`'s own doc
-/// comment gives.
+/// The voice-lock feature, kept out of `DictationCoordinator`.
 ///
 /// One behavior: `checkAndAwaitDecision` extracts the just-captured
 /// dictation's speaker embedding, compares it to the enrolled one
 /// (`VoiceLock.isMatch`), and — only on a mismatch — pauses insertion for
 /// an explicit Insert/Discard choice, the same "soft warn, not a silent
-/// hard block" shape `docs/M51-VOICELOCK-REPORT.md` recommends (the real
-/// ~4% false-accept rate found there isn't zero, so a hard block would
-/// occasionally lock out the real user's own voice variation). A no-op
+/// hard block" shape (the ~4% false-accept rate measured isn't zero, so a hard block
+/// would occasionally lock out the real user's own voice variation). A no-op
 /// (always inserts) whenever the toggle is off, nothing is enrolled yet,
 /// or the models aren't loaded — voice lock is never the reason a
 /// dictation silently fails to insert.
@@ -38,12 +35,11 @@ import Foundation
     /// the diarizer models aren't ready), per this type's own doc comment.
     ///
     /// `samples` should be the VAD-trimmed audio when the caller has it,
-    /// not the raw untrimmed recording — a harness spike (M60,
-    /// `Tools/ValidationHarness`'s `voicelock-silence` mode) found real
-    /// leading/trailing silence measurably corrupts the speaker embedding,
-    /// enough to risk a false reject on a real user's own voice. `async`
+    /// not the raw untrimmed recording — leading/trailing silence
+    /// measurably corrupts the speaker embedding, enough to risk a false
+    /// reject on a real user's own voice. `async`
     /// because extraction runs on `VoiceLockDiarizer`'s own actor, off the
-    /// main thread (M60) — `DiarizerManager.extractSpeakerEmbedding` is a
+    /// main thread — `DiarizerManager.extractSpeakerEmbedding` is a
     /// genuinely synchronous CoreML call that would otherwise stall the
     /// app for the whole extraction.
     func isMismatch(samples: [Float]) async -> Bool {

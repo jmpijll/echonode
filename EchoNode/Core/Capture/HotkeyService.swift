@@ -5,10 +5,10 @@ extension KeyboardShortcuts.Name {
     /// The user-configurable dictation shortcut, complementing the built-in Fn key.
     /// KeyboardShortcuts persists the recorded combo itself under this name.
     static let dictation = Self("dictation")
-    /// Command Mode's dedicated shortcut (ADR 0006) — deliberately separate
+    /// Command Mode's dedicated shortcut — deliberately separate
     /// from `.dictation` and never bound to Fn.
     static let commandMode = Self("commandMode")
-    /// Toggles the floating scratchpad window (M8); Option+S by default,
+    /// Toggles the floating scratchpad window; Option+S by default,
     /// unlike `.dictation`/`.commandMode` which start unbound.
     static let scratchpad = Self("scratchpad", initial: .init(.s, modifiers: [.option]))
 }
@@ -17,9 +17,9 @@ extension KeyboardShortcuts.Name {
 /// tagged with the `HotkeySource` that produced it.
 ///
 /// Sources: the Fn key (event tap, needs Accessibility), the KeyboardShortcuts
-/// combo (no special permission), and a spare mouse button (M15). Hold/toggle/
-/// hybrid semantics are applied later by `HotkeyIntentMapper`, per-source
-/// since M32 — this service only reports tagged edges.
+/// combo (no special permission), and a spare mouse button. Hold/toggle/
+/// hybrid semantics are applied later by `HotkeyIntentMapper`, per source —
+/// this service only reports tagged edges.
 @MainActor @Observable final class HotkeyService {
     /// Receives edges from all sources; set once by the dictation coordinator.
     @ObservationIgnored var onEdge: ((HotkeySource, HotkeyEdge) -> Void)?
@@ -27,7 +27,7 @@ extension KeyboardShortcuts.Name {
     /// Whether the Fn event tap is currently installed — false when the user
     /// disabled the Fn key or Accessibility trust is missing.
     private(set) var isFnMonitorActive = false
-    /// Whether the mouse button event tap is currently installed (M15) —
+    /// Whether the mouse button event tap is currently installed —
     /// false when the user disabled it or Accessibility trust is missing.
     private(set) var isMouseButtonMonitorActive = false
 
@@ -62,7 +62,7 @@ extension KeyboardShortcuts.Name {
     }
 
     /// Starts or stops the mouse button event tap to match the setting and
-    /// permission state (M15), and keeps the watched button number current.
+    /// permission state, and keeps the watched button number current.
     func refreshMouseButtonMonitor(accessibilityGranted: Bool) {
         mouseMonitor.buttonNumber = settings.mouseButtonNumber
         if settings.mouseButtonEnabled, accessibilityGranted {

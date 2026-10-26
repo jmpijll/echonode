@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Locates the system-wide focused UI element — shared by `InsertionService`
-/// (writing text) and the M6 context reader (reading surrounding text for
+/// (writing text) and the context reader (reading surrounding text for
 /// AI polish).
 @MainActor enum FocusedAXElement {
     /// EchoNode never reads or types into its own windows over Accessibility:
@@ -26,7 +26,7 @@ import ApplicationServices
     }
 
     /// The focused element's current text value, if it exposes one — used as
-    /// context so AI polish (M6) can continue a sentence naturally. Capped
+    /// context so AI polish can continue a sentence naturally. Capped
     /// to avoid feeding an oversized document into the model prompt.
     static func currentFieldText(maxLength: Int = 2000) -> String? {
         guard let element = current() else { return nil }
@@ -40,7 +40,7 @@ import ApplicationServices
     }
 
     /// The focused element's currently selected text, or `nil` when nothing
-    /// is selected — the input Command Mode (M7) rewrites. A read of
+    /// is selected — the input Command Mode rewrites. A read of
     /// `kAXSelectedTextAttribute`, symmetric with `InsertionService`'s
     /// existing write of the same attribute.
     static func currentSelection() -> String? {

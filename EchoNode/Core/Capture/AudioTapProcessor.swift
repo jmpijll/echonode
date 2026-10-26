@@ -9,7 +9,7 @@ import Synchronization
 /// the engine's serial tap callback, and everything that crosses threads
 /// (samples, level) sits behind a `Mutex`.
 final nonisolated class AudioTapProcessor: @unchecked Sendable {
-    /// What both ASR backends and Silero VAD expect (ADR 0002).
+    /// What both ASR backends and Silero VAD expect.
     static let targetSampleRate: Double = 16000
 
     private let converter: AVAudioConverter
@@ -22,7 +22,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// Reused across callbacks; replaced only when a larger tap buffer needs
     /// more room. Confined to the serial tap callback like `converter`.
     private var converted: AVAudioPCMBuffer?
-    /// Live consumer for streaming transcription (v1.2) — invoked with the
+    /// Live consumer for streaming transcription — invoked with the
     /// same converted 16 kHz chunk the accumulator receives, right on the
     /// tap thread. Purely additive: `nil` (the non-streaming default)
     /// leaves this file's existing accumulation behavior untouched. `[Float]`

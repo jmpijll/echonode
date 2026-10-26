@@ -1,6 +1,5 @@
-/// How a dictation hotkey source behaves. Independent per source since M32
-/// (`SettingsStore.hotkeyMode(for:)`) — previously one setting applied to
-/// every source (Fn key, custom shortcut, mouse button) alike.
+/// How a dictation hotkey source behaves. Independent per source
+/// (`SettingsStore.hotkeyMode(for:)`): Fn key, custom shortcut, mouse button.
 nonisolated enum HotkeyMode: String, CaseIterable {
     /// Recording runs while the key is held; releasing it stops.
     case pushToTalk
@@ -8,7 +7,7 @@ nonisolated enum HotkeyMode: String, CaseIterable {
     case toggle
     /// A quick tap behaves like `toggle`; holding past
     /// `HotkeyIntentMapper.hybridHoldThreshold` behaves like `pushToTalk`.
-    /// Matches VoiceInk's own shipped "Hybrid" mode (PR #579).
+    /// Matches VoiceInk's own shipped "Hybrid" mode.
     case hybrid
 
     /// User-visible name for the Dictation settings picker.

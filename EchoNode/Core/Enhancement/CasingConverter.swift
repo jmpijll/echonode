@@ -1,6 +1,6 @@
 import Foundation
 
-/// A code identifier casing convention (M24). Deliberately **not** wrapped
+/// A code identifier casing convention. Deliberately **not** wrapped
 /// in `String(localized:)` — like `TranscriptionEngineKind.technicalName`,
 /// these are universal programming terms (a Dutch developer says
 /// "camelCase" too, not a translation of it), and `displayName` is always
@@ -26,7 +26,7 @@ nonisolated enum CasingStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// Deterministic casing conversion for the M24 "Code-aware dictation"
+/// Deterministic casing conversion for the "Code-aware dictation"
 /// Transforms menu — camelCase/snake_case/PascalCase/kebab-case each have
 /// exactly one correct answer per input, so this is built as a pure,
 /// tested function the same way the rest of the enhancement pipeline is,

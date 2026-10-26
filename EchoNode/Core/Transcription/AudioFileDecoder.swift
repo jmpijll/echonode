@@ -12,7 +12,7 @@ nonisolated enum AudioFileDecodingError: Error, LocalizedError {
 }
 
 /// One decoded audio file: 16 kHz mono Float32 samples (the format every
-/// transcription engine expects, ADR 0002) plus the source's real duration,
+/// transcription engine expects) plus the source's real duration,
 /// for the History entry.
 nonisolated struct DecodedAudioFile {
     let samples: [Float]
@@ -20,7 +20,7 @@ nonisolated struct DecodedAudioFile {
 }
 
 /// Decodes an arbitrary audio file (mp3, wav, m4a, aac, …) for file
-/// transcription (M17) — deliberately a one-shot read, unlike
+/// transcription — deliberately a one-shot read, unlike
 /// `AudioTapProcessor` (built for repeated realtime tap callbacks on a
 /// live capture).
 ///

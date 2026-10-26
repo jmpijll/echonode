@@ -3,8 +3,7 @@ import SwiftUI
 
 /// Settings → General → Advanced — turns per-word confidence into a visible
 /// highlight on the raw transcript in History, so real recognition problems
-/// are easy to spot at a glance (directly useful for the owner's planned
-/// 100-sample validation pass, M43).
+/// are easy to spot at a glance.
 ///
 /// Deliberately a pure, best-effort text match rather than an exact
 /// character-offset mapping: `TokenTiming.token` strings come from three
@@ -12,21 +11,20 @@ import SwiftUI
 /// leading-space word boundaries, Apple's plain words) with no shared
 /// representation, so this sequentially searches for each token's cleaned
 /// text in the remaining, not-yet-consumed portion of the string. A token
-/// that can't be found (e.g. M22 vocabulary boosting rewrote that word after
+/// that can't be found (e.g. vocabulary boosting rewrote that word after
 /// timings were computed — see `CapturedDictation.tokenTimings`'s doc
 /// comment) is silently skipped, not an error: an incomplete highlight is
 /// the correct, honest degradation for an experimental diagnostic feature,
 /// not a reason to fail or mislabel the rest of the text.
 nonisolated enum ConfidenceHighlighter {
-    /// Below this, a word is flagged. Chosen from this session's own real
-    /// test data (`docs/RESEARCH.md`'s M33 third entry): actually-wrong
-    /// words scored 0.61-0.66, correct neighbors scored 0.87-0.97 — 0.7
-    /// sits cleanly in the gap observed there. Not yet validated across a
-    /// larger sample; a candidate for real tuning once M43 runs.
+    /// Below this, a word is flagged. Chosen from real test data:
+    /// actually-wrong words scored 0.61-0.66, correct neighbors scored
+    /// 0.87-0.97 — 0.7 sits cleanly in the gap observed there. Not yet
+    /// validated across a larger sample.
     static let lowConfidenceThreshold: Float = 0.7
 
     /// Whether any token falls below `lowConfidenceThreshold` — the trigger
-    /// condition M49's insertion-time marker and review-before-insert gate
+    /// condition the insertion-time marker and review-before-insert gate
     /// both share. Nemotron's confidence is hardcoded to 1.0 upstream, so
     /// this naturally never fires for it — no separate engine check needed.
     static func hasLowConfidenceWord(in tokenTimings: [TokenTiming]?) -> Bool {

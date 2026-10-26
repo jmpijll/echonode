@@ -1,6 +1,6 @@
 import AppIntents
 
-/// M30 — makes EchoNode's intents discoverable in Shortcuts, Spotlight, and
+/// Makes EchoNode's intents discoverable in Shortcuts, Spotlight, and
 /// Siri. Declaring this conformance is enough for the app's own build
 /// (already wired for App Intents metadata extraction, confirmed via a real
 /// build) to pick these up — no separate runtime registration needed for

@@ -13,7 +13,7 @@ import SwiftData
     }
 
     /// `engine` is a plain string, not `TranscriptionEngineKind` — most
-    /// callers pass `someEngine.rawValue`, but a Transform (M16) has no ASR
+    /// callers pass `someEngine.rawValue`, but a Transform has no ASR
     /// engine at all and passes its own marker instead. `HistoryRow`
     /// already only renders an engine badge when the stored value happens to
     /// match a real `TranscriptionEngineKind` case, so an unrecognized

@@ -5,12 +5,11 @@ import Foundation
 /// fabricating a stock training-data phrase (classically "Thank you.",
 /// sourced from YouTube auto-caption outros) and repeating it verbatim
 /// instead of recognizing silence — a well-documented Whisper failure mode,
-/// confirmed live and 100% reproducible in this app's own file-transcription
-/// path (see `docs/RESEARCH.md`'s M31 entry). WhisperKit's own decode-time
-/// safety nets (`compressionRatioThreshold`, `logProbThreshold`,
-/// `noSpeechThreshold` — all active by default) did not prevent it, matching
-/// VoiceInk's own real-world experience needing a defensive post-process on
-/// top of decoder tuning, not instead of it. Parakeet and Nemotron use a TDT
+/// reproducible in this app's own file-transcription path. WhisperKit's own
+/// decode-time safety nets (`compressionRatioThreshold`, `logProbThreshold`,
+/// `noSpeechThreshold` — all active by default) do not prevent it, so a
+/// defensive post-process is needed on top of decoder tuning, not instead of
+/// it. Parakeet and Nemotron use a TDT
 /// (transducer) architecture with no autoregressive decoder loop, so this
 /// failure mode doesn't apply to them — this filter is wired into
 /// `WhisperKitTranscriptionEngine` only, not the shared enhancement

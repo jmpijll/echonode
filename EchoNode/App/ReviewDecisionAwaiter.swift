@@ -1,10 +1,9 @@
 import Foundation
 
 /// The continuation core shared by `LowConfidenceReviewGate.awaitDecision`
-/// and `VoiceLockGate.awaitDecision` (audit finding, `docs/AUDIT-2026-07-30
-/// .md` §3.1): both hand-rolled the same single-resume `withCheckedContinuation`
-/// + timeout-task shape, and the M57 §1.1 bug lived precisely in the seam
-/// between the two copies. Each gate still owns its own
+/// and `VoiceLockGate.awaitDecision`: a single-resume
+/// `withCheckedContinuation` + timeout-task shape, kept in one place so the
+/// two gates can't drift apart. Each gate still owns its own
 /// `appState`/HUD state setup and `defer` cleanup around this call — only
 /// the continuation/timeout machinery itself is shared.
 @MainActor enum ReviewDecisionAwaiter {

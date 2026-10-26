@@ -18,7 +18,7 @@ nonisolated enum SpeechTrimming {
     static let maximumRecordingDuration: TimeInterval = 20 * 60
 
     /// The speech-only samples per VAD, or `nil` for a pure-silence recording.
-    /// `whisperMode` (M20) trades false-positive resistance for the ability
+    /// `whisperMode` trades false-positive resistance for the ability
     /// to detect genuinely whispered speech — see `SileroVoiceActivityDetector`.
     static func trimmedSpeech(in samples: [Float], using vad: any VoiceActivityDetecting, whisperMode: Bool) async -> [Float]? {
         do {

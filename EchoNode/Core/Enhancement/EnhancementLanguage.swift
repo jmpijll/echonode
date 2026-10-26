@@ -1,18 +1,16 @@
 /// Which language's cue words a rule-pipeline stage should match against
-/// (M12) — resolved once per dictation and threaded through every
+/// — resolved once per dictation and threaded through every
 /// language-aware stage (filler words, self-correction cues, the "press
 /// enter" command, list ordinals).
 nonisolated enum EnhancementLanguage: Equatable {
     case english
     case dutch
-    /// German/French/Spanish cue-word tables (M21) — conservative,
+    /// German/French/Spanish cue-word tables — conservative,
     /// research-backed lists deliberately built to avoid known false-positive
     /// classes (e.g. German "um" is a preposition, not a filler word, so it's
     /// excluded from `FillerWordRemover`'s German list). **Not yet verified
-    /// by a native speaker of any of the three** — see `docs/HANDOFF.md`'s
-    /// M21 entry. Flagged for real-world correction via beta-tester reports,
-    /// the same "verification comes later" precedent M15's unverified
-    /// hardware paths already established for this codebase.
+    /// by a native speaker of any of the three**; expect corrections from
+    /// real-world reports.
     case german
     case french
     case spanish
@@ -21,7 +19,7 @@ nonisolated enum EnhancementLanguage: Equatable {
     /// Matches against both English and Dutch cue lists rather than
     /// silently defaulting to English-only, since those are the two
     /// languages this app actually ships a UI translation for. Deliberately
-    /// NOT extended to German/French/Spanish (M21) even though those now
+    /// NOT extended to German/French/Spanish even though those now
     /// have real cue tables — this case models "no signal at all," and
     /// widening the guess pool would only raise false-positive risk for a
     /// state that already has no evidence to narrow on.
@@ -50,8 +48,8 @@ nonisolated enum EnhancementLanguage: Equatable {
     }
 
     /// The ISO 639-1 code for a known case, `nil` for `.unknown`/`.other` —
-    /// the inverse of `resolve`'s known-language branches. M54: cross-
-    /// language translation needs a real source-language code to hand
+    /// the inverse of `resolve`'s known-language branches. Cross-language
+    /// translation needs a real source-language code to hand
     /// `Translation`; a dictation with no reliable language signal skips
     /// translation entirely rather than guessing, same "no signal, skip
     /// the stage" precedent `EnhancementPipeline` itself already sets for

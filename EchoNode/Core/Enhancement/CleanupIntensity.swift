@@ -1,4 +1,4 @@
-/// How aggressively the Foundation Models AI polish (M6) rewrites the
+/// How aggressively the Foundation Models AI polish rewrites the
 /// deterministic pipeline's output. `.off` skips AI polish entirely — the
 /// rule pipeline's output is used as-is, same as when Apple Intelligence
 /// itself is unavailable.

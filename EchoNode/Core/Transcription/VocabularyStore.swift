@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// Thin wrapper around a `ModelContext` for saved vocabulary terms (M22) —
+/// Thin wrapper around a `ModelContext` for saved vocabulary terms —
 /// mirrors `TransformStore`/`SnippetStore`/`DictionaryStore`.
 @MainActor final class VocabularyStore {
     private let context: ModelContext

@@ -28,7 +28,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private var engine: AVAudioEngine?
     private var processor: AudioTapProcessor?
     private let settings: SettingsStore
-    /// Crash-recovery spool (M15) — see `RecordingRecovery`'s doc comment.
+    /// Crash-recovery spool — see `RecordingRecovery`'s doc comment.
     /// Owned here (not injected) since it has no dependency beyond a fixed
     /// file path, the same reasoning `AudioTapProcessor` is built fresh
     /// per-session internally rather than injected.
@@ -47,7 +47,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
     }
 
-    /// `onSamples`: live consumer for streaming transcription (v1.2) —
+    /// `onSamples`: live consumer for streaming transcription —
     /// invoked with each converted 16 kHz mono chunk as it arrives, in
     /// addition to (not instead of) the normal accumulation `stop()`
     /// returns. `nil` for a non-streaming dictation, unchanged behavior.
@@ -57,13 +57,13 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         let engine = AVAudioEngine()
         // Must happen before reading `inputFormat` below — switching devices
         // can change the native sample rate/channel count, and the tap needs
-        // to convert from whatever device actually ends up capturing (M15).
+        // to convert from whatever device actually ends up capturing.
         if let deviceID = Self.resolvedInputDeviceID(settings: settings) {
             Self.setInputDevice(deviceID, on: engine)
         }
         let input = engine.inputNode
         let inputFormat = input.inputFormat(forBus: 0)
-        // Every chunk also reaches the crash-recovery spool (M15), on top of
+        // Every chunk also reaches the crash-recovery spool, on top of
         // whatever the caller itself wants (streaming) or doesn't (plain
         // dictation/Command Mode) — purely additive, same pattern as the
         // `onSamples` hook itself.
@@ -103,7 +103,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         } catch {
             // A failed start must not leave a stale spool file behind —
             // otherwise the next launch would mistake it for a genuine
-            // crash-orphaned recording (M15) when nothing was ever captured.
+            // crash-orphaned recording when nothing was ever captured.
             recovery.endSpool()
             throw error
         }
@@ -123,7 +123,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         isCapturing = false
         level = 0
         // A normal end (whatever the outcome) means the crash-recovery
-        // backup (M15) is no longer needed — it only matters if the process
+        // backup is no longer needed — it only matters if the process
         // dies before ever reaching this line.
         recovery.endSpool()
 
@@ -133,7 +133,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         return samples
     }
 
-    /// Resolves which device (if any) capture should be forced onto (M15).
+    /// Resolves which device (if any) capture should be forced onto.
     /// `nil` means "leave it alone" — today's exact existing behavior, the
     /// case for every user who hasn't touched either setting.
     private static func resolvedInputDeviceID(settings: SettingsStore) -> AudioDeviceID? {

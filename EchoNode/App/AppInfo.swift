@@ -21,7 +21,7 @@ enum AppInfo {
 
     static let repositoryURL = URL(string: "https://github.com/jmpijll/echonode")!
     static let issuesURL = URL(string: "https://github.com/jmpijll/echonode/issues")!
-    /// "Check for Updates…" (M14/ADR 0007) opens this rather than checking
+    /// "Check for Updates…" opens this rather than checking
     /// in-app — the repo must stay private (`AGENTS.md`), so an anonymous
     /// in-app version check would always silently fail; the owner's own
     /// authenticated browser session already has access.
