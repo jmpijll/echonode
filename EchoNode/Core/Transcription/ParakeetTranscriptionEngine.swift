@@ -84,14 +84,17 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
         return Self.strippingUnknownToken(text: result.text, tokenTimings: result.tokenTimings)
     }
 
-    /// Ultra emits the vocabulary's `<unk>` marker where it would put dashes,
-    /// quotes and some commas (about 2% of real-speech clips in the harness
+    /// Ultra emits the vocabulary's `<unk>` marker where the text has a
+    /// character it lacks (about 2% of real-speech clips in the harness
     /// audition); v3 almost never does. Dropped from the text and from the
-    /// timings so vocabulary rescoring still lines up with the words.
+    /// timings so vocabulary rescoring still lines up with the words. The
+    /// marker can also stand in for a whole misheard word, so the text can
+    /// come out one word short, and that word's confidence is gone with its
+    /// timing.
     nonisolated static func strippingUnknownToken(text: String, tokenTimings: [TokenTiming]?) -> Transcript {
         Transcript(
-            text: NemotronArtifactFilter.stripLeakedTokens(text),
-            tokenTimings: tokenTimings?.filter { !$0.token.contains("<unk>") }
+            text: UnknownTokenFilter.strip(text),
+            tokenTimings: tokenTimings?.filter { !UnknownTokenFilter.isMarker($0.token) }
         )
     }
 
