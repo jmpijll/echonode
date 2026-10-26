@@ -3889,6 +3889,22 @@
         }
       }
     },
+    "Speech models by NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero and pyannote, converted for Apple silicon by FluidInference and Argmax. Released under CC-BY-4.0, MIT and OpenMDW-1.1.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech models by NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero and pyannote, converted for Apple silicon by FluidInference and Argmax. Released under CC-BY-4.0, MIT and OpenMDW-1.1."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakmodellen van NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero en pyannote, door FluidInference en Argmax omgezet voor Apple silicon. Uitgebracht onder CC-BY-4.0, MIT en OpenMDW-1.1."
+          }
+        }
+      }
+    },
     "Request Access": {
       "localizations": {
         "en": {
