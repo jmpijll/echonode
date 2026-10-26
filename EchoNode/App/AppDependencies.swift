@@ -34,7 +34,7 @@ private struct Stores {
     let appState = AppState()
     let settings = SettingsStore()
     let shortcutConflicts = ShortcutConflictMonitor()
-    let permissions = PermissionsService()
+    let permissions: PermissionsService
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture: AudioCaptureService
     let hotkeys: HotkeyService
@@ -106,7 +106,19 @@ private struct Stores {
         set { settings.selectedSettingsTab = newValue }
     }
 
-    init() {
+    /// - Parameters:
+    ///   - permissions: where the permission states come from; live TCC by default.
+    ///   - modelContainer: the SwiftData container; the on-disk store by default.
+    ///   - startsServices: whether launch recovery, the shortcut listeners and
+    ///     the model preparation run. Off only for the screenshot run, which
+    ///     must touch no real state, audio or permissions; it then does not
+    ///     publish `shared` either.
+    init(
+        permissions: PermissionsService = PermissionsService(),
+        modelContainer: ModelContainer = AppDependencies.makeModelContainer(),
+        startsServices: Bool = true
+    ) {
+        self.permissions = permissions
         audioCapture = AudioCaptureService(settings: settings)
         hotkeys = HotkeyService(settings: settings)
         // Shared with DictationCoordinator below — one instance each, so
@@ -121,17 +133,9 @@ private struct Stores {
         let nemotronStreaming = NemotronStreamingEngine()
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
         let appState = appState
-        let vocabularyBoosting = vocabularyBoosting
-        let modelManager = ModelManager(
-            settings: settings,
-            parakeet: ParakeetTranscriptionEngine(), parakeetUltra: ParakeetTranscriptionEngine(model: .ultra),
-            whisper: WhisperKitTranscriptionEngine(),
-            nemotronStreaming: nemotronStreaming,
-            appleSpeech: AppleSpeechTranscriptionEngine(),
-            isIdle: { appState.phase == .idle }
+        let modelManager = Self.makeModelManager(
+            settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting, nemotronStreaming: nemotronStreaming
         )
-        modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
-        modelManager.startMonitoring()
         self.modelManager = modelManager
         engineSelector = OnboardingEngineSelector(settings: settings) { await modelManager.prepare($0) }
         let streamingController = StreamingDictationController(
@@ -139,7 +143,7 @@ private struct Stores {
             appState: appState,
             prepare: { [modelManager] kind in await modelManager.prepare(kind) }
         )
-        modelContainer = Self.makeModelContainer()
+        self.modelContainer = modelContainer
         stores = Self.makeStores(context: modelContainer.mainContext)
 
         // Shared by both coordinators — one VAD model instance, one HUD
@@ -180,8 +184,9 @@ private struct Stores {
         scratchpad = ScratchpadWindowController(settings: settings)
         wireHUDMenu(hud)
 
-        activateAndKickOffLaunchTasks()
-        Self.shared = self
+        if startsServices {
+            activateAndKickOffLaunchTasks()
+        }
     }
 
     /// The HUD is a bare panel outside any scene, so its Settings/History menu
@@ -233,6 +238,25 @@ private struct Stores {
                 await dictation.recoverPendingRecording(recoveredSamples)
             }
         }
+
+        Self.shared = self
+    }
+
+    private static func makeModelManager(
+        settings: SettingsStore, appState: AppState, vocabularyBoosting: VocabularyBoostingModel,
+        nemotronStreaming: NemotronStreamingEngine
+    ) -> ModelManager {
+        let modelManager = ModelManager(
+            settings: settings,
+            parakeet: ParakeetTranscriptionEngine(), parakeetUltra: ParakeetTranscriptionEngine(model: .ultra),
+            whisper: WhisperKitTranscriptionEngine(),
+            nemotronStreaming: nemotronStreaming,
+            appleSpeech: AppleSpeechTranscriptionEngine(),
+            isIdle: { appState.phase == .idle }
+        )
+        modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
+        modelManager.startMonitoring()
+        return modelManager
     }
 
     private static func makeEnhancer(
@@ -260,25 +284,27 @@ private struct Stores {
         )
     }
 
-    private static func makeModelContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(
-                for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self
-            )
-        } catch {
-            // A corrupt or inaccessible on-disk store must never keep
-            // dictation itself from working; fall back to in-memory (nothing
-            // persists across launches) rather than crashing at launch.
-            Log.app.error("Falling back to an in-memory data store: \(error.localizedDescription, privacy: .public)")
-            // An in-memory container for these simple models cannot realistically fail.
-            let inMemory = ModelConfiguration(isStoredInMemoryOnly: true)
-            // swiftlint:disable:next force_try
-            return try! ModelContainer(
-                for: DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-                AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self,
-                configurations: inMemory
-            )
+    private static let persistentModels: [any PersistentModel.Type] = [
+        DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
+        AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self
+    ]
+
+    /// The on-disk container, or an in-memory one when asked for or when the
+    /// store cannot be opened.
+    static func makeModelContainer(inMemory: Bool = false) -> ModelContainer {
+        let schema = Schema(persistentModels)
+        if !inMemory {
+            do {
+                return try ModelContainer(for: schema)
+            } catch {
+                // A corrupt or inaccessible on-disk store must never keep
+                // dictation itself from working; fall back to in-memory (nothing
+                // persists across launches) rather than crashing at launch.
+                Log.app.error("Falling back to an in-memory data store: \(error.localizedDescription, privacy: .public)")
+            }
         }
+        // An in-memory container for these simple models cannot realistically fail.
+        // swiftlint:disable:next force_try
+        return try! ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 }
