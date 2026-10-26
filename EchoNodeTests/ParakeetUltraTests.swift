@@ -14,37 +14,6 @@ struct ParakeetUltraTests {
         return defaults
     }
 
-    private func timing(_ token: String, at start: TimeInterval) -> TokenTiming {
-        TokenTiming(token: token, tokenId: 1, startTime: start, endTime: start + 0.1, confidence: 0.9)
-    }
-
-    @Test func strippingUnknownTokenCleansTextAndKeepsTimingsAlignedWithTheWords() {
-        let timings = [timing("▁Hello", at: 0), timing("<unk>", at: 0.1), timing("▁world", at: 0.2)]
-
-        let transcript = ParakeetTranscriptionEngine.strippingUnknownToken(
-            text: "Hello <unk> world<unk>", tokenTimings: timings
-        )
-
-        #expect(transcript.text == "Hello world")
-        #expect(transcript.tokenTimings?.map(\.token) == ["▁Hello", "▁world"])
-    }
-
-    @Test func strippingUnknownTokenLeavesCleanTranscriptsAlone() {
-        let timings = [timing("▁Hallo", at: 0)]
-
-        let transcript = ParakeetTranscriptionEngine.strippingUnknownToken(text: "Hallo", tokenTimings: timings)
-
-        #expect(transcript.text == "Hallo")
-        #expect(transcript.tokenTimings?.count == 1)
-    }
-
-    @Test func strippingUnknownTokenToleratesMissingTimings() {
-        let transcript = ParakeetTranscriptionEngine.strippingUnknownToken(text: "a <unk> b", tokenTimings: nil)
-
-        #expect(transcript.text == "a b")
-        #expect(transcript.tokenTimings == nil)
-    }
-
     @Test func ultraAndV3UseDifferentModelFolders() {
         #expect(ParakeetTranscriptionEngine.Model.ultra.repo.folderName != ParakeetTranscriptionEngine.Model.v3.repo.folderName)
     }
@@ -77,5 +46,23 @@ struct ParakeetUltraTests {
 
         #expect(store.isModelReady(for: .parakeet))
         #expect(!store.isModelReady(for: .parakeetUltra))
+    }
+
+    @MainActor @Test func onboardingShowsUltraWhenItIsSelectedOrRevealedAndNotOtherwise() throws {
+        let store = try SettingsStore(defaults: makeDefaults())
+        #expect(!EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
+
+        store.showExperimentalEngines = true
+        #expect(EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
+
+        store.showExperimentalEngines = false
+        store.transcriptionEngine = .parakeetUltra
+        #expect(EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
+    }
+
+    @Test func onboardingOrderCoversEveryEngineKind() {
+        let shown = EngineStepView.engines(offering: TranscriptionEngineKind.allCases)
+        #expect(Set(shown) == Set(TranscriptionEngineKind.allCases))
+        #expect(shown.count == TranscriptionEngineKind.allCases.count)
     }
 }

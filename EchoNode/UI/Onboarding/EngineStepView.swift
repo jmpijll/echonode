@@ -14,11 +14,19 @@ struct EngineStepView: View {
     }
 
     /// A fixed, short order — Parakeet first because it is the default.
-    private static let order: [TranscriptionEngineKind] = [.parakeet, .appleSpeech, .whisper, .nemotronStreaming]
+    private static let order: [TranscriptionEngineKind] = [
+        .parakeet, .parakeetUltra, .appleSpeech, .whisper, .nemotronStreaming
+    ]
+
+    /// The offered engines in onboarding order: exactly the ones the Settings
+    /// picker offers, so an experimental engine that is revealed or already
+    /// selected is shown (with its selection and download status) too.
+    static func engines(offering selectable: [TranscriptionEngineKind]) -> [TranscriptionEngineKind] {
+        order.filter { selectable.contains($0) }
+    }
 
     private var engines: [TranscriptionEngineKind] {
-        let selectable = settings.selectableEngines
-        return Self.order.filter { selectable.contains($0) }
+        Self.engines(offering: settings.selectableEngines)
     }
 
     var body: some View {
