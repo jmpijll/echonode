@@ -313,8 +313,7 @@ import Observation
         mouseButtonMode = defaults.string(forKey: Keys.mouseButtonMode).flatMap(HotkeyMode.init)
             ?? legacyHotkeyMode ?? .pushToTalk
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
-        let resolvedEngine = defaults.string(forKey: Keys.transcriptionEngine)
-            .flatMap(TranscriptionEngineKind.init(persisted:)) ?? .parakeet
+        let resolvedEngine = EngineDefault.resolve(in: defaults)
         transcriptionEngine = resolvedEngine
         // Reveal experimental engines if the stored preference says so, or
         // (migration) if the user already has one selected — a demotion must

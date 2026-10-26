@@ -68,16 +68,15 @@ struct TranscriptionEngineKindTests {
     }
 
     /// A genuinely unknown raw value still yields nil (so the caller's
-    /// `?? .parakeet` fallback fires) — migration must not swallow garbage.
+    /// fallback fires) — migration must not swallow garbage.
     @Test func unknownRawValueStaysNil() {
         #expect(TranscriptionEngineKind(persisted: "someFutureEngine") == nil)
     }
 
-    /// Nemotron (M47 demotion) and Parakeet Ultra are the experimental
-    /// engines; the shipped defaults are not.
-    @Test func onlyNemotronAndParakeetUltraAreExperimental() {
+    /// Nemotron (M47 demotion) is the only experimental engine.
+    @Test func onlyNemotronIsExperimental() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.isExperimental == (kind == .nemotronStreaming || kind == .parakeetUltra))
+            #expect(kind.isExperimental == (kind == .nemotronStreaming))
         }
     }
 }

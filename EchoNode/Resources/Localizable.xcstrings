@@ -2113,34 +2113,34 @@
         }
       }
     },
-    "Fast, accurate on-device speech recognition covering 25 languages including Dutch. The recommended default for everyday dictation.": {
+    "Fast, accurate on-device speech recognition covering 25 languages including Dutch. A good fit when disk space or memory is tight.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fast, accurate on-device speech recognition covering 25 languages including Dutch. The recommended default for everyday dictation."
+            "value": "Fast, accurate on-device speech recognition covering 25 languages including Dutch. A good fit when disk space or memory is tight."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snelle, nauwkeurige spraakherkenning op je Mac voor 25 talen, waaronder Nederlands. De aanbevolen keuze voor dagelijks dicteren."
+            "value": "Snelle, nauwkeurige spraakherkenning op je Mac voor 25 talen, waaronder Nederlands. Een goede keuze als schijfruimte of geheugen krap is."
           }
         }
       }
     },
-    "A newer take on Parakeet's 25 languages, including Dutch, that scored lower word error rates in our tests on real speech. A larger download. An experimental Speech Engine — enable it in Settings → General → Advanced.": {
+    "Fast, accurate on-device speech recognition covering 25 languages including Dutch, tuned for low word error rates on real speech. The recommended default for everyday dictation. A larger download.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A newer take on Parakeet's 25 languages, including Dutch, that scored lower word error rates in our tests on real speech. A larger download. An experimental Speech Engine — enable it in Settings → General → Advanced."
+            "value": "Fast, accurate on-device speech recognition covering 25 languages including Dutch, tuned for low word error rates on real speech. The recommended default for everyday dictation. A larger download."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Een nieuwere variant van Parakeet voor 25 talen, waaronder Nederlands, die in onze tests op echte spraak minder woordfouten maakte. Een grotere download. Een experimentele spraakengine — schakel hem in via Instellingen → Algemeen → Geavanceerd."
+            "value": "Snelle, nauwkeurige spraakherkenning op je Mac voor 25 talen, waaronder Nederlands, afgestemd op weinig woordfouten bij echte spraak. De aanbevolen keuze voor dagelijks dicteren. Een grotere download."
           }
         }
       }
