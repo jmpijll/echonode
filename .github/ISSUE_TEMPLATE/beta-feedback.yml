@@ -83,7 +83,7 @@ body:
     attributes:
       label: EchoNode version
       description: Menu bar icon → About EchoNode.
-      placeholder: "e.g. 3.1.0"
+      placeholder: "e.g. 4.0.0"
   - type: input
     id: language
     attributes:

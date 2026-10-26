@@ -29,8 +29,9 @@ lint: check-pins
 format:
 	swiftformat .
 
-# M46's pre-tag regression gate: runs the synthetic clean subset through all
-# five engines and diffs mean WER per engine × language against the checked-in
+# M46's pre-tag regression gate: runs the synthetic clean subset through every
+# engine (Apple Speech through both its batch and streaming path) and diffs
+# mean WER per engine × language against the checked-in
 # baseline (Tools/ValidationHarness/baseline.json). Fails closed (exit 2) on a
 # missing baseline, a baseline cell absent from the run, skipped input, an
 # engine/recognition error, or any cell regressing beyond tolerance. Needs
