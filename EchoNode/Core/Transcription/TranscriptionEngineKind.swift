@@ -119,7 +119,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     var technicalName: String {
         switch self {
         case .parakeet: "Parakeet TDT v3"
-        case .parakeetUltra: "Parakeet Ultra (TDT v3 post-trained)"
+        case .parakeetUltra: "Parakeet TDT v3, post-trained"
         case .whisper: "Whisper large-v3-turbo"
         case .nemotronStreaming: "Nemotron 3.5 Streaming Multilingual"
         case .appleSpeech: "Apple Speech (on-device)"
