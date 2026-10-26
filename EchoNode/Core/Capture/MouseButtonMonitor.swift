@@ -20,8 +20,6 @@ import CoreGraphics
     /// the very next click rather than needing a restart.
     var buttonNumber: Int = 3
 
-    private(set) var isMonitoring = false
-
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var buttonIsDown = false
@@ -55,7 +53,6 @@ import CoreGraphics
             userInfo: Unmanaged.passUnretained(self).toOpaque()
         ) else {
             Log.audio.error("Mouse button event tap creation failed — Accessibility trust is missing")
-            isMonitoring = false
             return false
         }
 
@@ -63,7 +60,6 @@ import CoreGraphics
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         self.tap = tap
         runLoopSource = source
-        isMonitoring = true
         Log.audio.info("Mouse button event tap started (button \(self.buttonNumber, privacy: .public))")
         return true
     }
@@ -78,7 +74,6 @@ import CoreGraphics
         self.tap = nil
         runLoopSource = nil
         buttonIsDown = false
-        isMonitoring = false
         Log.audio.info("Mouse button event tap stopped")
     }
 

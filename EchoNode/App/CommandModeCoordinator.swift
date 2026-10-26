@@ -50,11 +50,6 @@ import Observation
     /// against a stuck key rather than a forgotten toggle, but the risk
     /// (an unbounded in-memory sample buffer) is identical.
     private let autoStopTimer = AutoStopTimer()
-    /// Separate from `isRunning` on purpose (M16): a Transform never
-    /// captures audio, so it should never make the menu bar's "Stop Command
-    /// Mode" button appear — `appState.phase` (not this flag) is what
-    /// actually keeps a Transform and a spoken command mutually exclusive.
-    private(set) var isRunningTransform = false
 
     init(
         appState: AppState,
@@ -340,7 +335,6 @@ import Observation
         // selection came from even if focus has since moved on.
         let element = FocusedAXElement.current()
         guard appState.transition(to: .generating) else { return }
-        isRunningTransform = true
 
         let outcome = await transformRunner.presetOutcome(preset, selection: selection, commandSession: commandSession)
         setOutcome(outcome)
@@ -352,7 +346,6 @@ import Observation
             )
         }
         appState.transition(to: .idle)
-        isRunningTransform = false
     }
 
     /// Deterministic casing conversion (M24), the menu-triggered counterpart
@@ -374,7 +367,6 @@ import Observation
         // both menu-triggered rewrite paths consistent.
         let element = FocusedAXElement.current()
         guard appState.transition(to: .generating) else { return }
-        isRunningTransform = true
 
         let text = CasingConverter.convert(selection, to: style)
         setOutcome(.transformCompleted(presetName: style.displayName, text: text))
@@ -384,6 +376,5 @@ import Observation
         )
 
         appState.transition(to: .idle)
-        isRunningTransform = false
     }
 }

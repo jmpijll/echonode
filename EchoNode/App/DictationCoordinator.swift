@@ -35,8 +35,6 @@ import Observation
     let confidenceReviewGate: LowConfidenceReviewGate
     /// M51 — the voice-lock feature; see its own doc comment.
     let voiceLockGate: VoiceLockGate
-    private let voiceLockModel: VoiceLockModel
-    private let voiceEnrollment: VoiceEnrollmentStore
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     let cancelGate: RecordingCancelGate
@@ -116,8 +114,6 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
-        self.voiceLockModel = voiceLockModel
-        self.voiceEnrollment = voiceEnrollment
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
