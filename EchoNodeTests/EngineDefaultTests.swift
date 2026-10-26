@@ -35,16 +35,81 @@ struct EngineDefaultTests {
         #expect(defaults.string(forKey: key) == TranscriptionEngineKind.parakeet.rawValue)
     }
 
-    @Test func anInstallWithADownloadedModelButNoOnboardingFlagStaysOnV3() throws {
-        for readyKey in [
-            SettingsStore.Keys.parakeetModelReady, SettingsStore.Keys.whisperModelReady,
-            SettingsStore.Keys.appleSpeechModelReady, SettingsStore.Keys.nemotronStreamingModelReady
-        ] {
-            let defaults = try makeDefaults()
-            defaults.set(true, forKey: readyKey)
+    @Test func anInstallWithAnySavedSettingButUnfinishedOnboardingStaysOnV3() throws {
+        let defaults = try makeDefaults()
+        defaults.set(UncertainWordsMode.highlightInHistory.rawValue, forKey: SettingsStore.Keys.uncertainWordsMode)
+        defaults.set("nl", forKey: SettingsStore.Keys.dictationLanguageCode)
 
-            #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeet)
+        #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeet)
+    }
+
+    @Test func everyCurrentKeyCountsAsProofOfUse() throws {
+        for key in SettingsStore.Keys.all where key != SettingsStore.Keys.transcriptionEngine {
+            let defaults = try makeDefaults()
+            defaults.set(false, forKey: key)
+
+            #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeet, "\(key)")
         }
+    }
+
+    @Test func aFlagStoredAsFalseStillCountsAsProofOfUse() throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: SettingsStore.Keys.parakeetModelReady)
+
+        #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeet)
+    }
+
+    @Test func anInstallThatOnlyHasAKeyFromAnEarlierVersionStaysOnV3() throws {
+        let legacyKeys = [
+            "confidenceHighlightingEnabled", "insertionConfidenceMarkerEnabled", "reviewLowConfidenceBeforeInsertEnabled",
+            "appleSpeechStreamingModelReady", "appleSpeechStreamingModelDirectoryPath", "preferLiveTextEngines",
+            "hotkeyMode", "KeyboardShortcuts_dictation", "KeyboardShortcuts_commandMode"
+        ]
+        for key in legacyKeys {
+            let defaults = try makeDefaults()
+            defaults.set(true, forKey: key)
+
+            #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeet, "\(key)")
+        }
+    }
+
+    @Test func theScratchpadShortcutThatKeyboardShortcutsWritesByItselfIsNotProofOfUse() throws {
+        let defaults = try makeDefaults()
+        defaults.set("encoded", forKey: "KeyboardShortcuts_scratchpad")
+
+        #expect(SettingsStore(defaults: defaults).transcriptionEngine == .parakeetUltra)
+    }
+
+    @Test func theEngineIsDecidedBeforeTheOtherMigrationsTouchTheKeys() throws {
+        let fresh = try makeDefaults()
+        _ = SettingsStore(defaults: fresh)
+        // The uncertain-words migration writes its key on every first launch.
+        #expect(fresh.object(forKey: SettingsStore.Keys.uncertainWordsMode) != nil)
+        #expect(fresh.string(forKey: SettingsStore.Keys.transcriptionEngine) == TranscriptionEngineKind.parakeetUltra.rawValue)
+
+        let legacyOnly = try makeDefaults()
+        legacyOnly.set(true, forKey: UncertainWordsMode.LegacyKeys.highlight)
+        _ = SettingsStore(defaults: legacyOnly)
+        // That same migration removes the legacy key; the engine was pinned first.
+        #expect(legacyOnly.object(forKey: UncertainWordsMode.LegacyKeys.highlight) == nil)
+        #expect(legacyOnly.string(forKey: SettingsStore.Keys.transcriptionEngine) == TranscriptionEngineKind.parakeet.rawValue)
+    }
+
+    /// `Keys.all` is what makes a key count as proof of use, so a key added
+    /// to `SettingsStore.Keys` without being listed there would silently let
+    /// an old install through to the new default.
+    @Test func theKeyListCoversEveryKeyDeclared() throws {
+        let source = try String(contentsOfFile: #filePath.replacingOccurrences(
+            of: "EchoNodeTests/EngineDefaultTests.swift", with: "EchoNode/UI/Settings/SettingsStore.swift"
+        ), encoding: .utf8)
+        let enumBody = try #require(source.components(separatedBy: "enum Keys {").dropFirst().first?
+            .components(separatedBy: "\n    }\n").first)
+        let declared = enumBody.components(separatedBy: "\n").compactMap { line -> String? in
+            guard let range = line.range(of: #"static let \w+ = ""#, options: .regularExpression) else { return nil }
+            return line[range.upperBound...].split(separator: "\"").first.map(String.init)
+        }
+        #expect(declared.count > 30)
+        #expect(Set(declared) == Set(SettingsStore.Keys.all))
     }
 
     @Test func anExplicitChoiceIsNeverTouched() throws {

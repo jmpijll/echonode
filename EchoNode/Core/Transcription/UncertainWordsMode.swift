@@ -101,9 +101,10 @@ nonisolated enum UncertainWordsMode: String, CaseIterable {
         }
     }
 
-    private enum LegacyKeys {
+    enum LegacyKeys {
         static let highlight = "confidenceHighlightingEnabled"
         static let flag = "insertionConfidenceMarkerEnabled"
         static let review = "reviewLowConfidenceBeforeInsertEnabled"
+        static let all = [highlight, flag, review]
     }
 }
