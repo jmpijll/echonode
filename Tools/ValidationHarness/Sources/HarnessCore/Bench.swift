@@ -188,7 +188,7 @@ func runSenseVoice(manager: SenseVoiceManager, samples: [Float]) async -> (Strin
 /// language, fails the gate instead of quietly shrinking what "everything
 /// passed" means. `regressionLanguages` must match the checked-in corpus'
 /// languages; `HarnessCoreTests` asserts that against the canonical manifest.
-let regressionEngines = ["Parakeet", "Whisper", "Apple Speech", "Nemotron", "Apple Speech (Streaming)"]
+let regressionEngines = ["Parakeet", "Parakeet Ultra", "Whisper", "Apple Speech", "Nemotron", "Apple Speech (Streaming)"]
 let regressionLanguages = ["en", "nl", "de", "fr", "es"]
 let regressionProfile = "clean"
 
@@ -213,6 +213,7 @@ func runBench(options: BenchOptions) async throws {
     var engineLoadErrors: [String: String] = [:]
 
     async let parakeetTask = loadParakeet()
+    async let parakeetUltraTask = loadParakeetUltra()
     async let nemotronTask = loadNemotron()
 
     let parakeet: AsrManager?
@@ -228,6 +229,21 @@ func runBench(options: BenchOptions) async throws {
     } else {
         parakeet = try await parakeetTask
         print("  Parakeet ready")
+    }
+
+    let parakeetUltra: AsrManager?
+    if options.regressionOnly {
+        do {
+            parakeetUltra = try await parakeetUltraTask
+            print("  Parakeet Ultra ready")
+        } catch {
+            parakeetUltra = nil
+            engineLoadErrors["Parakeet Ultra"] = "\(error)"
+            print("  Parakeet Ultra load failed — \(error)")
+        }
+    } else {
+        parakeetUltra = try await parakeetUltraTask
+        print("  Parakeet Ultra ready")
     }
 
     let nemotron: StreamingNemotronMultilingualAsrManager?
@@ -307,6 +323,12 @@ func runBench(options: BenchOptions) async throws {
         if let parakeet {
             let parakeetRun = await runParakeet(manager: parakeet, samples: samples, language: task.language)
             record("Parakeet", parakeetRun.transcript, parakeetRun.elapsedSeconds, parakeetRun.error)
+        }
+
+        if let parakeetUltra {
+            // Scored as the app delivers it: the engine drops Ultra's `<unk>` marker.
+            let ultraRun = await runParakeet(manager: parakeetUltra, samples: samples, language: task.language)
+            record("Parakeet Ultra", UnknownTokenFilter.strip(ultraRun.transcript), ultraRun.elapsedSeconds, ultraRun.error)
         }
 
         if let pipe = whisper {

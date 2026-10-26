@@ -15,7 +15,7 @@ import Testing
     #expect(Set(items.map(\.id)).count == items.count)
     #expect(Set(items.map(\.language)) == Set(regressionLanguages))
     #expect(Set(items.map(\.profile)) == ["clean"])
-    #expect(regressionEngines.count * regressionLanguages.count == 25)
+    #expect(regressionEngines.count * regressionLanguages.count == 30)
 
     let packageRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()

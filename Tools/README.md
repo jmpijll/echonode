@@ -23,7 +23,7 @@ mean WER per engine × language against `baseline.json`. It **fails closed**
 a skipped item, an engine load or recognition error, a non-finite/negative
 WER, or a WER regression past `max(+3 points, 1.5× baseline)` all fail the
 gate. The required coverage is fixed in `Bench` before any task is built —
-the five standing engines × the five standing languages × profile, never read
+the six standing engines × the five standing languages × profile, never read
 from the baseline and never derived from the tasks that were constructed — and
 the constructed task list must match the canonical corpus manifest, so a
 truncated baseline, task list or result set all fail instead of shrinking the

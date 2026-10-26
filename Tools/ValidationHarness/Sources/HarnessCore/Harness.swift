@@ -168,6 +168,14 @@ public func loadParakeet() async throws -> AsrManager {
     return AsrManager(config: .default, models: models)
 }
 
+/// Parakeet Ultra from FluidAudio's default cache, the same files the app
+/// downloads into its own models folder.
+public func loadParakeetUltra() async throws -> AsrManager {
+    let directory = try await AsrModels.download(to: nil, version: .ultra)
+    let models = try await AsrModels.load(from: directory, version: .ultra)
+    return AsrManager(config: .default, models: models)
+}
+
 public func loadWhisper() async throws -> WhisperKit {
     let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
     // Matches WhisperKitTranscriptionEngine.modelVariant exactly (M47-3's
