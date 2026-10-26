@@ -5,52 +5,65 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-25.
+**Last updated:** 2026-10-26.
 
 ## Where things stand
 
-- **Latest release:** `v3.1.0` (2026-07-30) — M58, M60 and M61, the backlog seeded by the 2026-07-30 full
-  codebase audit ([`archive/AUDIT-2026-07-30.md`](archive/AUDIT-2026-07-30.md)): excellent health, zero
-  correctness bugs, findings quality/efficiency/staleness-level. 437 tests green at the tag.
-- **Shipped arcs:** M0–M39, M44–M57 and M58/M60/M61 are done and tagged. M40–M42 were research-only; M43 is
-  deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
+- **Release:** `v4.0.0` is prepared and **not yet tagged** — the owner's explicit go-ahead is the only thing
+  missing (standing rule 2). The release commit carries the version bump (`MARKETING_VERSION` 4.0.0, build 1), the
+  dated CHANGELOG section, the README and this file; the last tagged release is `v3.1.0` (2026-07-30). 4.0.0 is the
+  cleanup release planned in the `release:next` issues (#1–#14), all merged: five-pane Settings and a short menu,
+  a first run that ends in a working dictation, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for
+  new installs, exclusive microphone ownership for enrollment and recovery, idle-engine unloading, safer text
+  insertion, offline Whisper, and a release gate that now covers all six engine entries. 727 tests; `make validate`
+  passes 30/30 cells.
+- **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
+  is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
-  speech → VAD-trimmed audio → one of five engines (Parakeet Ultra default for new installs, Parakeet, Whisper, Apple Speech, Nemotron
-  behind Advanced) → language-aware cleanup → optional Foundation Models polish → AX insertion with a paste fallback
-  → searchable SwiftData history. The wider surface (Command Mode, Transforms, Casing, overrides, file
-  transcription, Insights, the Advanced features) is described in the README.
-- **Repo:** `jmpijll/echonode` — **must stay private**, linear conventional commits on `main`, tags through `v3.1.0`.
+  speech → VAD-trimmed audio → one of five engines (Parakeet Ultra default for new installs, Parakeet, Whisper,
+  Apple Speech, Nemotron behind Advanced) → language-aware cleanup → optional Foundation Models polish → AX insertion
+  with a paste fallback → searchable SwiftData history. Settings is five panes (General, Dictation, Text, Apps,
+  Library) and the menu is short, with the rarely used actions under More. The wider surface (Command Mode,
+  Transforms, Casing, overrides, file transcription, Insights, the Advanced features) is described in the README.
+- **Repo:** `jmpijll/echonode` — **must stay private** until #16, linear conventional commits on `main`, tags
+  through `v3.1.0`.
 - **Environment (the owner's machine):** Apple M4, 16 GB RAM, macOS 27.0.1, Xcode 27.2, `gh` as `jmpijll`.
   Homebrew: `xcodegen`, `swiftlint`, `swiftformat`, `create-dmg`, `librsvg`, `actionlint`. This is the owner's
   real, shared testing environment, not a disposable sandbox — never run destructive resets (`defaults delete`,
   store deletions) against real app state without asking first.
 - **Signing:** local builds sign with the real Developer ID certificate (ADR 0008), so TCC grants survive
   rebuilds. Never handle signing or notarization credentials directly, not even through a tool.
-- **Toolchain:** Xcode 27.2 / the macOS 27 SDK broke the test build on its stricter default-actor inference
-  (`TranscriptionEngine` was inferred `@MainActor` from the test module, so the actor engines could not conform).
-  Issue #1 fixed it on 2026-10-25 — `make test` compiles and runs on this toolchain again, so a red test build is
-  now news, not the known baseline.
+- **Test host:** `make test` runs hosted by the app with its startup switched off (`AppInfo.isHostedByTests`,
+  `CODEBASE-NOTES.md`), so tests never touch the real defaults, store or recovery spool.
 
 ## What is open
 
-A **cleanup release is in progress**, planned and tracked entirely in GitHub issues labelled `release:next`
-(#1–#14; #1, the Xcode 27.2 test build, landed 2026-10-25): docs, insertion safety, streaming correctness,
-dependency bumps, efficiency, memory, an engine audition, first-run UX, settings IA, dead-code cleanup, release
-prep. Read the issues, not a prose plan — they are the plan of record, and each states its own done-when.
+- **Tag and publish `v4.0.0`** — owner's call. Order: merge the release PR, `git tag -a v4.0.0` and push it, then
+  `NOTARY_PROFILE=echonode-notary make release-local VERSION=4.0.0` (it publishes the CHANGELOG's 4.0.0 section as
+  the release body; the PR carries a shorter user-facing draft if the owner prefers it), then rebuild and relaunch
+  the local app (standing rule 6) and run the owner smoke test in [`DEVELOPMENT.md`](DEVELOPMENT.md) on a real
+  microphone.
+- **#16 — public launch** (needs the owner): secrets/PII scan of the full git history and a decision on shipping
+  `docs/archive/`, a LICENSE/README pass for a public audience, then Sparkle updates (EdDSA-signed appcast hosted
+  on GitHub, signed by `release-local.sh`, "Check for Updates…" restored via `AppInfo.offersUpdateCheck`). The
+  same change updates AGENTS.md and this file, which say the repo must stay private. CI stays paused unless the
+  owner wants it back.
+- **Trigger-based, not scheduled** ([`ROADMAP.md`](ROADMAP.md)): M43 per-term vocabulary sensitivity (when a real
+  report asks), M59's Whisper vocabulary hints, the standing engine re-audition triggers. The MCP server,
+  voice-driven actions and an automatic update check (blocked on #16) are parked or blocked there.
 
 Two upstream items to keep an eye on:
 
 - **The SDKs are pinned exactly** (FluidAudio 0.17.7, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
   `project.yml` and `Tools/ValidationHarness/Package.swift`; `make lint` checks they agree). A bump means both
-  files, `make validate`, and a deliberate baseline re-record (last done 2026-10-25 on these versions; `make validate`
-  passes against it). #805's `CandidateEvidence` API does not reopen M52
+  files, `make validate`, and a deliberate baseline re-record. #805's `CandidateEvidence` API does not reopen M52
   by itself (see `ROADMAP.md`'s M59).
 - **Whisper vocabulary hints stay disabled.** WhisperKit #514 shipped in 1.1.0 but
   `ValidationHarness whisper-prompt-matrix` still finds empty transcripts with word timestamps on and corrupted
   Dutch/German text with short term lists. Re-enabling is verification work, not a one-line revert.
 
 Re-check both against the live upstream before acting. After any SDK bump or macOS update, run the owner smoke test in
-[`DEVELOPMENT.md`](DEVELOPMENT.md) — nothing automated can drive a real microphone. M43 (per-term vocabulary sensitivity) stays deferred until a real user report asks.
+[`DEVELOPMENT.md`](DEVELOPMENT.md) — nothing automated can drive a real microphone.
 
 ## GitHub Actions paused — read before pushing or tagging
 

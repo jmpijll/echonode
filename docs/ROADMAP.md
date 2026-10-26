@@ -4,6 +4,8 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 
 **Shipped milestone history (M0–M61) lives in [`archive/HISTORY.md`](archive/HISTORY.md)** — one section per milestone, frozen as written. This file is forward-looking only: what is open, what is parked, and what is deliberately out of scope.
 
+The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settings, first-run, Esc-cancel, Parakeet Ultra as the default, the fail-closed gate, memory and insertion fixes) is built and its record is the [CHANGELOG](../CHANGELOG.md). What is left of it is the owner's tag, and the public launch in #16 below.
+
 ## Open — trigger-based, not scheduled
 
 ### M43 — Per-term vocabulary-matching sensitivity (version TBD — new capability, minor bump) — not started
@@ -27,7 +29,7 @@ Both triggers fired. The first half is done; the second is blocked on a verifica
 
 ## Not scheduled (blocked on a precondition)
 
-- [ ] **Automatic update check** — becomes viable the moment a public releases-mirror exists (ADR 0007 already sketches the design); not part of the M15–M25 sequence since that precondition doesn't exist yet. Revisit alongside any repo-visibility decision.
+- [ ] **Public launch, with Sparkle updates (issue #16)** — a history/secrets scan before the repo goes public, then Sparkle with an EdDSA-signed appcast on GitHub and the menu's "Check for Updates…" restored (`AppInfo.offersUpdateCheck`). This supersedes the earlier automatic-update-check idea (ADR 0007 sketches the old design) and is the owner's decision to start; it also revisits the "must stay private" rule in AGENTS.md.
 
 ## Deliberately not pursued (scope guard)
 

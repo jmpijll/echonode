@@ -10,9 +10,11 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v3.1.0` (the latest downloadable release, 2026-07-30 — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
+Current as of `v4.0.0` (2026-10-26; `v3.1.0` is the last release published as a download so far — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode and a **Hybrid** mode (tap to toggle, hold to push-to-talk), each set independently per source (Fn key, custom shortcut, mouse button), with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar. Settings → Dictation shows one shortcut with the others behind "Add another shortcut…", and warns when two of your shortcuts are the same key combination.
+- **A first run that ends in a working dictation** — onboarding starts your Speech Engine's download as soon as you pick it, skips the permissions you have already granted, sets up a shortcut (the Fn key, or a recorded one), and ends with a "Try it" step where you dictate into a text field and see it work.
+- **Cancel with Esc** — Esc (or the ✕ on the pill) drops a recording in progress: a short one at once, a longer one after a second Esc. A cancelled recording is never transcribed, inserted or saved.
 - **Whisper mode (opt-in)** — Settings → Dictation → "Recognize whispered speech" turns on a far more permissive voice-detection threshold, so genuinely quiet or whispered speech is captured at all instead of being silently treated as no speech. For shared spaces where you'd rather not dictate at normal volume.
 - **Microphone control** — pick a specific input device, or turn on "prefer built-in microphone" to automatically avoid a Bluetooth headset's lower audio quality.
 - **Mid-dictation crash recovery** — if EchoNode crashes or is force-quit mid-recording, the next launch recovers and transcribes that audio automatically, filed straight to History.
@@ -33,7 +35,7 @@ Current as of `v3.1.0` (the latest downloadable release, 2026-07-30 — see the 
 - **Per-app overrides** — Settings → Apps: one card per app with its category (and so its AI-polish tone). Disable dictation entirely for a given app, or force a specific Speech Engine, language, or cleanup intensity while it's frontmost. For Safari and Chromium-based browsers, these overrides can also be scoped to a specific site (e.g. always disable dictation on a banking site), with a "Detect Current URL" button so you never have to type the pattern by hand.
 - **Sound feedback & mute-while-dictating** — optional start/stop chimes, and an opt-in system-audio mute so background music doesn't bleed into the recording.
 - **English & Dutch interface** — the UI follows the macOS system language (English default, Dutch translation), with no in-app switcher needed.
-- **Code-aware dictation** — assign an editor/terminal to the new "Code" app category so dictated identifiers arrive without an unwanted capital letter or trailing period; the menu bar's "Casing" submenu deterministically converts any selection to camelCase, snake_case, PascalCase, or kebab-case.
+- **Code-aware dictation** — assign an editor/terminal to the new "Code" app category so dictated identifiers arrive without an unwanted capital letter or trailing period; the menu bar's More › Casing submenu deterministically converts any selection to camelCase, snake_case, PascalCase, or kebab-case.
 - **Shortcuts, Spotlight & Siri actions** — Start Dictation, Stop Dictation, and Transcribe Audio File, all runnable from outside the app (a keyboard shortcut, an Automation, a script) without switching away from whatever app you're using; Transcribe Audio File returns the transcript text directly for chaining into further Shortcuts steps.
 
 ## Screenshots
@@ -172,6 +174,8 @@ These are generated from the Debug build with sample data by `scripts/retake-scr
 | M60 | Voice lock performance + robustness — moved speaker-embedding extraction off the main actor; a harness spike found and fixed a real false-reject risk from verifying against untrimmed audio | ✅ Done — built, **released** in `v3.1.0`; real-mic verification still blocked (no mic this session) |
 | M61 | Insights memoization — the stats pass over your dictation history no longer re-runs on every render, only when history actually changes | ✅ Done — built, **released** in `v3.1.0` |
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
+| Cleanup | Planned as GitHub issues #1–#14 rather than milestones: five-pane Settings and a short menu, a guided first run, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for new installs, safer text insertion, idle-engine unloading, exclusive microphone ownership for enrollment and recovery, offline Whisper start, a fail-closed release gate, and the SDK bumps | ✅ Done — see the CHANGELOG |
+| **v4.0.0** | **Fifth stable release — the cleanup release** | ✅ Done — built, verified (`make validate` 30/30) and prepared; ships when the owner tags it |
 
 The rows above name Settings as it was when each shipped. Since v4.0.0 the Experimental tab is General → Advanced, Insights is part of Library, and Models, Vocabulary and the other former tabs live in Dictation and Text.
 
