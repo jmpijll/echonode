@@ -96,24 +96,24 @@ struct HistoryRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            if showsRawText {
-                Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(entry.rawText, forType: .string)
-                } label: {
-                    Image(systemName: "doc.on.doc.fill")
-                }
-                .buttonStyle(.borderless)
-                .help("Copy the original, pre-cleanup text")
-            }
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(entry.text, forType: .string)
+                copy(entry.text)
             } label: {
                 Image(systemName: "doc.on.doc")
             }
             .buttonStyle(.borderless)
             .help("Copy")
         }
+        .contextMenu {
+            Button("Copy") { copy(entry.text) }
+            if showsRawText {
+                Button("Copy Original") { copy(entry.rawText) }
+            }
+        }
+    }
+
+    private func copy(_ string: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
     }
 }
