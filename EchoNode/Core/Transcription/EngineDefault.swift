@@ -7,6 +7,10 @@ import Foundation
 /// default. Changing that default would move those installs to a different
 /// model on update, so the first launch under it pins them to what they were
 /// running and records the answer in the key, which ends the migration.
+///
+/// `SettingsStore.init` calls this before any other migration, because those
+/// write and remove keys and would make an untouched install look used (or an
+/// old one look unused).
 nonisolated enum EngineDefault {
     /// What a fresh install starts on.
     static let forNewInstalls = TranscriptionEngineKind.parakeetUltra
@@ -27,18 +31,22 @@ nonisolated enum EngineDefault {
         return engine
     }
 
-    private static let modelReadyKeys = [
-        SettingsStore.Keys.parakeetModelReady, SettingsStore.Keys.parakeetUltraModelReady,
-        SettingsStore.Keys.whisperModelReady, SettingsStore.Keys.nemotronStreamingModelReady,
-        SettingsStore.Keys.appleSpeechModelReady
-    ]
+    /// Keys earlier versions wrote and a later one renamed or removed. An old
+    /// install that was last used on such a version can have nothing else.
+    private static let legacyKeys = [
+        "appleSpeechStreamingModelReady", "appleSpeechStreamingModelDirectoryPath", "preferLiveTextEngines"
+    ] + UncertainWordsMode.LegacyKeys.all
 
-    /// An install that finished onboarding, or got far enough in it to record
-    /// a model download, was already running on the old default.
+    /// KeyboardShortcuts keeps a recorded shortcut under `KeyboardShortcuts_<name>`
+    /// in the standard defaults. The scratchpad shortcut is left out: it has an
+    /// initial value that the library writes by itself the first time the name
+    /// is touched, so a fresh install has it.
+    private static let shortcutKeys = ["KeyboardShortcuts_dictation", "KeyboardShortcuts_commandMode"]
+
+    /// An install with any setting stored was used on a version before the
+    /// default changed. Presence is what counts: `object(forKey:)`, so a flag
+    /// stored as `false` still does.
     private static func predatesDefaultChange(_ defaults: UserDefaults) -> Bool {
-        if defaults.bool(forKey: SettingsStore.Keys.hasCompletedOnboarding) {
-            return true
-        }
-        return modelReadyKeys.contains { defaults.object(forKey: $0) != nil }
+        (SettingsStore.Keys.all + legacyKeys + shortcutKeys).contains { defaults.object(forKey: $0) != nil }
     }
 }

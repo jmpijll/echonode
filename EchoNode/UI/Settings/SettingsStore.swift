@@ -299,6 +299,10 @@ import Observation
         hasCustomShortcut: () -> Bool = { KeyboardShortcuts.getShortcut(for: .dictation) != nil }
     ) {
         self.defaults = defaults
+        // First, before any migration below writes or removes a key: a fresh
+        // install must still look empty here, and a legacy key an old install
+        // is recognised by must still be present.
+        let resolvedEngine = EngineDefault.resolve(in: defaults)
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         // M32: hotkey mode became per-source, replacing one global setting.
         // An upgrading user's prior single choice carries forward to all
@@ -313,7 +317,6 @@ import Observation
         mouseButtonMode = defaults.string(forKey: Keys.mouseButtonMode).flatMap(HotkeyMode.init)
             ?? legacyHotkeyMode ?? .pushToTalk
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
-        let resolvedEngine = EngineDefault.resolve(in: defaults)
         transcriptionEngine = resolvedEngine
         // Reveal experimental engines if the stored preference says so, or
         // (migration) if the user already has one selected — a demotion must
