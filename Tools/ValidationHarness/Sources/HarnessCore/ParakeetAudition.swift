@@ -102,11 +102,11 @@ private func vmInfo() -> task_vm_info_data_t? {
 /// Peak physical footprint, the number Activity Monitor's "Memory" column
 /// and jetsam use. Unlike resident size it includes compressed and
 /// Core ML / ANE-attributed pages.
-private func peakFootprintBytes() -> Int {
+func peakFootprintBytes() -> Int {
     Int(vmInfo()?.ledger_phys_footprint_peak ?? 0)
 }
 
-private func maxResidentBytes() -> Int {
+func maxResidentBytes() -> Int {
     var usage = rusage()
     getrusage(RUSAGE_SELF, &usage)
     return Int(usage.ru_maxrss) // bytes on macOS

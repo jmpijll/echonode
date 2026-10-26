@@ -854,6 +854,10 @@ public func runValidationHarness() async throws {
         try await ParakeetAudition.run(arguments: Array(args.dropFirst()))
     case "parakeet-audition-report":
         try ParakeetAudition.report(arguments: Array(args.dropFirst()))
+    case "longform":
+        try await LongForm.run(arguments: Array(args.dropFirst()))
+    case "longform-report":
+        try LongForm.report(arguments: Array(args.dropFirst()))
     case "regression":
         var options = BenchOptions()
         options.regressionOnly = true
@@ -881,6 +885,10 @@ public func runValidationHarness() async throws {
                                          version over synthetic + all FLEURS clips (one process per version)
             --tag NAME / --fleurs-sample N
           parakeet-audition-report A B   Paired comparison (95% bootstrap CI) of two audition reports (--strip-unk re-scores B without <unk>)
+          longform <v3|ultra>    Long-dictation check: 1–3 minute recordings joined from FLEURS clips, through the
+                                 app's long-form path (one process per version)
+            --tag NAME / --per-language N
+          longform-report A B    Long-form WER with paired 95% CIs, window damage, <unk>, latency, memory (--strip-unk as above)
           voicelock              M51 spike: enroll a voice, measure false-accept/false-reject vs the multi-voice matrix
           voicelock-fleurs       M51 follow-up: same question against real FLEURS speech (split-half genuine, cross-clip impostor)
             --sample N           FLEURS clips per language (default 20)
