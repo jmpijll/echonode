@@ -6,8 +6,9 @@
 /// feed-ordering/live-text-wiring logic per engine.
 ///
 /// `terms`/`includeWordConfidence` are part of `beginSession` here — unlike
-/// `TranscriptionEngine.transcribe`, where only Whisper/Apple Speech actually
-/// consume them at the call itself — because Apple Speech's vocabulary
+/// `TranscriptionEngine.transcribe`, where only Apple Speech consumes `terms`
+/// at the call itself and Whisper/Apple Speech consume `includeWordConfidence`
+/// — because Apple Speech's vocabulary
 /// boosting (`AnalysisContext.contextualStrings`) and confidence reporting
 /// (`ResultAttributeOption.transcriptionConfidence`) both have to be set at
 /// `DictationTranscriber` construction time, before any audio arrives, not

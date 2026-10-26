@@ -148,7 +148,7 @@ import ApplicationServices
 
     /// A `nil` `bundleID` (no app was ever captured to compare against) is
     /// treated as still matching — there is nothing to detect drift against,
-    /// so the keystroke goes out unconditionally.
+    /// so the frontmost-app comparison is skipped.
     private func frontmostAppStillMatches(_ bundleID: String?) -> Bool {
         guard let bundleID else { return true }
         return platform.frontmostBundleID == bundleID
