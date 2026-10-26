@@ -18,14 +18,27 @@ import Observation
         microphone.isGranted && accessibility.isGranted
     }
 
-    init() {
+    /// Where `refresh()` reads the current states from: the live TCC state by
+    /// default, a fake in tests (which must not depend on real grants).
+    typealias StatusReader = @MainActor () -> (microphone: PermissionStatus, accessibility: PermissionStatus)
+
+    private let readStatus: StatusReader
+
+    init(readStatus: @escaping StatusReader = PermissionsService.readSystemStatus) {
+        self.readStatus = readStatus
         refresh()
     }
 
-    /// Re-reads both permission states from the system.
+    /// Re-reads both permission states.
     func refresh() {
-        microphone = PermissionStatus(microphone: AVCaptureDevice.authorizationStatus(for: .audio))
-        accessibility = PermissionStatus(accessibilityTrusted: AXIsProcessTrusted())
+        (microphone, accessibility) = readStatus()
+    }
+
+    static func readSystemStatus() -> (microphone: PermissionStatus, accessibility: PermissionStatus) {
+        (
+            PermissionStatus(microphone: AVCaptureDevice.authorizationStatus(for: .audio)),
+            PermissionStatus(accessibilityTrusted: AXIsProcessTrusted())
+        )
     }
 
     /// Shows the system microphone prompt (only effective while `.notDetermined`).
