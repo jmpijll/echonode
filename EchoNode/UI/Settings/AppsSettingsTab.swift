@@ -8,7 +8,6 @@ import SwiftUI
 /// app's own override for a matching URL.
 struct AppsSettingsTab: View {
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \AppOverride.bundleID) private var overrides: [AppOverride]
     @Query(sort: \AppCategoryAssignment.bundleID) private var assignments: [AppCategoryAssignment]
 
@@ -97,28 +96,12 @@ struct AppsSettingsTab: View {
             get: {
                 assignments.first { $0.bundleID == bundleID }.flatMap { AppCategory(rawValue: $0.category) } ?? .other
             },
-            set: { category in
-                let existing = assignments.first { $0.bundleID == bundleID }
-                switch (existing, category) {
-                case let (existing?, .other):
-                    modelContext.delete(existing)
-                case let (existing?, _):
-                    existing.category = category.rawValue
-                case (nil, .other):
-                    break
-                case (nil, _):
-                    modelContext.insert(AppCategoryAssignment(bundleID: bundleID, category: category.rawValue))
-                }
-                try? modelContext.save()
-            }
+            set: { dependencies.appCategories.set(bundleID: bundleID, category: $0) }
         )
     }
 
     private func remove(_ override: AppOverride) {
-        if let assignment = assignments.first(where: { $0.bundleID == override.bundleID }) {
-            modelContext.delete(assignment)
-            try? modelContext.save()
-        }
+        dependencies.appCategories.set(bundleID: override.bundleID, category: .other)
         dependencies.appOverrides.delete(override)
     }
 

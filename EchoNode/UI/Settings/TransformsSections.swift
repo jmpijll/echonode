@@ -7,7 +7,6 @@ import SwiftUI
 /// requires. An inline add row plus a plain list (Settings → Text).
 struct TransformsSections: View {
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(\.modelContext) private var modelContext
     @Query(sort: \TransformPreset.sortOrder) private var presets: [TransformPreset]
 
     @State private var newName = ""
@@ -39,8 +38,7 @@ struct TransformsSections: View {
             } else {
                 ForEach(presets) { preset in
                     TransformRow(preset: preset) {
-                        modelContext.delete(preset)
-                        save()
+                        dependencies.transforms.delete(preset)
                     }
                 }
             }
@@ -55,10 +53,6 @@ struct TransformsSections: View {
 
     private func trimmed(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func save() {
-        try? modelContext.save()
     }
 }
 

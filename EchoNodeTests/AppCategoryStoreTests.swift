@@ -22,22 +22,43 @@ struct AppCategoryStoreTests {
         #expect(store.category(forBundleID: nil) == .other)
     }
 
-    @Test func assignedBundleIDReturnsItsCategory() throws {
+    @Test func settingACategoryAssignsIt() throws {
         let container = try makeContainer()
         let store = AppCategoryStore(context: container.mainContext)
 
-        store.assign(bundleID: "com.apple.mail", category: .email)
+        store.set(bundleID: "com.apple.mail", category: .email)
 
         #expect(store.category(forBundleID: "com.apple.mail") == .email)
     }
 
-    @Test func deleteRemovesAnAssignment() throws {
+    @Test func settingAgainChangesTheCategoryWithoutDuplicating() throws {
         let container = try makeContainer()
         let store = AppCategoryStore(context: container.mainContext)
-        let assignment = store.assign(bundleID: "com.apple.mail", category: .email)
+        store.set(bundleID: "com.apple.mail", category: .email)
 
-        store.delete(assignment)
+        store.set(bundleID: "com.apple.mail", category: .code)
+
+        #expect(store.category(forBundleID: "com.apple.mail") == .code)
+        #expect(try container.mainContext.fetch(FetchDescriptor<AppCategoryAssignment>()).count == 1)
+    }
+
+    @Test func settingOtherRemovesTheAssignment() throws {
+        let container = try makeContainer()
+        let store = AppCategoryStore(context: container.mainContext)
+        store.set(bundleID: "com.apple.mail", category: .email)
+
+        store.set(bundleID: "com.apple.mail", category: .other)
 
         #expect(store.category(forBundleID: "com.apple.mail") == .other)
+        #expect(try container.mainContext.fetch(FetchDescriptor<AppCategoryAssignment>()).isEmpty)
+    }
+
+    @Test func settingOtherOnAnUnassignedAppStoresNothing() throws {
+        let container = try makeContainer()
+        let store = AppCategoryStore(context: container.mainContext)
+
+        store.set(bundleID: "com.apple.mail", category: .other)
+
+        #expect(try container.mainContext.fetch(FetchDescriptor<AppCategoryAssignment>()).isEmpty)
     }
 }

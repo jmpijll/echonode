@@ -60,10 +60,6 @@ import SwiftData
         return DictationLanguage(isoCode: appOverride.languageISOCode)
     }
 
-    func allOverrides() -> [AppOverride] {
-        (try? context.fetch(FetchDescriptor<AppOverride>(sortBy: [SortDescriptor(\.bundleID)]))) ?? []
-    }
-
     /// The frontmost browser tab's URL for override resolution — but only
     /// when this app's override actually has site rules to match against
     /// (M25 review fix). Reading the URL costs a synchronous Apple Event
