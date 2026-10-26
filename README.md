@@ -38,46 +38,64 @@ Current as of `v3.1.0` (the latest downloadable release, 2026-07-30 — see the 
 
 ## Screenshots
 
-> These screenshots predate the five-pane Settings and the shorter menu; they will be retaken for the release.
-
 <table>
 <tr>
 <td width="50%">
 
 **Menu bar**
-Start dictation, switch language or Speech Engine, transcribe a file, jump to History or Settings. Command Mode, Transforms, Casing and the scratchpad sit one level down in More. (The screenshot below shows the previous, longer menu.)
+Start dictation, switch language or Speech Engine, transcribe a file, jump to History or Settings. Command Mode, Transforms, Casing and the scratchpad sit one level down in More.
 
-<img src="docs/images/menu-bar.png" alt="EchoNode menu bar dropdown showing Start Dictation, Start Command Mode, Language, Transforms, Casing, Transcribe Audio File, Open History, Show Scratchpad, Settings, Setup & Permissions, Check for Updates, and About" width="100%">
+<img src="docs/images/menu-bar.png" alt="EchoNode menu bar menu: status, Start Dictation, Language, Speech Engine, Transcribe Audio File, History, Settings, More and Quit" width="60%">
 
 </td>
 <td width="50%">
 
-**Dictation settings**
-Hotkey behavior, the Fn key or a spare mouse button, a custom shortcut, language, and "Recognize whispered speech" — all in one tab, alongside Command Mode and Scratchpad shortcuts.
+**General**
+Startup, sound and microphone, with About, experimental features and voice lock under Advanced.
 
-<img src="docs/images/settings-dictation.png" alt="EchoNode Dictation settings tab, showing hotkey behavior, Fn key, mouse button, custom shortcut, language, and whisper mode options" width="100%">
+<img src="docs/images/settings-general.png" alt="EchoNode General settings pane: launch at login, sound feedback, mute system audio, microphone input device, and the Advanced section" width="100%">
 
 </td>
 </tr>
 <tr>
 <td width="50%">
 
-**AI Polish settings**
-Cleanup level and tone per app category — including "Code," which defaults to a Literal tone — with a native app picker: search by name, or browse via Finder for anything not auto-detected.
+**Dictation**
+One shortcut up front (the Fn key, a custom shortcut or a spare mouse button), hotkey behavior, language and whispered speech, then the Speech Engine cards showing what each engine supports. The screenshot is scrolled to the engines.
 
-<img src="docs/images/settings-ai-polish.png" alt="EchoNode AI Polish settings tab, showing cleanup intensity, tone by app category including the Code category set to Literal, and the app picker" width="100%">
+<img src="docs/images/settings-dictation.png" alt="EchoNode Dictation settings pane scrolled to the Speech Engine cards: Parakeet Ultra selected and ready, Parakeet ready, Whisper not downloaded" width="100%">
 
 </td>
 <td width="50%">
 
-**About**
-Version, privacy statement, and links back to this repository.
+**Text**
+Cleanup and AI polish, a standing instruction, vocabulary, the personal dictionary, voice snippets, Command Mode and Transforms.
 
-<img src="docs/images/settings-about.png" alt="EchoNode About settings tab" width="100%">
+<img src="docs/images/settings-text.png" alt="EchoNode Text settings pane showing cleanup intensity, the Apple Intelligence status, a standing instruction and vocabulary boosting" width="100%">
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+**Apps**
+Tone per app category, plus per-app overrides for cleanup, Speech Engine and language, with site rules for browsers.
+
+<img src="docs/images/settings-apps.png" alt="EchoNode Apps settings pane showing tone by app category and per-app settings for Messages and Notes" width="100%">
+
+</td>
+<td width="50%">
+
+**Library**
+Your searchable dictation history, with words dictated, dictation time and time saved on top.
+
+<img src="docs/images/settings-library.png" alt="EchoNode Library pane showing dictation insights and a list of recent dictations with their original transcripts" width="100%">
 
 </td>
 </tr>
 </table>
+
+These are generated from the Debug build with sample data by `scripts/retake-screenshots.sh` (see [DEVELOPMENT.md](docs/DEVELOPMENT.md)).
 
 ## Status
 
