@@ -178,10 +178,14 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// pending `endSpool` cleanup) to finish; `false` if the disk is still
     /// busy. For app termination, where a brief bounded wait avoids leaving a
     /// spurious orphan behind without ever hanging the quit.
+    ///
+    /// Waits on a work item rather than a semaphore: waiting on a work item
+    /// lends the caller's priority to the utility-QoS writer queue, so a quit
+    /// from the main thread doesn't sit behind lower-priority work.
     func waitUntilIdle(timeout: TimeInterval) -> Bool {
-        let done = DispatchSemaphore(value: 0)
-        queue.async { done.signal() }
-        return done.wait(timeout: .now() + timeout) == .success
+        let drained = DispatchWorkItem(flags: .enforceQoS) {}
+        queue.async(execute: drained)
+        return drained.wait(timeout: .now() + timeout) == .success
     }
 
     /// Synchronous by design: must fully claim (read, then delete) any
