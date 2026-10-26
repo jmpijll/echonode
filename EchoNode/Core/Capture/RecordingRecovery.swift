@@ -179,11 +179,10 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// busy. For app termination, where a brief bounded wait avoids leaving a
     /// spurious orphan behind without ever hanging the quit.
     ///
-    /// Waits on a work item rather than a semaphore: waiting on a work item
-    /// lends the caller's priority to the utility-QoS writer queue, so a quit
-    /// from the main thread doesn't sit behind lower-priority work.
+    /// Waiting on the work item makes a best-effort QoS boost for it and the
+    /// work queued before it on the serial writer queue.
     func waitUntilIdle(timeout: TimeInterval) -> Bool {
-        let drained = DispatchWorkItem(flags: .enforceQoS) {}
+        let drained = DispatchWorkItem {}
         queue.async(execute: drained)
         return drained.wait(timeout: .now() + timeout) == .success
     }
