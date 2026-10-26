@@ -13,9 +13,9 @@ struct EngineStepView: View {
         selector.settings
     }
 
-    /// A fixed, short order — Parakeet first because it is the default.
+    /// A fixed, short order — the default first.
     private static let order: [TranscriptionEngineKind] = [
-        .parakeet, .parakeetUltra, .appleSpeech, .whisper, .nemotronStreaming
+        .parakeetUltra, .parakeet, .appleSpeech, .whisper, .nemotronStreaming
     ]
 
     /// The offered engines in onboarding order: exactly the ones the Settings

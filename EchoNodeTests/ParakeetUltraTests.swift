@@ -4,8 +4,8 @@ import Foundation
 import Testing
 
 /// Parakeet Ultra shares `ParakeetTranscriptionEngine` with v3; what differs
-/// is the model it asks for, its experimental placement, its own readiness
-/// state, and the `<unk>` marker it leaks into transcripts.
+/// is the model it asks for, its own readiness state, and the `<unk>` marker
+/// it leaks into transcripts.
 struct ParakeetUltraTests {
     private func makeDefaults() throws -> UserDefaults {
         let suiteName = "test.\(UUID().uuidString)"
@@ -18,9 +18,9 @@ struct ParakeetUltraTests {
         #expect(ParakeetTranscriptionEngine.Model.ultra.repo.folderName != ParakeetTranscriptionEngine.Model.v3.repo.folderName)
     }
 
-    @Test func ultraIsAnExperimentalEngineWithTheSameCapabilitiesAsParakeet() {
+    @Test func ultraIsARegularEngineWithTheSameCapabilitiesAsParakeet() {
         let kind = TranscriptionEngineKind.parakeetUltra
-        #expect(kind.isExperimental)
+        #expect(!kind.isExperimental)
         #expect(!kind.isStreaming)
         for feature in EngineFeature.allCases {
             #expect(kind.supports(feature) == TranscriptionEngineKind.parakeet.supports(feature))
@@ -31,11 +31,11 @@ struct ParakeetUltraTests {
         #expect(TranscriptionEngineKind(persisted: TranscriptionEngineKind.parakeetUltra.rawValue) == .parakeetUltra)
     }
 
-    @MainActor @Test func ultraIsHiddenUntilExperimentalEnginesAreShownOrItIsSelected() throws {
+    @MainActor @Test func ultraIsOfferedWithoutRevealingExperimentalEngines() throws {
         let store = try SettingsStore(defaults: makeDefaults())
-        #expect(!store.selectableEngines.contains(.parakeetUltra))
+        store.transcriptionEngine = .parakeet
 
-        store.transcriptionEngine = .parakeetUltra
+        #expect(!store.showExperimentalEngines)
         #expect(store.selectableEngines.contains(.parakeetUltra))
     }
 
@@ -48,16 +48,13 @@ struct ParakeetUltraTests {
         #expect(!store.isModelReady(for: .parakeetUltra))
     }
 
-    @MainActor @Test func onboardingShowsUltraWhenItIsSelectedOrRevealedAndNotOtherwise() throws {
+    @MainActor @Test func onboardingOffersUltraWithoutRevealingExperimentalEngines() throws {
         let store = try SettingsStore(defaults: makeDefaults())
-        #expect(!EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
+        store.transcriptionEngine = .parakeet
 
-        store.showExperimentalEngines = true
-        #expect(EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
-
-        store.showExperimentalEngines = false
-        store.transcriptionEngine = .parakeetUltra
-        #expect(EngineStepView.engines(offering: store.selectableEngines).contains(.parakeetUltra))
+        let shown = EngineStepView.engines(offering: store.selectableEngines)
+        #expect(shown.contains(.parakeetUltra))
+        #expect(!shown.contains(.nemotronStreaming))
     }
 
     @Test func onboardingOrderCoversEveryEngineKind() {
