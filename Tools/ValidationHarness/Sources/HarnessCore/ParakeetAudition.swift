@@ -41,16 +41,12 @@ public struct AuditionReport: Codable {
     let records: [AuditionRecord]
 }
 
-let unknownToken = "<unk>"
-
 extension AuditionReport {
     /// The report with `<unk>` removed from every transcript and each item's
     /// WER recomputed, i.e. what an app that filters the token would score.
     func strippingUnknownToken() -> AuditionReport {
         let cleaned = records.map { record -> AuditionRecord in
-            let text = record.transcript.replacingOccurrences(of: unknownToken, with: " ")
-                .replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = UnknownTokenFilter.strip(record.transcript)
             return AuditionRecord(
                 id: record.id, language: record.language, profile: record.profile, source: record.source,
                 category: record.category, reference: record.reference, transcript: text,
@@ -228,12 +224,12 @@ public enum ParakeetAudition {
         let decoder = JSONDecoder()
         let base = try decoder.decode(AuditionReport.self, from: Data(contentsOf: URL(fileURLWithPath: files[0])))
         var candidate = try decoder.decode(AuditionReport.self, from: Data(contentsOf: URL(fileURLWithPath: files[1])))
-        let leaked = candidate.records.filter { $0.transcript.contains(unknownToken) }.count
-        print("Transcripts containing `\(unknownToken)`: baseline "
-            + "\(base.records.filter { $0.transcript.contains(unknownToken) }.count), candidate \(leaked).\n")
+        let leaked = candidate.records.filter { $0.transcript.contains(UnknownTokenFilter.marker) }.count
+        print("Transcripts containing `\(UnknownTokenFilter.marker)`: baseline "
+            + "\(base.records.filter { $0.transcript.contains(UnknownTokenFilter.marker) }.count), candidate \(leaked).\n")
         if arguments.contains("--strip-unk") {
             candidate = candidate.strippingUnknownToken()
-            print("Candidate transcripts re-scored with `\(unknownToken)` removed.\n")
+            print("Candidate transcripts re-scored with `\(UnknownTokenFilter.marker)` removed.\n")
         }
         print(AuditionStats.markdown(base: base, candidate: candidate))
     }
