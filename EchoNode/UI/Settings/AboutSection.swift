@@ -20,6 +20,15 @@ struct AboutSection: View {
             Text(AppInfo.privacyStatement)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            Text(
+                """
+                Speech models by NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero and \
+                pyannote, converted for Apple silicon by FluidInference and Argmax. Released under CC-BY-4.0, MIT and \
+                OpenMDW-1.1.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 Link("GitHub", destination: AppInfo.repositoryURL)
                 Link("Report an Issue", destination: AppInfo.issuesURL)

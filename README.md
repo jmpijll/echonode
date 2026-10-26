@@ -247,3 +247,6 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 ## License
 
 [MIT](LICENSE) © 2026 Jamie van der Pijll
+
+The speech models EchoNode downloads at runtime are not part of this repository: NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero and pyannote, converted for Apple silicon by FluidInference and Argmax, released under CC-BY-4.0, MIT and OpenMDW-1.1.
+
