@@ -42,7 +42,10 @@ FLEURS corpus), `export-manifest` (the task list the external candidate tools
 consume), `parakeet-audition <v3|ultra>` with `parakeet-audition-report` (one
 Parakeet version per process over synthetic plus every FLEURS clip, then a paired
 comparison with bootstrap intervals; not part of `bench` or the gate; the Ultra
-result is in `docs/archive/reports/PARAKEET-ULTRA-AUDITION.md`),
+result is in `docs/archive/reports/PARAKEET-ULTRA-AUDITION.md`), `longform <v3|ultra>` with
+`longform-report` (the long-dictation check: 1–3 minute recordings joined from FLEURS
+clips through the app's long-form path, with the single-clip control, window damage,
+`<unk>` rate, latency and memory; the same report has the results),
 `whisper-variant <variant>` and `sensevoice` (single-column
 follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
 `whisper-prompt-debug`, `whisper-prompt-matrix` (Whisper vocabulary-prompt shapes ×

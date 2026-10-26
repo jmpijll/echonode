@@ -68,6 +68,7 @@ Tools/ValidationHarness/validate.log
 Tools/Qwen3Bench/qwen3-report-*.json
 Tools/ValidationHarness/whisper-*-report.json
 Tools/ValidationHarness/parakeet-audition-*.json
+Tools/ValidationHarness/longform-*.json
 Tools/ValidationHarness/whisper-v3.log
 Tools/Qwen3Bench/omni-report*.json
 Tools/Qwen3Bench/omni.log
