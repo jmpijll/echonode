@@ -248,5 +248,20 @@ Click "Browse for App…" at the bottom of the picker to select it directly via 
 
 [MIT](LICENSE) © 2026 Jamie van der Pijll
 
-The speech models EchoNode downloads at runtime are not part of this repository: NVIDIA (Parakeet, Nemotron), moondream (Parakeet Ultra), OpenAI (Whisper), Silero and pyannote, converted for Apple silicon by FluidInference and Argmax, released under CC-BY-4.0, MIT and OpenMDW-1.1.
+### Model credits
+
+The models EchoNode downloads at runtime are not part of this repository. All of them are Core ML conversions for Apple silicon, made by [FluidInference](https://huggingface.co/FluidInference) or [Argmax](https://huggingface.co/argmaxinc); the licenses below were read from the model cards.
+
+| Model | Used for | Made by | License |
+| --- | --- | --- | --- |
+| Parakeet TDT 0.6B v3 | Parakeet Speech Engine (default) | NVIDIA | [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Parakeet Ultra | Parakeet Ultra Speech Engine (experimental) | moondream, a post-training of the NVIDIA model | CC-BY-4.0 |
+| Whisper large-v3-turbo | Whisper Speech Engine | OpenAI (Core ML conversion by Argmax, also MIT) | MIT |
+| Nemotron 3.5 Streaming Multilingual | Nemotron Speech Engine (experimental) | NVIDIA | [OpenMDW-1.1](https://openmdw.ai/license/1-1/) (keep the NVIDIA attribution and notice) |
+| Parakeet TDT-CTC 110M | Vocabulary boosting | NVIDIA | CC-BY-4.0 |
+| Silero VAD | Trimming silence | Silero Team | MIT |
+| pyannote segmentation 3.0 | Voice lock: who is speaking | pyannote (CNRS) | MIT |
+| WeSpeaker ResNet34-LM | Voice lock: voice embedding | WeSpeaker, via pyannote | CC-BY-4.0 |
+
+The voice-lock repository (`FluidInference/speaker-diarization-coreml`) also carries pyannote Community-1 and BUT Speech@FIT PLDA artifacts, likewise CC-BY-4.0; the app does not load them. Apple Speech and Apple Foundation Models are part of macOS and download nothing.
 
