@@ -48,7 +48,7 @@ private struct Stores {
     /// lifecycle and the enrolled speaker's embedding, same "shared between
     /// `dictation` and its Settings tab" reasoning as `vocabularyBoosting`.
     let voiceLockModel = VoiceLockModel()
-    let voiceEnrollment = VoiceEnrollmentStore()
+    let voiceEnrollment: VoiceEnrollmentStore
     /// Cross-language dictation's runtime translator, headless (no
     /// download/prepare lifecycle to track here; see `CrossLanguagePreparationRow`
     /// for the one place that needs SwiftUI to trigger a first-time
@@ -109,6 +109,7 @@ private struct Stores {
     /// - Parameters:
     ///   - permissions: where the permission states come from; live TCC by default.
     ///   - modelContainer: the SwiftData container; the on-disk store by default.
+    ///   - voiceEnrollment: where the enrolled voice is stored; the app-support file by default.
     ///   - startsServices: whether launch recovery, the shortcut listeners and
     ///     the model preparation run. Off only for the screenshot run, which
     ///     must touch no real state, audio or permissions; it then does not
@@ -116,9 +117,11 @@ private struct Stores {
     init(
         permissions: PermissionsService = PermissionsService(),
         modelContainer: ModelContainer = AppDependencies.makeModelContainer(),
+        voiceEnrollment: VoiceEnrollmentStore = VoiceEnrollmentStore(),
         startsServices: Bool = true
     ) {
         self.permissions = permissions
+        self.voiceEnrollment = voiceEnrollment
         audioCapture = AudioCaptureService(settings: settings)
         hotkeys = HotkeyService(settings: settings)
         // Shared with DictationCoordinator below — one instance each, so
