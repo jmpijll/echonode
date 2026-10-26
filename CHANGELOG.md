@@ -634,3 +634,6 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Launch at login toggle (SMAppService) in General settings.
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
+
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/jmpijll/echonode/compare/v3.1.0...v4.0.0

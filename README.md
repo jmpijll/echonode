@@ -173,7 +173,9 @@ These are generated from the Debug build with sample data by `scripts/retake-scr
 | M61 | Insights memoization — the stats pass over your dictation history no longer re-runs on every render, only when history actually changes | ✅ Done — built, **released** in `v3.1.0` |
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
 
-Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the roadmap was restructured into numbered milestones (M15 onward) and every release through `v3.1.0` became one of them. The full history, including the reviews that seeded each arc, is in the [docs archive](docs/archive/HISTORY.md).
+The rows above name Settings as it was when each shipped. Since v4.0.0 the Experimental tab is General → Advanced, Insights is part of Library, and Models, Vocabulary and the other former tabs live in Dictation and Text.
+
+Work after M10 was driven by real user feedback and review findings rather than a fixed milestone list, until the roadmap was restructured into numbered milestones (M15 onward) and every release through `v3.1.0` became one of them (`v4.0.0` followed an issue-based cleanup plan instead). The full history, including the reviews that seeded each arc, is in the [docs archive](docs/archive/HISTORY.md).
 
 ## Requirements
 

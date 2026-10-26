@@ -10,7 +10,7 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 
 A real, unused knob found in the full-surface audit: `CustomVocabularyTerm.minSimilarity` lets FluidAudio's existing CTC rescoring (Parakeet/Nemotron, M22) be tuned *per term*, not just per vocabulary (today's `ContextBiasingConstants.rescorerConfig(forVocabSize:)` is the only lever, shared by every term). A separate `weight` field exists on the same type but was checked against the real rescoring code and doesn't appear to be consumed yet — not a usable lever today, don't build against it. Real but not urgent: worth building once a user actually reports a specific term causing false positives or being missed, rather than speculatively.
 
-- [ ] Expose a per-term sensitivity control in Settings → Vocabulary, wired to `CustomVocabularyTerm.minSimilarity`, for terms the default vocabulary-size-aware threshold handles poorly.
+- [ ] Expose a per-term sensitivity control in Settings → Text → Vocabulary, wired to `CustomVocabularyTerm.minSimilarity`, for terms the default vocabulary-size-aware threshold handles poorly.
 
 ### M59 — Upstream-watch milestone: FluidAudio bump + Whisper vocabulary re-enable (partly done, 2026-10-25)
 
