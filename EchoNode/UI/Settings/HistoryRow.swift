@@ -103,6 +103,7 @@ struct HistoryRow: View {
             }
             .buttonStyle(.borderless)
             .help("Copy")
+            .accessibilityLabel("Copy")
         }
         .contextMenu {
             Button("Copy") { copy(entry.text) }
