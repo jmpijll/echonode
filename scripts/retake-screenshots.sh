@@ -71,18 +71,10 @@ if [ -z "$SCENES" ]; then
 else
     for scene in $SCENES; do
         echo "scene: $scene"
-        scene_ok=""
-        for attempt in 1 2 3; do
-            touch "$WORK/scene-started"
-            # A crash or the watchdog leaves no ERROR.txt, so a scene also fails if it wrote no picture.
-            if launch -EchoNodeScreenshotScene "$scene" \
-                && [ -n "$(find "$OUT" -name '*.png' -newer "$WORK/scene-started" -print -quit)" ]; then
-                scene_ok=1
-                break
-            fi
-            echo "scene $scene: attempt $attempt failed" >&2
-        done
-        if [ -z "$scene_ok" ]; then
+        touch "$WORK/scene-started"
+        # A crash or watchdog may leave no ERROR.txt; require a new picture too.
+        if ! launch -EchoNodeScreenshotScene "$scene" \
+            || [ -z "$(find "$OUT" -name '*.png' -newer "$WORK/scene-started" -print -quit)" ]; then
             echo "error: scene $scene failed" >&2
             FAILED_SCENES="${FAILED_SCENES:+$FAILED_SCENES }$scene"
         fi
