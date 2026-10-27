@@ -43,16 +43,27 @@ import Testing
         #expect(state.phase == .recording)
     }
 
-    @Test func cancellationNeverPublishesAResult() async {
+    @Test(arguments: [MeetingNotesStage.transcribing, .releasingSpeechModel, .diarizing, .summarizing])
+    func cancellationNeverPublishesAResult(at heldStage: MeetingNotesStage) async {
         let state = AppState()
         var continuation: CheckedContinuation<Void, Never>?
+        let hold: @MainActor (MeetingNotesStage) async -> Void = { stage in
+            guard stage == heldStage else { return }
+            await withCheckedContinuation { continuation = $0 }
+        }
         let coordinator = MeetingNotesCoordinator(
             appState: state, canStart: { true },
             transcribe: { _ in
-                await withCheckedContinuation { continuation = $0 }
+                await hold(.transcribing)
                 return MeetingTranscriptionResult(words: [], duration: 1)
             },
-            releaseSpeechModel: {}, diarize: { _, _ in [] }, summarize: { _, _ in [] }
+            releaseSpeechModel: { await hold(.releasingSpeechModel) },
+            diarize: { _, _ in await hold(.diarizing)
+                return []
+            },
+            summarize: { _, _ in await hold(.summarizing)
+                return []
+            }
         )
         #expect(coordinator.start(fileURL: url, includeNotes: true))
         while continuation == nil {
@@ -60,6 +71,27 @@ import Testing
         }
         coordinator.cancel()
         #expect(state.phase == .transcribingFile)
+        continuation?.resume()
+        await coordinator.waitUntilFinished()
+        #expect(coordinator.stage == .cancelled)
+        #expect(coordinator.result == nil)
+        #expect(state.phase == .idle)
+    }
+
+    @Test func cancellationDuringFinalCleanupDiscardsTheResult() async {
+        let state = AppState()
+        var continuation: CheckedContinuation<Void, Never>?
+        let coordinator = MeetingNotesCoordinator(
+            appState: state, canStart: { true },
+            transcribe: { _ in MeetingTranscriptionResult(words: [], duration: 1) },
+            releaseSpeechModel: {}, diarize: { _, _ in [] }, summarize: { _, _ in [] },
+            finish: { await withCheckedContinuation { continuation = $0 } }
+        )
+        #expect(coordinator.start(fileURL: url, includeNotes: false))
+        while continuation == nil {
+            await Task.yield()
+        }
+        coordinator.cancel()
         continuation?.resume()
         await coordinator.waitUntilFinished()
         #expect(coordinator.stage == .cancelled)
