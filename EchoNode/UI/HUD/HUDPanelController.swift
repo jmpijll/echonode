@@ -95,6 +95,13 @@ import SwiftUI
         }
     }
 
+    /// Shows the pill with its "Undo cleanup" button; the caller owns how long
+    /// it stays up (`CleanupUndoOffer`).
+    func showUndoOffer() {
+        flashPresenter.cancel()
+        showPanel(size: RecordingHUDMetrics.flashSize)
+    }
+
     func hide() {
         flashPresenter.cancel()
         panel?.orderOut(nil)

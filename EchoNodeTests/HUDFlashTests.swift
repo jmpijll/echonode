@@ -50,9 +50,12 @@ struct HUDFlashTests {
     @Test func problemsStayUpLongerThanNotices() {
         #expect(HUDFlash.insertionFailed.duration > HUDFlash.noSpeech.duration)
         #expect(HUDFlash.microphoneAccessNeeded.duration > HUDFlash.pastedViaClipboard.duration)
+        #expect(HUDFlash.undoCopiedToClipboard.duration > HUDFlash.cleanupUndone.duration)
     }
 
-    @Test(arguments: [HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed])
+    @Test(arguments: [
+        HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone, .undoCopiedToClipboard
+    ])
     func everyFlashHasATextAndAGlyph(flash: HUDFlash) {
         #expect(!flash.message.isEmpty)
         #expect(!flash.symbol.isEmpty)

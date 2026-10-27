@@ -11,6 +11,9 @@ extension KeyboardShortcuts.Name {
     /// Toggles the floating scratchpad window; Option+S by default,
     /// unlike `.dictation`/`.commandMode` which start unbound.
     static let scratchpad = Self("scratchpad", initial: .init(.s, modifiers: [.option]))
+    /// Takes back the last cleanup; unbound until the user records one, and
+    /// only live while "Undo cleanup" is on offer (`UndoKeyboardShortcut`).
+    static let undoCleanup = Self("undoCleanup")
 }
 
 /// Funnels every dictation hotkey source into one stream of `HotkeyEdge`s,

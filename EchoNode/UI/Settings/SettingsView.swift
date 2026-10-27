@@ -118,6 +118,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Speech Engine"),
         SearchableSetting(tab: .text, label: "Cleanup & Polish"),
         SearchableSetting(tab: .text, label: "Cleanup intensity"),
+        SearchableSetting(tab: .text, label: "Undo cleanup shortcut"),
         SearchableSetting(tab: .text, label: "Standing Instruction"),
         SearchableSetting(tab: .text, label: "Vocabulary"),
         SearchableSetting(tab: .text, label: "Enable vocabulary boosting"),

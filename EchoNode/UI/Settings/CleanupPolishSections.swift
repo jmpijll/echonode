@@ -20,6 +20,16 @@ struct CleanupPolishSections: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             availabilityStatus
+            RecordedShortcutRow(title: "Undo cleanup shortcut", name: .undoCleanup, purpose: .undoCleanup)
+            Text(
+                """
+                After a dictation whose text was cleaned up, a button appears on the pill for a few seconds. \
+                This shortcut does the same, and is only active while that button shows. The original wording \
+                goes back in only if the field is untouched; otherwise it is copied to the clipboard.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
         }
 
         Section("Standing Instruction") {

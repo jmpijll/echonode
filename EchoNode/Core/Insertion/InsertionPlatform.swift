@@ -9,6 +9,13 @@ import ApplicationServices
     var frontmostBundleID: String? { get }
     /// Whether the string was written into `element`'s selection.
     func setSelectedText(_ text: String, on element: AXUIElement) -> Bool
+    /// `element`'s text and selection, or `nil` when it exposes no readable
+    /// value (or is a secure field).
+    func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot?
+    /// Whether `element` is the system-wide focused element right now.
+    func isFocused(_ element: AXUIElement) -> Bool
+    /// Whether `element`'s selection was moved to `range` (UTF-16 offsets).
+    func setSelection(_ range: NSRange, on element: AXUIElement) -> Bool
     var pasteboardString: String? { get }
     /// Bumped by the system on every pasteboard write, ours or anyone else's.
     var pasteboardChangeCount: Int { get }
@@ -32,6 +39,48 @@ struct SystemInsertionPlatform: InsertionPlatform {
             return false
         }
         return AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
+    }
+
+    func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
+        var subroleRef: CFTypeRef?
+        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleRef) == .success,
+           subroleRef as? String == kAXSecureTextFieldSubrole as String {
+            return nil
+        }
+        var valueRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
+              let text = valueRef as? String
+        else {
+            return nil
+        }
+        var rangeRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
+              let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID()
+        else {
+            return nil
+        }
+        var range = CFRange()
+        // Type checked above via CFGetTypeID, so the cast cannot fail.
+        // swiftlint:disable:next force_cast
+        guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range) else { return nil }
+        return FieldSnapshot(text: text, selection: NSRange(location: range.location, length: range.length))
+    }
+
+    func isFocused(_ element: AXUIElement) -> Bool {
+        guard let focused = FocusedAXElement.current() else { return false }
+        return CFEqual(focused, element)
+    }
+
+    func setSelection(_ range: NSRange, on element: AXUIElement) -> Bool {
+        var settable: DarwinBoolean = false
+        guard AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success,
+              settable.boolValue
+        else {
+            return false
+        }
+        var cfRange = CFRange(location: range.location, length: range.length)
+        guard let value = AXValueCreate(.cfRange, &cfRange) else { return false }
+        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
     }
 
     var pasteboardString: String? {
@@ -67,4 +116,11 @@ struct SystemInsertionPlatform: InsertionPlatform {
     func sleep(milliseconds: Int) async {
         try? await Task.sleep(for: .milliseconds(milliseconds))
     }
+}
+
+/// A text field's content and selection at one moment. `selection` counts
+/// UTF-16 units, the unit Accessibility ranges use.
+struct FieldSnapshot: Equatable {
+    let text: String
+    let selection: NSRange
 }

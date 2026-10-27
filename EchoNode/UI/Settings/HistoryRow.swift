@@ -86,6 +86,11 @@ struct HistoryRow: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(2)
                 }
+                if entry.cleanupUndone {
+                    Label("Cleanup undone", systemImage: "arrow.uturn.backward")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                }
                 HStack(spacing: 4) {
                     if !metadataLine.isEmpty {
                         Text(metadataLine)

@@ -93,6 +93,14 @@ private final nonisolated class WriteSerial: Sendable {
         return entry
     }
 
+    /// Records that the user took the cleanup back: the raw transcript is what
+    /// ended up in the field, so it becomes the entry's text.
+    func markCleanupUndone(_ entry: DictationHistoryEntry) {
+        entry.text = entry.rawText
+        entry.cleanupUndone = true
+        save()
+    }
+
     func delete(_ entry: DictationHistoryEntry) {
         if let name = entry.audioFileName {
             recordings?.remove(name)

@@ -165,6 +165,7 @@ extension ShortcutPurpose {
         case .dictation: String(localized: "Dictation")
         case .commandMode: String(localized: "Command Mode")
         case .scratchpad: String(localized: "Scratchpad")
+        case .undoCleanup: String(localized: "Undo cleanup")
         }
     }
 }

@@ -76,6 +76,11 @@ import Observation
     /// it, the same closure-for-a-decision shape as `reviewDecisionHandler`.
     var requestRecordingCancel: (() -> Void)?
 
+    /// Set only while "Undo cleanup" is on offer after an insertion; the
+    /// pill's button calls it, the same closure-for-a-decision shape as
+    /// `requestRecordingCancel`. Owned by `CleanupUndoOffer`.
+    var requestCleanupUndo: (() -> Void)?
+
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.
     @discardableResult

@@ -14,6 +14,8 @@ nonisolated enum HUDFlash: Equatable {
     case pastedViaClipboard
     case microphoneAccessNeeded
     case insertionFailed
+    case cleanupUndone
+    case undoCopiedToClipboard
 
     var message: String {
         switch self {
@@ -21,6 +23,8 @@ nonisolated enum HUDFlash: Equatable {
         case .pastedViaClipboard: String(localized: "Pasted via clipboard")
         case .microphoneAccessNeeded: String(localized: "Microphone access needed")
         case .insertionFailed: String(localized: "Couldn't insert — saved to History")
+        case .cleanupUndone: String(localized: "Cleanup undone")
+        case .undoCopiedToClipboard: String(localized: "Couldn't undo here — original copied")
         }
     }
 
@@ -30,14 +34,16 @@ nonisolated enum HUDFlash: Equatable {
         case .pastedViaClipboard: "doc.on.clipboard"
         case .microphoneAccessNeeded: "mic.slash.fill"
         case .insertionFailed: "exclamationmark.triangle.fill"
+        case .cleanupUndone: "arrow.uturn.backward"
+        case .undoCopiedToClipboard: "doc.on.clipboard"
         }
     }
 
     /// Problems the user has to act on stay up a little longer than notices.
     var isProblem: Bool {
         switch self {
-        case .microphoneAccessNeeded, .insertionFailed: true
-        case .noSpeech, .pastedViaClipboard: false
+        case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard: true
+        case .noSpeech, .pastedViaClipboard, .cleanupUndone: false
         }
     }
 

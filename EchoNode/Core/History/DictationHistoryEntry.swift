@@ -31,6 +31,10 @@ final nonisolated class DictationHistoryEntry {
     /// the entry predates the feature. Additive with a `nil` default, like
     /// `rawText` and `confidenceData`, so existing stores migrate lightweight.
     var audioFileName: String?
+    /// Set when the user chose "Undo cleanup" and the raw transcript replaced
+    /// the polished text in the field; `text` then holds the raw transcript,
+    /// so the stats count what actually stayed in the document.
+    var cleanupUndone: Bool = false
 
     init(
         text: String, rawText: String, timestamp: Date, targetAppBundleID: String?, duration: TimeInterval, engine: String,

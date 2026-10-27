@@ -35,6 +35,19 @@ struct HistoryStoreTests {
         #expect(Set(fetched.map(\.text)) == ["first", "second"])
     }
 
+    @Test func markingCleanupUndoneKeepsTheRawTextAsTheEntryText() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+        let entry = store.record(text: "Hello.", rawText: "um hello", targetAppBundleID: nil, duration: 1, engine: "parakeet")
+        #expect(!entry.cleanupUndone)
+
+        store.markCleanupUndone(entry)
+
+        #expect(entry.cleanupUndone)
+        #expect(entry.text == "um hello")
+        #expect(entry.rawText == "um hello")
+    }
+
     @Test func deleteRemovesOnlyThatEntry() throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
