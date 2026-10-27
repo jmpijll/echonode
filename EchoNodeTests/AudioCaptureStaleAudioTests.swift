@@ -138,4 +138,46 @@ struct AudioCaptureStaleAudioTests {
         #expect(spool.count == second.count, "the late chunk was bound to the old recording's spool")
         #expect(!spool.contains { abs($0) > 0.8 })
     }
+
+    // MARK: - An attempt that stays pending for a long time
+
+    @Test func aLongPendingAttemptKeepsTheSpoolWorkingAndHandsOverABoundedTailInOrder() async throws {
+        let rig = try makeRig()
+        rig.recoveryBuildsBeforeWaiting = true
+        let gate = AttemptGate()
+        rig.recoveryGate = gate
+        let streamed = Mutex<[Float]>([])
+        try rig.service.start { chunk in streamed.withLock { $0 += chunk } }
+        loseUSB(rig)
+        while !gate.isWaiting {
+            await Task.yield()
+        }
+        let late = try #require(rig.sessions.last)
+
+        // 70 s of audio, a second per chunk, each second a distinct level.
+        let seconds = 70
+        for second in 0 ..< seconds {
+            try late.hear(0.1 + 0.01 * Float(second), count: 16000)
+        }
+        #expect(streamed.withLock { $0.count } == 0, "nothing is passed on while the attempt is pending")
+
+        gate.release()
+        await rig.settle()
+        try late.hear(0.5, count: 1600)
+        let spool = try rig.readSpool()
+        let captured = rig.service.stop()
+
+        // Staging keeps the last 5 s; everything after the hand-over flows on.
+        let kept = AttemptSink.defaultStagingCapacity
+        #expect(spool.count == kept + 1600, "the spool still works after a long wait, and holds only the bounded tail")
+        #expect(streamed.withLock { $0 } == spool)
+        for index in 0 ..< 5 {
+            let level = 0.1 + 0.01 * Float(seconds - 5 + index)
+            let slice = spool[index * 16000 ..< (index + 1) * 16000]
+            #expect(slice.allSatisfy { abs(abs($0) - level) < 1e-5 }, "second \(index) of the tail, in order")
+        }
+        #expect(spool.suffix(1600).allSatisfy { abs(abs($0) - 0.5) < 1e-5 })
+        // The recording itself lost nothing: the session's own accumulator holds it all.
+        #expect(captured.count == seconds * 16000 + 1600)
+    }
 }
