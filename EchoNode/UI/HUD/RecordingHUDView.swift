@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Content of the floating recording pill: a live level waveform while
@@ -163,7 +164,7 @@ struct RecordingHUDView: View {
         HStack(spacing: 8) {
             Image(systemName: "mic.slash.fill")
                 .foregroundStyle(.orange)
-            Text(SilentInputWarning.message(deviceName: deviceName, shortened: true))
+            Text(fittedSilentMessage(deviceName: deviceName))
                 .font(.callout)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -178,6 +179,14 @@ struct RecordingHUDView: View {
                 style: design.action
             )
         }
+    }
+
+    private func fittedSilentMessage(deviceName: String?) -> String {
+        let screenWidth = NSScreen.main?.visibleFrame.width ?? 1440
+        return SilentInputWarning.message(
+            deviceName: deviceName, fittingWidth: RecordingHUDMetrics.silentMessageWidth(screenWidth: screenWidth),
+            measure: HUDTextMetrics.calloutWidth
+        )
     }
 
     /// Dictation shows the red microphone; Command Mode swaps in its own
@@ -347,6 +356,19 @@ struct RecordingHUDView: View {
 nonisolated enum RecordingHUDMetrics {
     static let height: CGFloat = 44
     static let minimumWidth: CGFloat = 220
+    /// The widest a pill may be, and how much of the screen's width it always leaves free.
+    static let maximumWidth: CGFloat = 620
+    static let screenMargin: CGFloat = 48
+    /// What the silent-microphone row needs besides its message: glyphs, the button,
+    /// the longest timer badge, the cancel slot, spacing and padding.
+    static let silentRowReservedWidth: CGFloat = 300
+
+    /// How wide the silent-microphone message may be on a screen this wide, so the
+    /// whole pill stays on it.
+    static func silentMessageWidth(screenWidth: CGFloat) -> CGFloat {
+        max(120, min(maximumWidth, screenWidth - screenMargin) - silentRowReservedWidth)
+    }
+
     /// The round action button; the system's smallest comfortable pointer target is 24 pt.
     static let actionIconDiameter: CGFloat = 28
     /// Used only while a streaming dictation is showing live text — two lines of
@@ -358,4 +380,11 @@ nonisolated enum RecordingHUDMetrics {
     /// The low-confidence review state — room for a few lines of
     /// highlighted transcript plus the Insert/Discard buttons.
     static let reviewSize = CGSize(width: 380, height: 180)
+}
+
+/// Measures text the way the pill draws it.
+nonisolated enum HUDTextMetrics {
+    static func calloutWidth(_ text: String) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: NSFont.preferredFont(forTextStyle: .callout)]).width.rounded(.up)
+    }
 }

@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - "Input device" and "Prefer built-in microphone" are replaced by the ranked list. The first launch converts them once: a chosen device becomes the first entry, or the built-in microphone does if you had preferred it, with System Default after it, so nothing changes in what gets used.
-- The pill is as wide as its text, so Dutch messages are no longer shrunk or wrapped ("Nogmaals Esc om te annuleren", "Transformatie wordt toegepast…"). A long microphone name in the silent-microphone warning is shortened in the middle ("Alex's AirPod…Spatial Audio"); the tooltip and VoiceOver keep the full name.
+- The pill is as wide as its text, so Dutch messages are no longer shrunk or wrapped ("Nogmaals Esc om te annuleren", "Transformatie wordt toegepast…"). A long microphone name in the silent-microphone warning is shortened in the middle to fit the screen ("Alex's AirPod…Spatial Audio"), however wide its letters; the tooltip and VoiceOver keep the full name.
 - In the review cards "Insert Anyway" is drawn as the default button, filled with the accent colour even though the pill is never the active window. The Dutch "Discard" is now "Weggooien" (was "Negeren", which reads as "ignore").
 - The progress labels in the pill ("Transcribing…", "Typing…") use the primary text colour instead of the fainter secondary one.
 

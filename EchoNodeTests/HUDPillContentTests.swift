@@ -120,7 +120,7 @@ struct HUDPillContentTests {
         #expect(HUDFlash.insertionFailed.action == .copyLastDictation)
         for flash in [
             HUDFlash.noSpeech, .pastedViaClipboard, .cleanupUndone, .undoCopiedToClipboard, .languageSwitched("German"),
-            .languageSuggestionsOff, .copiedToClipboard
+            .languageSuggestionsOff, .copiedToClipboard, .protectedFieldNotRead
         ] {
             #expect(flash.action == nil)
         }
