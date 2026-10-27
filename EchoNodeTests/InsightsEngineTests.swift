@@ -55,6 +55,30 @@ struct InsightsEngineTests {
         #expect(recorder.alwaysRanOffTheMainThread)
     }
 
+    /// Undoing a cleanup rewrites a row's text without changing the row count or
+    /// the newest timestamp; the edit counter in the key is what makes the
+    /// engine read the history again.
+    @Test func anUndoneCleanupChangesTheWordCountOnceTheKeyCarriesTheEdit() async throws {
+        let container = try makeContainer([])
+        let history = HistoryStore(context: container.mainContext)
+        let recorded = history.record(
+            text: "One, two, three, four.", rawText: "um one two", targetAppBundleID: nil, duration: 10, engine: "parakeet"
+        )
+        let engine = InsightsEngine(container: container, didStartWork: {})
+        func key() -> HistoryKey {
+            HistoryKey(count: 1, newestTimestamp: recorded.timestamp, edits: history.textEdits)
+        }
+        let polished = await engine.summary(for: key(), now: Date())
+        #expect(polished.insights.wordCount == 4)
+
+        history.markCleanupUndone(recorded)
+        let stale = await engine.summary(for: HistoryKey(count: 1, newestTimestamp: recorded.timestamp), now: Date())
+        let fresh = await engine.summary(for: key(), now: Date())
+
+        #expect(stale.insights.wordCount == 4, "without the edit counter the cached polished count is served")
+        #expect(fresh.insights.wordCount == 3)
+    }
+
     @Test func theStoreFillsInOnceTheEngineFinishes() async throws {
         let entries = [entry(timestamp: base)]
         let container = try makeContainer(entries)

@@ -44,6 +44,7 @@ struct HistoryStoreTests {
         store.markCleanupUndone(entry)
 
         #expect(entry.cleanupUndone)
+        #expect(store.textEdits == 1)
         #expect(entry.text == "um hello")
         #expect(entry.rawText == "um hello")
     }

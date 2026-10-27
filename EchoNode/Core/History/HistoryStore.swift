@@ -99,6 +99,7 @@ private final nonisolated class WriteSerial: Sendable {
         entry.text = entry.rawText
         entry.cleanupUndone = true
         save()
+        textEdits += 1
     }
 
     func delete(_ entry: DictationHistoryEntry) {
