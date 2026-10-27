@@ -16,6 +16,12 @@ import SwiftData
     @ObservationIgnored let recordings: RecordingFiles?
     @ObservationIgnored private let keepsRecordings: @MainActor () -> Bool
     @ObservationIgnored private var pendingWrites: [UUID: Task<Void, Never>] = [:]
+    /// Which "epoch" of decisions a write belongs to. A write remembers the
+    /// value from when it started and may only attach its file if it is still
+    /// current; clearing History or turning keeping off bumps it, so those
+    /// decisions win over any encode still in flight, even if keeping is
+    /// switched back on before it finishes.
+    @ObservationIgnored private var writeGeneration = 0
 
     /// Bumps whenever kept audio is added or removed, so the "space used" line
     /// knows to re-measure.
@@ -81,6 +87,7 @@ import SwiftData
     }
 
     func deleteAll() {
+        invalidatePendingWrites()
         recordings?.removeAll()
         recordingsRevision += 1
         do {
@@ -106,16 +113,22 @@ import SwiftData
 
     // MARK: - Kept recordings
 
+    private func invalidatePendingWrites() {
+        writeGeneration += 1
+    }
+
     private func attachAudio(_ audio: [Float], to entry: DictationHistoryEntry, in recordings: RecordingFiles) {
         let id = UUID()
+        let generation = writeGeneration
         pendingWrites[id] = Task { [weak self] in
             let name = await Self.writeRecording(audio, using: recordings)
             guard let self else { return }
             pendingWrites[id] = nil
             guard let name else { return }
-            // The entry may have been deleted, or the setting turned off,
-            // while the file was being encoded; nothing may point at it then.
-            guard entry.modelContext != nil, !entry.isDeleted, keepsRecordings() else {
+            // History was cleared or keeping was turned off while the file was
+            // being encoded, or the entry itself was deleted: nothing may
+            // point at the file then, and it must not outlive that decision.
+            guard generation == writeGeneration, entry.modelContext != nil, !entry.isDeleted, keepsRecordings() else {
                 recordings.remove(name)
                 return
             }
@@ -143,11 +156,23 @@ import SwiftData
         }
     }
 
-    /// Deletes recordings older than the retention period, then forgets the
-    /// link on any entry whose file is gone. Run at launch and periodically.
-    func purgeExpiredRecordings() async {
+    /// Brings the folder back in line with the setting and with History: run at
+    /// launch and periodically, so a quit or crash between a decision and its
+    /// cleanup is finished next time.
+    ///
+    /// - Keeping off: every recording goes, whatever its age.
+    /// - Keeping on: recordings past 7 days go, then any file no entry links to
+    ///   (an encode that finished just before a crash). Whatever the outcome,
+    ///   links whose file is gone are cleared.
+    func reconcileRecordings() async {
         guard let recordings else { return }
-        await Self.purge(recordings)
+        if keepsRecordings() {
+            await Self.purge(recordings)
+            deleteUnlinkedRecordings()
+        } else {
+            invalidatePendingWrites()
+            await Self.removeAll(recordings)
+        }
         forgetMissingRecordings()
     }
 
@@ -159,10 +184,23 @@ import SwiftData
         }
     }
 
+    /// Synchronous on the main actor, and skipped while any encode is in
+    /// flight: a finished file is unlinked until its write attaches it, and
+    /// nothing may look at the folder in that window.
+    func deleteUnlinkedRecordings() {
+        guard let recordings, pendingWrites.isEmpty else { return }
+        let descriptor = FetchDescriptor<DictationHistoryEntry>(predicate: #Predicate { $0.audioFileName != nil })
+        guard let linked = try? context.fetch(descriptor) else { return }
+        recordings.removeAll(except: Set(linked.compactMap(\.audioFileName)))
+    }
+
     /// Turning "Keep recordings" off: deletes every kept recording and clears
-    /// the links, leaving the History text alone.
+    /// the links, leaving the History text alone. Always do this, whatever the
+    /// space-used figure says: an encode still in flight has no file yet, and
+    /// invalidating it is what stops it landing afterwards.
     func deleteAllRecordings() async {
         guard let recordings else { return }
+        invalidatePendingWrites()
         await Self.removeAll(recordings)
         forgetMissingRecordings()
     }
