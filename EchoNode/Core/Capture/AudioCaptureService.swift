@@ -47,6 +47,11 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private var sampleSink: (@Sendable ([Float]) -> Void)?
     private let settings: SettingsStore
     private let makeSession: CaptureSessionFactory
+    /// Looks again for a microphone while a recording has none, a bounded
+    /// number of times; a device-list or default-input change also retries.
+    private let retryTimer: AutoStopTimer
+    private static let retryInterval = Duration.seconds(1)
+    private static let maximumRetries = 20
     /// Crash-recovery spool — see `RecordingRecovery`'s doc comment.
     private let recovery: RecordingRecovery
 
@@ -55,16 +60,19 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     ///   - makeSession: starts the engine on a candidate; tests substitute a fake.
     ///   - recovery: the crash-recovery spool, at its fixed app-support path by
     ///     default; tests point it at a temporary directory.
+    ///   - clock: paces the retries while no microphone can start.
     init(
         settings: SettingsStore,
         devices: AudioInputDeviceMonitor = AudioInputDeviceMonitor(),
         makeSession: @escaping CaptureSessionFactory = EngineCaptureSession.make,
-        recovery: RecordingRecovery = RecordingRecovery()
+        recovery: RecordingRecovery = RecordingRecovery(),
+        clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.settings = settings
         self.devices = devices
         self.makeSession = makeSession
         self.recovery = recovery
+        retryTimer = AutoStopTimer(clock: clock)
         // The backup's cleanup after a stop is queued, not awaited; give it a
         // brief, bounded chance to finish before the process exits so a quit
         // right after dictating doesn't read as a crash on next launch.
@@ -119,10 +127,16 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             }
         }
         var failure: Error = AudioCaptureError.inputUnavailable
-        for candidate in MicrophoneRanking.candidates(ranking: settings.microphoneRanking, devices: devices.devices) {
+        let candidates = MicrophoneRanking.candidates(
+            ranking: settings.microphoneRanking, devices: devices.devices, systemDefault: devices.systemDefault
+        )
+        for candidate in candidates {
             do {
                 let session = try makeSession(candidate, sampleSink, publish)
-                session.onInterrupted = { [weak self] in self?.inputInterrupted() }
+                session.onInterrupted = { [weak self, weak session] in
+                    guard let session else { return }
+                    self?.inputInterrupted(session)
+                }
                 self.session = session
                 beginMetering(session.processor)
                 inputDeviceName = session.deviceName
@@ -135,10 +149,10 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         throw failure
     }
 
-    /// The device list changed during a recording: move off a microphone that
-    /// is gone, or look again if nothing could be started earlier. A device
-    /// that merely arrived, even a higher-ranked one, never interrupts a
-    /// recording that is working.
+    /// The device list or the default input changed during a recording: move
+    /// off a microphone that is gone, or look again if nothing could be started
+    /// earlier. A device that merely arrived, even a higher-ranked one, never
+    /// interrupts a recording that is working.
     private func deviceListChanged() {
         guard isCapturing else { return }
         guard let session else {
@@ -150,15 +164,20 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
     }
 
-    /// The engine stopped on its own, e.g. the default device changed.
-    private func inputInterrupted() {
-        guard isCapturing else { return }
+    /// The engine stopped on its own, e.g. the default device changed. A
+    /// notification from a session that has since been replaced, or one the
+    /// refresh below already acted on, changes nothing.
+    private func inputInterrupted(_ interrupted: any CaptureEngineSession) {
+        guard isCapturing, session === interrupted else { return }
         devices.refresh()
+        guard session === interrupted else { return }
         replaceSession()
     }
 
-    private func replaceSession() {
+    private func replaceSession(attempt: Int = 0) {
+        retryTimer.cancel()
         if let old = session {
+            // Stopping hands the resampler's last samples to the sink first.
             old.stop()
             carriedSamples.append(contentsOf: old.processor.drain())
             session = nil
@@ -174,6 +193,17 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             Log.audio.error("No microphone available mid-recording: \(error.localizedDescription, privacy: .public)")
             inputDeviceName = nil
             inputIsSilent = true
+            scheduleRetry(after: attempt)
+        }
+    }
+
+    private func scheduleRetry(after attempt: Int) {
+        guard attempt < Self.maximumRetries else { return }
+        retryTimer.schedule(after: Self.retryInterval) { [weak self] in
+            guard let self, isCapturing, session == nil else { return }
+            devices.refresh()
+            guard session == nil else { return }
+            replaceSession(attempt: attempt + 1)
         }
     }
 
@@ -203,6 +233,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// Stops the engine and returns the full 16 kHz mono recording.
     func stop() -> [Float] {
         guard isCapturing else { return [] }
+        retryTimer.cancel()
         devices.endObserving()
         let last = session
         last?.stop()

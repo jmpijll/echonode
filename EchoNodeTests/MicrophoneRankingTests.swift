@@ -16,37 +16,83 @@ struct MicrophoneRankingTests {
 
     @Test func theHighestRankedConnectedDeviceComesFirst() {
         let ranking = [entry(Self.usb), entry(Self.builtIn), .systemDefault]
-        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.usb, Self.headset])
+        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.usb, Self.headset], systemDefault: nil)
         #expect(candidates == [.device(Self.usb), .device(Self.builtIn), .systemDefault])
     }
 
     @Test func aRankedDeviceThatIsNotConnectedIsSkipped() {
         let ranking = [entry(Self.usb), entry(Self.builtIn), .systemDefault]
-        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.headset])
+        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.headset], systemDefault: nil)
         #expect(candidates == [.device(Self.builtIn), .systemDefault])
     }
 
     @Test func theSystemDefaultIsAlwaysTheLastResort() {
-        #expect(MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn]) == [.systemDefault])
+        #expect(MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: nil) == [.systemDefault])
         #expect(
-            MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: [Self.usb])
+            MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: [Self.usb], systemDefault: nil)
                 == [.device(Self.usb), .systemDefault]
         )
-        #expect(MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: []) == [.systemDefault])
+        #expect(MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: [], systemDefault: nil) == [.systemDefault])
     }
 
     @Test func aRankedSystemDefaultKeepsItsPlaceAndAppearsOnce() {
         let ranking = [.systemDefault, entry(Self.usb), .systemDefault]
-        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.usb])
+        let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.usb], systemDefault: nil)
         #expect(candidates == [.systemDefault, .device(Self.usb)])
     }
 
     @Test func aVirtualDeviceIsNeverChosenUnlessItIsRanked() {
         let devices = [Self.krisp, Self.builtIn]
-        #expect(MicrophoneRanking.candidates(ranking: [entry(Self.builtIn)], devices: devices) == [.device(Self.builtIn), .systemDefault])
+        #expect(MicrophoneRanking.candidates(ranking: [entry(Self.builtIn)], devices: devices, systemDefault: nil) == [
+            .device(Self.builtIn),
+            .systemDefault
+        ])
         #expect(
-            MicrophoneRanking.candidates(ranking: [entry(Self.krisp), entry(Self.builtIn)], devices: devices)
+            MicrophoneRanking.candidates(ranking: [entry(Self.krisp), entry(Self.builtIn)], devices: devices, systemDefault: nil)
                 == [.device(Self.krisp), .device(Self.builtIn), .systemDefault]
+        )
+    }
+
+    @Test func anUnrankedVirtualSystemDefaultIsSkippedAndTheNextRealDeviceUsed() {
+        let devices = [Self.krisp, Self.builtIn]
+        let ranking = [RankedMicrophone.systemDefault, entry(Self.builtIn)]
+        #expect(
+            MicrophoneRanking.candidates(ranking: ranking, devices: devices, systemDefault: Self.krisp)
+                == [.device(Self.builtIn)]
+        )
+    }
+
+    @Test func anUntouchedRankingFallsBackToARealDeviceWhenTheDefaultIsVirtual() {
+        let devices = [Self.krisp, Self.usb, Self.builtIn]
+        let expected: [MicrophoneRanking.Candidate] = [.device(Self.builtIn), .device(Self.usb)]
+        #expect(MicrophoneRanking.candidates(ranking: [.systemDefault], devices: devices, systemDefault: Self.krisp) == expected)
+        #expect(MicrophoneRanking.candidates(ranking: [], devices: devices, systemDefault: Self.krisp) == expected)
+    }
+
+    @Test func withOnlyVirtualDevicesThereIsNothingToRecordFrom() {
+        let devices = [Self.krisp]
+        #expect(MicrophoneRanking.candidates(ranking: [.systemDefault], devices: devices, systemDefault: Self.krisp).isEmpty)
+        #expect(MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: devices, systemDefault: Self.krisp).isEmpty)
+    }
+
+    @Test func aRankedRealDeviceBeatsTheLastResortWhenTheDefaultIsVirtual() {
+        let candidates = MicrophoneRanking.candidates(
+            ranking: [entry(Self.usb)], devices: [Self.usb, Self.krisp, Self.builtIn], systemDefault: Self.krisp
+        )
+        #expect(candidates == [.device(Self.usb)])
+    }
+
+    @Test func aVirtualSystemDefaultTheUserRankedIsUsed() {
+        let ranking = [entry(Self.builtIn), entry(Self.krisp), .systemDefault]
+        let candidates = MicrophoneRanking.candidates(
+            ranking: ranking, devices: [Self.krisp, Self.builtIn], systemDefault: Self.krisp
+        )
+        #expect(candidates == [.device(Self.builtIn), .device(Self.krisp), .systemDefault])
+    }
+
+    @Test func aRealSystemDefaultIsAlwaysEligible() {
+        #expect(
+            MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: Self.builtIn) == [.systemDefault]
         )
     }
 

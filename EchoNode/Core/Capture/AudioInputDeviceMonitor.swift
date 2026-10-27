@@ -2,8 +2,8 @@ import CoreAudio
 import Foundation
 import Observation
 
-/// The live list of input devices, refreshed when Core Audio reports a device
-/// arriving or leaving.
+/// The live list of input devices and the system's default input, refreshed when
+/// Core Audio reports a device arriving or leaving or the default changing.
 ///
 /// Two things watch it: the Microphone section of Settings (so a plugged-in
 /// device appears without reopening the pane) and `AudioCaptureService` (so a
@@ -14,25 +14,35 @@ import Observation
 /// is the same event as unplugging a USB one.
 @MainActor @Observable final class AudioInputDeviceMonitor {
     private(set) var devices: [AudioInputDevice]
+    /// The device macOS has selected as the default input, if any.
+    private(set) var systemDefault: AudioInputDevice?
 
     /// Called after `devices` changed. Not observed state, so it never
     /// invalidates a view.
     @ObservationIgnored var onChange: (() -> Void)?
 
     @ObservationIgnored private let listing: () -> [AudioInputDevice]
+    @ObservationIgnored private let defaultListing: () -> AudioInputDevice?
     @ObservationIgnored private var observers = 0
     @ObservationIgnored private var listener: AudioObjectPropertyListenerBlock?
 
-    init(listing: @escaping () -> [AudioInputDevice] = { AudioInputDeviceDirectory.availableInputDevices() }) {
+    init(
+        listing: @escaping () -> [AudioInputDevice] = { AudioInputDeviceDirectory.availableInputDevices() },
+        defaultListing: @escaping () -> AudioInputDevice? = { AudioInputDeviceDirectory.systemDefaultDevice() }
+    ) {
         self.listing = listing
+        self.defaultListing = defaultListing
         devices = listing()
+        systemDefault = defaultListing()
     }
 
-    /// Re-reads the list and, if it differs, publishes it and calls `onChange`.
+    /// Re-reads both and, if either differs, publishes them and calls `onChange`.
     func refresh() {
         let current = listing()
-        guard current != devices else { return }
+        let currentDefault = defaultListing()
+        guard current != devices || currentDefault != systemDefault else { return }
         devices = current
+        systemDefault = currentDefault
         onChange?()
     }
 
@@ -44,10 +54,11 @@ import Observation
             Task { @MainActor in self?.refresh() }
         }
         listener = block
-        var address = Self.devicesAddress
-        let status = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block)
-        if status != noErr {
-            Log.audio.error("Could not watch the input device list: OSStatus \(status, privacy: .public)")
+        for var address in Self.watchedAddresses {
+            let status = AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, block)
+            if status != noErr {
+                Log.audio.error("Could not watch the input devices: OSStatus \(status, privacy: .public)")
+            }
         }
     }
 
@@ -55,14 +66,18 @@ import Observation
         guard observers > 0 else { return }
         observers -= 1
         guard observers == 0, let listener else { return }
-        var address = Self.devicesAddress
-        AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener)
+        for var address in Self.watchedAddresses {
+            AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener)
+        }
         self.listener = nil
     }
 
-    private static let devicesAddress = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDevices,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMain
-    )
+    /// Devices arriving or leaving, and the default input changing.
+    private static let watchedAddresses = [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice].map {
+        AudioObjectPropertyAddress(
+            mSelector: $0,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+    }
 }
