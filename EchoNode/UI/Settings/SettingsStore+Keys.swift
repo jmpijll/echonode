@@ -6,6 +6,7 @@ nonisolated extension SettingsStore.Keys {
     /// here; a test checks that this list covers every `static let` in the enum.
     static let all = [
         hasCompletedOnboarding,
+        onboardingPointerPending,
         hotkeyMode,
         fnKeyMode,
         keyboardShortcutMode,

@@ -14,6 +14,7 @@
             case settings
             case hud
             case onboarding
+            case pointerFallback = "pointer-fallback"
             case scratchpad
             case menuTypical = "menu-typical"
             case menuCopy = "menu-copy"
@@ -74,7 +75,7 @@
             switch scene {
             case .settings: try await captureSettings()
             case .hud: try await captureHUD()
-            case .onboarding: try await captureOnboarding()
+            case .onboarding, .pointerFallback: try await captureOnboardingScene(scene)
             case .scratchpad: try await captureScratchpad()
             case .menuTypical:
                 dependencies.dictation.setOutcome(.transcribed(Self.sampleDictation))
@@ -210,6 +211,14 @@
 
         // MARK: Onboarding
 
+        private func captureOnboardingScene(_ scene: Scene) async throws {
+            if scene == .pointerFallback {
+                try await captureOnboardingFallback()
+            } else {
+                try await captureOnboarding()
+            }
+        }
+
         /// Each step in the window the app opens, with the permissions ungranted and a
         /// download under way, plus the states that differ (denied microphone, failed download).
         private func captureOnboarding() async throws {
@@ -270,6 +279,18 @@
             try await pause(1)
             guard let popoverWindow = OnboardingPointer.windowForScreenshot else { throw CaptureError.noMenuBarItem }
             try write(popoverWindow, as: "onboarding-pointer-popover.png")
+            try await captureOnboardingFallback()
+        }
+
+        private func captureOnboardingFallback() async throws {
+            guard OnboardingPointer.showFallbackForScreenshot(shortcut: "Fn"),
+                  let fallbackWindow = OnboardingPointer.fallbackWindowForScreenshot else { throw CaptureError.noPanel }
+            try await pause(1)
+            guard let view = fallbackWindow.contentView,
+                  let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { throw CaptureError.noWindowCapture }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            guard let png = bitmap.representation(using: .png, properties: [:]) else { throw CaptureError.noWindowCapture }
+            try png.write(to: outputDirectory.appending(path: "onboarding-pointer-fallback.png"))
         }
 
         // MARK: Scratchpad

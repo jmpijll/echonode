@@ -9,6 +9,7 @@ import Observation
 @MainActor @Observable final class SettingsStore {
     nonisolated enum Keys {
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
+        static let onboardingPointerPending = "onboardingPointerPending"
         /// Legacy single global setting, replaced by the three per-source modes below.
         /// Kept read-only, for migrating an upgrading user's prior choice
         /// forward — never written to again.

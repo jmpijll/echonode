@@ -6624,6 +6624,22 @@
           }
         }
       }
+    },
+    "EchoNode lives in the menu bar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode lives in the menu bar"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode staat in de menubalk"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
