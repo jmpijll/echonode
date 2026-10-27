@@ -11,8 +11,8 @@ import NaturalLanguage
 /// - only the `AXUIElement` the text was inserted into (the anchor `CleanupUndoer`
 ///   proved), never anything else on screen;
 /// - only while the setting is on, for `window` after the insertion, once per
-///   `pollInterval`, and only while that app is frontmost, that element focused
-///   and EchoNode idle;
+///   `pollInterval`, and only while that app is frontmost and that element
+///   focused; any other work starting (any non-idle phase) ends the session;
 /// - never in an app or site where dictation is turned off, and never in a
 ///   secure field (those read as unreadable);
 /// - the text read lives in memory for this one session; nothing is stored
@@ -35,12 +35,12 @@ import NaturalLanguage
     private let ownProcessID: pid_t
     private let isEnabled: () -> Bool
     private let isDisabled: (String, String?) -> Bool
-    private let isIdle: () -> Bool
     private let clock: any Clock<Duration>
     private var session: Session?
     private var task: Task<Void, Never>?
 
     init(
+        appState: AppState,
         platform: any InsertionPlatform = SystemInsertionPlatform(),
         vocabulary: VocabularyStore,
         lexicon: any WordLexicon = SystemWordLexicon(),
@@ -48,8 +48,7 @@ import NaturalLanguage
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
         clock: any Clock<Duration> = ContinuousClock(),
         isEnabled: @escaping () -> Bool,
-        isDisabled: @escaping (String, String?) -> Bool,
-        isIdle: @escaping () -> Bool
+        isDisabled: @escaping (String, String?) -> Bool
     ) {
         self.platform = platform
         self.vocabulary = vocabulary
@@ -59,7 +58,7 @@ import NaturalLanguage
         self.clock = clock
         self.isEnabled = isEnabled
         self.isDisabled = isDisabled
-        self.isIdle = isIdle
+        appState.observePhase { [weak self] phase in self?.phaseDidChange(to: phase) }
     }
 
     var isWatching: Bool {
@@ -95,6 +94,16 @@ import NaturalLanguage
         }
     }
 
+    /// Any other work starting (a recording, Command Mode, a transform, file
+    /// transcription, enrollment, recovery) ends the session for good: it does
+    /// not pause and resume when the app goes idle again. A new session starts
+    /// only after a new qualifying insertion. Going back to idle changes nothing.
+    private func phaseDidChange(to phase: AppPhase) {
+        if phase != .idle {
+            stop()
+        }
+    }
+
     /// Ends the session and forgets everything read in it.
     func stop() {
         task?.cancel()
@@ -107,7 +116,7 @@ import NaturalLanguage
         guard var current = session, isEnabled(), !isDisabled(current.anchor.bundleID, current.url) else { return false }
         // Not our turn, or the user is elsewhere: skip the tick without reading.
         guard belongsToAnotherApp(current.anchor.element) else { return false }
-        guard isIdle(), platform.frontmostBundleID == current.anchor.bundleID,
+        guard platform.frontmostBundleID == current.anchor.bundleID,
               platform.isFocused(current.anchor.element)
         else {
             return true
