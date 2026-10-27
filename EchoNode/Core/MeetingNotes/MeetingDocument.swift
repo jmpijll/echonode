@@ -23,7 +23,8 @@ nonisolated enum MeetingDocument {
                 try data.write(to: destination, options: .withoutOverwriting)
                 return destination
             } catch {
-                guard FileManager.default.fileExists(atPath: destination.path) else { throw error }
+                guard (error as NSError).domain == NSCocoaErrorDomain,
+                      (error as NSError).code == NSFileWriteFileExistsError else { throw error }
                 destination = URL(fileURLWithPath: "\(base.path) (\(suffix)).md")
                 suffix += 1
             }

@@ -127,6 +127,10 @@ nonisolated enum MeetingNotesStage: Equatable {
         }
         progress = nil
         await finish()
+        if Task.isCancelled {
+            result = nil
+            stage = .cancelled
+        }
         appState.transition(to: .idle)
         task = nil
     }
