@@ -54,6 +54,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// Converts one tap buffer and appends it; returns the buffer's RMS level
     /// so the caller can publish it for metering. Tap thread only.
     func process(_ buffer: AVAudioPCMBuffer) -> Float {
+        noteSilence(of: buffer)
         let headroom: AVAudioFrameCount = 16
         let ratio = Self.targetSampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
@@ -91,8 +92,24 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
         samples.withLock { $0.append(contentsOf: chunk) }
         onSamples?(chunk)
-        silence.withLock { $0.ingest(chunk) }
         return AudioLevel.rms(of: chunk)
+    }
+
+    /// Measures the device's own samples, before the converter's start-up
+    /// output (which differs from its input even for a constant signal) can
+    /// reach them.
+    private func noteSilence(of buffer: AVAudioPCMBuffer) {
+        guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
+        var low = Float.infinity
+        var high = -Float.infinity
+        for channel in 0 ..< Int(buffer.format.channelCount) {
+            for sample in UnsafeBufferPointer(start: channels[channel], count: Int(buffer.frameLength)) {
+                low = min(low, sample)
+                high = max(high, sample)
+            }
+        }
+        let duration = Double(buffer.frameLength) / buffer.format.sampleRate
+        silence.withLock { $0.ingest(span: high - low, duration: duration) }
     }
 
     /// True once the recording's first second held nothing but silence and no
