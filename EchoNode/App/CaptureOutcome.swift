@@ -74,9 +74,8 @@ nonisolated enum CaptureOutcome {
             )
         case let .transcribed(capture):
             // `capture.transcript` is the user's own dictated/polished text — never
-            // translated, only the surrounding wrapper text is looked up. Truncated
-            // so a long dictation can't blow up the menu row.
-            String(localized: "Last dictation: \u{201C}\(StatusMessageFormatting.truncatedPreview(capture.transcript))\u{201D}")
+            // translated, only the surrounding wrapper text is looked up.
+            String(localized: "Last dictation: \u{201C}\(capture.transcript)\u{201D}")
         case .recovered:
             // Deliberately no transcript preview here — the full text is
             // already safely in History (the whole point of recovering it),
@@ -96,9 +95,8 @@ nonisolated enum CaptureOutcome {
                 String(localized: "Dictation did not start — a recovered recording was still being transcribed.")
             }
         case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and truncated so a raw system error can't blow up the menu row.
-            String(localized: "Last capture failed: \(StatusMessageFormatting.truncatedError(message))")
+            // `message` is a system/engine error description — not translated.
+            String(localized: "Last capture failed: \(message)")
         }
     }
 }

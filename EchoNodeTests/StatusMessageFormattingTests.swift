@@ -1,4 +1,5 @@
 @testable import EchoNode
+import Foundation
 import Testing
 
 struct StatusMessageFormattingTests {
@@ -27,5 +28,25 @@ struct StatusMessageFormattingTests {
         let result = StatusMessageFormatting.truncatedError(long, maxLength: 160)
         #expect(result.count == 161)
         #expect(result.hasSuffix("…"))
+    }
+
+    @Test func menuLineBoundsWholeMessageAndRemovesNewlines() {
+        let result = StatusMessageFormatting.menuLine("failure: " + String(repeating: "x", count: 100) + "\nnext")
+        #expect(result.count <= 60)
+        #expect(result.hasSuffix("…"))
+        #expect(!result.contains("\n"))
+        #expect(StatusMessageFormatting.menuLine("a\nb") == "a b")
+    }
+
+    @Test func selectsNewestRecentOutcome() {
+        let now = Date(timeIntervalSince1970: 1000)
+        let items = [
+            (date: now.addingTimeInterval(-20), text: "dictation"),
+            (date: now.addingTimeInterval(-1), text: "command"),
+            (date: now.addingTimeInterval(-10), text: "file")
+        ]
+        #expect(StatusMessageFormatting.mostRecent(items, now: now) == "command")
+        #expect(StatusMessageFormatting.mostRecent([], now: now) == nil)
+        #expect(StatusMessageFormatting.mostRecent([(now.addingTimeInterval(-600), "old")], now: now) == nil)
     }
 }

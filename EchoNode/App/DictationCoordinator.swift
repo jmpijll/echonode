@@ -49,7 +49,7 @@ import Observation
     /// When `lastOutcome` was last set — lets the menu bar hide a status
     /// line once it's old enough to no longer read as "just happened" (this is a long-running menu-bar app, so a status from days ago could
     /// otherwise sit there looking current). See `lastOutcomeIsRecent`.
-    private var lastOutcomeSetAt: Date?
+    private(set) var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
 
     /// Whether `lastOutcome` is recent enough to still be worth showing.
@@ -165,11 +165,11 @@ import Observation
         await endDictation()
     }
 
-    /// Every `lastOutcome` write goes through here so the staleness
-    /// timestamp can never drift out of sync with it.
+    /// Keep the outcome and its staleness timestamp together.
     func setOutcome(_ outcome: CaptureOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
+        Log.app.info("Outcome: \(outcome.statusDescription, privacy: .private)")
     }
 
     private func handle(source: HotkeySource, edge: HotkeyEdge) {

@@ -46,9 +46,8 @@ nonisolated enum FileTranscriptionOutcome {
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
         case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and truncated so it can't blow up the menu row.
-            String(localized: "Could not transcribe that file: \(StatusMessageFormatting.truncatedError(message))")
+            // `message` is a system/engine error description — not translated.
+            String(localized: "Could not transcribe that file: \(message)")
         }
     }
 }
@@ -78,7 +77,7 @@ nonisolated enum FileTranscriptionOutcome {
 
     private(set) var lastOutcome: FileTranscriptionOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism.
-    private var lastOutcomeSetAt: Date?
+    private(set) var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
 
     var lastOutcomeIsRecent: Bool {
@@ -110,6 +109,7 @@ nonisolated enum FileTranscriptionOutcome {
     private func setOutcome(_ outcome: FileTranscriptionOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
+        Log.app.info("Outcome: \(outcome.statusDescription, privacy: .private)")
     }
 
     /// `@discardableResult`: the menu bar caller still fires

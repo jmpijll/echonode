@@ -33,7 +33,7 @@ import Observation
 
     private(set) var lastOutcome: CommandOutcome?
     /// See `DictationCoordinator.lastOutcomeSetAt` — same staleness mechanism.
-    private var lastOutcomeSetAt: Date?
+    private(set) var lastOutcomeSetAt: Date?
     private static let outcomeDisplayWindow: TimeInterval = 10 * 60
 
     /// Whether `lastOutcome` is recent enough to still be worth showing.
@@ -145,6 +145,7 @@ import Observation
     func setOutcome(_ outcome: CommandOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
+        Log.app.info("Outcome: \(outcome.statusDescription, privacy: .private)")
     }
 
     /// Reads the frontmost app's bundle ID (and browser URL, if any) and

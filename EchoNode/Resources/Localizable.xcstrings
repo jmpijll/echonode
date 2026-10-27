@@ -6512,6 +6512,38 @@
           }
         }
       }
+    },
+    "Copy Last Dictation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Last Dictation"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste dictaat kopiëren"
+          }
+        }
+      }
+    },
+    "Allow Microphone Access…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Microphone Access…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegang tot microfoon toestaan…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
