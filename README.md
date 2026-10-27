@@ -10,7 +10,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v4.0.0` (2026-10-26; `v3.1.0` is the last release published as a download so far — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
+Current as of `v4.0.0` (released 2026-10-27 — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode and a **Hybrid** mode (tap to toggle, hold to push-to-talk), each set independently per source (Fn key, custom shortcut, mouse button), with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar. Settings → Dictation shows one shortcut with the others behind "Add another shortcut…", and warns when two of your shortcuts are the same key combination.
 - **A first run that ends in a working dictation** — onboarding starts your Speech Engine's download as soon as you pick it, skips the permissions you have already granted, sets up a shortcut (the Fn key, or a recorded one), and ends with a "Try it" step where you dictate into a text field and see it work.
@@ -175,7 +175,8 @@ These are generated from the Debug build with sample data by `scripts/retake-scr
 | M61 | Insights memoization — the stats pass over your dictation history no longer re-runs on every render, only when history actually changes | ✅ Done — built, **released** in `v3.1.0` |
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
 | Cleanup | Planned as GitHub issues #1–#14 rather than milestones: five-pane Settings and a short menu, a guided first run, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for new installs, safer text insertion, idle-engine unloading, exclusive microphone ownership for enrollment and recovery, offline Whisper start, a fail-closed release gate, and the SDK bumps | ✅ Done — see the CHANGELOG |
-| **v4.0.0** | **Fifth stable release — the cleanup release** | ✅ Done — built, verified (`make validate` 30/30) and prepared; ships when the owner tags it |
+| **v4.0.0** | **Fifth stable release — the cleanup release** | ✅ **Released** (2026-10-27) |
+| 4.1 | Planned from a Wispr Flow research round (issue #49): a silent-microphone warning, ranked microphones with fallback, a language suggestion, undo cleanup, learning names from your corrections (opt-in), keeping recordings for 7 days (opt-in), and a latency pass | Planned — issues #41–#47 |
 
 The rows above name Settings as it was when each shipped. Since v4.0.0 the Experimental tab is General → Advanced, Insights is part of Library, and Models, Vocabulary and the other former tabs live in Dictation and Text.
 

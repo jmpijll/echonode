@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-27.
+**Last updated:** 2026-10-27 (4.1 planned).
 
 ## Where things stand
 
@@ -38,6 +38,10 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 - **Owner smoke test of 4.0.0** on a real microphone: the checklist in [`DEVELOPMENT.md`](DEVELOPMENT.md). The
   locally running copy was rebuilt and relaunched from the tag (standing rule 6).
+- **4.1, planned** (tracking issue #49, `release:next` #41–#47): a silent-microphone warning, ranked microphones
+  with fallback, a language suggestion, undo cleanup, learning names from corrections (opt-in, local), keeping
+  recordings for 7 days (opt-in), and a latency pass. #48 is research only (a local meeting-notes mode). UI
+  languages stay English + Dutch (owner, 2026-10-27).
 - **#16 — public launch** (needs the owner): secrets/PII scan of the full git history and a decision on shipping
   `docs/archive/`, a LICENSE/README pass for a public audience, then Sparkle updates (EdDSA-signed appcast hosted
   on GitHub, signed by `release-local.sh`, "Check for Updates…" restored via `AppInfo.offersUpdateCheck`). The

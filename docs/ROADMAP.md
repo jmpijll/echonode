@@ -4,7 +4,20 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 
 **Shipped milestone history (M0–M61) lives in [`archive/HISTORY.md`](archive/HISTORY.md)** — one section per milestone, frozen as written. This file is forward-looking only: what is open, what is parked, and what is deliberately out of scope.
 
-The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settings, first-run, Esc-cancel, Parakeet Ultra as the default, the fail-closed gate, memory and insertion fixes) is built and its record is the [CHANGELOG](../CHANGELOG.md). What is left of it is the owner's tag, and the public launch in #16 below.
+The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settings, first-run, Esc-cancel, Parakeet Ultra as the default, the fail-closed gate, memory and insertion fixes) shipped as `v4.0.0` (2026-10-27); its record is the [CHANGELOG](../CHANGELOG.md).
+
+## Planned — 4.1 (`release:next`, tracking issue #49)
+
+Seeded by the 2026-10-27 Wispr Flow research round (findings, sources and owner decisions in #49). Everything here runs on the Mac.
+
+- [ ] #41 Warn while recording when the microphone hears nothing
+- [ ] #42 Ranked microphone list with fallback when a device disappears
+- [ ] #43 Suggest switching language when a dictation is in another language
+- [ ] #44 Undo cleanup right after inserting
+- [ ] #45 Learn names from the user's own corrections (opt-in, local)
+- [ ] #46 Keep recordings for 7 days: replay and transcribe again (opt-in)
+- [ ] #47 Measure and cut dictation latency
+- Research only: #48 a fully local meeting-notes mode
 
 ## Open — trigger-based, not scheduled
 
@@ -34,7 +47,7 @@ Both triggers fired. The first half is done; the second is blocked on a verifica
 ## Deliberately not pursued (scope guard)
 
 - **Cloud sync, shared/team dictionaries, cross-device scratchpad, remote telemetry** — every one conflicts with the core "nothing ever leaves your Mac" promise. This is the product's moat, not a gap — reinforced by the 2026-07-15 field research: the market leader's biggest documented controversy is transmitting active-window screenshots to its cloud, and its worst organic reviews are cloud-reliability failures.
-- **Meeting transcription / speaker diarization** *(considered and rejected, 2026-07-15)* — system-audio capture, diarization, and meeting exports are a different product with a big surface area; MacWhisper and the note-taker category own it. Revisit only if real users repeatedly ask EchoNode specifically for it.
-- **Style memory (learning tone from the user's edits over time)** *(considered and rejected, 2026-07-15)* — Willow Voice's differentiator. Requires observing what the user does with text after insertion, which crosses the same "watching your screen" line the market leader got burned for. Our explicit per-category tone settings are the honest version of the same idea.
+- **Meeting transcription / speaker diarization** *(considered and rejected, 2026-07-15; research reopened 2026-10-27, #48)* — system-audio capture, diarization, and meeting exports are a different product with a big surface area; MacWhisper and the note-taker category own it. Wispr Flow and superwhisper both shipped meeting notes in autumn 2026, so the owner asked for research into a fully local version (#48). Nothing gets built until that research and a new owner decision.
+- **Style memory (learning tone from the user's edits over time)** *(considered and rejected, 2026-07-15)* — Willow Voice's differentiator. Our explicit per-category tone settings are the honest version of the same idea. *Narrowed 2026-10-27:* learning **words** (names) from the user's own corrections is planned as an opt-in, fully local feature (#45) that re-reads only the field EchoNode just inserted into, for about a minute. Learning tone or style stays rejected.
 - **Windows/iOS/Android ports** — EchoNode is a native macOS app; breadth is Wispr Flow's game.
 - **Deep IDE editor integration (Wispr Flow's "Variable Recognition")** *(considered and deferred, 2026-07-17 — M25 parity re-check, `docs/archive/RESEARCH.md`)* — reading a specific IDE's live editor buffer (Cursor/Windsurf/VS Code) to bias transcription toward the open file's actual symbol names. Materially deeper than M24's "Code" category + Casing menu, which the roadmap always scoped as the light version for exactly this reason. Revisit only if there's real signal the user base skews toward professional developers using those specific IDEs — the same trigger M24's own original roadmap entry already named.
