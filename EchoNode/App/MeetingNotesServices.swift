@@ -7,7 +7,7 @@ import Foundation
         let notes = MeetingNotesGenerator()
         return MeetingNotesCoordinator(
             appState: appState,
-            canStart: { !models.isInUse(settings.transcriptionEngine) },
+            canStart: { !TranscriptionEngineKind.allCases.contains { models.isInUse($0) } },
             transcribe: { url in
                 guard models.beginMeetingProcessing() else { throw TranscriptionError.notReady }
                 return try await transcription.transcribe(
