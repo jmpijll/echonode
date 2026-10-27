@@ -15,11 +15,11 @@ import Testing
                 return MeetingTranscriptionResult(words: [MeetingWord(text: "hello", start: 0, end: 1)], duration: 1)
             },
             releaseSpeechModel: { stages.append("release") },
-            diarize: { _ in
+            diarize: { _, _ in
                 stages.append("diarize")
                 return [MeetingSpeakerTurn(speaker: "S1", start: 0, end: 1)]
             },
-            summarize: { _ in stages.append("notes"); return ["draft"] }
+            summarize: { _, _ in stages.append("notes"); return ["draft"] }
         )
         #expect(coordinator.start(fileURL: url, includeNotes: true))
         #expect(state.phase == .transcribingFile)
@@ -35,7 +35,7 @@ import Testing
         #expect(state.transition(to: .recording))
         let coordinator = MeetingNotesCoordinator(
             appState: state, canStart: { true }, transcribe: { _ in throw CancellationError() },
-            releaseSpeechModel: {}, diarize: { _ in [] }, summarize: { _ in [] }
+            releaseSpeechModel: {}, diarize: { _, _ in [] }, summarize: { _, _ in [] }
         )
         #expect(!coordinator.start(fileURL: url, includeNotes: false))
         #expect(state.phase == .recording)
@@ -50,7 +50,7 @@ import Testing
                 await withCheckedContinuation { continuation = $0 }
                 return MeetingTranscriptionResult(words: [], duration: 1)
             },
-            releaseSpeechModel: {}, diarize: { _ in [] }, summarize: { _ in [] }
+            releaseSpeechModel: {}, diarize: { _, _ in [] }, summarize: { _, _ in [] }
         )
         #expect(coordinator.start(fileURL: url, includeNotes: true))
         while continuation == nil { await Task.yield() }
