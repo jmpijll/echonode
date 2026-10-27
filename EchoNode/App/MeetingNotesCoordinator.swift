@@ -87,7 +87,7 @@ nonisolated enum MeetingNotesStage: Equatable {
                 }
             }
             try Task.checkCancellation()
-            let lines = SpeakerTranscript.merge(words: transcript.words, turns: turns)
+            let lines = SpeakerTranscript.merge(words: transcript.words, turns: SpeakerTranscript.anonymousLabels(turns))
             var notes: [String] = []
             if includeNotes {
                 progress = nil

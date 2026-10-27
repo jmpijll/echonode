@@ -37,6 +37,16 @@ nonisolated enum SpeakerTranscript {
         return lines
     }
 
+    static func anonymousLabels(_ turns: [MeetingSpeakerTurn]) -> [MeetingSpeakerTurn] {
+        var labels: [String: String] = [:]
+        return turns.sorted { $0.start < $1.start }.map { turn in
+            if labels[turn.speaker] == nil {
+                labels[turn.speaker] = "S\(labels.count + 1)"
+            }
+            return MeetingSpeakerTurn(speaker: labels[turn.speaker]!, start: turn.start, end: turn.end)
+        }
+    }
+
     private static func distance(_ time: TimeInterval, to turn: MeetingSpeakerTurn) -> TimeInterval {
         max(turn.start - time, time - turn.end, 0)
     }
