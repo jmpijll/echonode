@@ -188,14 +188,14 @@ struct RecordingHUDView: View {
         .help(Text("Put the original wording back"))
     }
 
-    /// "Sounded like German — switch?" Mouse-only for the same reason as the
+    /// "Dictate in German?" Mouse-only for the same reason as the
     /// undo button; "Don't suggest" is the persistent opt-out at the point of
     /// annoyance, with Settings → Dictation to turn it back on.
     private func languageSuggestionContent(_ suggestion: LanguageSuggestionPrompt) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "globe")
                 .foregroundStyle(.secondary)
-            Text("Sounded like \(suggestion.languageName)")
+            Text("Dictate in \(suggestion.languageName)?")
                 .font(.callout)
                 .lineLimit(1)
             Spacer(minLength: 8)

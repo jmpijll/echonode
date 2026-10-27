@@ -1777,6 +1777,22 @@
         }
       }
     },
+    "Dictate in %@?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate in %@?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteren in het %@?"
+          }
+        }
+      }
+    },
     "Dictation": {
       "localizations": {
         "en": {
@@ -4301,22 +4317,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een probleem melden"
-          }
-        }
-      }
-    },
-    "Sounded like %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sounded like %@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klonk als %@"
           }
         }
       }
