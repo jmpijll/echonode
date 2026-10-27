@@ -70,10 +70,15 @@ import Testing
         let center = NotificationCenter()
         var timeout: (() -> Void)?
         var closes = 0
-        let dismissal = OnboardingPointerDismissal(center: center, schedule: { timeout = $0 }, close: { closes += 1 })
+        var cancellations = 0
+        let dismissal = OnboardingPointerDismissal(center: center, schedule: { action in
+            timeout = action
+            return { cancellations += 1 }
+        }, close: { closes += 1 })
         center.post(name: NSMenu.didBeginTrackingNotification, object: nil)
         timeout?()
         #expect(closes == 1)
+        #expect(cancellations == 1)
         withExtendedLifetime(dismissal) {}
     }
 
@@ -81,10 +86,54 @@ import Testing
         let center = NotificationCenter()
         var timeout: (() -> Void)?
         var closes = 0
-        let dismissal = OnboardingPointerDismissal(center: center, schedule: { timeout = $0 }, close: { closes += 1 })
+        var cancellations = 0
+        let dismissal = OnboardingPointerDismissal(center: center, schedule: { action in
+            timeout = action
+            return { cancellations += 1 }
+        }, close: { closes += 1 })
         timeout?()
         center.post(name: NSMenu.didBeginTrackingNotification, object: nil)
         #expect(closes == 1)
+        #expect(cancellations == 1)
         withExtendedLifetime(dismissal) {}
+    }
+
+    @Test func transientDismissalCleansUpObserverTimerAndOwner() {
+        let center = NotificationCenter()
+        var timeout: (() -> Void)?
+        var closes = 0
+        var cancellations = 0
+        var cleaned = 0
+        let dismissal = OnboardingPointerDismissal(center: center, schedule: { action in
+            timeout = action
+            return { cancellations += 1 }
+        }, close: { closes += 1 }, onClosed: { cleaned += 1 })
+        dismissal.popoverDidClose(Notification(name: Notification.Name("test")))
+        center.post(name: NSMenu.didBeginTrackingNotification, object: nil)
+        timeout?()
+        #expect(closes == 0)
+        #expect(cancellations == 1)
+        #expect(cleaned == 1)
+    }
+
+    @Test func pendingPointerWaitsUntilTheAppReturnsToIdle() {
+        let state = AppState()
+        var pending = true
+        var presentations = 0
+        let retry = OnboardingPointerRetry(appState: state, isPending: { pending }, present: {
+            presentations += 1
+            pending = false
+        })
+        #expect(state.transition(to: .recording))
+        retry.attempt()
+        retry.attempt()
+        #expect(pending)
+        #expect(presentations == 0)
+        #expect(state.transition(to: .idle))
+        #expect(!pending)
+        #expect(presentations == 1)
+        #expect(state.transition(to: .recording))
+        #expect(state.transition(to: .idle))
+        #expect(presentations == 1)
     }
 }

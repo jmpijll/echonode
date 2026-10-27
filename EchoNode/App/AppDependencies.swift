@@ -18,21 +18,20 @@ private struct Stores {
 /// via the SwiftUI environment. Tests build their own instances instead of
 /// reaching for globals.
 @MainActor @Observable final class AppDependencies {
-    /// Set once, at the end of `init()`, so App Intents — which run
-    /// outside the SwiftUI view hierarchy and structurally can't read
-    /// `@Environment` — can reach this same running app's state instead of
-    /// constructing a second, disconnected graph. A narrow, deliberate
-    /// exception to this type's own "composition root, not globals" design
-    /// above: App Intents are a real integration boundary Apple's own
-    /// framework design requires going outside the environment for, not an
-    /// excuse to add more of these. `nil` only in the brief window before
-    /// `EchoNodeApp` finishes constructing its `@State`, or in a unit test
-    /// that builds its own `AppDependencies` and never runs the real app —
-    /// intents check for `nil` and fail gracefully rather than force-unwrap.
+    /// App Intents cannot read the SwiftUI environment, so they use this
+    /// shared graph. It is nil before app initialization and in tests;
+    /// intents handle that case without constructing another graph.
     private(set) static var shared: AppDependencies?
 
     let appState = AppState()
     let settings = SettingsStore()
+    @ObservationIgnored lazy var onboardingPointerRetry = OnboardingPointerRetry(
+        appState: appState,
+        isPending: { [settings] in settings.onboardingPointerPending },
+        present: { [settings] in
+            OnboardingPointer.presentPending(settings: settings, shortcut: OnboardingPointer.shortcut(settings: settings))
+        }
+    )
     let shortcutConflicts = ShortcutConflictMonitor()
     let permissions: PermissionsService
     let launchAtLogin = LaunchAtLoginService()
@@ -209,8 +208,8 @@ private struct Stores {
     private func startServices() {
         activateAndKickOffLaunchTasks()
         if settings.hasCompletedOnboarding, settings.onboardingPointerPending {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [settings] in
-                OnboardingPointer.presentPending(settings: settings, shortcut: OnboardingPointer.shortcut(settings: settings))
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.onboardingPointerRetry.attempt()
             }
         }
     }
