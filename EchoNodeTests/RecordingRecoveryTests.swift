@@ -63,4 +63,21 @@ struct RecordingRecoveryTests {
 
         #expect(recovery.claimOrphanedRecording() == nil)
     }
+
+    @Test func aChunkBoundToAnEndedRecordingIsDroppedNotWrittenIntoTheNextOne() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let first = recovery.beginSpool()
+        recovery.append([0.1, 0.1], to: first)
+        recovery.endSpool()
+        let second = recovery.beginSpool()
+
+        recovery.append([0.9, 0.9, 0.9], to: first)
+        recovery.append([0.4, 0.4], to: second)
+
+        #expect(recovery.waitUntilIdle(timeout: 2))
+        let data = try Data(contentsOf: directory.appending(path: "recovery.raw"))
+        let spooled = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        #expect(spooled == [0.4, 0.4])
+    }
 }

@@ -62,10 +62,16 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
 
     /// One recording's spool. `sink` and `failed` belong to the writer queue;
     /// the atomics are the only state the tap thread touches.
-    private final class Session: @unchecked Sendable {
+    fileprivate final class Session: @unchecked Sendable {
         var sink: (any RecoverySink)?
         var failed = false
         let overflowed = Atomic<Bool>(false)
+    }
+
+    /// Names one recording's spool, so a chunk that was already on its way
+    /// when that recording ended can't land in the next one's.
+    struct SpoolHandle: Sendable {
+        fileprivate let session: Session
     }
 
     private let current = Mutex<Session?>(nil)
@@ -101,7 +107,8 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// proceeds normally — it just has no crash-recovery backup for this one
     /// session. Returns immediately; the file is created on the writer queue,
     /// ahead of any chunk appended afterwards.
-    func beginSpool() {
+    @discardableResult
+    func beginSpool() -> SpoolHandle {
         let session = Session()
         let previous = current.withLock { slot in
             let old = slot
@@ -117,12 +124,29 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             FileManager.default.createFile(atPath: url.path, contents: nil)
             session.sink = makeSink(url)
         }
+        return SpoolHandle(session: session)
     }
 
     /// Queues one chunk for the spool. Safe to call from the audio tap
     /// thread: it never touches the disk and never waits on it.
     func append(_ samples: [Float]) {
         guard !samples.isEmpty, let session = current.withLock({ $0 }) else { return }
+        enqueue(samples, in: session)
+    }
+
+    /// Like `append(_:)`, but only if `handle`'s recording is still the one being
+    /// spooled. The check and the hand-over to the writer happen under the same
+    /// lock `beginSpool` and `endSpool` take, so a late chunk from a recording
+    /// that has ended is dropped rather than written into its successor.
+    func append(_ samples: [Float], to handle: SpoolHandle) {
+        guard !samples.isEmpty else { return }
+        current.withLock { slot in
+            guard slot === handle.session else { return }
+            enqueue(samples, in: handle.session)
+        }
+    }
+
+    private func enqueue(_ samples: [Float], in session: Session) {
         guard !session.overflowed.load(ordering: .relaxed) else { return }
         let bytes = samples.count * MemoryLayout<Float>.size
         let pending = pendingBytes.wrappingAdd(bytes, ordering: .relaxed).newValue
