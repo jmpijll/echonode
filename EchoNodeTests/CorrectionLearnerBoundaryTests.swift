@@ -144,4 +144,44 @@ struct CorrectionLearnerBoundaryTests {
         #expect(harness.platform.snapshotRequests.count == 1)
         #expect(!harness.learner.isWatching)
     }
+
+    // MARK: - Only while idle
+
+    /// The session starts while the insertion is still finishing. If the return
+    /// to idle is delayed, no tick may read in the meantime.
+    @Test func aTickWhileTheInsertionIsStillFinishingNeverReads() async throws {
+        let harness = try LearnerHarness()
+        harness.appState.transition(to: .recording)
+        harness.appState.transition(to: .transcribing)
+        harness.appState.transition(to: .inserting)
+        harness.begin()
+        harness.userEdits(to: "Tell John about the meeting")
+
+        await harness.ticks(2)
+
+        #expect(harness.appState.phase == .inserting)
+        #expect(harness.platform.snapshotRequests.isEmpty, "polling reads only while idle")
+        #expect(harness.learnedWords.isEmpty, "polling learns only while idle")
+        #expect(harness.learner.isWatching, "skipped ticks don't end the session")
+    }
+
+    @Test func readingStartsOnceIdleAndTheDeadlineKeptRunningMeanwhile() async throws {
+        let harness = try LearnerHarness()
+        harness.appState.transition(to: .recording)
+        harness.appState.transition(to: .transcribing)
+        harness.appState.transition(to: .inserting)
+        harness.begin()
+        harness.userEdits(to: "Tell John about the meeting")
+        await harness.ticks(5) // 15 s spent busy
+        #expect(harness.platform.snapshotRequests.isEmpty)
+
+        harness.appState.transition(to: .idle)
+        await harness.ticks(2)
+        #expect(harness.learnedWords == ["John"])
+
+        // The busy time counted against the minute: 15 s + 6 s so far, 21 more ticks end it.
+        await harness.ticks(30)
+        #expect(!harness.learner.isWatching)
+        #expect(harness.platform.snapshotRequests.count <= 15)
+    }
 }

@@ -28,8 +28,8 @@ struct LearnerClock {
 /// - only the `AXUIElement` the text was inserted into (the anchor `CleanupUndoer`
 ///   proved), never anything else on screen;
 /// - only while the setting is on, for `window` after the insertion, once per
-///   `pollInterval`, and only while that app is frontmost and that element
-///   focused; any other work starting (any non-idle phase) ends the session;
+///   `pollInterval`, and only while EchoNode is idle, that app is frontmost and
+///   that element focused; any other work starting (any non-idle phase) ends the session;
 /// - never in an app or site where dictation is turned off, and never in a
 ///   secure field (those read as unreadable);
 /// - the text read lives in memory for this one session; nothing is stored
@@ -47,6 +47,7 @@ struct LearnerClock {
         var evaluatedText: String?
     }
 
+    private let appState: AppState
     private let platform: any InsertionPlatform
     private let vocabulary: VocabularyStore
     private let filter: CorrectionCandidateFilter
@@ -69,6 +70,7 @@ struct LearnerClock {
         isEnabled: @escaping () -> Bool,
         isDisabled: @escaping (String, String?) -> Bool
     ) {
+        self.appState = appState
         self.platform = platform
         self.vocabulary = vocabulary
         filter = CorrectionCandidateFilter(lexicon: lexicon)
@@ -147,7 +149,9 @@ struct LearnerClock {
         }
         // Not our turn, or the user is elsewhere: skip the tick without reading.
         guard belongsToAnotherApp(current.anchor.element) else { return false }
-        guard platform.frontmostBundleID == current.anchor.bundleID,
+        // A session starts while the insertion is still finishing (`.inserting`),
+        // so only the idle phase may read; the deadline keeps running meanwhile.
+        guard appState.phase == .idle, platform.frontmostBundleID == current.anchor.bundleID,
               platform.isFocused(current.anchor.element)
         else {
             return true
