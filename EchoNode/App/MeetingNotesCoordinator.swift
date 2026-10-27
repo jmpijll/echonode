@@ -22,8 +22,8 @@ nonisolated enum MeetingNotesStage: Equatable {
 @MainActor @Observable final class MeetingNotesCoordinator {
     typealias Transcribe = @MainActor (URL) async throws -> MeetingTranscriptionResult
     typealias Release = @MainActor () async throws -> Void
-    typealias Diarize = @MainActor (URL) async throws -> [MeetingSpeakerTurn]
-    typealias Summarize = @MainActor (String) async throws -> [String]
+    typealias Diarize = @MainActor (URL, @escaping @Sendable (Int, Int) -> Void) async throws -> [MeetingSpeakerTurn]
+    typealias Summarize = @MainActor (String, @escaping @Sendable (Int, Int) -> Void) async throws -> [String]
 
     private let appState: AppState
     private let canStart: @MainActor () -> Bool
@@ -35,6 +35,7 @@ nonisolated enum MeetingNotesStage: Equatable {
     private var task: Task<Void, Never>?
     private(set) var stage: MeetingNotesStage = .idle
     private(set) var result: MeetingNotesResult?
+    private(set) var progress: Double?
     private(set) var error: (any Error)?
 
     init(
@@ -57,6 +58,7 @@ nonisolated enum MeetingNotesStage: Equatable {
         guard task == nil, appState.phase == .idle, canStart(), appState.transition(to: .transcribingFile) else { return false }
         result = nil
         error = nil
+        progress = nil
         stage = .transcribing
         task = Task { await run(fileURL: fileURL, includeNotes: includeNotes) }
         return true
@@ -78,14 +80,25 @@ nonisolated enum MeetingNotesStage: Equatable {
             try await releaseSpeechModel()
             try Task.checkCancellation()
             stage = .diarizing
-            let turns = try await diarize(fileURL)
+            let turns = try await diarize(fileURL) { [weak self] completed, total in
+                Task { @MainActor [weak self] in
+                    guard self?.stage == .diarizing, total > 0 else { return }
+                    self?.progress = Double(completed) / Double(total)
+                }
+            }
             try Task.checkCancellation()
             let lines = SpeakerTranscript.merge(words: transcript.words, turns: turns)
             var notes: [String] = []
             if includeNotes {
+                progress = nil
                 stage = .summarizing
                 let text = lines.map { "\($0.speaker ?? "?"): \($0.words.joined(separator: " "))" }.joined(separator: "\n")
-                notes = try await summarize(text)
+                notes = try await summarize(text) { [weak self] completed, total in
+                    Task { @MainActor [weak self] in
+                        guard self?.stage == .summarizing, total > 0 else { return }
+                        self?.progress = Double(completed) / Double(total)
+                    }
+                }
                 try Task.checkCancellation()
             }
             result = MeetingNotesResult(lines: lines, notes: notes, duration: transcript.duration)
@@ -96,6 +109,7 @@ nonisolated enum MeetingNotesStage: Equatable {
             self.error = error
             stage = .failed
         }
+        progress = nil
         await finish()
         appState.transition(to: .idle)
         task = nil
