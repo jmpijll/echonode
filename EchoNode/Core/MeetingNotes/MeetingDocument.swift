@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 nonisolated enum MeetingDocument {
@@ -34,15 +35,27 @@ nonisolated enum MeetingDocument {
         return result
     }
 
-    /// A new sibling is chosen so an existing file is never intentionally replaced.
-    static func writeNew(_ text: String, beside source: URL) throws -> URL {
+    /// Stage the complete document beside the source, then publish it without overwriting.
+    static func writeNew(
+        _ text: String, beside source: URL,
+        write: (Data, FileHandle) throws -> Void = { try $1.write(contentsOf: $0) }
+    ) throws -> URL {
         let base = source.deletingPathExtension()
+        let temporary = base.deletingLastPathComponent().appendingPathComponent(".meeting-\(UUID().uuidString).tmp")
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        defer {
+            try? handle.close()
+            try? FileManager.default.removeItem(at: temporary)
+        }
+        try write(Data(text.utf8), handle)
+        try handle.close()
         var destination = base.appendingPathExtension("md")
         var suffix = 1
-        let data = Data(text.utf8)
         while true {
             do {
-                try data.write(to: destination, options: .withoutOverwriting)
+                try FileManager.default.linkItem(at: temporary, to: destination)
                 return destination
             } catch {
                 guard (error as NSError).domain == NSCocoaErrorDomain,

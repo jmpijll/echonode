@@ -16,6 +16,21 @@ struct MeetingDocumentTests {
         #expect(document.contains("S2 Alex"))
     }
 
+    @Test func failedWriteLeavesNoPartialExportOrTemporaryFile() throws {
+        enum Failure: Error { case write }
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("meeting.wav")
+        #expect(throws: Failure.write) {
+            try MeetingDocument.writeNew("long output", beside: source) { _, handle in
+                try handle.write(contentsOf: Data("partial".utf8))
+                throw Failure.write
+            }
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
+    }
+
     @Test func choosesANewSiblingInsteadOfOverwriting() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
