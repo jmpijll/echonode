@@ -1,0 +1,97 @@
+import Foundation
+import Observation
+
+nonisolated struct MeetingNotesResult: Sendable {
+    let lines: [MeetingTranscriptLine]
+    let notes: [String]
+    let duration: TimeInterval
+}
+
+nonisolated enum MeetingNotesStage: Equatable {
+    case idle
+    case transcribing
+    case releasingSpeechModel
+    case diarizing
+    case summarizing
+    case completed
+    case cancelled
+    case failed
+}
+
+/// Owns the app phase from the first stage until every stage has stopped.
+@MainActor @Observable final class MeetingNotesCoordinator {
+    typealias Transcribe = @MainActor (URL) async throws -> MeetingTranscriptionResult
+    typealias Release = @MainActor () async throws -> Void
+    typealias Diarize = @MainActor (URL) async throws -> [MeetingSpeakerTurn]
+    typealias Summarize = @MainActor (String) async throws -> [String]
+
+    private let appState: AppState
+    private let canStart: @MainActor () -> Bool
+    private let transcribe: Transcribe
+    private let releaseSpeechModel: Release
+    private let diarize: Diarize
+    private let summarize: Summarize
+    private var task: Task<Void, Never>?
+    private(set) var stage: MeetingNotesStage = .idle
+    private(set) var result: MeetingNotesResult?
+    private(set) var error: (any Error)?
+
+    init(
+        appState: AppState, canStart: @escaping @MainActor () -> Bool,
+        transcribe: @escaping Transcribe, releaseSpeechModel: @escaping Release,
+        diarize: @escaping Diarize, summarize: @escaping Summarize
+    ) {
+        self.appState = appState
+        self.canStart = canStart
+        self.transcribe = transcribe
+        self.releaseSpeechModel = releaseSpeechModel
+        self.diarize = diarize
+        self.summarize = summarize
+    }
+
+    @discardableResult
+    func start(fileURL: URL, includeNotes: Bool) -> Bool {
+        guard task == nil, appState.phase == .idle, canStart(), appState.transition(to: .transcribingFile) else { return false }
+        result = nil
+        error = nil
+        stage = .transcribing
+        task = Task { await run(fileURL: fileURL, includeNotes: includeNotes) }
+        return true
+    }
+
+    func cancel() {
+        task?.cancel()
+    }
+
+    private func run(fileURL: URL, includeNotes: Bool) async {
+        defer {
+            appState.transition(to: .idle)
+            task = nil
+        }
+        do {
+            let transcript = try await transcribe(fileURL)
+            try Task.checkCancellation()
+            stage = .releasingSpeechModel
+            try await releaseSpeechModel()
+            try Task.checkCancellation()
+            stage = .diarizing
+            let turns = try await diarize(fileURL)
+            try Task.checkCancellation()
+            let lines = SpeakerTranscript.merge(words: transcript.words, turns: turns)
+            var notes: [String] = []
+            if includeNotes {
+                stage = .summarizing
+                let text = lines.map { "\($0.speaker ?? "?"): \($0.words.joined(separator: " "))" }.joined(separator: "\n")
+                notes = try await summarize(text)
+                try Task.checkCancellation()
+            }
+            result = MeetingNotesResult(lines: lines, notes: notes, duration: transcript.duration)
+            stage = .completed
+        } catch is CancellationError {
+            stage = .cancelled
+        } catch {
+            self.error = error
+            stage = .failed
+        }
+    }
+}
