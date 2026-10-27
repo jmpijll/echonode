@@ -43,13 +43,13 @@ struct AudioCaptureFallbackTests {
 
     // MARK: - Mid-recording
 
-    @Test func aDeviceThatDisappearsHandsOverToTheNextWithoutLosingAudio() throws {
+    @Test func aDeviceThatDisappearsHandsOverToTheNextWithoutLosingAudio() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
         try rig.service.start()
         let first = try #require(rig.live)
         try first.hear(0.2, count: 3200)
 
-        rig.unplug(Self.usb)
+        await rig.unplug(Self.usb)
 
         let second = try #require(rig.live)
         #expect(first.isStopped)
@@ -65,36 +65,36 @@ struct AudioCaptureFallbackTests {
         #expect(samples.suffix(1600).allSatisfy { abs($0) == 0.4 })
     }
 
-    @Test func aDeviceThatArrivesNeverInterruptsARecordingThatWorks() throws {
+    @Test func aDeviceThatArrivesNeverInterruptsARecordingThatWorks() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn])
         try rig.service.start()
         let first = try #require(rig.live)
 
-        rig.plugIn(Self.usb)
+        await rig.plugIn(Self.usb)
 
         #expect(rig.live === first)
         #expect(rig.attempts == [.device(Self.builtIn)])
         _ = rig.service.stop()
     }
 
-    @Test func aDifferentDeviceDisappearingChangesNothing() throws {
+    @Test func aDifferentDeviceDisappearingChangesNothing() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb, Self.headset])
         try rig.service.start()
         let first = try #require(rig.live)
 
-        rig.unplug(Self.headset)
+        await rig.unplug(Self.headset)
 
         #expect(rig.live === first)
         _ = rig.service.stop()
     }
 
-    @Test func theSystemDefaultIsRebuiltWhenTheEngineIsInterrupted() throws {
+    @Test func theSystemDefaultIsRebuiltWhenTheEngineIsInterrupted() async throws {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
         try rig.service.start()
         let first = try #require(rig.live)
         try first.hear(0.2, count: 1600)
 
-        first.onInterrupted?()
+        await rig.interrupt(first)
 
         let second = try #require(rig.live)
         #expect(first.isStopped)
@@ -103,13 +103,13 @@ struct AudioCaptureFallbackTests {
         #expect(rig.service.stop().count == 3200)
     }
 
-    @Test func withNothingLeftTheRecordingStaysOpenAndSaysSoThenResumesWhenADeviceReturns() throws {
+    @Test func withNothingLeftTheRecordingStaysOpenAndSaysSoThenResumesWhenADeviceReturns() async throws {
         let rig = try CaptureRig(ranking: [RankedMicrophone(uid: "usb", name: "Studio USB")], connected: [Self.usb])
         try rig.service.start()
         try #require(rig.live).hear(0.2, count: 1600)
 
         rig.failsEverywhere = true
-        rig.unplug(Self.usb)
+        await rig.unplug(Self.usb)
 
         #expect(rig.live == nil)
         #expect(rig.service.isCapturing)
@@ -117,7 +117,7 @@ struct AudioCaptureFallbackTests {
         #expect(rig.service.inputDeviceName == nil)
 
         rig.failsEverywhere = false
-        rig.plugIn(Self.usb)
+        await rig.plugIn(Self.usb)
 
         let resumed = try #require(rig.live)
         #expect(!rig.service.inputIsSilent)
@@ -128,25 +128,25 @@ struct AudioCaptureFallbackTests {
         #expect(samples.prefix(1600).allSatisfy { abs($0) == 0.2 })
     }
 
-    @Test func stoppingWhileNothingIsRecordingStillReturnsWhatWasCaptured() throws {
+    @Test func stoppingWhileNothingIsRecordingStillReturnsWhatWasCaptured() async throws {
         let rig = try CaptureRig(ranking: [RankedMicrophone(uid: "usb", name: "Studio USB")], connected: [Self.usb])
         try rig.service.start()
         try #require(rig.live).hear(0.2, count: 1600)
         rig.failsEverywhere = true
-        rig.unplug(Self.usb)
+        await rig.unplug(Self.usb)
 
         #expect(rig.service.stop().count == 1600)
         #expect(!rig.service.isCapturing)
     }
 
-    @Test func aSecondRecordingStartsCleanAfterASwitch() throws {
+    @Test func aSecondRecordingStartsCleanAfterASwitch() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
         try rig.service.start()
         try #require(rig.live).hear(0.2, count: 1600)
-        rig.unplug(Self.usb)
+        await rig.unplug(Self.usb)
         _ = rig.service.stop()
 
-        rig.plugIn(Self.usb)
+        await rig.plugIn(Self.usb)
         try rig.service.start()
         try #require(rig.live).hear(0.3, count: 1600)
 

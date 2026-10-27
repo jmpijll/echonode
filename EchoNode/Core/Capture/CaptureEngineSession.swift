@@ -29,6 +29,17 @@ typealias CaptureSessionFactory = @MainActor (
     _ onReading: @escaping @Sendable (Float, Bool, AudioTapProcessor) -> Void
 ) throws -> any CaptureEngineSession
 
+/// Builds a session while a recording is already running (after its microphone
+/// went away). Asynchronous so the recording's owner stays responsive to stop,
+/// cancel and the safety deadline for as long as an attempt takes; the real one
+/// still creates the engine on the main actor, so a single stalled Core Audio
+/// call blocks it just as the first start does.
+typealias CaptureSessionRecoverer = @MainActor (
+    MicrophoneRanking.Candidate,
+    _ onSamples: @escaping @Sendable ([Float]) -> Void,
+    _ onReading: @escaping @Sendable (Float, Bool, AudioTapProcessor) -> Void
+) async throws -> any CaptureEngineSession
+
 /// The `AVAudioEngine` implementation.
 @MainActor final class EngineCaptureSession: CaptureEngineSession {
     let processor: AudioTapProcessor
