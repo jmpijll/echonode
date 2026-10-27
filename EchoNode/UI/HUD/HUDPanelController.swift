@@ -31,8 +31,6 @@ import SwiftUI
     var onOpenSettings: (() -> Void)?
     var onOpenHistory: (() -> Void)?
     var onOpenMicrophoneSettings: (() -> Void)?
-    /// The Privacy pane where microphone access is granted.
-    var onOpenSystemMicrophoneSettings: (() -> Void)?
     /// The text of the most recent dictation, for the Copy button.
     var lastDictationText: (() -> String?)?
     /// Called whenever something other than the undo offer shows, replaces or
@@ -120,7 +118,7 @@ import SwiftUI
     private func perform(_ action: HUDFlashAction) {
         switch action {
         case .openSystemSettings:
-            onOpenSystemMicrophoneSettings?()
+            NSWorkspace.shared.open(PermissionsService.microphoneSettingsURL)
         case .copyLastDictation:
             guard let text = lastDictationText?() else { return }
             NSPasteboard.general.clearContents()
