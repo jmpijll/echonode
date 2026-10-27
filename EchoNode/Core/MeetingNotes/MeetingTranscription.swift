@@ -21,7 +21,7 @@ nonisolated enum MeetingTranscriptionError: Error {
         let audio = try await AudioFileDecoder.decode(fileURL: fileURL)
         try Task.checkCancellation()
         let transcript = try await models.transcribe(
-            audio.samples, language: language, using: engine, includeWordConfidence: true
+            audio.samples, language: language, using: engine, includeWordConfidence: true, forMeeting: true
         )
         try Task.checkCancellation()
         guard let timings = transcript.tokenTimings, !timings.isEmpty else {
