@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - EchoNode now tells you while you are still recording when the microphone hears nothing. If the input stays at digital silence for the first second (a muted, disconnected or dead device), the pill swaps its waveform for "No sound from <microphone name>" in orange, without stopping the recording. It clears as soon as any sound arrives, and clicking it, or choosing Microphone Settings… from the pill's right-click menu, opens Settings → General. Quiet room noise and whispered speech never trigger it.
+- Keep recordings for 7 days (Settings → Library, off by default). While on, the audio of each dictation stays on this Mac, compressed, for 7 days. Library rows with audio get a play/stop button, and the right-click menu gets "Transcribe Again With" for any downloaded Speech Engine; it shows the new text beside the current one and lets you copy it or replace the entry's text, never replacing it on its own. Recordings are deleted after 7 days, with their History entry, and all at once (after a confirmation) when you turn the setting off; the space used is shown next to the switch. Cancelled recordings, recovered ones and dictations discarded by voice lock or review are never kept.
 
 ## [4.0.0] - 2026-10-26
 

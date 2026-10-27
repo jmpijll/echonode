@@ -50,7 +50,11 @@
                 fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/enrollment.f32")
             )
             let dependencies = AppDependencies(
-                permissions: permissions, modelContainer: container, voiceEnrollment: enrollment, startsServices: false
+                permissions: permissions, modelContainer: container, voiceEnrollment: enrollment,
+                recordings: RecordingFiles(
+                    directory: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/Recordings")
+                ),
+                startsServices: false
             )
             return ScreenshotRun(dependencies: dependencies, outputDirectory: outputDirectory)
         }

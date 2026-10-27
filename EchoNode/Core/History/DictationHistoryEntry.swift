@@ -26,6 +26,11 @@ final nonisolated class DictationHistoryEntry {
     /// SwiftData relationship since it's a small, read-mostly diagnostic
     /// blob, not a queryable field in its own right.
     var confidenceData: Data?
+    /// Name of this dictation's kept recording in `RecordingFiles`' directory
+    /// ("Keep recordings for 7 days"); `nil` when none was kept, it expired, or
+    /// the entry predates the feature. Additive with a `nil` default, like
+    /// `rawText` and `confidenceData`, so existing stores migrate lightweight.
+    var audioFileName: String?
 
     init(
         text: String, rawText: String, timestamp: Date, targetAppBundleID: String?, duration: TimeInterval, engine: String,

@@ -150,7 +150,8 @@ struct SettingsView: View {
         SearchableSetting(tab: .library, label: "Filler words"),
         SearchableSetting(tab: .library, label: "Self-corrections"),
         SearchableSetting(tab: .library, label: "Pace"),
-        SearchableSetting(tab: .library, label: "Words you correct most")
+        SearchableSetting(tab: .library, label: "Words you correct most"),
+        SearchableSetting(tab: .library, label: "Keep recordings for 7 days")
     ]
 
     /// `List(selection:)` needs an optional binding; the underlying

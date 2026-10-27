@@ -50,6 +50,7 @@ import Observation
         static let crossLanguageTargetLanguageCode = "crossLanguageTargetLanguageCode"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
+        static let keepRecordings = "keepRecordings"
     }
 
     /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift` needs it too.
@@ -230,6 +231,14 @@ import Observation
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
 
+    /// Keep each dictation's audio on this Mac for 7 days, for replay and
+    /// "Transcribe Again With" (Library). Off by default. Turning it off is
+    /// done through `HistoryStore.deleteAllRecordings` after a confirmation,
+    /// not by flipping this alone.
+    var keepRecordings: Bool {
+        didSet { defaults.set(keepRecordings, forKey: Keys.keepRecordings) }
+    }
+
     /// The Settings pane that was showing last, so the window reopens there.
     var selectedSettingsTab: SettingsTab {
         didSet { defaults.set(selectedSettingsTab.rawValue, forKey: Keys.selectedSettingsPane) }
@@ -341,6 +350,7 @@ import Observation
             isoCode: defaults.string(forKey: Keys.crossLanguageTargetLanguageCode) ?? "en"
         )
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
+        keepRecordings = defaults.bool(forKey: Keys.keepRecordings)
     }
 
     /// Which behavior a given hotkey source should use.

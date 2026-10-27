@@ -1121,6 +1121,22 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sluiten"
+          }
+        }
+      }
+    },
     "Coach": {
       "localizations": {
         "en": {
@@ -1537,6 +1553,38 @@
         }
       }
     },
+    "Couldn't transcribe again": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't transcribe again"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw transcriberen is niet gelukt"
+          }
+        }
+      }
+    },
+    "Current text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Huidige tekst"
+          }
+        }
+      }
+    },
     "Custom shortcut": {
       "localizations": {
         "en": {
@@ -1581,6 +1629,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pas aan hoe EchoNode zich gedraagt in specifieke apps — transcribeer bijvoorbeeld altijd in het Duits voor een berichten-app, of schakel dictaat volledig uit in een game."
+          }
+        }
+      }
+    },
+    "Delete kept recordings?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete kept recordings?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewaarde opnames verwijderen?"
+          }
+        }
+      }
+    },
+    "Delete Recordings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Recordings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnames verwijderen"
           }
         }
       }
@@ -2609,6 +2689,22 @@
         }
       }
     },
+    "Keep recordings for 7 days": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep recordings for 7 days"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewaar opnames 7 dagen"
+          }
+        }
+      }
+    },
     "Keep talking…": {
       "localizations": {
         "en": {
@@ -3089,6 +3185,22 @@
         }
       }
     },
+    "New text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe tekst"
+          }
+        }
+      }
+    },
     "Newer features that are less tested than the rest of EchoNode — expect rough edges.": {
       "localizations": {
         "en": {
@@ -3297,6 +3409,22 @@
         }
       }
     },
+    "No words were recognized in this recording.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No words were recognized in this recording."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In deze opname zijn geen woorden herkend."
+          }
+        }
+      }
+    },
     "Not downloaded yet": {
       "localizations": {
         "en": {
@@ -3405,6 +3533,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uit"
+          }
+        }
+      }
+    },
+    "OK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
           }
         }
       }
@@ -3629,6 +3773,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Persoonlijk woordenboek"
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afspelen"
           }
         }
       }
@@ -3937,6 +4097,22 @@
         }
       }
     },
+    "Replace Text": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace Text"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst vervangen"
+          }
+        }
+      }
+    },
     "Report an Issue": {
       "localizations": {
         "en": {
@@ -3949,6 +4125,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een probleem melden"
+          }
+        }
+      }
+    },
+    "Space used: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space used: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruikte ruimte: %@"
           }
         }
       }
@@ -4641,6 +4833,22 @@
         }
       }
     },
+    "Stop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stoppen"
+          }
+        }
+      }
+    },
     "Stop & Save": {
       "localizations": {
         "en": {
@@ -4813,6 +5021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tekst die je dicteert, verschijnt hier."
+          }
+        }
+      }
+    },
+    "The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again with another Speech Engine. It never leaves your device.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again with another Speech Engine. It never leaves your device."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De audio van elk dictaat blijft 7 dagen op deze Mac staan, zodat je het kunt terugluisteren of opnieuw kunt laten transcriberen met een andere spraakengine. Het verlaat je apparaat nooit."
           }
         }
       }
@@ -5009,6 +5233,22 @@
         }
       }
     },
+    "This recording is no longer available.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This recording is no longer available."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze opname is niet meer beschikbaar."
+          }
+        }
+      }
+    },
     "This removes every recorded dictation. This can't be undone.": {
       "localizations": {
         "en": {
@@ -5121,6 +5361,22 @@
         }
       }
     },
+    "Transcribe Again With": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe Again With"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw transcriberen met"
+          }
+        }
+      }
+    },
     "Transcribe Audio File": {
       "localizations": {
         "en": {
@@ -5197,6 +5453,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” getranscribeerd — opgeslagen als %@."
+          }
+        }
+      }
+    },
+    "Transcribed with %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribed with %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getranscribeerd met %@"
           }
         }
       }
@@ -5373,6 +5645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Schakel EchoNode in onder Privacy en beveiliging → Toegankelijkheid. macOS toont de melding maar één keer — gebruik de instellingenknop als er niets verschijnt."
+          }
+        }
+      }
+    },
+    "Turning this off deletes every kept recording from this Mac. The text in your History stays.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turning this off deletes every kept recording from this Mac. The text in your History stays."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als je dit uitzet, worden alle bewaarde opnames van deze Mac verwijderd. De tekst in je Geschiedenis blijft staan."
           }
         }
       }
