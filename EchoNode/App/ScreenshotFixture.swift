@@ -177,6 +177,17 @@
                 try? context.save()
             }
 
+            /// Marks the newest dictations as having a kept recording, so the Library shows its
+            /// play buttons. The files themselves do not exist; nothing here plays them.
+            @MainActor static func attachKeptRecordingNames(_ context: ModelContext, count: Int = 6) {
+                var descriptor = FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+                descriptor.fetchLimit = count
+                for entry in (try? context.fetch(descriptor)) ?? [] {
+                    entry.audioFileName = "\(Int(entry.timestamp.timeIntervalSince1970))-\(UUID().uuidString).m4a"
+                }
+                try? context.save()
+            }
+
             @MainActor private static func seedHistory(_ history: HistoryStore, context: ModelContext) {
                 let now = Date()
                 for sample in samples {
