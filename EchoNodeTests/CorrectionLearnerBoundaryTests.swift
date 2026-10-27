@@ -101,4 +101,47 @@ struct CorrectionLearnerBoundaryTests {
         #expect(harness.platform.snapshotRequests.count == reads)
         #expect(!harness.learner.isWatching)
     }
+
+    // MARK: - The window is real time
+
+    @Test func aTickAfterTheWindowNeverReads() async throws {
+        let harness = try LearnerHarness()
+        harness.begin()
+        for _ in 0 ..< 200 where !harness.clock.hasSleepers {
+            await Task.yield()
+        }
+
+        // One late wake-up, well past the minute (a sleeping Mac, a busy main thread).
+        harness.clock.advance(by: .seconds(61))
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+
+        #expect(harness.platform.snapshotRequests.isEmpty)
+        #expect(!harness.learner.isWatching)
+    }
+
+    @Test func aTickJustInsideTheWindowStillReadsAndTheNextOneDoesNot() async throws {
+        let harness = try LearnerHarness()
+        harness.begin()
+        for _ in 0 ..< 200 where !harness.clock.hasSleepers {
+            await Task.yield()
+        }
+        harness.clock.advance(by: .seconds(59))
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(harness.platform.snapshotRequests.count == 1)
+
+        for _ in 0 ..< 200 where !harness.clock.hasSleepers {
+            await Task.yield()
+        }
+        harness.clock.advance(by: .seconds(3))
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+
+        #expect(harness.platform.snapshotRequests.count == 1)
+        #expect(!harness.learner.isWatching)
+    }
 }
