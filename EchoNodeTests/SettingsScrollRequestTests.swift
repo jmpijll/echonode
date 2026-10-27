@@ -36,4 +36,31 @@ struct SettingsScrollRequestTests {
         #expect(request.target == SettingsAnchor(tab: .general, label: "Microphone"))
         #expect(request.appBundleID == nil)
     }
+
+    @Test func delayedDestinationAcknowledgesThePendingRequest() async throws {
+        let request = SettingsScrollRequest()
+        let target = SettingsAnchor(tab: .library, label: "Pace")
+        request.request(target)
+        let count = request.count
+        try await Task.sleep(for: .milliseconds(800))
+        #expect(request.isPending)
+        #expect(request.readyCount != count)
+        request.acknowledge(SettingsAnchor(tab: .library, label: "Coach"))
+        #expect(request.readyCount != count)
+        request.acknowledge(target)
+        #expect(request.readyCount == count)
+        request.consume()
+        #expect(!request.isPending)
+    }
+
+    @Test func oldTimeoutCannotExpireANewerRequest() {
+        let request = SettingsScrollRequest()
+        request.request()
+        let oldCount = request.count
+        request.request(SettingsAnchor(tab: .library, label: "Pace"))
+        request.expire(oldCount)
+        #expect(request.isPending)
+        request.expire(request.count)
+        #expect(!request.isPending)
+    }
 }

@@ -71,4 +71,10 @@ struct AppsListModelTests {
 
         #expect(AppsListModel.selection(afterRemoving: "gone", from: list) == .app("a"))
     }
+
+    @Test func siteRuleSearchChoosesOneStableDestination() {
+        #expect(SiteRulesRows.searchDestination(["z.example", "a.example", "m.example"]) == "a.example")
+        #expect(SiteRulesRows.searchDestination(["m.example", "z.example", "a.example"]) == "a.example")
+        #expect(SiteRulesRows.searchDestination([]) == nil)
+    }
 }

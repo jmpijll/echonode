@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Settings search waits for loading controls and can reach expanded Library insights; site-rule results lead to one rule.
+
 - Command Mode, Transforms and Casing no longer read the selection from a password or other protected field, or from a field that can't be checked. Instead of a rewrite, the pill says "Protected field — not read" and the status line explains it; a spoken command in such a field also generates and inserts nothing. Polish context, Undo cleanup and word learning already followed this rule.
 - Settings search opens the matching control and briefly highlights it. If no setting matches, it points to the Library for saved data.
 

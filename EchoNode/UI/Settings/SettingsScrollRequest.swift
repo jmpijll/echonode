@@ -11,6 +11,7 @@ nonisolated struct SettingsAnchor: Hashable {
     private(set) var isPending = false
     private(set) var target = SettingsAnchor(tab: .general, label: "Microphone")
     private(set) var appBundleID: String?
+    private(set) var readyCount = 0
 
     func request(_ target: SettingsAnchor = SettingsAnchor(tab: .general, label: "Microphone"), appBundleID: String? = nil) {
         self.target = target
@@ -19,8 +20,19 @@ nonisolated struct SettingsAnchor: Hashable {
         isPending = true
     }
 
+    func acknowledge(_ anchor: SettingsAnchor) {
+        guard isPending, target == anchor else { return }
+        readyCount = count
+    }
+
     func consume() {
         isPending = false
+    }
+
+    func expire(_ requestCount: Int) {
+        if count == requestCount {
+            isPending = false
+        }
     }
 }
 
@@ -44,6 +56,7 @@ private struct SettingsAnchorModifier: ViewModifier {
             return
         }
         highlighted = true
+        request.acknowledge(anchor)
         let count = request.count
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))

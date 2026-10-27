@@ -36,35 +36,46 @@ struct LibrarySettingsTab: View {
         let insights = dependencies.insights
         @Bindable var retranscription = dependencies.retranscription
         VStack(spacing: 8) {
-            if entries.isEmpty {
-                ContentUnavailableView(
-                    "No Dictations Yet",
-                    systemImage: "clock.arrow.circlepath",
-                    description: Text("Text you dictate will show up here.")
-                )
-                .frame(minHeight: 220)
-                .settingsAnchor(.library, dependencies.microphoneSectionRequest.target.label)
-            } else {
-                if let snapshot = insights.snapshot {
-                    if snapshot.insights.wordCount > 0 {
-                        InsightsStrip(snapshot: snapshot, coach: insights.coach, showsCoach: $showsCoach)
-                            .settingsAnchor(
-                                .library,
-                                !snapshot.coachHasEnoughData && coachLabels
-                                    .contains(dependencies.microphoneSectionRequest.target.label) ? dependencies.microphoneSectionRequest
-                                    .target
-                                    .label : "Insights fallback"
-                            )
-                    }
-                } else {
-                    InsightsStripPlaceholder()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if entries.isEmpty {
+                        ContentUnavailableView(
+                            "No Dictations Yet",
+                            systemImage: "clock.arrow.circlepath",
+                            description: Text("Text you dictate will show up here.")
+                        )
+                        .frame(maxWidth: .infinity, minHeight: 160)
                         .settingsAnchor(.library, dependencies.microphoneSectionRequest.target.label)
+                    } else {
+                        if let snapshot = insights.snapshot {
+                            if snapshot.insights.wordCount > 0 {
+                                InsightsStrip(snapshot: snapshot, coach: insights.coach, showsCoach: $showsCoach)
+                                    .settingsAnchor(
+                                        .library,
+                                        !snapshot.coachHasEnoughData && coachLabels
+                                            .contains(dependencies.microphoneSectionRequest.target.label) ? dependencies
+                                            .microphoneSectionRequest.target.label : "Insights fallback"
+                                    )
+                            }
+                        } else {
+                            InsightsStripPlaceholder()
+                        }
+                        TextField("Search dictations", text: $searchText)
+                            .settingsAnchor(.library, "Search dictations")
+                            .textFieldStyle(.roundedBorder)
+                        HStack {
+                            Spacer()
+                            Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
+                                .settingsAnchor(.library, "Clear All")
+                        }
+                    }
+                    Divider()
+                    KeepRecordingsSection()
                 }
-
-                TextField("Search dictations", text: $searchText)
-                    .settingsAnchor(.library, "Search dictations")
-                    .textFieldStyle(.roundedBorder)
-
+                .padding(.vertical, 8)
+            }
+            .frame(maxHeight: 260)
+            if !entries.isEmpty {
                 List {
                     ForEach(filteredEntries) { entry in
                         HistoryRow(entry: entry)
@@ -73,17 +84,8 @@ struct LibrarySettingsTab: View {
                 }
                 .listStyle(.inset)
                 .frame(minHeight: 220)
-
-                HStack {
-                    Spacer()
-                    Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
-                        .settingsAnchor(.library, "Clear All")
-                }
             }
-            Divider()
-            KeepRecordingsSection()
         }
-        .padding(.vertical, 8)
         .task(
             id: StatsRequest(
                 count: entries.count, newestTimestamp: entries.first?.timestamp, textEdits: dependencies.history.textEdits,
