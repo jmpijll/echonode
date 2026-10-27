@@ -25,15 +25,21 @@ All numbers are from one run on the machine above, `swift build -c release`, no 
 
 ### 1. Diarization (offline VBx pipeline, FluidAudio 0.17.7, default config)
 
-| Meeting | Length | Time | Speed | DER, overlap ignored, collar 0.25 s | DER, overlap scored, collar 0.25 s | Speakers (ref / found) |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| ES2004a | 17.5 min | 10.9 s | 96× | **8.9 %** (miss 5.9, false alarm 1.8, confusion 1.2) | 18.5 % | 4 / 4 |
-| ES2004b | 39.1 min | 21.9 s | 107× | **5.4 %** (miss 2.2, false alarm 2.2, confusion 1.0) | 11.8 % | 4 / 4 |
-| ES2004a+b joined | 56.6 min | 34.8 s | 97× | not scored | not scored | 4 / 4 |
+Default config means clustering threshold 0.6, segmentation step ratio 0.2 and minimum segment 1.0 s (`OfflineDiarizerConfig.default`).
 
-- Scoring uses FluidAudio's own `DiarizationDER.compute`. "Overlap ignored" cuts the reference's 2+-speaker regions out of both reference and output, which approximates the `ignoreOverlap=true` setting of the upstream table; it is my reimplementation, not pyannote.metrics. The first diarizer call in a fresh process took 17 s for model download and compile; later runs 0.2 s.
-- First run of ES2004a on this machine was 71× (cold), the rerun 96×; I report the rerun. Treat speeds as ±20 %.
-- Upstream's own claim for the same pipeline on all 16 AMI meetings is 10.6 % DER ([FluidAudio Benchmarks.md](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Benchmarks.md), M5 Pro, ignoreOverlap). My two meetings (8.9 %, 5.4 %) are both on the easier side of that table (its ES2004a is 10.4 %), and two meetings are not a corpus. Upstream also shows the tail: TS3003a found 2 of 4 speakers (17.2 %), TS3003d 26.0 %. Expect a speaker count error in roughly 4 of 16 meetings.
+| Meeting | Length | Diarizer time, 3 repeats (speed) | DER, overlap ignored, collar 0.25 s | DER, overlap scored, collar 0.25 s | Speakers (ref / found) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| ES2004a | 17.5 min | 14–37 s (29–76×) | **9.0 %** (miss 5.9, false alarm 1.8, confusion 1.2) | 18.7 % | 4 / 4 |
+| ES2004b | 39.1 min | 24–66 s (35–98×) | **5.5 %** (miss 2.2, false alarm 2.2, confusion 1.0) | 12.0 % | 4 / 4 |
+| ES2004a+b joined | 56.6 min | 34.8 s (97×), one run | not scored | not scored | 4 / 4 |
+
+**How it is scored.** The DER code follows pyannote.metrics' order: collars (0.25 s centred on every reference segment boundary) and, for the "overlap ignored" column, the reference's 2+-speaker regions are removed from both reference and hypothesis *first*, and only then is the speaker mapping chosen. FluidAudio's own `DiarizationDER.compute` does it the other way round (Hungarian mapping on the full data, collar masking afterwards), which can change the result a lot on some inputs; I call it only on already-cropped input with collar 0 (`pyannoteOrderDER` in `Tools/MeetingSpike/Sources/MeetingSpike/Diarize.swift`). The ordering is checked by `MeetingSpike selftest`, a small synthetic case worked out by hand: map-then-mask scores 100 %, mask-then-map scores 25 %, and an identical hypothesis scores 0 %, plus an overlap case (10 s of 20 s missed when overlap is scored, 50 % over 10 s when skipped). This is a reimplementation checked against hand calculations and against the pyannote.metrics source; I did not run pyannote.metrics itself (not installed), so small differences (for example in how segments are cropped) are possible. On these two meetings the ordering made no real difference: my first pass, scored with FluidAudio's own order, gave 8.9 % and 5.4 %; the corrected order gives 9.0 % and 5.5 %. That first pass's saved hypotheses were gone, so I re-downloaded the two files and reran the diarizer for the numbers above.
+
+- **Speed is unreliable.** The first pass ran at 96–107× when the machine was quiet. The reruns ran at 14–98× with the load average at 70–100 from other jobs on this machine. Use the range, not a point value. Peak footprint was steadier: 835–864 MB (ES2004a) and 981–1,009 MB (ES2004b); the joined file's 1,095 MB is from one run.
+- **Run-to-run variation.** ES2004a gave the same 95 turns and 9.0 % in all five runs at threshold 0.6 (the default). ES2004b gave 160 turns and 5.5 % in six of seven runs at 0.6, and once 151 turns and 6.2 % with identical settings. I did not find the cause. Treat results as about ±1 point.
+- The first diarizer call in a fresh process took 14–17 s for model download and compile; later runs under 1 s.
+- **Comparison with upstream, and what differs.** FluidAudio's table (all 16 AMI test meetings) reports **10.6 % DER and 12 of 16 meetings with the right speaker count** ([Benchmarks.md](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Benchmarks.md), Apple M5 Pro, collar 0.25, ignoreOverlap). The same file says that table was run with `--threshold 0.7` under the *old* threshold semantics, and that after the later change (their #801) this equals about **0.775** today, while the CLI default is now 0.6. So the upstream result is a different clustering configuration from my default. I ran both on my two meetings: threshold 0.775 gave 9.0 % (ES2004a, 94 turns) and 5.5 % (ES2004b, 160 turns), the same as 0.6 within rounding. Other differences remain: upstream uses the full 16-meeting set and the official AMI annotations, I used pyannote's `only_words` RTTMs for two meetings. My 9.0 % and 5.5 % sit on the easier side of upstream's per-meeting table (its ES2004a is 10.4 %, its ES2004b 6.0 %), and two meetings are not a corpus.
+- **Speaker count.** In upstream's 16-meeting table four meetings have the wrong count (TS3003a found 2 of 4, EN2002b 5 of 4, EN2002d and TS3003d 3 of 4), and two of those are among the worst DERs (17.2 % to 26.0 %). That is a historical observation under the 0.775-equivalent configuration on a different machine and set of annotations; I did not run the other 14 meetings with the default 0.6, so I cannot say how often the default miscounts. Plan for speaker-count errors being possible, not for a rate.
 - Streaming diarizers are much worse. Upstream's AMI numbers: Sortformer 31.7 %, LS-EEND 20.7 % (both over 16 meetings), and the online pyannote-style pipeline 26.2 % on a 7-meeting set ([Benchmarks.md](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Benchmarks.md), [BenchmarkAMISubset.md](https://github.com/FluidInference/FluidAudio/blob/main/Documentation/Diarization/BenchmarkAMISubset.md); Sortformer also caps at 4 speakers). So **speaker labels should be computed after the meeting, not live.**
 - Model download: the offline set is roughly 25 MB (Segmentation, FBank, Embedding, PLDA files out of a 129 MB repo; sizes from the [Hugging Face API](https://huggingface.co/FluidInference/speaker-diarization-coreml)). EchoNode already depends on the same repo for voice lock (`DiarizerModels.download()`), and the licence notes are already in the M51/Ultra reports (CC-BY-4.0 credit, pyannote Community-1).
 
@@ -46,15 +52,17 @@ On the 56.6-minute file: **63.7 s = 53× real time**, 8,412 words, model load 27
 
 ### 3. Memory on a 16 GB Mac
 
-| Stage | Peak physical footprint |
+| Stage (separate process each) | Peak physical footprint |
 | --- | ---: |
-| Diarizer, 17.5 min | 862 MB |
-| Diarizer, 39.1 min | 991 MB |
-| Diarizer, 56.6 min | 1,095 MB |
-| Parakeet Ultra, 56.6 min | 292 MB (RSS 890 MB) |
-| Foundation Models summary process | 11 MB peak, 21 MB RSS (the system model runs outside our process; its own memory is not attributed to us and I did not measure it) |
+| Diarizer, 17.5 min | 835–864 MB |
+| Diarizer, 39.1 min | 981–1,009 MB |
+| Diarizer, 56.6 min | 1,095 MB (one run) |
+| Parakeet Ultra, 56.6 min | 292 MB (RSS 890 MB; one run) |
+| Foundation Models summary process | 11 MB peak, 21 MB RSS; the system model runs outside our process, its memory is not in this number and I did not measure it |
 
-Diarizer memory grows by roughly 6 MB per minute of audio in these three points (the whole sample array plus per-chunk embeddings), so a two-hour meeting would be roughly 1.8 GB by simple extrapolation; I did not run it. Run the stages one after another and none of this is a problem on 16 GB. **Not measured:** memory *during* a live meeting with the microphone and a system-audio tap running next to a loaded engine. That needs a capture session, which I could not run (below).
+What this does and does not show. Each row is a separate short-lived process, so the table gives each stage's own peak, not the peak of one app that holds a whole-hour sample array (217 MB as Float32 mono) and several loaded models across stages. Neural Engine buffers are not in the footprint figure. The system language model's memory is not counted anywhere.
+
+A rough, unverified estimate: if a future pipeline ran the stages in one process, freed the sample array and unloaded the diarizer between stages, and unloaded Ultra before the summary (EchoNode already has idle-engine unloading, but nothing here tests it for this pipeline), the app's own peak would be around the largest stage, about 1.1 GB for an hour plus the app's normal baseline. If Ultra (about 600 MB on disk) stays loaded while the diarizer runs, add several hundred MB. Diarizer memory grows about 6 MB per minute of audio over these points, which would put a two-hour meeting near 1.8 GB for that stage alone (extrapolated, not run). On a 16 GB Mac that estimate leaves room, but **combined memory in one process, the system model's share, and memory during a live meeting (microphone and a system-audio tap running next to a loaded engine) are all unverified.** Measure them in the app process, or in a spike that runs the stages in sequence in one process, before promising anything about low-RAM Macs. The staged recommendation does not depend on this: Stage 1 runs after the recording, one stage at a time.
 
 ### 4. Foundation Models: context window and summary quality
 
@@ -66,7 +74,7 @@ Diarizer memory grows by roughly 6 MB per minute of audio in these three points 
 - Dutch is in `supportedLanguages` (the list on this machine: da de en es fr it ja ko nb nl pt sv tr vi zh), so summaries in Dutch are possible; I only ran an English meeting.
 - The SDK also exposes `PrivateCloudComputeLanguageModel` (macOS 27). It is a cloud model and must not be used here; any summary code has to name `SystemLanguageModel` explicitly.
 
-**Pipeline total for an hour, this machine, run in sequence:** diarize 35 s + ASR 64 s + merge (milliseconds) + summarise 128 s ≈ **4 minutes** after the meeting ends, excluding first-time model loads. Word-to-speaker assignment is a plain midpoint-in-turn lookup (`Merge.swift`); the example transcript reads sensibly but I did not score it.
+**Pipeline total for an hour, this machine, run in sequence:** diarize 35 s (quiet machine; 24–66 s on a 39-minute file when loaded) + ASR 64 s + merge (milliseconds) + summarise 128 s ≈ **4 minutes** after the meeting ends, excluding first-time model loads. Word-to-speaker assignment is a plain midpoint-in-turn lookup (`Merge.swift`); the example transcript reads sensibly but I did not score it.
 
 ## Question 1: what a fully local version needs on macOS 26/27
 
@@ -94,7 +102,7 @@ Parakeet (v3 or Ultra) takes the whole file in one call and chunks internally (a
 
 ### Diarization on device
 
-Works, and at a useful level on clean audio (section 1 above): 5–9 % DER on two meetings, upstream 10.6 % over 16 meetings, with occasional wrong speaker counts. The output gives anonymous labels (`S1`…). Mapping labels to names would need a calendar invite or an enrolled voice. EchoNode already has voice lock, which extracts one speaker embedding, so labelling "You" is possible without a calendar. Calendar names are Wispr's feature and need a Calendar permission; not recommended for a first version.
+Works, and at a useful level on clean audio (section 1 above): 5.5–9.0 % DER on two meetings (default config), upstream 10.6 % over 16 meetings under a different clustering threshold, with wrong speaker counts in 4 of upstream's 16. The output gives anonymous labels (`S1`…). Mapping labels to names would need a calendar invite or an enrolled voice. EchoNode already has voice lock, which extracts one speaker embedding, so labelling "You" is possible without a calendar. Calendar names are Wispr's feature and need a Calendar permission; not recommended for a first version.
 
 ### Summaries with Foundation Models
 
@@ -152,6 +160,7 @@ Feasible only with chunking (section 4). The window differs by OS version, `toke
 ```bash
 cd Tools/MeetingSpike && swift build -c release
 B=.build/release/MeetingSpike; D=<dir with ES2004a.wav and ES2004a.rttm>
+$B selftest                                                     # scoring-order check, no audio needed
 $B fm-info
 $B diarize $D/ES2004a.wav $D/ES2004a.rttm /tmp/turns.json     # downloads ~25 MB of diarizer models on first run
 $B asr $D/ES2004a.wav /tmp/words.json                          # uses the Parakeet Ultra files already on disk
