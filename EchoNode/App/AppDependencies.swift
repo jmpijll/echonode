@@ -168,6 +168,7 @@ private struct Stores {
             appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
             present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
         )
+        hud.onTakeover = { [weak cleanupUndo] in cleanupUndo?.withdraw() }
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(

@@ -81,6 +81,10 @@ import Observation
     /// `requestRecordingCancel`. Owned by `CleanupUndoOffer`.
     var requestCleanupUndo: (() -> Void)?
 
+    /// Told after every phase change. One owner at a time; `CleanupUndoOffer`
+    /// uses it to end its offer as soon as anything else starts.
+    @ObservationIgnored var onPhaseChange: ((AppPhase) -> Void)?
+
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.
     @discardableResult
@@ -93,6 +97,7 @@ import Observation
         }
         Log.app.debug("Phase \(self.phase.rawValue, privacy: .public) → \(next.rawValue, privacy: .public)")
         phase = next
+        onPhaseChange?(next)
         return true
     }
 
