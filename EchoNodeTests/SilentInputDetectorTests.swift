@@ -1,6 +1,7 @@
 import AVFoundation
 @testable import EchoNode
 import Foundation
+import Synchronization
 import Testing
 
 /// Feeds the detector sample buffers shaped like what a microphone delivers
@@ -40,7 +41,8 @@ struct SilentInputDetectorTests {
         var start = 0
         while start < samples.count {
             let end = min(start + chunk, samples.count)
-            detector.ingest(Array(samples[start ..< end]))
+            let piece = samples[start ..< end]
+            detector.ingest(span: (piece.max() ?? 0) - (piece.min() ?? 0), duration: Double(piece.count) / Double(rate))
             start = end
         }
     }
@@ -108,23 +110,61 @@ struct SilentInputDetectorTests {
 
     @Test func anEmptyChunkChangesNothing() {
         var detector = SilentInputDetector()
-        detector.ingest([])
+        Self.feed([], into: &detector)
         #expect(!detector.isSilent)
     }
 
     // MARK: - Through the tap processor
 
-    @Test func theTapProcessorReportsASilentInput() throws {
-        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
+    /// A tap buffer of `value` on every frame, as a dead device would deliver.
+    private func constantTapBuffer(_ value: Float, sampleRate: Double, frames: Int) throws -> AVAudioPCMBuffer {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)))
+        buffer.frameLength = AVAudioFrameCount(frames)
+        try #require(buffer.floatChannelData).pointee.update(repeating: value, count: frames)
+        return buffer
+    }
+
+    @Test(arguments: [16000.0, 44100.0, 48000.0, 96000.0], [0.0, 0.02])
+    func theTapProcessorReportsADeadInputThroughTheRealConverter(sampleRate: Double, level: Double) throws {
+        let first = try constantTapBuffer(Float(level), sampleRate: sampleRate, frames: 4096)
+        let processor = try #require(AudioTapProcessor(inputFormat: first.format))
+        let delivered = Mutex<[Float]>([])
+        let observed = try #require(AudioTapProcessor(inputFormat: first.format) { chunk in
+            delivered.withLock { $0.append(contentsOf: chunk) }
+        })
+
+        let buffers = Int((sampleRate / 4096).rounded(.up)) + 1
+        for _ in 0 ..< buffers {
+            _ = processor.process(first)
+            _ = observed.process(first)
+        }
+
+        #expect(processor.inputIsSilent)
+        // Measuring must not alter what is recorded: the accumulator and the
+        // live consumer still see the converter's output, sample for sample.
+        let recorded = observed.drain()
+        #expect(delivered.withLock { $0 } == recorded)
+        let expectedCount = Double(buffers * 4096) * 16000 / sampleRate
+        #expect(abs(Double(recorded.count) - expectedCount) < 64)
+        // After the converter's start-up transient the constant comes through.
+        #expect(abs((recorded.last ?? 1) - Float(level)) < 1e-3)
+    }
+
+    @Test func theTapProcessorHearsASignalOnAMultiChannelDevice() throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 2, interleaved: false))
         let processor = try #require(AudioTapProcessor(inputFormat: format))
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4800))
         buffer.frameLength = 4800
-        try #require(buffer.floatChannelData).pointee.update(repeating: 0, count: 4800)
-
-        for _ in 0 ..< 12 {
-            #expect(processor.process(buffer) == 0)
+        let channels = try #require(buffer.floatChannelData)
+        channels[0].update(repeating: 0, count: 4800)
+        for index in 0 ..< 4800 {
+            channels[1][index] = index.isMultiple(of: 2) ? 0.1 : -0.1
         }
-        #expect(processor.inputIsSilent)
+        for _ in 0 ..< 12 {
+            _ = processor.process(buffer)
+        }
+        #expect(!processor.inputIsSilent)
     }
 
     @Test func theWarningNamesTheMicrophone() {
