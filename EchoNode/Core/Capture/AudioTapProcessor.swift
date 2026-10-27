@@ -88,11 +88,37 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
             return 0
         }
 
-        guard let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return 0 }
+        guard let chunk = accumulate(converted) else { return 0 }
+        return AudioLevel.rms(of: chunk)
+    }
+
+    /// Ends the stream: the resampler still holds the last few samples it was
+    /// waiting on, and this delivers them to the accumulator and the live
+    /// consumer like any other chunk. Call it once the tap is removed and no
+    /// `process` can run again, before `drain()`.
+    func finish() {
+        guard let tail = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: 4096) else { return }
+        var conversionError: NSError?
+        converter.convert(to: tail, error: &conversionError) { _, status in
+            status.pointee = .endOfStream
+            return nil
+        }
+        if let conversionError {
+            Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
+            return
+        }
+        accumulate(tail)
+    }
+
+    /// Appends a converted buffer's samples and passes them on; returns them,
+    /// or `nil` if the buffer holds none.
+    @discardableResult
+    private func accumulate(_ converted: AVAudioPCMBuffer) -> [Float]? {
+        guard let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return nil }
         let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
         samples.withLock { $0.append(contentsOf: chunk) }
         onSamples?(chunk)
-        return AudioLevel.rms(of: chunk)
+        return chunk
     }
 
     /// Measures the device's own samples, before the converter's start-up

@@ -51,4 +51,34 @@ struct AudioTapProcessorTests {
         #expect(processor.drain().count == 1600)
         #expect(processor.drain().isEmpty)
     }
+
+    @Test(arguments: [44100.0, 48000.0])
+    func finishDeliversTheResamplersLastSamplesToEveryConsumer(sampleRate: Double) throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false))
+        let delivered = Mutex<[Float]>([])
+        let processor = try #require(AudioTapProcessor(inputFormat: format) { chunk in
+            delivered.withLock { $0.append(contentsOf: chunk) }
+        })
+        var start = 0
+        for _ in 0 ..< 10 {
+            _ = try processor.process(tapBuffer(format: format, frames: 4096, startFrame: start))
+            start += 4096
+        }
+        let before = delivered.withLock { $0.count }
+
+        processor.finish()
+
+        let after = delivered.withLock { $0.count }
+        #expect(after > before, "the converter was still holding samples")
+        // Everything that went in comes out: the 16 kHz count of the input, give or take rounding.
+        #expect(abs(Double(after) - Double(start) * 16000 / sampleRate) < 2)
+        #expect(processor.drain().count == after)
+    }
+
+    @Test func finishBeforeAnythingWasProcessedAddsNothing() throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
+        let processor = try #require(AudioTapProcessor(inputFormat: format))
+        processor.finish()
+        #expect(processor.drain().isEmpty)
+    }
 }
