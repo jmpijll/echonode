@@ -151,14 +151,17 @@ struct AudioCaptureStaleAudioTests {
     /// per chunk, each second at its own level) and returns what the streaming
     /// consumer, the spool and the recording ended up with.
     private func pendingAttempt(
-        seconds: Int, spoolCapacity: Int = 4 << 20
+        seconds: Int, spoolCapacity: Int = 4 << 20, spoolDiskStalled: Bool = false
     ) async throws -> PendingResult {
+        // A stalled disk makes the spool's cap trip deterministically.
+        let diskGate = spoolDiskStalled ? DispatchSemaphore(value: 0) : nil
         let rig = try CaptureRig(
             ranking: [
                 RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name),
                 RankedMicrophone(uid: Self.builtIn.uid, name: Self.builtIn.name)
             ],
-            connected: [Self.usb, Self.builtIn], spoolCapacity: spoolCapacity
+            connected: [Self.usb, Self.builtIn], spoolCapacity: spoolCapacity,
+            spoolWritesWaitFor: diskGate
         )
         rig.recoveryBuildsBeforeWaiting = true
         let gate = AttemptGate()
@@ -179,6 +182,7 @@ struct AudioCaptureStaleAudioTests {
         gate.release()
         await rig.settle()
         try late.hear(0.5, count: 1600)
+        diskGate?.signal()
         let spool = try rig.readSpool()
         let captured = rig.service.stop()
         return PendingResult(streamed: streamed.withLock { $0 }, spool: spool, captured: captured)
@@ -205,7 +209,7 @@ struct AudioCaptureStaleAudioTests {
     }
 
     @Test func whenTheReplayWouldExceedTheSpoolCapTheSpoolKeepsAContinuousPrefix() async throws {
-        let result = try await pendingAttempt(seconds: 30, spoolCapacity: 256 << 10)
+        let result = try await pendingAttempt(seconds: 30, spoolCapacity: 256 << 10, spoolDiskStalled: true)
 
         #expect(result.streamed == result.captured, "the cap only limits the backup, never live transcription")
         #expect(!result.spool.isEmpty)
