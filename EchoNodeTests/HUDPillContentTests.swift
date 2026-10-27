@@ -118,8 +118,9 @@ struct HUDPillContentTests {
     @Test func onlyAlertsWithAFixCarryAButton() {
         #expect(HUDFlash.microphoneAccessNeeded.action == .openSystemSettings)
         #expect(HUDFlash.insertionFailed.action == .copyLastDictation)
+        #expect(HUDFlash.pastedViaClipboard.action == .copyLastDictation)
         for flash in [
-            HUDFlash.noSpeech, .pastedViaClipboard, .cleanupUndone, .undoCopiedToClipboard, .languageSwitched("German"),
+            HUDFlash.noSpeech, .cleanupUndone, .undoCopiedToClipboard, .languageSwitched("German"),
             .languageSuggestionsOff, .copiedToClipboard, .protectedFieldNotRead
         ] {
             #expect(flash.action == nil)
