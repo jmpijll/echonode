@@ -26,6 +26,9 @@ import SwiftUI
     var onOpenSettings: (() -> Void)?
     var onOpenHistory: (() -> Void)?
     var onOpenMicrophoneSettings: (() -> Void)?
+    /// Called whenever something other than the undo offer shows, replaces or
+    /// hides the panel, so the offer can end with it.
+    var onTakeover: (() -> Void)?
 
     init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore) {
         self.appState = appState
@@ -40,6 +43,7 @@ import SwiftUI
     /// continuously as the live transcript grows (see `RecordingHUDMetrics
     /// .expandedSize`'s doc comment).
     func show(expanded: Bool = false) {
+        onTakeover?()
         flashPresenter.cancel()
         let size = if expanded {
             RecordingHUDMetrics.expandedSize
@@ -55,6 +59,7 @@ import SwiftUI
     /// then hides again. A recording that starts meanwhile takes the panel
     /// over via `show`.
     func flash(_ flash: HUDFlash) {
+        onTakeover?()
         flashPresenter.flash(flash)
     }
 
@@ -66,6 +71,7 @@ import SwiftUI
     /// `DictationCoordinator.awaitLowConfidenceReview`'s doc comment for
     /// what specifically depends on it never stealing key focus here.
     func showReview() {
+        onTakeover?()
         flashPresenter.cancel()
         showPanel(size: RecordingHUDMetrics.reviewSize)
     }
@@ -103,6 +109,7 @@ import SwiftUI
     }
 
     func hide() {
+        onTakeover?()
         flashPresenter.cancel()
         panel?.orderOut(nil)
     }
