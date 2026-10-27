@@ -6368,6 +6368,22 @@
           }
         }
       }
+    },
+    "Switch dictation language to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch dictation language to %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictaattaal wijzigen naar %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
