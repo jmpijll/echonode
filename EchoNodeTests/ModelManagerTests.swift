@@ -104,6 +104,22 @@ struct ModelManagerTests {
         return false
     }
 
+    @Test func meetingReservationBlocksOtherPreparesAndReleasesModels() async {
+        let engine = FakeEngine()
+        let fixture = makeFixture(parakeet: engine)
+        #expect(await fixture.manager.prepare(.parakeet))
+        #expect(fixture.appState.transition(to: .transcribingFile))
+        #expect(fixture.manager.beginMeetingProcessing())
+        #expect(await !(fixture.manager.prepare(.whisper)))
+        await fixture.manager.releaseMeetingModels()
+        #expect(await engine.unloadCallCount == 1)
+        #expect(fixture.manager.status[.parakeet] == .ready)
+        fixture.manager.endMeetingProcessing()
+        #expect(fixture.appState.transition(to: .idle))
+        #expect(await fixture.manager.prepare(.parakeet))
+        #expect(await engine.prepareCallCount == 2)
+    }
+
     /// M25 review fix: a second `prepare` while one is already in flight
     /// must join the existing download, never start a second concurrent
     /// `engine.prepare()` for the same files.

@@ -92,7 +92,9 @@ private struct Stores {
     let dictation: DictationCoordinator
     let commandMode: CommandModeCoordinator
     let fileTranscription: FileTranscriptionCoordinator
-    let meetingNotes: MeetingNotesWindowController
+    @ObservationIgnored private(set) lazy var meetingNotes: MeetingNotesWindowController = MeetingNotesServices.makeWindow(
+        appState: appState, models: modelManager, settings: settings, history: stores.history
+    )
     let scratchpad: ScratchpadWindowController
     /// Plays kept recordings in the Library, one at a time.
     let recordingPlayer = RecordingPlayer()
@@ -194,10 +196,6 @@ private struct Stores {
         fileTranscription = FileTranscriptionCoordinator(
             appState: appState, settings: settings, modelManager: modelManager, history: stores.history,
             vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
-        )
-        meetingNotes = MeetingNotesWindowController(
-            coordinator: MeetingNotesServices.make(appState: appState, models: modelManager, settings: settings),
-            history: stores.history
         )
         scratchpad = ScratchpadWindowController(settings: settings)
         retranscription = RetranscriptionService(
