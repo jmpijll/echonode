@@ -45,6 +45,33 @@ struct MeetingTranscriptionTests {
         #expect(exported.contains(String(localized: "Some words could not be attributed to a speaker.")))
     }
 
+    @Test func untimedAanDoesNotConsumeTheStartOfAandacht() throws {
+        let transcript = Transcript(text: "aan aandacht", tokenTimings: [token(" aan", 1), token("dacht", 1.5)])
+        let words = try MeetingTranscription.timedWords(from: transcript, engine: .parakeetUltra)
+        #expect(words.map(\.text) == ["aan", "aandacht"])
+        #expect(words[0].start == nil)
+        #expect(words[1].start == 1)
+        let lines = SpeakerTranscript.merge(words: words, turns: [MeetingSpeakerTurn(speaker: "S1", start: 1, end: 2)])
+        #expect(lines.map(\.speaker) == [nil, "S1"])
+    }
+
+    @Test func untimedBahnDoesNotConsumeTheEndOfStrassenbahn() throws {
+        let transcript = Transcript(text: "Bahn Straßenbahn", tokenTimings: [token("▁Straßen", 1), token("bahn", 1.5)])
+        let words = try MeetingTranscription.timedWords(from: transcript, engine: .parakeetUltra)
+        #expect(words.map(\.text) == ["Bahn", "Straßenbahn"])
+        #expect(words[0].start == nil)
+        #expect(words[1].start == 1)
+    }
+
+    @Test func repeatedWordsUseTheLongestMonotonicAlignment() throws {
+        let transcript = Transcript(text: "we go we", tokenTimings: [token("▁go", 1), token("▁we", 2)])
+        let words = try MeetingTranscription.timedWords(from: transcript, engine: .nemotronStreaming)
+        #expect(words.map(\.text) == ["we", "go", "we"])
+        #expect(words[0].start == nil)
+        #expect(words[1].start == 1)
+        #expect(words[2].start == 2)
+    }
+
     @Test func symbolsAndSpacingArePreserved() throws {
         let transcript = Transcript(text: "Hello, C++ world!", tokenTimings: [token("Hello", 0), token("C", 1), token("world", 2)])
         let words = try MeetingTranscription.timedWords(from: transcript, engine: .whisper)
