@@ -85,7 +85,7 @@ Cleanup and AI polish, a standing instruction, vocabulary, the personal dictiona
 **Apps**
 Tone per app category, plus per-app overrides for cleanup, Speech Engine and language, with site rules for browsers.
 
-<img src="docs/images/settings-apps.png" alt="EchoNode Apps settings pane showing tone by app category and per-app settings for Messages and Notes" width="100%">
+<img src="docs/images/settings-apps.png" alt="EchoNode Apps settings pane: a list of apps with their icons on the left, and the selected app's category, cleanup, Speech Engine and language on the right" width="100%">
 
 </td>
 <td width="50%">

@@ -135,6 +135,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .text, label: "Transforms"),
         SearchableSetting(tab: .text, label: "Saved Transforms"),
         SearchableSetting(tab: .apps, label: "Tone by App Category"),
+        SearchableSetting(tab: .apps, label: "Add App…"),
         SearchableSetting(tab: .apps, label: "Category"),
         SearchableSetting(tab: .apps, label: "Disable dictation for this app"),
         SearchableSetting(tab: .apps, label: "Cleanup intensity"),

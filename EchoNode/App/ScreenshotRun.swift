@@ -133,7 +133,7 @@
 
         /// How far down a pane to scroll before its picture, where the top of the
         /// pane is mostly explanatory text.
-        private static let scrollOffsets: [SettingsTab: CGFloat] = [.apps: 190, .dictation: 480]
+        private static let scrollOffsets: [SettingsTab: CGFloat] = [.dictation: 480]
 
         func scrollDetail(of window: NSWindow, to offset: CGFloat) {
             guard let scrollView = Self.descendants(of: window.contentView?.superview).compactMap({ $0 as? NSScrollView })
