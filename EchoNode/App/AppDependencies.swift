@@ -311,10 +311,10 @@ private struct Stores {
     ) -> (CleanupUndoOffer, CorrectionLearner) {
         let undo = makeCleanupUndo(appState: appState, history: stores.history, hud: hud)
         let learner = CorrectionLearner(
+            appState: appState,
             vocabulary: stores.vocabulary,
             isEnabled: { settings.learnWordsFromCorrections },
-            isDisabled: { stores.appOverrides.isDisabled(bundleID: $0, url: $1) },
-            isIdle: { appState.phase == .idle }
+            isDisabled: { stores.appOverrides.isDisabled(bundleID: $0, url: $1) }
         )
         undo.onRestored = { [weak learner] in learner?.stop() }
         return (undo, learner)

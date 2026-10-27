@@ -89,7 +89,7 @@ struct PendingCleanupUndo {
         self.present = present
         self.dismissPill = dismissPill
         self.flash = flash
-        appState.onPhaseChange = { [weak self] _ in self?.withdraw() }
+        appState.observePhase { [weak self] _ in self?.withdraw() }
     }
 
     var isOffering: Bool {

@@ -81,9 +81,15 @@ import Observation
     /// `requestRecordingCancel`. Owned by `CleanupUndoOffer`.
     var requestCleanupUndo: (() -> Void)?
 
-    /// Told after every phase change. One owner at a time; `CleanupUndoOffer`
-    /// uses it to end its offer as soon as anything else starts.
-    @ObservationIgnored var onPhaseChange: ((AppPhase) -> Void)?
+    /// Everyone who wants to hear about a phase change: the undo offer and the
+    /// word learner end what they are doing as soon as anything else starts.
+    @ObservationIgnored private var phaseObservers: [(AppPhase) -> Void] = []
+
+    /// Registers `observer` to be told, after every phase change, which phase
+    /// the app is in now. Observers live as long as the state does.
+    func observePhase(_ observer: @escaping (AppPhase) -> Void) {
+        phaseObservers.append(observer)
+    }
 
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.
@@ -97,7 +103,7 @@ import Observation
         }
         Log.app.debug("Phase \(self.phase.rawValue, privacy: .public) → \(next.rawValue, privacy: .public)")
         phase = next
-        onPhaseChange?(next)
+        phaseObservers.forEach { $0(next) }
         return true
     }
 
