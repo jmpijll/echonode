@@ -289,18 +289,18 @@
         }
       }
     },
-    "After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the one field it just typed into, only while that app is in front and that field is selected. Nothing else on your screen is read, and nothing at all in password fields or in apps and sites where dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.": {
+    "After each dictation, for about a minute and every few seconds, this feature re-reads the text of the one field EchoNode just typed into, only while that app is in front and that field is selected. It reads nothing else, never in password fields, and not in apps or sites where dictation is turned off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the one field it just typed into, only while that app is in front and that field is selected. Nothing else on your screen is read, and nothing at all in password fields or in apps and sites where dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on."
+            "value": "After each dictation, for about a minute and every few seconds, this feature re-reads the text of the one field EchoNode just typed into, only while that app is in front and that field is selected. It reads nothing else, never in password fields, and not in apps or sites where dictation is turned off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na elk dictaat leest EchoNode ongeveer een minuut lang, om de paar seconden, de tekst van het ene veld waarin het net heeft getypt, en alleen zolang die app vooraan staat en dat veld is geselecteerd. Er wordt niets anders op je scherm gelezen, en helemaal niets in wachtwoordvelden of in apps en sites waar dicteren is uitgezet. Vervang je een woord dat EchoNode typte door een naam of een ongewone term, dan komt dat woord hieronder te staan, gemarkeerd met ✨. De tekst wordt alleen in het geheugen bekeken; het enige dat wordt bewaard is het woord dat je hebt toegevoegd, en er verlaat niets je Mac. Geleerde woorden helpen als de vocabulaire-boost aan staat."
+            "value": "Na elk dictaat leest deze functie ongeveer een minuut lang, om de paar seconden, de tekst van het ene veld waarin EchoNode net heeft getypt, en alleen zolang die app vooraan staat en dat veld is geselecteerd. Er wordt niets anders gelezen, niet in wachtwoordvelden en niet in apps of sites waar dicteren is uitgezet. Vervang je een woord dat EchoNode typte door een naam of een ongewone term, dan komt dat woord hieronder te staan, gemarkeerd met ✨. De tekst wordt alleen in het geheugen bekeken; het enige dat deze functie bewaart is het woord dat je hebt toegevoegd, en er verlaat niets je Mac. Geleerde woorden helpen als de vocabulaire-boost aan staat."
           }
         }
       }

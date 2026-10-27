@@ -58,12 +58,12 @@ struct VocabularySections: View {
                 }
             Text(
                 """
-                After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the \
-                one field it just typed into, only while that app is in front and that field is selected. Nothing \
-                else on your screen is read, and nothing at all in password fields or in apps and sites where \
-                dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word \
-                is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word \
-                you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
+                After each dictation, for about a minute and every few seconds, this feature re-reads the text of the \
+                one field EchoNode just typed into, only while that app is in front and that field is selected. It \
+                reads nothing else, never in password fields, and not in apps or sites where dictation is turned \
+                off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added \
+                below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the \
+                word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
                 """
             )
             .font(.callout)
