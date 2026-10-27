@@ -1,7 +1,7 @@
 import Foundation
 import FoundationModels
 
-nonisolated enum MeetingNotesError: Error {
+nonisolated enum MeetingNotesError: Error, Equatable {
     case unavailable
     case inputTooLarge
 }
