@@ -5,6 +5,7 @@ nonisolated struct MeetingNotesResult: Sendable {
     let lines: [MeetingTranscriptLine]
     let notes: [String]
     let duration: TimeInterval
+    let notesFailed: Bool
 }
 
 nonisolated enum MeetingNotesStage: Equatable {
@@ -84,36 +85,49 @@ nonisolated enum MeetingNotesStage: Equatable {
         task?.cancel()
     }
 
+    private func transcriptLines(fileURL: URL) async throws -> ([MeetingTranscriptLine], TimeInterval) {
+        let transcript = try await transcribe(fileURL)
+        try Task.checkCancellation()
+        stage = .releasingSpeechModel
+        try await releaseSpeechModel()
+        try Task.checkCancellation()
+        stage = .diarizing
+        let turns = try await diarize(fileURL) { [weak self] completed, total in
+            Task { @MainActor [weak self] in
+                guard self?.stage == .diarizing, total > 0 else { return }
+                self?.progress = Double(completed) / Double(total)
+            }
+        }
+        try Task.checkCancellation()
+        let lines = SpeakerTranscript.merge(words: transcript.words, turns: SpeakerTranscript.anonymousLabels(turns))
+        return (lines, transcript.duration)
+    }
+
     private func run(fileURL: URL, includeNotes: Bool) async {
         do {
-            let transcript = try await transcribe(fileURL)
-            try Task.checkCancellation()
-            stage = .releasingSpeechModel
-            try await releaseSpeechModel()
-            try Task.checkCancellation()
-            stage = .diarizing
-            let turns = try await diarize(fileURL) { [weak self] completed, total in
-                Task { @MainActor [weak self] in
-                    guard self?.stage == .diarizing, total > 0 else { return }
-                    self?.progress = Double(completed) / Double(total)
-                }
-            }
-            try Task.checkCancellation()
-            let lines = SpeakerTranscript.merge(words: transcript.words, turns: SpeakerTranscript.anonymousLabels(turns))
+            let (lines, duration) = try await transcriptLines(fileURL: fileURL)
             var notes: [String] = []
+            var notesFailed = false
             if includeNotes {
                 progress = nil
                 stage = .summarizing
                 let text = lines.map { "\($0.speaker ?? "?"): \($0.words.joined(separator: " "))" }.joined(separator: "\n")
-                notes = try await summarize(text) { [weak self] completed, total in
-                    Task { @MainActor [weak self] in
-                        guard self?.stage == .summarizing, total > 0 else { return }
-                        self?.progress = Double(completed) / Double(total)
+                do {
+                    notes = try await summarize(text) { [weak self] completed, total in
+                        Task { @MainActor [weak self] in
+                            guard self?.stage == .summarizing, total > 0 else { return }
+                            self?.progress = Double(completed) / Double(total)
+                        }
                     }
+                    try Task.checkCancellation()
+                } catch is CancellationError {
+                    throw CancellationError()
+                } catch {
+                    try Task.checkCancellation()
+                    notesFailed = true
                 }
-                try Task.checkCancellation()
             }
-            result = MeetingNotesResult(lines: lines, notes: notes, duration: transcript.duration)
+            result = MeetingNotesResult(lines: lines, notes: notes, duration: duration, notesFailed: notesFailed)
             stage = .completed
         } catch is CancellationError {
             stage = .cancelled

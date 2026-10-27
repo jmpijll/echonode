@@ -2081,6 +2081,22 @@
         }
       }
     },
+    "Draft notes could not be generated. The speaker transcript was saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft notes could not be generated. The speaker transcript was saved."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De conceptnotities konden niet worden gemaakt. Het transcript met sprekers is bewaard."
+          }
+        }
+      }
+    },
     "EchoNode didn’t read that field because it is protected or couldn’t be checked.": {
       "localizations": {
         "en": {
