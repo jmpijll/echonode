@@ -37,10 +37,6 @@ private struct EngineCard: View {
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                // The badge row below has its own per-badge buttons (for
-                // hover tooltips) — kept as a sibling here, not nested
-                // inside this selection button, since SwiftUI buttons
-                // don't nest well.
                 Button {
                     settings.transcriptionEngine = kind
                 } label: {
@@ -144,6 +140,7 @@ private struct EngineCard: View {
             Button("Remove Download", role: .destructive) {
                 isConfirmingRemoval = true
             }
+            .tint(.red)
             .disabled(isInUse)
             if isInUse {
                 Text("In use right now")

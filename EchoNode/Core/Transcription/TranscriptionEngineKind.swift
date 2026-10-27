@@ -135,9 +135,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         self == .nemotronStreaming || self == .appleSpeech
     }
 
-    /// Whether this engine supports a given `EngineFeature` today — drives
-    /// the dimmed/lit state of that feature's badge in every
-    /// engine-comparison UI. See `EngineFeature`'s own doc comment.
+    /// Whether this engine supports a given capability shown in Settings.
     func supports(_ feature: EngineFeature) -> Bool {
         switch feature {
         case .live: isStreaming
@@ -154,12 +152,8 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     }
 }
 
-/// A capability that varies across `TranscriptionEngineKind`s, rendered as a
-/// small SF Symbol badge next to each engine in every comparison UI
-/// (Settings → Speech Engine) — dimmed with a `.help()` tooltip
-/// when `TranscriptionEngineKind.supports(_:)` says an engine doesn't have
-/// it (yet). A name should tell two engines apart, not double as the only
-/// place a capability is documented.
+/// A capability that varies across `TranscriptionEngineKind`s. Settings
+/// lists the supported capabilities in words on each engine card.
 nonisolated enum EngineFeature: CaseIterable, Hashable {
     case live
     case vocabulary
@@ -175,9 +169,7 @@ nonisolated enum EngineFeature: CaseIterable, Hashable {
         }
     }
 
-    /// Short label — used as the badge's accessibility label, not shown as
-    /// visible text (the row is icons-only; `tooltip` is the full text on
-    /// hover).
+    /// Short localized label for a supported capability.
     var label: String {
         switch self {
         case .live: String(localized: "Live text")
@@ -187,10 +179,7 @@ nonisolated enum EngineFeature: CaseIterable, Hashable {
         }
     }
 
-    /// The hover tooltip (`.help(...)`) explaining what the badge means —
-    /// worded to make sense on its own regardless of whether the engine in
-    /// front of the user supports it; the dimmed/lit state is what
-    /// communicates support, not the wording.
+    /// A longer explanation of the capability.
     var tooltip: String {
         switch self {
         case .live: String(localized: "See your words appear as you speak, instead of waiting until you stop.")

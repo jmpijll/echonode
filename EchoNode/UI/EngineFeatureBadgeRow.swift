@@ -1,31 +1,66 @@
 import SwiftUI
 
-/// A row of small `EngineFeature` badges for one `TranscriptionEngineKind` —
-/// lit and tinted when supported, dimmed to `.quaternary` when not.
-/// Used on the Speech Engine cards in Settings.
+/// Supported capabilities shown in words on each Speech Engine card.
 struct EngineFeatureBadgeRow: View {
     let kind: TranscriptionEngineKind
 
+    private var features: [EngineFeature] {
+        EngineFeature.allCases.filter { kind.supports($0) }
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(EngineFeature.allCases, id: \.self) { feature in
-                let isSupported = kind.supports(feature)
-                // A plain `Image` doesn't reliably show a `.help()` tooltip
-                // on hover in SwiftUI on macOS — every working precedent in
-                // this codebase (e.g. HistoryRow's copy buttons)
-                // attaches `.help()` to a real `Button` instead, which gets
-                // a proper hoverable NSView region. No action: this button
-                // exists only to make the tooltip register.
-                Button {} label: {
-                    Image(systemName: feature.symbolName)
-                        .font(.callout)
-                        .foregroundStyle(isSupported ? Color.accentColor : Color(nsColor: .quaternaryLabelColor))
-                }
-                .buttonStyle(.plain)
-                .help(feature.tooltip)
-                .accessibilityLabel(feature.label)
-                .accessibilityValue(isSupported ? String(localized: "Supported") : String(localized: "Not supported"))
+        let names = features.map(\.label).formatted(.list(type: .and))
+        CapabilityChipLayout {
+            ForEach(features, id: \.self) { feature in
+                Text(feature.label)
+                    .font(.caption)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.accentColor.opacity(0.12), in: Capsule())
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Supports: \(names)"))
+    }
+}
+
+/// Wraps capability chips when the available card width is too narrow for one row.
+private struct CapabilityChipLayout: Layout {
+    private let spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        positions(for: subviews, width: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let layout = positions(for: subviews, width: bounds.width)
+        for (index, subview) in subviews.enumerated() {
+            subview.place(
+                at: CGPoint(x: bounds.minX + layout.points[index].x, y: bounds.minY + layout.points[index].y),
+                proposal: .unspecified
+            )
+        }
+    }
+
+    private func positions(for subviews: Subviews, width: CGFloat) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var maxWidth: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            maxWidth = max(maxWidth, x + size.width)
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (points, CGSize(width: maxWidth, height: y + rowHeight))
     }
 }
