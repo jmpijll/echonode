@@ -205,6 +205,7 @@ struct RecordingHUDView: View {
             .buttonStyle(.plain)
             .font(.callout.weight(.semibold))
             .foregroundStyle(.tint)
+            .accessibilityLabel(Text("Switch dictation language to \(suggestion.languageName)"))
             .help(Text("Use this language for dictation from now on"))
             Button("Don't suggest") {
                 suggestion.disableSuggestions()
