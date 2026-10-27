@@ -2,6 +2,23 @@
 import Testing
 
 struct OnboardingFlowTests {
+    @Test func commonLanguagesPutSystemFirstWithoutDuplicates() {
+        #expect(OnboardingLanguages.common(systemCode: "nl") == ["nl", "en", "de", "fr", "es"])
+        #expect(OnboardingLanguages.common(systemCode: "it") == ["it", "en", "nl", "de", "fr", "es"])
+        #expect(OnboardingLanguages.common(systemCode: nil) == ["en", "nl", "de", "fr", "es"])
+    }
+
+    @Test func allLanguagesKeepCommonFirstAndIncludeRemainingChoicesOnce() {
+        let all = OnboardingLanguages.all(systemCode: "nl", available: ["en", "it", "nl", "de", "sv"])
+        #expect(all == ["nl", "en", "de", "fr", "es", "it", "sv"])
+    }
+
+    @Test func preselectsSystemLanguageAndEnglish() {
+        #expect(OnboardingLanguages.preselected(systemCode: "nl") == ["nl", "en"])
+        #expect(OnboardingLanguages.preselected(systemCode: "en") == ["en"])
+        #expect(OnboardingLanguages.preselected(systemCode: nil) == ["en"])
+    }
+
     @Test func shortcutRequiresAccessibilityForFnOrARecordedCustomShortcut() {
         #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: nil))
         #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: "⌥Space"))
@@ -28,7 +45,8 @@ struct OnboardingFlowTests {
     @Test func grantedPermissionStepsAreSkippedForward() {
         let flow = flow(mic: true, accessibility: true)
         #expect(flow.next(after: .welcome) == .engine)
-        #expect(flow.next(after: .engine) == .hotkey)
+        #expect(flow.next(after: .engine) == .languages)
+        #expect(flow.next(after: .languages) == .hotkey)
         #expect(flow.next(after: .hotkey) == .tryIt)
         #expect(flow.next(after: .tryIt) == nil)
     }
@@ -57,7 +75,7 @@ struct OnboardingFlowTests {
     @Test func currentGrantedStepStillCountsAsShown() {
         // Granting microphone access while its step is open must not shrink the bar under the user.
         let flow = flow(mic: true, accessibility: false)
-        let shownCount = 6.0 // welcome, microphone (current), accessibility, engine, hotkey, tryIt
+        let shownCount = 7.0 // welcome, microphone (current), accessibility, engine, languages, hotkey, tryIt
         #expect(flow.progress(at: .microphone) == 1 / (shownCount - 1))
     }
 

@@ -1,5 +1,89 @@
 import SwiftUI
 
+struct LanguagesStepView: View {
+    let settings: SettingsStore
+    @State private var showAll = false
+
+    init(settings: SettingsStore, initiallyExpanded: Bool = false) {
+        self.settings = settings
+        _showAll = State(initialValue: initiallyExpanded)
+    }
+
+    private var systemCode: String? {
+        Locale(identifier: Locale.preferredLanguages.first ?? Locale.current.identifier).language.languageCode?.identifier
+    }
+
+    private var commonCodes: [String] {
+        OnboardingLanguages.common(systemCode: systemCode)
+    }
+
+    private var allCodes: [String] {
+        OnboardingLanguages.all(systemCode: systemCode, available: DictationLanguage.selectable.compactMap(\.isoCode))
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "character.bubble")
+                .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
+                .foregroundStyle(.tint)
+            Text("Which languages do you speak?")
+                .font(.title2.bold())
+            Text("EchoNode only suggests switching to languages you select here.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))], spacing: 8) {
+                    ForEach(showAll ? allCodes : commonCodes, id: \.self) { code in
+                        let selected = settings.spokenLanguageCodes?.contains(code) == true
+                        Button {
+                            var codes = settings.spokenLanguageCodes ?? []
+                            if selected {
+                                codes.removeAll { $0 == code }
+                            } else {
+                                codes.append(code)
+                            }
+                            settings.spokenLanguageCodes = codes
+                        } label: {
+                            HStack(spacing: 4) {
+                                if selected {
+                                    Image(systemName: "checkmark")
+                                }
+                                Text(DictationLanguage(isoCode: code).displayName)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(8)
+                            .background(
+                                selected ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1),
+                                in: Capsule()
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+            }
+            .frame(maxWidth: 440, maxHeight: showAll ? .infinity : 100)
+            Button {
+                showAll.toggle()
+            } label: {
+                if showAll {
+                    Text("Show fewer languages")
+                } else {
+                    let count = "\(allCodes.count)"
+                    Text("Show all \(count) languages ›")
+                }
+            }
+            .buttonStyle(.link)
+            Spacer(minLength: 0)
+        }
+        .onAppear {
+            guard settings.spokenLanguageCodes == nil else { return }
+            settings.spokenLanguageCodes = OnboardingLanguages.preselected(systemCode: systemCode)
+        }
+    }
+}
+
 struct WelcomeStepView: View {
     var body: some View {
         VStack(spacing: 12) {
