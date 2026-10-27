@@ -17,6 +17,7 @@ final class DictationOutcomeBuilder {
     private let streamingController: StreamingDictationController
     private let vocabulary: VocabularyStore
     private let vocabularyBoosting: VocabularyBoostingModel
+    private let contextReader: FieldContextReader
 
     init(
         settings: SettingsStore,
@@ -26,7 +27,8 @@ final class DictationOutcomeBuilder {
         enhancer: DictationEnhancer,
         streamingController: StreamingDictationController,
         vocabulary: VocabularyStore,
-        vocabularyBoosting: VocabularyBoostingModel
+        vocabularyBoosting: VocabularyBoostingModel,
+        contextReader: FieldContextReader = FieldContextReader()
     ) {
         self.settings = settings
         self.vad = vad
@@ -36,6 +38,13 @@ final class DictationOutcomeBuilder {
         self.streamingController = streamingController
         self.vocabulary = vocabulary
         self.vocabularyBoosting = vocabularyBoosting
+        self.contextReader = contextReader
+    }
+
+    /// The focused field's text, read only if the polish at `intensity` will
+    /// put it in its prompt (see `FieldContextReader`).
+    private func polishContext(intensity: CleanupIntensity) -> String? {
+        contextReader.contextForPolish(intensity: intensity, polishIsAvailable: enhancer.polishIsAvailable)
     }
 
     /// `trimmedSamples` is the
@@ -56,10 +65,10 @@ final class DictationOutcomeBuilder {
             return (.silence, nil)
         }
         let duration = Double(trimmed.count) / AudioTapProcessor.targetSampleRate
-        let fieldContext = FocusedAXElement.currentFieldText()
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
+        let fieldContext = polishContext(intensity: intensity)
         do {
             let terms = currentVocabularyTerms
             var transcript = try await modelManager.transcribe(
@@ -123,8 +132,8 @@ final class DictationOutcomeBuilder {
         samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, bundleID: String?, url: String?
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
-        let fieldContext = FocusedAXElement.currentFieldText()
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
+        let fieldContext = polishContext(intensity: intensity)
         do {
             var transcript = try await streamingController.finish()
             transcript = await boosted(transcript, terms: currentVocabularyTerms, audioSamples: samples)

@@ -28,6 +28,12 @@ final class DictationEnhancer {
         self.translator = translator
     }
 
+    /// Whether the polish step can run at all right now; with a cleanup level
+    /// above off it is what decides if the field's text is worth reading.
+    var polishIsAvailable: Bool {
+        polisher.isAvailable
+    }
+
     func enhanceAndPolish(
         _ transcript: Transcript,
         resolution: DictationResolution,

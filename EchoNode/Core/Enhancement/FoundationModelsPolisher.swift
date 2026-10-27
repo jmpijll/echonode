@@ -4,6 +4,8 @@ import FoundationModels
 /// The polish step as `DictationEnhancer` sees it — a seam so tests can record
 /// what reaches polish without the on-device model.
 nonisolated protocol DictationPolishing: Sendable {
+    /// Whether the model can run right now; asked live, never cached.
+    var isAvailable: Bool { get }
     func polish(_ text: String, context: String?, configuration: PolishPromptBuilder.Configuration) async -> String
 }
 

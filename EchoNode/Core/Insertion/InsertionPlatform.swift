@@ -12,6 +12,15 @@ import ApplicationServices
     /// `element`'s text and selection, or `nil` when it exposes no readable
     /// value (or is a secure field).
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot?
+    /// The system-wide focused element, or `nil` when none is readable or EchoNode
+    /// itself is in front (except for the scratchpad).
+    func focusedElement() -> AXUIElement?
+    /// Whether `element` is a password field. Checked before anything else is
+    /// asked of an element: a secure field reports the length of its content
+    /// through its selection range even though its value reads back empty.
+    func isSecureField(_ element: AXUIElement) -> Bool
+    /// `element`'s text value alone, or `nil` when it has none.
+    func fieldText(of element: AXUIElement) -> String?
     /// The process that owns `element`, or `nil` when it can't be told. The
     /// frontmost app's bundle ID is not proof of ownership: an accessory app's
     /// own window (the scratchpad) can hold focus while another app is still
@@ -47,11 +56,7 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
-        var subroleRef: CFTypeRef?
-        if AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &subroleRef) == .success,
-           subroleRef as? String == kAXSecureTextFieldSubrole as String {
-            return nil
-        }
+        guard !isSecureField(element) else { return nil }
         var valueRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
               let text = valueRef as? String
@@ -70,6 +75,24 @@ struct SystemInsertionPlatform: InsertionPlatform {
         guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range) else { return nil }
         let snapshot = FieldSnapshot(text: text, selection: NSRange(location: range.location, length: range.length))
         return snapshot.hasValidSelection ? snapshot : nil
+    }
+
+    func focusedElement() -> AXUIElement? {
+        FocusedAXElement.current()
+    }
+
+    func isSecureField(_ element: AXUIElement) -> Bool {
+        let secure = kAXSecureTextFieldSubrole as String
+        return [kAXRoleAttribute, kAXSubroleAttribute].contains { attribute in
+            var ref: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success && ref as? String == secure
+        }
+    }
+
+    func fieldText(of element: AXUIElement) -> String? {
+        var valueRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success else { return nil }
+        return valueRef as? String
     }
 
     func owningProcessID(of element: AXUIElement) -> pid_t? {

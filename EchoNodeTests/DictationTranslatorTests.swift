@@ -92,6 +92,10 @@ struct DictationEnhancerTranslationTests {
 }
 
 private actor RecordingPolisher: DictationPolishing {
+    nonisolated var isAvailable: Bool {
+        true
+    }
+
     private(set) var texts: [String] = []
     private(set) var hints: [PolishPromptBuilder.LanguageHint?] = []
 
