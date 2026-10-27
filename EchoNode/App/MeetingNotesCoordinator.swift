@@ -59,6 +59,10 @@ nonisolated enum MeetingNotesStage: Equatable {
         return true
     }
 
+    func waitUntilFinished() async {
+        await task?.value
+    }
+
     func cancel() {
         task?.cancel()
     }
