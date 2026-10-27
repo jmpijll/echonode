@@ -28,12 +28,6 @@ final class DictationEnhancer {
         self.translator = translator
     }
 
-    /// Whether the polish step can run at all right now; with a cleanup level
-    /// above off it is what decides if the field's text is worth reading.
-    var polishIsAvailable: Bool {
-        polisher.isAvailable
-    }
-
     func enhanceAndPolish(
         _ transcript: Transcript,
         resolution: DictationResolution,
@@ -78,7 +72,14 @@ final class DictationEnhancer {
             languageHint: languageHint,
             standingInstruction: settings.standingInstruction
         )
-        let polished = await polisher.polish(textToPolish, context: resolution.fieldContext, configuration: configuration)
+        // The field is read here, right before polish, and only for the text that
+        // will really be polished: nothing for an empty or failed transcript, for
+        // text cleanup reduced to nothing, or when the model has gone away.
+        let attemptsPolish = PolishPromptBuilder.shouldAttempt(
+            isAvailable: polisher.isAvailable, intensity: resolution.intensity, text: textToPolish
+        )
+        let context = attemptsPolish ? resolution.fieldContext?() : nil
+        let polished = await polisher.polish(textToPolish, context: context, configuration: configuration)
         return .transcribed(
             CapturedDictation(
                 transcript: polished,

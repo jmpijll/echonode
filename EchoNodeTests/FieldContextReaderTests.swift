@@ -3,11 +3,13 @@ import ApplicationServices
 import Foundation
 import Testing
 
-/// When the focused field's text is read for AI polish, and when it is not
-/// touched at all. Everything through `FakeInsertionPlatform`, so no
-/// Accessibility permission is needed.
+/// When the text of the field a dictation goes into is read for AI polish, and
+/// when it is not touched at all. Everything through `FakeInsertionPlatform`,
+/// so no Accessibility permission is needed.
 @MainActor
 struct FieldContextReaderTests {
+    private let element = AXUIElementCreateSystemWide()
+
     private func platform(text: String = "Dear Sam, thanks for") -> FakeInsertionPlatform {
         let platform = FakeInsertionPlatform(frontmostBundleID: "com.app")
         platform.field = FieldSnapshot(text: text, selection: NSRange(location: text.utf16.count, length: 0))
@@ -18,107 +20,116 @@ struct FieldContextReaderTests {
         FieldContextReader(platform: platform, ownProcessID: FakeInsertionPlatform.echoNodeProcessID)
     }
 
-    private func context(_ platform: FakeInsertionPlatform, intensity: CleanupIntensity = .standard, available: Bool = true) -> String? {
-        reader(platform).contextForPolish(intensity: intensity, polishIsAvailable: available)
+    private func destination(
+        element: AXUIElement? = AXUIElementCreateSystemWide(), bundleID: String? = "com.app", ownApp: OwnAppDestination? = nil
+    ) -> InsertionDestination {
+        InsertionDestination(bundleID: bundleID, url: nil, element: element, ownApp: ownApp)
     }
 
-    @Test func aNormalFieldWithPolishOnIsReadOnce() {
+    private func pinned(_ platform: FakeInsertionPlatform) -> PinnedField? {
+        reader(platform).pin(destination())
+    }
+
+    // MARK: - Pinning
+
+    @Test func pinningReadsNoText() {
         let platform = platform()
 
-        #expect(context(platform) == "Dear Sam, thanks for")
-        #expect(platform.valueReads == 1)
+        #expect(pinned(platform) != nil)
+
+        #expect(platform.readLog.isEmpty)
     }
 
-    @Test(arguments: [CleanupIntensity.light, .standard, .aggressive])
-    func everyLevelAboveOffReadsTheField(intensity: CleanupIntensity) {
+    @Test func thereIsNothingToPinWithoutAnElementAnAppOrWhenItIsEchoNodesOwn() {
         let platform = platform()
-        #expect(context(platform, intensity: intensity) == "Dear Sam, thanks for")
-    }
+        let reader = reader(platform)
 
-    @Test func withPolishOffTheFieldIsNeverTouched() {
-        let platform = platform()
-
-        // Cleanup off — the level a per-app or per-site override resolves to as well.
-        #expect(context(platform, intensity: .off) == nil)
-
-        #expect(platform.valueReads == 0)
-    }
-
-    @Test func withoutTheOnDeviceModelTheFieldIsNeverTouched() {
-        let platform = platform()
-
-        #expect(context(platform, available: false) == nil)
-        #expect(context(platform, intensity: .off, available: false) == nil)
-
-        #expect(platform.valueReads == 0)
-    }
-
-    @Test func aPasswordFieldIsNeverRead() {
-        let platform = platform(text: "hunter2")
-        platform.isSecure = true
-
-        #expect(context(platform) == nil)
-
-        #expect(platform.valueReads == 0)
-    }
-
-    @Test func anElementEchoNodeOwnsIsNeverRead() {
-        let platform = platform()
+        #expect(reader.pin(destination(element: nil)) == nil)
+        #expect(reader.pin(destination(bundleID: nil)) == nil)
+        #expect(reader.pin(destination(ownApp: .refused)) == nil)
         platform.elementProcessID = FakeInsertionPlatform.echoNodeProcessID
-
-        #expect(context(platform) == nil)
-
-        #expect(platform.valueReads == 0)
-    }
-
-    @Test func anElementWhoseOwnerCannotBeToldIsNeverRead() {
-        let platform = platform()
+        #expect(reader.pin(destination()) == nil)
         platform.elementProcessID = nil
-
-        #expect(context(platform) == nil)
-
-        #expect(platform.valueReads == 0)
+        #expect(reader.pin(destination()) == nil)
+        #expect(platform.readLog.isEmpty)
     }
 
-    @Test func nothingFocusedReadsNothing() {
+    // MARK: - Reading
+
+    @Test func theStillFocusedFieldIsReadOnceAfterTheSecurityVerdict() {
         let platform = platform()
-        platform.focusedElementValue = nil
+        let field = pinned(platform)
 
-        #expect(context(platform) == nil)
+        #expect(reader(platform).contextForPolish(in: field) == "Dear Sam, thanks for")
 
-        #expect(platform.valueReads == 0)
+        #expect(platform.valueReads == 1)
+        #expect(platform.readLog == ["verdict", "text"], "nothing is read before the verdict")
+    }
+
+    @Test func noPinnedFieldReadsNothing() {
+        let platform = platform()
+
+        #expect(reader(platform).contextForPolish(in: nil) == nil)
+
+        #expect(platform.readLog.isEmpty)
+    }
+
+    @Test func switchingToAnotherAppMeanwhileReadsNothing() {
+        let platform = platform()
+        let field = pinned(platform)
+        platform.frontmostBundleID = "com.other"
+
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+
+        #expect(platform.readLog.isEmpty, "polish runs without context; the new app's field is never read")
+    }
+
+    @Test func movingToAnotherFieldMeanwhileReadsNothing() {
+        let platform = platform()
+        let field = pinned(platform)
+        platform.focusedElementMatches = false
+
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+
+        #expect(platform.readLog.isEmpty)
+    }
+
+    @Test func anElementWhoseOwnerChangedMeanwhileReadsNothing() {
+        let platform = platform()
+        let field = pinned(platform)
+        platform.elementProcessID = FakeInsertionPlatform.otherAppProcessID + 1
+
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+        platform.elementProcessID = nil
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+        platform.elementProcessID = FakeInsertionPlatform.echoNodeProcessID
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+
+        #expect(platform.readLog.isEmpty)
+    }
+
+    @Test(arguments: [SecureVerdict.secure, .unknown])
+    func aPasswordFieldOrOneWeCannotTellIsNeverRead(verdict: SecureVerdict) {
+        let platform = platform(text: "hunter2")
+        let field = pinned(platform)
+        platform.secureAnswer = verdict
+
+        #expect(reader(platform).contextForPolish(in: field) == nil)
+
+        #expect(platform.readLog == ["verdict"], "only the verdict was asked; no text, no selection")
     }
 
     @Test func anEmptyFieldGivesNoContext() {
-        #expect(context(platform(text: "")) == nil)
+        let platform = platform(text: "")
+        #expect(reader(platform).contextForPolish(in: pinned(platform)) == nil)
     }
 
     @Test func aLongFieldIsCutToItsLastCharacters() {
-        let long = String(repeating: "a", count: 5000) + "END"
+        let platform = platform(text: String(repeating: "a", count: 5000) + "END")
 
-        let text = context(platform(text: long))
+        let text = reader(platform).contextForPolish(in: pinned(platform))
 
         #expect(text?.count == FieldContextReader.maxLength)
         #expect(text?.hasSuffix("END") == true)
-    }
-
-    // MARK: - The decision on its own
-
-    @Test(arguments: [
-        (true, CleanupIntensity.light, true), (true, .standard, true), (true, .aggressive, true), (true, .off, false),
-        (false, .light, false), (false, .standard, false), (false, .aggressive, false), (false, .off, false)
-    ])
-    func contextIsConsumedOnlyWhenPolishRuns(available: Bool, intensity: CleanupIntensity, expected: Bool) {
-        #expect(PolishPromptBuilder.consumesContext(isAvailable: available, intensity: intensity) == expected)
-    }
-
-    @Test func attemptingAPolishImpliesConsumingContext() {
-        for intensity in CleanupIntensity.allCases {
-            for available in [true, false]
-                where PolishPromptBuilder.shouldAttempt(isAvailable: available, intensity: intensity, text: "x") {
-                #expect(PolishPromptBuilder.consumesContext(isAvailable: available, intensity: intensity))
-            }
-        }
-        #expect(!PolishPromptBuilder.shouldAttempt(isAvailable: true, intensity: .standard, text: ""))
     }
 }

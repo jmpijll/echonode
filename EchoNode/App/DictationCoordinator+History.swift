@@ -18,6 +18,9 @@ struct InsertionDestination {
     let url: String?
     let element: AXUIElement?
     let ownApp: OwnAppDestination?
+
+    /// No destination at all: a recording recovered at launch has no app or field.
+    static let none = InsertionDestination(bundleID: nil, url: nil, element: nil, ownApp: nil)
 }
 
 /// `DictationCoordinator`'s History-recording paths.
@@ -77,7 +80,7 @@ extension DictationCoordinator {
     func recoverPendingRecording(_ samples: [Float]) async {
         guard await appState.enterWhenIdle(.recoveringRecording) else { return }
         defer { appState.transition(to: .idle) }
-        let (outcome, _) = await transcriber.transcribeOutcome(from: samples, bundleID: nil, url: nil)
+        let (outcome, _) = await transcriber.transcribeOutcome(from: samples, to: .none)
         guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
         recordOnly(capture, targeting: nil)
         setOutcome(.recovered(capture))
