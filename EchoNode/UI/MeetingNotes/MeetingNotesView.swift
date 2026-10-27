@@ -32,6 +32,10 @@ struct MeetingNotesView: View {
             if let failure = controller.failure {
                 Text(failure).foregroundStyle(.red)
             }
+            if controller.coordinator.result?.notesFailed == true {
+                Text("Draft notes could not be generated. The speaker transcript was saved.")
+                    .foregroundStyle(.orange)
+            }
             if controller.coordinator.result != nil {
                 ForEach(controller.speakers, id: \.self) { speaker in
                     HStack {
