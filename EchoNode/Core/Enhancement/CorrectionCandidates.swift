@@ -12,6 +12,13 @@ struct WordReplacement: Equatable {
     let oldRange: NSRange
 }
 
+/// The inserted text with the user's corrections applied.
+struct EditedText: Equatable {
+    let text: String
+    /// For each replacement, the range of each of its new words in `text`.
+    let newWordRanges: [[NSRange]]
+}
+
 /// A word the user typed over a mishearing, and what it replaced.
 struct LearnedCandidate: Equatable {
     let word: String
@@ -85,16 +92,26 @@ enum CorrectionExtractor {
     }
 
     /// `inserted` with each replacement applied, for reading the corrected
-    /// words in their sentence. Built only from the inserted text and the
-    /// words the user typed over it, never from the rest of the field.
-    static func editedText(inserted: String, span: NSRange, replacements: [WordReplacement]) -> String {
-        var text = inserted as NSString
-        for replacement in replacements.sorted(by: { $0.oldRange.location > $1.oldRange.location }) {
-            let local = NSRange(location: replacement.oldRange.location - span.location, length: replacement.oldRange.length)
+    /// words in their sentence, and where each corrected word ended up in it.
+    /// Built only from the inserted text and the words the user typed over it,
+    /// never from the rest of the field.
+    static func editedText(inserted: String, span: NSRange, replacements: [WordReplacement]) -> EditedText {
+        let text = NSMutableString(string: inserted)
+        var ranges = [[NSRange]](repeating: [], count: replacements.count)
+        var shift = 0
+        for index in replacements.indices.sorted(by: { replacements[$0].oldRange.location < replacements[$1].oldRange.location }) {
+            let replacement = replacements[index]
+            let local = NSRange(location: replacement.oldRange.location - span.location + shift, length: replacement.oldRange.length)
             guard local.location >= 0, NSMaxRange(local) <= text.length else { continue }
-            text = text.replacingCharacters(in: local, with: replacement.new.joined(separator: " ")) as NSString
+            text.replaceCharacters(in: local, with: replacement.new.joined(separator: " "))
+            var cursor = local.location
+            ranges[index] = replacement.new.map { word in
+                defer { cursor += word.utf16.count + 1 }
+                return NSRange(location: cursor, length: word.utf16.count)
+            }
+            shift += replacement.new.joined(separator: " ").utf16.count - local.length
         }
-        return text as String
+        return EditedText(text: text as String, newWordRanges: ranges)
     }
 
     // MARK: - Words
@@ -176,8 +193,10 @@ protocol WordLexicon {
     /// Whether `word` is an ordinary word of the language. When the language
     /// cannot be checked this is `true`, which keeps the answer conservative.
     func isKnownWord(_ word: String, languageCode: String?) -> Bool
-    /// Whether `word` reads as a person, place or organisation in `context`.
-    func isName(_ word: String, in context: String, languageCode: String?) -> Bool
+    /// Whether the occurrence of `word` at `range` in `context` is, by itself,
+    /// a person, place or organisation. Any other occurrence of the same
+    /// letters, or a name that merely contains them, does not count.
+    func isName(_ word: String, at range: NSRange, in context: String, languageCode: String?) -> Bool
 }
 
 /// Decides which replaced words are worth adding to the Vocabulary: names and
@@ -191,13 +210,17 @@ struct CorrectionCandidateFilter {
     /// what was heard before it is a different word, not a fix.
     private static let maxDistance = 0.6
 
-    func learnable(_ replacements: [WordReplacement], editedContext: String, languageCode: String?) -> [LearnedCandidate] {
+    func learnable(_ replacements: [WordReplacement], edited: EditedText, languageCode: String?) -> [LearnedCandidate] {
         var seen = Set<String>()
-        return replacements.flatMap(Self.pairs).compactMap { candidate in
+        let pairs = replacements.enumerated().flatMap { index, replacement in
+            Self.pairs(replacement, ranges: edited.newWordRanges.indices.contains(index) ? edited.newWordRanges[index] : [])
+        }
+        return pairs.compactMap { pair in
+            let candidate = pair.candidate
             guard Self.looksLikeNameOrTerm(candidate.word),
                   Self.isPlausibleFix(heard: candidate.heard, word: candidate.word),
                   !lexicon.isKnownWord(candidate.word, languageCode: languageCode)
-                  || lexicon.isName(candidate.word, in: editedContext, languageCode: languageCode),
+                  || lexicon.isName(candidate.word, at: pair.range, in: edited.text, languageCode: languageCode),
                   seen.insert(candidate.word.lowercased()).inserted
             else {
                 return nil
@@ -206,16 +229,25 @@ struct CorrectionCandidateFilter {
         }
     }
 
+    private struct Pair {
+        let candidate: LearnedCandidate
+        /// Where the corrected word sits in the edited text; invalid when unknown.
+        let range: NSRange
+    }
+
     /// One heard phrase per corrected word: several words replaced by one, or
     /// the same number of words replaced one for one.
-    private static func pairs(_ replacement: WordReplacement) -> [LearnedCandidate] {
+    private static func pairs(_ replacement: WordReplacement, ranges: [NSRange]) -> [Pair] {
         let old = replacement.old
         let new = replacement.new
+        func range(_ index: Int) -> NSRange {
+            ranges.indices.contains(index) ? ranges[index] : NSRange(location: NSNotFound, length: 0)
+        }
         if new.count == 1, old.count <= maxHeardWords {
-            return [LearnedCandidate(word: new[0], heard: old.joined(separator: " "))]
+            return [Pair(candidate: LearnedCandidate(word: new[0], heard: old.joined(separator: " ")), range: range(0))]
         }
         if old.count == new.count, old.count <= maxHeardWords {
-            return zip(new, old).map { LearnedCandidate(word: $0, heard: $1) }
+            return new.indices.map { Pair(candidate: LearnedCandidate(word: new[$0], heard: old[$0]), range: range($0)) }
         }
         return []
     }
