@@ -1,6 +1,6 @@
 import Foundation
 
-/// `DictationCoordinator`'s "Sounded like German — switch?" offer after an
+/// `DictationCoordinator`'s "Dictate in German?" offer after an
 /// insertion: whether to make one, and where it fits among the pill's other
 /// post-insertion content.
 extension DictationCoordinator {

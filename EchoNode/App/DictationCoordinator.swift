@@ -39,7 +39,7 @@ import Observation
     let correctionLearner: CorrectionLearner
     /// Orders the reads around an insertion; see its own doc comment.
     let readback: InsertionReadback
-    /// "Sounded like German — switch?" after an insertion; see its own doc comment.
+    /// "Dictate in German?" after an insertion; see its own doc comment.
     let languageSuggestion: LanguageSuggestionOffer
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.

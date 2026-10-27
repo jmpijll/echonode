@@ -109,7 +109,7 @@ import SwiftUI
         showPanel(size: RecordingHUDMetrics.flashSize)
     }
 
-    /// Shows the pill with its "Sounded like German — switch?" offer; the
+    /// Shows the pill with its "Dictate in German?" offer; the
     /// caller owns how long it stays up (`LanguageSuggestionOffer`).
     func showLanguageSuggestion() {
         flashPresenter.cancel()

@@ -82,7 +82,7 @@ import Observation
     var requestCleanupUndo: (() -> Void)?
 
     /// Set only while the pill offers to switch the dictation language after an
-    /// insertion ("Sounded like German — switch?"); its two buttons call into
+    /// insertion ("Dictate in German?"); its two buttons call into
     /// it. Owned by `LanguageSuggestionOffer`.
     var languageSuggestion: LanguageSuggestionPrompt?
 
