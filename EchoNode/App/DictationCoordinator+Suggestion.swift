@@ -36,7 +36,8 @@ extension DictationCoordinator {
         return LanguageSuggestionPolicy().decision(for: LanguageSuggestionPolicy.Context(
             transcript: capture.rawTranscript,
             selectedLanguage: settings.dictationLanguage,
-            resolvedLanguage: appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage),
+            hasLanguageOverride: appOverrides.hasLanguageOverride(forBundleID: bundleID, url: url),
+            hypothesis: TranscriptLanguageDetector.hypothesis(capture.rawTranscript),
             supportedLanguageCodes: supported,
             isTranslationOn: settings.crossLanguageTranslationEnabled,
             translationTarget: settings.crossLanguageTargetLanguage,

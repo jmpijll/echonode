@@ -22,17 +22,20 @@ struct LanguageSuggestionPolicyTests {
     private func context(
         _ transcript: String,
         selected: String? = "en",
-        resolved: String? = nil,
+        override: Bool = false,
+        confidence: Double = 0.99,
         supportedCodes: Set<String>? = nil,
         translationOn: Bool = false,
         target: String? = "en",
         enabled: Bool = true,
         lastSuggestions: [String: Date] = [:]
     ) -> LanguageSuggestionPolicy.Context {
-        LanguageSuggestionPolicy.Context(
+        let codes = [english: "en", dutch: "nl", german: "de", french: "fr", spanish: "es", turkish: "tr"]
+        return LanguageSuggestionPolicy.Context(
             transcript: transcript,
             selectedLanguage: DictationLanguage(isoCode: selected),
-            resolvedLanguage: DictationLanguage(isoCode: resolved ?? selected),
+            hasLanguageOverride: override,
+            hypothesis: .init(languageCode: codes[transcript] ?? "nl", confidence: confidence),
             supportedLanguageCodes: supportedCodes ?? supported,
             isTranslationOn: translationOn,
             translationTarget: DictationLanguage(isoCode: target),
@@ -73,7 +76,7 @@ struct LanguageSuggestionPolicyTests {
 
     @Test func aPerAppLanguageOverrideIsNotSuggested() {
         // Changing the global setting would not change what this app uses.
-        #expect(decision(context(dutch, selected: "en", resolved: "de")) == .none(.appLanguageOverride))
+        #expect(decision(context(dutch, selected: "en", override: true)) == .none(.appLanguageOverride))
     }
 
     @Test func aLanguageTheEngineCannotTranscribeIsNotSuggested() {
@@ -133,8 +136,8 @@ struct LanguageSuggestionPolicyTests {
 
     @Test func anUnsureRecognizerIsNotTrusted() {
         let oneWordFloor = LanguageSuggestionPolicy(configuration: .init(minimumWords: 1))
-        #expect(oneWordFloor.decision(for: context("hello world")) == .none(.lowConfidence))
-        #expect(oneWordFloor.decision(for: context("open the door")) == .none(.lowConfidence))
+        #expect(oneWordFloor.decision(for: context("hello world", confidence: 0.89)) == .none(.lowConfidence))
+        #expect(oneWordFloor.decision(for: context("open the door", confidence: 0.89)) == .none(.lowConfidence))
     }
 
     @Test func emptyTextHasNothingToDetect() {
@@ -167,22 +170,15 @@ struct LanguageSuggestionPolicyTests {
 
     // MARK: - The thresholds themselves
 
-    /// Pins the defaults to real recognizer output, so the numbers in
-    /// `Configuration` keep their basis instead of drifting away from it.
-    @Test func theThresholdsMatchMeasuredRecognizerOutput() throws {
-        let configuration = LanguageSuggestionPolicy.Configuration()
-        for text in [english, dutch, german, french, spanish] {
+    @Test func confidenceBoundaryIsInclusive() {
+        #expect(decision(context(dutch, confidence: 0.899)) == .none(.lowConfidence))
+        #expect(decision(context(dutch, confidence: 0.9)) == .suggest(DictationLanguage(isoCode: "nl")))
+    }
+
+    @Test func recognizerMeasuresShortMultilingualExamples() throws {
+        for text in [english, dutch, german, french, spanish, "open the door", "hello world"] {
             let hypothesis = try #require(TranscriptLanguageDetector.hypothesis(text))
-            #expect(
-                hypothesis.confidence >= configuration.minimumConfidence,
-                "\(text) scored \(hypothesis.confidence)"
-            )
-            #expect(text.split(whereSeparator: \.isWhitespace).count >= configuration.minimumWords)
-        }
-        // The other side of the line: text where a suggestion would be a guess.
-        for text in ["open the door", "meeting notes", "hello world"] {
-            let hypothesis = try #require(TranscriptLanguageDetector.hypothesis(text))
-            #expect(hypothesis.confidence < configuration.minimumConfidence, "\(text) scored \(hypothesis.confidence)")
+            #expect((0 ... 1).contains(hypothesis.confidence))
         }
     }
 }

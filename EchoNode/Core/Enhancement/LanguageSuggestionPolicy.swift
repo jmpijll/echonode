@@ -77,8 +77,8 @@ nonisolated struct LanguageSuggestionPolicy {
     nonisolated struct Context {
         let transcript: String
         let selectedLanguage: DictationLanguage
-        /// The language this dictation actually used, after any per-app override.
-        let resolvedLanguage: DictationLanguage
+        let hasLanguageOverride: Bool
+        let hypothesis: TranscriptLanguageDetector.Hypothesis?
         let supportedLanguageCodes: Set<String>
         let isTranslationOn: Bool
         let translationTarget: DictationLanguage
@@ -96,9 +96,9 @@ nonisolated struct LanguageSuggestionPolicy {
     func decision(for context: Context) -> LanguageSuggestionDecision {
         guard context.isSuggestionEnabled else { return .none(.turnedOff) }
         guard let selected = context.selectedLanguage.isoCode else { return .none(.autoDetect) }
-        guard context.resolvedLanguage == context.selectedLanguage else { return .none(.appLanguageOverride) }
+        guard !context.hasLanguageOverride else { return .none(.appLanguageOverride) }
         guard Self.wordCount(in: context.transcript) >= configuration.minimumWords else { return .none(.tooFewWords) }
-        guard let hypothesis = TranscriptLanguageDetector.hypothesis(context.transcript) else {
+        guard let hypothesis = context.hypothesis else {
             return .none(.noLanguageDetected)
         }
         guard hypothesis.confidence >= configuration.minimumConfidence else { return .none(.lowConfidence) }

@@ -57,6 +57,11 @@ import SwiftData
         return DictationLanguage(isoCode: appOverride.languageISOCode)
     }
 
+    func hasLanguageOverride(forBundleID bundleID: String?, url: String? = nil) -> Bool {
+        guard let appOverride = fetch(bundleID) else { return false }
+        return matchingURLOverride(appOverride, url: url)?.hasLanguageOverride == true || appOverride.hasLanguageOverride
+    }
+
     /// The frontmost browser tab's URL for override resolution — but only
     /// when this app's override actually has site rules to match against.
     /// Reading the URL costs a synchronous Apple Event round trip into the
