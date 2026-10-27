@@ -6,7 +6,8 @@
 #
 # Without options it writes the README set. For UX reviews, SCREENSHOT_SCENES takes a
 # space-separated list of scenes (settings hud onboarding scratchpad menu-typical
-# menu-errors menu-recording menu-permissions menu-icons menu-copy, or "all"), one app launch
+# menu-errors menu-recording menu-permissions menu-icons menu-copy hud-variants, or "all" (which leaves out
+# hud-variants), one app launch
 # each; SCREENSHOT_LANG (en|nl) and SCREENSHOT_APPEARANCE (light|dark|contrast) pick
 # the language and appearance. Example:
 #   SCREENSHOT_SCENES=all SCREENSHOT_LANG=nl scripts/retake-screenshots.sh /tmp/shots-nl

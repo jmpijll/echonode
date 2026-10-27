@@ -13,6 +13,7 @@
         enum Scene: String, CaseIterable {
             case settings
             case hud
+            case hudVariants = "hud-variants"
             case onboarding
             case pointerFallback = "pointer-fallback"
             case scratchpad
@@ -76,7 +77,16 @@
             case .settings: try await captureSettings()
             case .hud: try await captureHUD()
             case .onboarding, .pointerFallback: try await captureOnboardingScene(scene)
+            case .hudVariants: try await captureHUDVariants()
             case .scratchpad: try await captureScratchpad()
+            case .menuIcons: try captureMenuBarIcons()
+            case .menuTypical, .menuCopy, .menuErrors, .menuRecording, .menuPermissions: try await runMenu(scene)
+            }
+        }
+
+        /// The scenes that photograph the menu bar menu, each after putting the app in the state it shows.
+        private func runMenu(_ scene: Scene) async throws {
+            switch scene {
             case .menuTypical:
                 dependencies.dictation.setOutcome(.transcribed(Self.sampleDictation))
                 dependencies.commandMode.showOutcomeForScreenshot(.transformCompleted(presetName: "Make it concise", text: ""))
@@ -103,7 +113,7 @@
             case .menuPermissions:
                 dependencies.dictation.setOutcome(.disabled)
                 try await captureMenu(as: "menu-permissions.png")
-            case .menuIcons: try captureMenuBarIcons()
+            default: break
             }
         }
 
