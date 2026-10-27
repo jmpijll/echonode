@@ -2097,18 +2097,18 @@
         }
       }
     },
-    "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default is always available, so anything below it is never used. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality.": {
+    "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default means whatever macOS has selected, even a virtual device such as Krisp, and is always available, so anything below it is never used. Virtual devices you haven't added are never picked on their own. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default is always available, so anything below it is never used. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality."
+            "value": "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default means whatever macOS has selected, even a virtual device such as Krisp, and is always available, so anything below it is never used. Virtual devices you haven't added are never picked on their own. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode neemt op met de eerste aangesloten microfoon in deze lijst en gaat door met de volgende als die wegvalt. Systeemstandaard is altijd beschikbaar, dus alles daaronder wordt nooit gebruikt. Zet je ingebouwde microfoon bovenaan, dan schakelt een Bluetooth-headset je opname niet terug naar belkwaliteit."
+            "value": "EchoNode neemt op met de eerste aangesloten microfoon in deze lijst en gaat door met de volgende als die wegvalt. Systeemstandaard is wat macOS heeft geselecteerd, ook als dat een virtueel apparaat zoals Krisp is, en is altijd beschikbaar, dus alles daaronder wordt nooit gebruikt. Virtuele apparaten die je niet zelf hebt toegevoegd worden nooit uit zichzelf gekozen. Zet je ingebouwde microfoon bovenaan, dan schakelt een Bluetooth-headset je opname niet terug naar belkwaliteit."
           }
         }
       }

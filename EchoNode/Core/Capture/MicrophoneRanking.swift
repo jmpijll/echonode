@@ -30,25 +30,29 @@ nonisolated enum MicrophoneRanking {
     }
 
     /// What to try, best first. Ranked devices that aren't connected are
-    /// skipped; the system default is the last resort when the ranking
-    /// doesn't name it. Virtual devices are only here if the user ranked them,
-    /// and that holds for the system default too: when it points at an
-    /// unranked virtual or aggregate device (Krisp, BlackHole), "System
-    /// Default" is skipped rather than recording from it. If that leaves
-    /// nothing, the last resort is the connected non-virtual devices, built-in
-    /// first, so an untouched ranking on a Mac whose default input is Krisp
-    /// still records. With no real device at all the list is empty and the
-    /// caller has no microphone to record from.
-    /// `systemDefault` is the device macOS currently has selected, if known.
+    /// skipped.
+    ///
+    /// A *ranked* "System Default" entry means whatever macOS has selected and
+    /// is always honored, even when that is a virtual or aggregate device
+    /// (Krisp, BlackHole): the user chose it in macOS, and an install migrated
+    /// to `[System Default]` keeps recording what it always did. The
+    /// virtual-device rule only limits EchoNode's own choices:
+    /// - the system default appended as the last resort when the ranking
+    ///   doesn't name it is skipped if it is an unranked virtual device;
+    /// - if that leaves nothing, the last resort is the connected non-virtual
+    ///   devices, built-in first;
+    /// - a virtual device is otherwise only used when it is ranked itself.
+    ///
+    /// With no real device at all the list is empty and the caller has no
+    /// microphone to record from. `systemDefault` is the device macOS currently
+    /// has selected, if known.
     static func candidates(
         ranking: [RankedMicrophone], devices: [AudioInputDevice], systemDefault: AudioInputDevice?
     ) -> [Candidate] {
-        let defaultIsEligible = systemDefault.map { !$0.isVirtual || ranking.contains { $0.uid == systemDefault?.uid } } ?? true
         var result: [Candidate] = []
         for entry in ranking {
             let candidate: Candidate
             if entry.isSystemDefault {
-                guard defaultIsEligible else { continue }
                 candidate = .systemDefault
             } else if let device = devices.first(where: { $0.uid == entry.uid }) {
                 candidate = .device(device)
@@ -59,7 +63,10 @@ nonisolated enum MicrophoneRanking {
                 result.append(candidate)
             }
         }
-        if defaultIsEligible, !result.contains(.systemDefault) {
+        let defaultIsAcceptableLastResort = systemDefault.map { device in
+            !device.isVirtual || ranking.contains { $0.uid == device.uid }
+        } ?? true
+        if defaultIsAcceptableLastResort, !result.contains(.systemDefault) {
             result.append(.systemDefault)
         }
         if result.isEmpty {
