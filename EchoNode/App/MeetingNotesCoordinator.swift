@@ -115,7 +115,8 @@ nonisolated enum MeetingNotesStage: Equatable {
             if includeNotes {
                 progress = nil
                 stage = .summarizing
-                let text = lines.map { "\($0.speaker ?? "?"): \($0.words.joined(separator: " "))" }.joined(separator: "\n")
+                let text = lines.map { "\($0.speaker ?? String(localized: "Unknown speaker")): \($0.words.joined(separator: " "))" }
+                    .joined(separator: "\n")
                 do {
                     notes = try await summarize(text) { [weak self] completed, total in
                         Task { @MainActor [weak self] in
