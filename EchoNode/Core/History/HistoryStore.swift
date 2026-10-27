@@ -95,6 +95,13 @@ private final nonisolated class WriteSerial: Sendable {
 
     /// Records that the user took the cleanup back: the raw transcript is what
     /// ended up in the field, so it becomes the entry's text.
+    /// The text of the most recent entry, for putting it back on the clipboard.
+    func latestText() -> String? {
+        var descriptor = FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return (try? context.fetch(descriptor))?.first?.text
+    }
+
     func markCleanupUndone(_ entry: DictationHistoryEntry) {
         entry.text = entry.rawText
         entry.cleanupUndone = true

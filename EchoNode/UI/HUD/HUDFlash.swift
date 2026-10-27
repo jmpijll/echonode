@@ -19,6 +19,7 @@ nonisolated enum HUDFlash: Equatable {
     case protectedFieldNotRead
     case languageSwitched(String)
     case languageSuggestionsOff
+    case copiedToClipboard
 
     var message: String {
         switch self {
@@ -31,6 +32,7 @@ nonisolated enum HUDFlash: Equatable {
         case .protectedFieldNotRead: String(localized: "Protected field — not read")
         case let .languageSwitched(name): String(localized: "Switched to \(name)")
         case .languageSuggestionsOff: String(localized: "Language suggestions off")
+        case .copiedToClipboard: String(localized: "Copied to clipboard")
         }
     }
 
@@ -45,6 +47,7 @@ nonisolated enum HUDFlash: Equatable {
         case .protectedFieldNotRead: "lock.fill"
         case .languageSwitched: "globe"
         case .languageSuggestionsOff: "bell.slash"
+        case .copiedToClipboard: "checkmark"
         }
     }
 
@@ -52,22 +55,63 @@ nonisolated enum HUDFlash: Equatable {
     var isProblem: Bool {
         switch self {
         case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard, .protectedFieldNotRead: true
-        case .noSpeech, .pastedViaClipboard, .cleanupUndone, .languageSwitched, .languageSuggestionsOff: false
+        case .noSpeech, .pastedViaClipboard, .cleanupUndone, .languageSwitched, .languageSuggestionsOff, .copiedToClipboard: false
         }
     }
 
-    var duration: Duration {
-        isProblem ? .seconds(3) : .milliseconds(1800)
+    /// The one thing the user can do about this alert, if there is one.
+    /// Notices that need nothing, and alerts whose fix is already done (the
+    /// original text was copied for them), carry no button.
+    var action: HUDFlashAction? {
+        switch self {
+        case .microphoneAccessNeeded: .openSystemSettings
+        case .insertionFailed: .copyLastDictation
+        case .noSpeech, .pastedViaClipboard, .cleanupUndone, .undoCopiedToClipboard, .protectedFieldNotRead, .languageSwitched,
+             .languageSuggestionsOff, .copiedToClipboard: nil
+        }
     }
+
+    /// A button needs time to be found and hit, so an alert with one stays up
+    /// longer than a plain problem, which stays up longer than a notice.
+    var duration: Duration {
+        if action != nil {
+            .seconds(6)
+        } else if isProblem {
+            .seconds(3)
+        } else {
+            .milliseconds(1800)
+        }
+    }
+}
+
+/// What a flash's button does; `HUDPanelController` carries it out.
+nonisolated enum HUDFlashAction: Equatable {
+    /// Microphone access is missing: the Privacy pane where it is granted.
+    case openSystemSettings
+    /// Insertion failed: put the dictation on the clipboard instead.
+    case copyLastDictation
 }
 
 /// The wording of the pill's "the microphone hears nothing" warning.
 nonisolated enum SilentInputWarning {
-    static func message(deviceName: String?) -> String {
+    /// Longest device name the pill draws; longer ones lose their middle,
+    /// keeping the start ("Alex's AirPods") and the end ("Pro Max") that tell
+    /// two devices apart. The tooltip and VoiceOver read the full name.
+    static let maximumDisplayedNameLength = 28
+
+    static func message(deviceName: String?, shortened: Bool = false) -> String {
         guard let deviceName, !deviceName.isEmpty else {
             return String(localized: "No sound from your microphone")
         }
-        return String(localized: "No sound from \(deviceName)")
+        let name = shortened ? middleTruncated(deviceName, to: maximumDisplayedNameLength) : deviceName
+        return String(localized: "No sound from \(name)")
+    }
+
+    static func middleTruncated(_ text: String, to limit: Int) -> String {
+        guard text.count > limit, limit > 1 else { return text }
+        let tail = (limit - 1) / 2
+        let head = limit - 1 - tail
+        return String(text.prefix(head)) + "…" + String(text.suffix(tail))
     }
 }
 

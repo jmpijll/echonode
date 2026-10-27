@@ -267,7 +267,7 @@ import Observation
                     await streamingController.abort()
                     throw error
                 }
-                hud.show(expanded: true)
+                hud.show()
                 soundFeedback.playStart()
                 systemAudioMuter.mute()
                 scheduleAutoStop()

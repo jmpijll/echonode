@@ -10,14 +10,19 @@ import SwiftUI
 /// or activating the app, so dragging is safe with respect to insertion
 /// targeting. It joins every Space (including full-screen apps) and floats
 /// at status-bar level, by default near the bottom of the active screen.
+///
+/// The pill decides its own size from what it says; the panel follows it
+/// (`RecordingHUDView.onSizeChange`) and stays centred on the same point.
 @MainActor final class HUDPanelController: NSObject, NSWindowDelegate {
     private let appState: AppState
     private let audio: AudioCaptureService
     private let settings: SettingsStore
+    private let design: HUDDesign
     private var panel: DraggableHUDPanel?
+    private var announcer: HUDAnnouncer?
     private lazy var flashPresenter = HUDFlashPresenter(
         appState: appState,
-        present: { [weak self] in self?.showPanel(size: RecordingHUDMetrics.flashSize) },
+        present: { [weak self] in self?.showPanel() },
         dismiss: { [weak self] in self?.panel?.orderOut(nil) }
     )
 
@@ -26,33 +31,35 @@ import SwiftUI
     var onOpenSettings: (() -> Void)?
     var onOpenHistory: (() -> Void)?
     var onOpenMicrophoneSettings: (() -> Void)?
+    /// The Privacy pane where microphone access is granted.
+    var onOpenSystemMicrophoneSettings: (() -> Void)?
+    /// Puts the most recent dictation on the clipboard.
+    var onCopyLastDictation: (() -> Void)?
     /// Called whenever something other than the undo offer shows, replaces or
     /// hides the panel, so the offer can end with it.
     var onTakeover: (() -> Void)?
 
-    init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore) {
+    init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore, design: HUDDesign = .standard) {
         self.appState = appState
         self.audio = audio
         self.settings = settings
+        self.design = design
         super.init()
-        trackSilentInput()
+        announcer = HUDAnnouncer(content: { [appState, audio] in
+            HUDPillContent.resolve(HUDPillContent.Inputs(
+                phase: appState.phase, mode: appState.hudMode, cancelConfirmationPending: appState.cancelConfirmationPending,
+                hasLiveTranscript: !appState.liveTranscript.isEmpty, inputIsSilent: audio.inputIsSilent,
+                inputDeviceName: audio.inputDeviceName, flaggedLowConfidence: appState.lastInsertionFlaggedLowConfidence,
+                flash: appState.hudFlash, undoOffered: appState.requestCleanupUndo != nil,
+                suggestedLanguageName: appState.languageSuggestion?.languageName
+            ))
+        })
     }
 
-    /// `expanded`: true for a streaming dictation showing live text
-    /// — sized once here, at the start of the dictation, not re-decided
-    /// continuously as the live transcript grows (see `RecordingHUDMetrics
-    /// .expandedSize`'s doc comment).
-    func show(expanded: Bool = false) {
+    func show() {
         onTakeover?()
         flashPresenter.cancel()
-        let size = if expanded {
-            RecordingHUDMetrics.expandedSize
-        } else if appState.hudMode == .command {
-            RecordingHUDMetrics.commandSize
-        } else {
-            RecordingHUDMetrics.size
-        }
-        showPanel(size: size)
+        showPanel()
     }
 
     /// Briefly shows an outcome message ("No speech detected") while idle,
@@ -74,46 +81,21 @@ import SwiftUI
     func showReview() {
         onTakeover?()
         flashPresenter.cancel()
-        showPanel(size: RecordingHUDMetrics.reviewSize)
-    }
-
-    /// Re-arms itself on every change: the pill grows when the silence
-    /// warning needs the room and shrinks back once signal arrives.
-    private func trackSilentInput() {
-        withObservationTracking {
-            _ = audio.inputIsSilent
-        } onChange: { [weak self] in
-            Task { @MainActor [weak self] in
-                self?.resizeForSilentInput()
-                self?.trackSilentInput()
-            }
-        }
-    }
-
-    private func resizeForSilentInput() {
-        guard let panel, panel.isVisible else { return }
-        let silentSize = RecordingHUDMetrics.silentInputSize(for: appState.hudMode)
-        if audio.inputIsSilent {
-            if appState.phase == .recording, panel.frame.width < silentSize.width {
-                position(panel, size: silentSize)
-            }
-        } else if panel.frame.size == silentSize {
-            position(panel, size: appState.hudMode == .command ? RecordingHUDMetrics.commandSize : RecordingHUDMetrics.size)
-        }
+        showPanel()
     }
 
     /// Shows the pill with its "Undo cleanup" button; the caller owns how long
     /// it stays up (`CleanupUndoOffer`).
     func showUndoOffer() {
         flashPresenter.cancel()
-        showPanel(size: RecordingHUDMetrics.flashSize)
+        showPanel()
     }
 
     /// Shows the pill with its "Dictate in German?" offer; the
     /// caller owns how long it stays up (`LanguageSuggestionOffer`).
     func showLanguageSuggestion() {
         flashPresenter.cancel()
-        showPanel(size: RecordingHUDMetrics.suggestionSize)
+        showPanel()
     }
 
     func hide() {
@@ -122,15 +104,32 @@ import SwiftUI
         panel?.orderOut(nil)
     }
 
-    private func showPanel(size: CGSize) {
+    private func showPanel() {
         let panel = panel ?? makePanel()
-        position(panel, size: size)
         panel.orderFrontRegardless()
+    }
+
+    /// The pill drew itself at a new size (a longer message, the timer
+    /// appearing); the panel grows or shrinks around the same centre.
+    private func pillResized(to size: CGSize) {
+        let size = size.roundedUp
+        guard let panel, panel.isVisible, size.width > 0, size.height > 0, panel.frame.size != size else { return }
+        position(panel, size: size)
+    }
+
+    private func perform(_ action: HUDFlashAction) {
+        switch action {
+        case .openSystemSettings:
+            onOpenSystemMicrophoneSettings?()
+        case .copyLastDictation:
+            onCopyLastDictation?()
+            flash(.copiedToClipboard)
+        }
     }
 
     private func makePanel() -> DraggableHUDPanel {
         let panel = DraggableHUDPanel(
-            contentRect: NSRect(origin: .zero, size: RecordingHUDMetrics.size),
+            contentRect: NSRect(origin: .zero, size: CGSize(width: RecordingHUDMetrics.minimumWidth, height: RecordingHUDMetrics.height)),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: true
@@ -150,12 +149,24 @@ import SwiftUI
         panel.delegate = self
         panel.onDoubleClick = { [weak self] in self?.resetPosition() }
         panel.onRightClick = { [weak self] event in self?.showContextMenu(for: event) }
-        panel.contentViewController = NSHostingController(
+        let hosting = NSHostingView(
             rootView: RecordingHUDView(
-                appState: appState, audio: audio,
-                onOpenMicrophoneSettings: { [weak self] in self?.onOpenMicrophoneSettings?() }
+                appState: appState, audio: audio, design: design,
+                onOpenMicrophoneSettings: { [weak self] in self?.onOpenMicrophoneSettings?() },
+                onFlashAction: { [weak self] in self?.perform($0) },
+                onSizeChange: { [weak self] in self?.pillResized(to: $0) }
             )
         )
+        // The panel is sized by `position(_:size:)` alone. A hosting view that is the
+        // window's own content view makes SwiftUI resize the window to the fractional
+        // content size, anchored at its left edge, which un-centres the pill and shaves
+        // the end off the glass; inside a plain container it leaves the window alone.
+        hosting.sizingOptions = []
+        let container = NSView()
+        hosting.frame = container.bounds
+        hosting.autoresizingMask = [.width, .height]
+        container.addSubview(hosting)
+        panel.contentView = container
         self.panel = panel
         return panel
     }
@@ -165,10 +176,8 @@ import SwiftUI
     /// (`SettingsStore.hudOffsetX/Y`), clamped back onto the *current*
     /// screen's visible frame so a position saved on a since-disconnected
     /// external display can never push the pill off-screen. `size` is
-    /// `RecordingHUDMetrics.size` by default, but the caller passes the
-    /// panel's actual current size where it matters (the expanded pill)
-    /// so a reposition never also silently resizes the panel.
-    private func position(_ panel: NSPanel, size: CGSize = RecordingHUDMetrics.size) {
+    /// the pill's current size.
+    private func position(_ panel: NSPanel, size: CGSize) {
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let visible = screen.visibleFrame
         let offsetOrigin = defaultOrigin(in: visible, size: size).applying(
@@ -178,10 +187,11 @@ import SwiftUI
             x: min(max(offsetOrigin.x, visible.minX), visible.maxX - size.width),
             y: min(max(offsetOrigin.y, visible.minY), visible.maxY - size.height)
         )
-        panel.setFrame(NSRect(origin: clampedOrigin, size: size), display: false)
+        // Redrawn at once: the Liquid Glass shape otherwise keeps the old width until the next repaint.
+        panel.setFrame(NSRect(origin: clampedOrigin, size: size), display: panel.isVisible)
     }
 
-    private func defaultOrigin(in visibleFrame: NSRect, size: CGSize = RecordingHUDMetrics.size) -> NSPoint {
+    private func defaultOrigin(in visibleFrame: NSRect, size: CGSize) -> NSPoint {
         NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.minY + 24)
     }
 
@@ -241,6 +251,14 @@ import SwiftUI
         let defaultOrigin = defaultOrigin(in: screen.visibleFrame, size: panel.frame.size)
         settings.hudOffsetX = panel.frame.origin.x - defaultOrigin.x
         settings.hudOffsetY = panel.frame.origin.y - defaultOrigin.y
+    }
+}
+
+private extension CGSize {
+    /// The panel for a pill of this size: whole points plus a few points of clear margin
+    /// either side, so rounding in the glass can never shave the end off the capsule.
+    var roundedUp: CGSize {
+        CGSize(width: width.rounded(.up) + 4, height: height.rounded(.up))
     }
 }
 

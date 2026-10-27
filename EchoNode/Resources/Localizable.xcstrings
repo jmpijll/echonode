@@ -1473,6 +1473,22 @@
         }
       }
     },
+    "Copied to clipboard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied to clipboard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naar klembord gekopieerd"
+          }
+        }
+      }
+    },
     "Copy": {
       "localizations": {
         "en": {
@@ -1501,6 +1517,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Origineel kopiëren"
+          }
+        }
+      }
+    },
+    "Copy the last dictation to the clipboard": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the last dictation to the clipboard"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer het laatste dictaat naar het klembord"
           }
         }
       }
@@ -1996,7 +2028,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Negeren"
+            "value": "Weggooien"
           }
         }
       }
@@ -4017,6 +4049,22 @@
         }
       }
     },
+    "Open the Microphone privacy settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Microphone privacy settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open de privacy-instellingen voor de microfoon"
+          }
+        }
+      }
+    },
     "Opens a small floating notepad — dictate or use Command Mode in it just like any other text field.": {
       "localizations": {
         "en": {
@@ -4289,22 +4337,6 @@
         }
       }
     },
-    "Put the original wording back": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Put the original wording back"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zet de oorspronkelijke tekst terug"
-          }
-        }
-      }
-    },
     "Quit EchoNode": {
       "localizations": {
         "en": {
@@ -4385,6 +4417,22 @@
         }
       }
     },
+    "Recording a command…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording a command…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht opnemen…"
+          }
+        }
+      }
+    },
     "Recording runs while the key is held down and stops when you release it.": {
       "localizations": {
         "en": {
@@ -4397,6 +4445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opname loopt zolang de toets ingedrukt blijft en stopt zodra je loslaat."
+          }
+        }
+      }
+    },
+    "Recording time %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recording time %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnametijd %@"
           }
         }
       }
@@ -5601,6 +5665,22 @@
         }
       }
     },
+    "Text cleaned up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text cleaned up"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst opgeschoond"
+          }
+        }
+      }
+    },
     "Text you dictate will show up here.": {
       "localizations": {
         "en": {
@@ -6321,6 +6401,22 @@
         }
       }
     },
+    "Undo": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ongedaan maken"
+          }
+        }
+      }
+    },
     "Undo cleanup": {
       "localizations": {
         "en": {
@@ -6413,22 +6509,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kies dit als je Mac geen Fn-toets heeft of je liever een andere toets gebruikt."
-          }
-        }
-      }
-    },
-    "Use this language for dictation from now on": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use this language for dictation from now on"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gebruik deze taal voortaan voor dictaat"
           }
         }
       }
