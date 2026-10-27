@@ -3,6 +3,7 @@ import FoundationModels
 
 nonisolated enum MeetingNotesError: Error {
     case unavailable
+    case inputTooLarge
 }
 
 nonisolated enum MeetingNotesChunks {
@@ -21,6 +22,34 @@ nonisolated enum MeetingNotesChunks {
         }
         return chunks
     }
+
+    /// The counter sees the whole prompt, including instructions. A nil count
+    /// uses UTF-8 bytes as a conservative estimate for the input tokens.
+    static func plan(
+        _ text: String, context: Int, instructions: String, prefix: String,
+        tokenCount: (String) async throws -> Int?
+    ) async throws -> [String] {
+        let inputBudget = context - 1024 // reserve space for the response
+        guard inputBudget > 0 else { throw MeetingNotesError.inputTooLarge }
+        var chunks = split(text, maximumCharacters: max(1, inputBudget / 3))
+        var index = 0
+        while index < chunks.count {
+            try Task.checkCancellation()
+            let prompt = instructions + "\n" + prefix + chunks[index]
+            let measured = try await tokenCount(prompt)
+            try Task.checkCancellation()
+            let count = measured ?? prompt.utf8.count
+            let unsplittable = chunks[index].count == 1
+            if count > inputBudget || (unsplittable && prompt.utf8.count > inputBudget) {
+                guard !unsplittable else { throw MeetingNotesError.inputTooLarge }
+                let parts = split(chunks[index], maximumCharacters: max(1, chunks[index].count / 2))
+                chunks.replaceSubrange(index ... index, with: parts)
+            } else {
+                index += 1
+            }
+        }
+        return chunks
+    }
 }
 
 actor MeetingNotesGenerator {
@@ -28,31 +57,25 @@ actor MeetingNotesGenerator {
         let model = SystemLanguageModel.default
         guard case .available = model.availability else { throw MeetingNotesError.unavailable }
         let majorVersion = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-        let budget = (majorVersion >= 27 ? 8192 : 4096) / 2
-        var chunks = MeetingNotesChunks.split(transcript, maximumCharacters: budget * 3)
-        var index = 0
-        while index < chunks.count {
-            try Task.checkCancellation()
-            let count: Int = if #available(macOS 26.4, *) {
-                await (try? model.tokenCount(for: chunks[index])) ?? chunks[index].count
-            } else {
-                chunks[index].count
+        let context = majorVersion >= 27 ? 8192 : 4096
+        let instructions = """
+        Write draft meeting notes using only the transcript. Preserve its language. Do not invent names, decisions, \
+        or owners. If an action's owner is not stated, say owner unknown.
+        """
+        let prefix = "Summarize this part, including decisions and action items:\n\n"
+        let chunks = try await MeetingNotesChunks.plan(
+            transcript, context: context, instructions: instructions, prefix: prefix
+        ) { prompt in
+            if #available(macOS 26.4, *) {
+                return try? await model.tokenCount(for: prompt)
             }
-            if count > budget, chunks[index].count > 1 {
-                let parts = MeetingNotesChunks.split(chunks[index], maximumCharacters: max(1, chunks[index].count / 2))
-                chunks.replaceSubrange(index ... index, with: parts)
-            } else {
-                index += 1
-            }
+            return nil
         }
         var sections: [String] = []
         for (index, chunk) in chunks.enumerated() {
             try Task.checkCancellation()
-            let session = LanguageModelSession(model: model, instructions: """
-            Write draft meeting notes using only the transcript. Preserve its language. Do not invent names, decisions, \
-            or owners. If an action's owner is not stated, say owner unknown.
-            """)
-            let response = try await session.respond(to: "Summarize this part, including decisions and action items:\n\n\(chunk)")
+            let session = LanguageModelSession(model: model, instructions: instructions)
+            let response = try await session.respond(to: prefix + chunk)
             try Task.checkCancellation()
             sections.append(response.content)
             progress(index + 1, chunks.count)
