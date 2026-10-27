@@ -4,6 +4,13 @@
 #
 # Usage: scripts/retake-screenshots.sh [output-dir]     (default: docs/images)
 #
+# Without options it writes the README set. For UX reviews, SCREENSHOT_SCENES takes a
+# space-separated list of scenes (settings hud onboarding scratchpad menu-typical
+# menu-errors menu-recording menu-permissions menu-icons, or "all"), one app launch
+# each; SCREENSHOT_LANG (en|nl) and SCREENSHOT_APPEARANCE (light|dark|contrast) pick
+# the language and appearance. Example:
+#   SCREENSHOT_SCENES=all SCREENSHOT_LANG=nl scripts/retake-screenshots.sh /tmp/shots-nl
+#
 # The Debug app takes -EchoNodeScreenshots <dir> (EchoNode/App/ScreenshotRun.swift):
 # it skips the real startup, shows fixture data, writes each pane's PNG and quits.
 # The run writes to its own UserDefaults domain, so this script runs a COPY of the
@@ -19,7 +26,14 @@ RUN_ID="$REAL_ID.screenshots"
 
 [ -n "${SKIP_BUILD:-}" ] || make generate build >/dev/null
 # Stale images must not pass the check at the end if the run dies early.
-rm -f "$OUT"/settings-*.png "$OUT/menu-bar.png" "$OUT/ERROR.txt"
+SCENES="${SCREENSHOT_SCENES:-}"
+[ "$SCENES" != all ] || SCENES="settings hud onboarding scratchpad menu-typical menu-errors menu-recording menu-permissions menu-icons"
+LANG_CODE="${SCREENSHOT_LANG:-en}"
+APPEARANCE="${SCREENSHOT_APPEARANCE:-light}"
+if [ -z "$SCENES" ]; then
+    rm -f "$OUT"/settings-*.png "$OUT/menu-bar.png"
+fi
+rm -f "$OUT/ERROR.txt"
 PRODUCTS="$(xcodebuild -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64' \
     -showBuildSettings 2>/dev/null | awk '/^ *BUILT_PRODUCTS_DIR =/ {print $3; exit}')"
 WORK="$(mktemp -d)"
@@ -39,15 +53,28 @@ before="$(defaults export "$REAL_ID" - 2>/dev/null | shasum || true)"
 
 # `open` rather than running the binary: launched by LaunchServices the app
 # comes to the front, so its window is key and draws in its active state.
-( sleep 120; pkill -f "$WORK/EchoNode.app/Contents/MacOS" 2>/dev/null ) &
-WATCHDOG_PID=$!
-disown
-open -n -W -a "$WORK/EchoNode.app" --args -EchoNodeScreenshots "$OUT" -AppleLanguages "(en)" -AppleLocale en_US
-kill "$WATCHDOG_PID" 2>/dev/null || true
+launch() {
+    ( sleep 120; pkill -f "$WORK/EchoNode.app/Contents/MacOS" 2>/dev/null ) &
+    local watchdog=$!
+    disown
+    open -n -W -a "$WORK/EchoNode.app" --args -EchoNodeScreenshots "$OUT" -AppleLanguages "($LANG_CODE)" \
+        -AppleLocale "$([ "$LANG_CODE" = nl ] && echo nl_NL || echo en_US)" -EchoNodeScreenshotAppearance "$APPEARANCE" "$@"
+    kill "$watchdog" 2>/dev/null || true
+    [ ! -f "$OUT/ERROR.txt" ] || { cat "$OUT/ERROR.txt" >&2; rm "$OUT/ERROR.txt"; return 1; }
+}
+
+if [ -z "$SCENES" ]; then
+    launch
+else
+    for scene in $SCENES; do
+        echo "scene: $scene"
+        launch -EchoNodeScreenshotScene "$scene" || echo "error: scene $scene failed" >&2
+    done
+fi
 
 after="$(defaults export "$REAL_ID" - 2>/dev/null | shasum || true)"
 [ "$before" = "$after" ] || { echo "error: the real defaults domain changed during the run" >&2; exit 1; }
-[ ! -f "$OUT/ERROR.txt" ] || { cat "$OUT/ERROR.txt" >&2; rm "$OUT/ERROR.txt"; exit 1; }
+[ -z "$SCENES" ] || { ls "$OUT"; exit 0; }
 for name in settings-{general,dictation,text,apps,library}.png menu-bar.png; do
     [ -f "$OUT/$name" ] || { echo "error: $name was not written" >&2; exit 1; }
 done

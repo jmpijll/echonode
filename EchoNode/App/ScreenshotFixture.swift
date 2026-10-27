@@ -161,6 +161,22 @@
                 )
             ]
 
+            /// Enough older dictations for the Library's Coach (20 in the last 30 days, some before that to compare).
+            @MainActor static func seedMonthOfHistory(_ context: ModelContext) {
+                let history = HistoryStore(context: context)
+                let now = Date()
+                for index in 0 ..< 40 {
+                    let entry = history.record(
+                        text: "Older dictation number \(index + 1), um, with a filler word or two.",
+                        rawText: "older dictation number \(index + 1) um with a filler word or two",
+                        targetAppBundleID: "com.apple.Notes", duration: 6 + Double(index % 5),
+                        engine: TranscriptionEngineKind.parakeetUltra.rawValue
+                    )
+                    entry.timestamp = now.addingTimeInterval(-Double(index + 3) * 86400 * 1.4)
+                }
+                try? context.save()
+            }
+
             @MainActor private static func seedHistory(_ history: HistoryStore, context: ModelContext) {
                 let now = Date()
                 for sample in samples {

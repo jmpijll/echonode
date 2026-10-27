@@ -149,7 +149,12 @@ private struct Stores {
             settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting, nemotronStreaming: nemotronStreaming
         )
         self.modelManager = modelManager
-        engineSelector = OnboardingEngineSelector(settings: settings) { await modelManager.prepare($0) }
+        // Without services (the screenshot run) the engine step must not start a download.
+        engineSelector = OnboardingEngineSelector(settings: settings) { kind in
+            if startsServices {
+                await modelManager.prepare(kind)
+            }
+        }
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
             appState: appState,

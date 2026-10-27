@@ -117,3 +117,13 @@ struct OnboardingView: View {
         }
     }
 }
+
+#if DEBUG
+    extension OnboardingView {
+        /// Opens on a given step; the screenshot run photographs each one.
+        init(initialStep: OnboardingStep) {
+            self.init()
+            _step = State(initialValue: initialStep)
+        }
+    }
+#endif

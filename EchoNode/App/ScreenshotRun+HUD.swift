@@ -1,0 +1,203 @@
+#if DEBUG
+    import AppKit
+    import FluidAudio
+    import SwiftUI
+
+    extension ScreenshotRun {
+        /// The HUD pill in each state it can show, over a fake text document so the
+        /// glass has something to sample, as the real panel is at the bottom of the screen.
+        func captureHUD() async throws {
+            let settings = dependencies.settings
+            settings.hudOffsetX = 0
+            settings.hudOffsetY = 0
+            let shooter = HUDShooter(
+                run: self, appState: dependencies.appState, backdrop: makeBackdrop(),
+                hud: HUDPanelController(appState: dependencies.appState, audio: dependencies.audioCapture, settings: settings)
+            )
+            try await pause(0.8)
+            try await shootRecordingStates(shooter)
+            try await shootProgressStates(shooter)
+            try await shootOutcomeStates(shooter)
+            shooter.hud.hide()
+            shooter.backdrop.orderOut(nil)
+        }
+
+        private func shootRecordingStates(_ shooter: HUDShooter) async throws {
+            let appState = shooter.appState
+            try await shooter.shoot("hud-recording.png") { appState.transition(to: .recording) }
+            try await shooter.shoot("hud-recording-command.png") {
+                appState.hudMode = .command
+                appState.transition(to: .recording)
+            }
+            try await shooter.shoot("hud-recording-live.png", expanded: true) {
+                appState.transition(to: .recording)
+                appState.liveTranscript = "Hi Priya, thanks for sending the report over. I'll read it this afternoon and send my comments"
+            }
+            try await shooter.shoot("hud-cancel-confirm.png") {
+                appState.transition(to: .recording)
+                appState.cancelConfirmationPending = true
+            }
+            try await shooter.shoot("hud-cancel-confirm-live.png", expanded: true) {
+                appState.transition(to: .recording)
+                appState.liveTranscript = "Hi Priya, thanks for sending the report over."
+                appState.cancelConfirmationPending = true
+            }
+        }
+
+        private func shootProgressStates(_ shooter: HUDShooter) async throws {
+            let appState = shooter.appState
+            for (name, phase) in [
+                ("hud-transcribing", AppPhase.transcribing), ("hud-generating", .generating), ("hud-file", .transcribingFile),
+                ("hud-enrolling", .enrollingVoice), ("hud-recovering", .recoveringRecording)
+            ] {
+                try await shooter.shoot("\(name).png") {
+                    if phase == .transcribing {
+                        appState.transition(to: .recording)
+                    }
+                    appState.transition(to: phase)
+                }
+            }
+            for (name, flagged) in [("hud-typing", false), ("hud-typing-uncertain", true)] {
+                try await shooter.shoot("\(name).png") {
+                    appState.transition(to: .recording)
+                    appState.transition(to: .transcribing)
+                    appState.transition(to: .inserting)
+                    appState.lastInsertionFlaggedLowConfidence = flagged
+                }
+            }
+        }
+
+        private func shootOutcomeStates(_ shooter: HUDShooter) async throws {
+            let appState = shooter.appState
+            for flash in [HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed] {
+                shooter.reset()
+                shooter.hud.flash(flash)
+                try await pause(0.6)
+                try writeHUD(hud: shooter.backdrop, as: "hud-flash-\(Self.slug(flash)).png")
+            }
+            try await shooter.shoot("hud-review-low-confidence.png", review: true) {
+                appState.transition(to: .recording)
+                appState.transition(to: .transcribing)
+                let words = ["Please", "send", "the", "invoice", "to", "Okonkwo", "by", "Friday", "afternoon"]
+                appState.reviewRawTranscript = words.joined(separator: " ")
+                appState.reviewTokenTimings = words.enumerated().map { index, word in
+                    TokenTiming(
+                        token: word, tokenId: index, startTime: Double(index) * 0.4, endTime: Double(index) * 0.4 + 0.35,
+                        confidence: word == "Okonkwo" || word == "invoice" ? 0.55 : 0.95
+                    )
+                }
+                appState.transition(to: .reviewingLowConfidence)
+            }
+            try await shooter.shoot("hud-review-voice-mismatch.png", review: true) {
+                appState.transition(to: .recording)
+                appState.transition(to: .transcribing)
+                appState.voiceMismatchTranscript = "Please send the invoice to Okonkwo by Friday afternoon."
+                appState.transition(to: .reviewingVoiceMismatch)
+            }
+        }
+
+        private static func slug(_ flash: HUDFlash) -> String {
+            switch flash {
+            case .noSpeech: "no-speech"
+            case .pastedViaClipboard: "pasted"
+            case .microphoneAccessNeeded: "microphone-access"
+            case .insertionFailed: "insertion-failed"
+            }
+        }
+
+        /// Puts the pill in a state, shows it and photographs it.
+        struct HUDShooter {
+            let run: ScreenshotRun
+            let appState: AppState
+            let backdrop: NSWindow
+            let hud: HUDPanelController
+
+            /// Back to a quiet, idle HUD, so one shot's state never leaks into the next.
+            func reset() {
+                hud.hide()
+                if appState.phase != .idle {
+                    appState.transition(to: .idle)
+                }
+                appState.hudMode = .dictation
+                appState.liveTranscript = ""
+                appState.cancelConfirmationPending = false
+                appState.lastInsertionFlaggedLowConfidence = false
+                appState.hudFlash = nil
+            }
+
+            func shoot(_ name: String, expanded: Bool = false, review: Bool = false, setup: () -> Void) async throws {
+                reset()
+                setup()
+                if review {
+                    hud.showReview()
+                } else {
+                    hud.show(expanded: expanded)
+                }
+                try await run.pause(0.3)
+                try await run.pulseLevels(count: appState.phase == .recording ? 30 : 0)
+                try await run.pause(0.4)
+                try run.writeHUD(hud: backdrop, as: name)
+            }
+        }
+
+        /// A level pattern with the swing of speech, so the bars have different heights.
+        func pulseLevels(count: Int) async throws {
+            for index in 0 ..< count {
+                let swing = abs(sin(Double(index) * 0.55)) * 0.7 + abs(sin(Double(index) * 1.7)) * 0.25
+                dependencies.audioCapture.setLevelForScreenshot(Float(min(1, swing)))
+                try await pause(0.04)
+            }
+        }
+
+        private func makeBackdrop() -> NSWindow {
+            let visible = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
+            let size = NSSize(width: 640, height: 300)
+            let window = NSWindow(
+                contentRect: NSRect(x: visible.midX - size.width / 2, y: visible.minY, width: size.width, height: size.height),
+                styleMask: [.borderless], backing: .buffered, defer: false
+            )
+            window.contentView = NSHostingView(rootView: HUDBackdrop())
+            window.isReleasedWhenClosed = false
+            window.orderFrontRegardless()
+            return window
+        }
+
+        /// The panel and a margin of the document around it.
+        func writeHUD(hud backdrop: NSWindow, as name: String) throws {
+            let isHUD = { (window: NSWindow) in window is NSPanel && String(describing: type(of: window)).contains("HUD") }
+            guard let panel = NSApp.windows.first(where: { isHUD($0) && $0.isVisible }) else {
+                let windows = NSApp.windows.map { "\(type(of: $0)) level=\($0.level.rawValue) visible=\($0.isVisible)" }
+                fail("No HUD panel among: \(windows.joined(separator: "; "))")
+            }
+            let region = panel.frame.insetBy(dx: -28, dy: -22).intersection(backdrop.frame)
+            let primaryHeight = NSScreen.screens[0].frame.height
+            let flipped = CGRect(x: region.minX, y: primaryHeight - region.maxY, width: region.width, height: region.height)
+            let onScreenOnly: UInt32 = 1 << 0
+            let excludeDesktop: UInt32 = 1 << 4
+            let bestResolution: UInt32 = 1 << 3
+            try save(
+                compositedImage(of: flipped, listOption: onScreenOnly | excludeDesktop, windowID: 0, imageOption: bestResolution),
+                as: name
+            )
+        }
+    }
+
+    /// A stand-in for the text field the user is dictating into.
+    private struct HUDBackdrop: View {
+        var body: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Re: Friday's release").font(.headline)
+                Text(
+                    "Hi Priya, thanks for sending the report over. I'll read it this afternoon and send my comments before the standup."
+                )
+                Text("Remember to rotate the database credentials before Friday's release, and check the Grafana dashboard once more.")
+                Text("Kind regards, Alex")
+                Spacer()
+            }
+            .font(.body)
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color(nsColor: .textBackgroundColor))
+        }
+    }
+#endif
