@@ -130,6 +130,8 @@
             case .insertionFailed: "insertion-failed"
             case .cleanupUndone: "cleanup-undone"
             case .undoCopiedToClipboard: "undo-copied"
+            case .languageSwitched: "language-switched"
+            case .languageSuggestionsOff: "language-suggestions-off"
             }
         }
 
