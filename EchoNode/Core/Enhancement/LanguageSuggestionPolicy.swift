@@ -33,6 +33,7 @@ nonisolated enum LanguageSuggestionDecision: Equatable {
         /// The Speech Engine that just ran cannot transcribe it (Apple Speech
         /// covers 33 locales; several of the picker's 25 are not among them).
         case unsupportedByEngine
+        case notSpokenLanguage
         /// Cross-language dictation is on and this is the language it inserts.
         case translationTarget
         /// Already offered for this language within `Configuration.cooldown`.
@@ -80,6 +81,7 @@ nonisolated struct LanguageSuggestionPolicy {
         let hasLanguageOverride: Bool
         let hypothesis: TranscriptLanguageDetector.Hypothesis?
         let supportedLanguageCodes: Set<String>
+        let spokenLanguageCodes: Set<String>?
         let isTranslationOn: Bool
         let translationTarget: DictationLanguage
         let isSuggestionEnabled: Bool
@@ -104,7 +106,9 @@ nonisolated struct LanguageSuggestionPolicy {
         guard hypothesis.confidence >= configuration.minimumConfidence else { return .none(.lowConfidence) }
         let detected = hypothesis.languageCode
         guard detected != selected else { return .none(.sameLanguage) }
-        guard context.supportedLanguageCodes.contains(detected) else { return .none(.unsupportedByEngine) }
+        if let reason = languageExclusion(detected, context: context) {
+            return .none(reason)
+        }
         // With cross-language dictation on, the source language is the one
         // selected (already excluded above) and the target is the language the
         // text is deliberately inserted in — suggesting either would undo the
@@ -116,6 +120,12 @@ nonisolated struct LanguageSuggestionPolicy {
             return .none(.suggestedRecently)
         }
         return .suggest(DictationLanguage(isoCode: detected))
+    }
+
+    private func languageExclusion(_ code: String, context: Context) -> LanguageSuggestionDecision.Reason? {
+        guard context.supportedLanguageCodes.contains(code) else { return .unsupportedByEngine }
+        guard context.spokenLanguageCodes?.contains(code) ?? true else { return .notSpokenLanguage }
+        return nil
     }
 
     /// Words, not tokens: punctuation-only fragments ("—", ".") don't count.

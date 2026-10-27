@@ -39,6 +39,7 @@ extension DictationCoordinator {
             hasLanguageOverride: appOverrides.hasLanguageOverride(forBundleID: bundleID, url: url),
             hypothesis: TranscriptLanguageDetector.hypothesis(capture.rawTranscript),
             supportedLanguageCodes: supported,
+            spokenLanguageCodes: settings.spokenLanguageCodes.map(Set.init),
             isTranslationOn: settings.crossLanguageTranslationEnabled,
             translationTarget: settings.crossLanguageTargetLanguage,
             isSuggestionEnabled: settings.languageSuggestionEnabled,

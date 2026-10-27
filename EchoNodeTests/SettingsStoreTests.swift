@@ -27,6 +27,18 @@ struct SettingsStoreTests {
         #expect(reloaded.hasCompletedOnboarding)
     }
 
+    @Test func spokenLanguagesPreserveLegacyDefaultAndPersistSelections() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: SettingsStore.Keys.hasCompletedOnboarding)
+        let store = SettingsStore(defaults: defaults)
+        #expect(store.spokenLanguageCodes == nil)
+        #expect(store.hasCompletedOnboarding)
+        store.spokenLanguageCodes = ["nl", "en"]
+        #expect(SettingsStore(defaults: defaults).spokenLanguageCodes == ["nl", "en"])
+        store.spokenLanguageCodes = []
+        #expect(SettingsStore(defaults: defaults).spokenLanguageCodes == [])
+    }
+
     @Test func writesUseTheExpectedKey() {
         let defaults = makeDefaults()
         let store = SettingsStore(defaults: defaults)

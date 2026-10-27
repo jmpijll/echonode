@@ -20,6 +20,7 @@ import Observation
         static let transcriptionEngine = "transcriptionEngine"
         static let dictationLanguageCode = "dictationLanguageCode"
         static let languageSuggestionEnabled = "languageSuggestionEnabled"
+        static let spokenLanguageCodes = "spokenLanguageCodes"
         static let languageSuggestionDates = "languageSuggestionDates"
         static let parakeetModelReady = "parakeetModelReady"
         static let parakeetUltraModelReady = "parakeetUltraModelReady"
@@ -105,25 +106,6 @@ import Observation
         didSet { defaults.set(showExperimentalEngines, forKey: Keys.showExperimentalEngines) }
     }
 
-    /// Engines to offer in the pickers (Settings → Speech Engine, onboarding,
-    /// menu bar): every non-experimental engine, plus any experimental one
-    /// that's revealed or currently selected (M47 — Nemotron is experimental).
-    var selectableEngines: [TranscriptionEngineKind] {
-        TranscriptionEngineKind.allCases.filter { kind in
-            !kind.isExperimental || showExperimentalEngines || kind == transcriptionEngine
-        }
-    }
-
-    /// `selectableEngines` split into "best quality" (transcribes after you
-    /// finish) and "live text" (streams) groups, in that order. Both groups
-    /// are always present; shared by every picker surface (Settings → Speech
-    /// Engine, onboarding, menu bar) so grouping and order stay consistent.
-    var groupedSelectableEngines: [(isLive: Bool, engines: [TranscriptionEngineKind])] {
-        let live = selectableEngines.filter(\.isStreaming)
-        let quality = selectableEngines.filter { !$0.isStreaming }
-        return [(false, quality), (true, live)]
-    }
-
     /// Manual language override; `.auto` lets the engine detect it.
     var dictationLanguage: DictationLanguage {
         didSet { defaults.set(dictationLanguage.isoCode, forKey: Keys.dictationLanguageCode) }
@@ -135,6 +117,11 @@ import Observation
     /// back on.
     var languageSuggestionEnabled: Bool {
         didSet { defaults.set(languageSuggestionEnabled, forKey: Keys.languageSuggestionEnabled) }
+    }
+
+    /// Nil preserves the previous unrestricted suggestion behavior for existing installs.
+    var spokenLanguageCodes: [String]? {
+        didSet { defaults.set(spokenLanguageCodes, forKey: Keys.spokenLanguageCodes) }
     }
 
     /// ISO code → when the pill last offered to switch to that language, as
@@ -342,6 +329,7 @@ import Observation
         showExperimentalEngines = defaults.bool(forKey: Keys.showExperimentalEngines) || resolvedEngine.isExperimental
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
         languageSuggestionEnabled = defaults.object(forKey: Keys.languageSuggestionEnabled) as? Bool ?? true
+        spokenLanguageCodes = defaults.stringArray(forKey: Keys.spokenLanguageCodes)
         languageSuggestionDates = defaults.dictionary(forKey: Keys.languageSuggestionDates) as? [String: Double] ?? [:]
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]

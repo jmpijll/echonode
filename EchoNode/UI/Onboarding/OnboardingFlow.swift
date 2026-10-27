@@ -4,6 +4,7 @@ nonisolated enum OnboardingStep: Int, CaseIterable {
     case microphone
     case accessibility
     case engine
+    case languages
     case hotkey
     /// The last step: a real dictation into a text field, so setup ends with
     /// the user having seen it work.
@@ -21,7 +22,7 @@ nonisolated struct OnboardingFlow {
         switch step {
         case .microphone: microphoneGranted
         case .accessibility: accessibilityGranted
-        case .welcome, .engine, .hotkey, .tryIt: false
+        case .welcome, .engine, .languages, .hotkey, .tryIt: false
         }
     }
 
@@ -47,6 +48,25 @@ nonisolated struct OnboardingFlow {
 nonisolated enum OnboardingShortcut {
     static func canContinue(fnEnabled: Bool, accessibilityGranted: Bool, customShortcut: String?) -> Bool {
         fnEnabled ? accessibilityGranted : customShortcut != nil
+    }
+}
+
+nonisolated enum OnboardingLanguages {
+    static func common(systemCode: String?) -> [String] {
+        unique([systemCode].compactMap(\.self) + ["en", "nl", "de", "fr", "es"])
+    }
+
+    static func all(systemCode: String?, available: [String]) -> [String] {
+        unique(common(systemCode: systemCode) + available)
+    }
+
+    static func preselected(systemCode: String?) -> [String] {
+        unique([systemCode].compactMap(\.self) + ["en"])
+    }
+
+    private static func unique(_ codes: [String]) -> [String] {
+        var seen = Set<String>()
+        return codes.filter { seen.insert($0).inserted }
     }
 }
 

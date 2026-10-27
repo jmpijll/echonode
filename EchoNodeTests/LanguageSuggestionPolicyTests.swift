@@ -25,6 +25,7 @@ struct LanguageSuggestionPolicyTests {
         override: Bool = false,
         confidence: Double = 0.99,
         supportedCodes: Set<String>? = nil,
+        spokenCodes: Set<String>? = nil,
         translationOn: Bool = false,
         target: String? = "en",
         enabled: Bool = true,
@@ -37,6 +38,7 @@ struct LanguageSuggestionPolicyTests {
             hasLanguageOverride: override,
             hypothesis: .init(languageCode: codes[transcript] ?? "nl", confidence: confidence),
             supportedLanguageCodes: supportedCodes ?? supported,
+            spokenLanguageCodes: spokenCodes,
             isTranslationOn: translationOn,
             translationTarget: DictationLanguage(isoCode: target),
             isSuggestionEnabled: enabled,
@@ -65,6 +67,12 @@ struct LanguageSuggestionPolicyTests {
     }
 
     // MARK: - Exclusions
+
+    @Test func onlyListedLanguagesAreSuggestedWhenAListExists() {
+        #expect(decision(context(dutch, spokenCodes: ["nl"])) == .suggest(DictationLanguage(isoCode: "nl")))
+        #expect(decision(context(dutch, spokenCodes: ["de"])) == .none(.notSpokenLanguage))
+        #expect(decision(context(dutch, spokenCodes: [])) == .none(.notSpokenLanguage))
+    }
 
     @Test func anAutoDetectSettingIsNeverSuggested() {
         #expect(decision(context(dutch, selected: nil)) == .none(.autoDetect))

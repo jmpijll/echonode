@@ -6528,6 +6528,70 @@
           }
         }
       }
+    },
+    "Which languages do you speak?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which languages do you speak?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welke talen spreek je?"
+          }
+        }
+      }
+    },
+    "EchoNode only suggests switching to languages you select here.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode only suggests switching to languages you select here."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode stelt alleen voor om over te schakelen naar talen die je hier selecteert."
+          }
+        }
+      }
+    },
+    "Show all %@ languages ›": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all %@ languages ›"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle %@ talen tonen ›"
+          }
+        }
+      }
+    },
+    "Show fewer languages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show fewer languages"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minder talen tonen"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

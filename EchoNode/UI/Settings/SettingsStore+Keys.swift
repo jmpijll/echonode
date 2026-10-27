@@ -14,6 +14,7 @@ nonisolated extension SettingsStore.Keys {
         transcriptionEngine,
         dictationLanguageCode,
         languageSuggestionEnabled,
+        spokenLanguageCodes,
         languageSuggestionDates,
         parakeetModelReady,
         parakeetUltraModelReady,

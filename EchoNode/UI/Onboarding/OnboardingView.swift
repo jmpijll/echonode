@@ -38,6 +38,7 @@ struct OnboardingView: View {
                 case .microphone: MicrophoneStepView()
                 case .accessibility: AccessibilityStepView()
                 case .engine: engineStep
+                case .languages: LanguagesStepView(settings: dependencies.settings)
                 case .hotkey:
                     HotkeyStepView(
                         settings: dependencies.settings,
