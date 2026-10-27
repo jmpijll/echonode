@@ -40,13 +40,24 @@ struct StatusMessageFormattingTests {
 
     @Test func selectsNewestRecentOutcome() {
         let now = Date(timeIntervalSince1970: 1000)
-        let items = [
-            (date: now.addingTimeInterval(-20), text: "dictation"),
-            (date: now.addingTimeInterval(-1), text: "command"),
-            (date: now.addingTimeInterval(-10), text: "file")
+        let items: [StatusMessageFormatting.Outcome] = [
+            .init(date: now.addingTimeInterval(-20), text: "dictation", dictation: "full dictation"),
+            .init(date: now.addingTimeInterval(-1), text: "command", dictation: nil),
+            .init(date: now.addingTimeInterval(-10), text: "file", dictation: nil)
         ]
-        #expect(StatusMessageFormatting.mostRecent(items, now: now) == "command")
+        let latest = StatusMessageFormatting.mostRecent(items, now: now)
+        #expect(latest?.text == "command")
+        #expect(latest?.copyableDictation(hasHistory: true) == nil)
+        #expect(items[2].copyableDictation(hasHistory: true) == nil)
+        let failure = StatusMessageFormatting.Outcome(date: now, text: "failed", dictation: nil)
+        #expect(failure.copyableDictation(hasHistory: true) == nil)
+        #expect(StatusMessageFormatting.mostRecent([items[0], failure], now: now)?.text == "failed")
         #expect(StatusMessageFormatting.mostRecent([], now: now) == nil)
-        #expect(StatusMessageFormatting.mostRecent([(now.addingTimeInterval(-600), "old")], now: now) == nil)
+        #expect(StatusMessageFormatting
+            .mostRecent([.init(date: now.addingTimeInterval(-600), text: "old", dictation: nil)], now: now) == nil)
+        #expect(items[0].copyableDictation(hasHistory: true) == "full dictation")
+        #expect(items[0].copyableDictation(hasHistory: false) == nil)
+        let empty = StatusMessageFormatting.Outcome(date: now, text: "empty", dictation: "")
+        #expect(empty.copyableDictation(hasHistory: true) == nil)
     }
 }

@@ -169,7 +169,7 @@ import Observation
     func setOutcome(_ outcome: CaptureOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
-        Log.app.info("Outcome: \(outcome.statusDescription, privacy: .private)")
+        Log.app.info("Outcome: \(outcome.logDescription, privacy: .private)")
     }
 
     private func handle(source: HotkeySource, edge: HotkeyEdge) {

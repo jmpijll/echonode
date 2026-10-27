@@ -31,15 +31,22 @@ struct MenuBarView: View {
         }
 
         if let status = latestStatus {
-            Text(StatusMessageFormatting.menuLine(status))
-                .help(status)
+            if let text = status.copyableDictation(hasHistory: !history.isEmpty) {
+                let preview = StatusMessageFormatting.menuLine(text, maxLength: 42)
+                Button(String(localized: "“\(preview)” — Copy")) {
+                    FileTranscriptionCoordinator.copyToGeneralPasteboard(text)
+                }
+                .accessibilityLabel(Text("Copy last dictation: \(preview)"))
+                .help(status.helpText)
+            } else {
+                Text(StatusMessageFormatting.menuLine(status.text))
+                    .help(status.helpText)
+            }
         }
 
         Divider()
 
         dictationButton
-
-        copyLastDictationButton
 
         Divider()
 
@@ -132,25 +139,20 @@ struct MenuBarView: View {
         }
     }
 
-    private var copyLastDictationButton: some View {
-        Button("Copy Last Dictation") {
-            if let text = history.first?.text {
-                FileTranscriptionCoordinator.copyToGeneralPasteboard(text)
-            }
-        }
-        .disabled(history.isEmpty)
-    }
-
-    private var latestStatus: String? {
-        var outcomes: [(date: Date, text: String)] = []
+    private var latestStatus: StatusMessageFormatting.Outcome? {
+        var outcomes: [StatusMessageFormatting.Outcome] = []
         if let date = dependencies.dictation.lastOutcomeSetAt, let outcome = dependencies.dictation.lastOutcome {
-            outcomes.append((date, outcome.statusDescription))
+            let text: String? = switch outcome {
+            case let .transcribed(capture), let .recovered(capture): capture.transcript
+            default: nil
+            }
+            outcomes.append(.init(date: date, text: outcome.statusDescription, dictation: text))
         }
         if let date = dependencies.commandMode.lastOutcomeSetAt, let outcome = dependencies.commandMode.lastOutcome {
-            outcomes.append((date, outcome.statusDescription))
+            outcomes.append(.init(date: date, text: outcome.statusDescription, dictation: nil))
         }
         if let date = dependencies.fileTranscription.lastOutcomeSetAt, let outcome = dependencies.fileTranscription.lastOutcome {
-            outcomes.append((date, outcome.statusDescription))
+            outcomes.append(.init(date: date, text: outcome.statusDescription, dictation: nil))
         }
         return StatusMessageFormatting.mostRecent(outcomes)
     }

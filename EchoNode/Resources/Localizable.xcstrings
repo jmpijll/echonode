@@ -6513,22 +6513,6 @@
         }
       }
     },
-    "Copy Last Dictation": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy Last Dictation"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laatste dictaat kopiëren"
-          }
-        }
-      }
-    },
     "Allow Microphone Access…": {
       "localizations": {
         "en": {
@@ -6541,6 +6525,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Toegang tot microfoon toestaan…"
+          }
+        }
+      }
+    },
+    "“%@” — Copy": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” — Copy"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” — Kopiëren"
+          }
+        }
+      }
+    },
+    "Copy last dictation: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy last dictation: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laatste dictaat kopiëren: %@"
           }
         }
       }
