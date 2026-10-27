@@ -10,7 +10,7 @@ EchoNode is a native menu-bar app inspired by [Wispr Flow](https://wisprflow.ai)
 
 ## Features
 
-Current as of `v4.0.0` (released 2026-10-27 — see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
+Current in this branch (`v4.0.0` was released 2026-10-27; see the [roadmap](docs/ROADMAP.md) for what's open and the [archive](docs/archive/HISTORY.md) for the milestone-by-milestone history):
 
 - **System-wide hold-to-talk** — hold a key (Fn by default), or an extra mouse button, in any text field, speak, release; also a toggle mode and a **Hybrid** mode (tap to toggle, hold to push-to-talk), each set independently per source (Fn key, custom shortcut, mouse button), with a safety cap so a stuck key or a forgotten toggle can't record forever. A floating, draggable pill shows live recording state, plus a quick language switch right in the menu bar. Settings → Dictation shows one shortcut with the others behind "Add another shortcut…", and warns when two of your shortcuts are the same key combination.
 - **A first run that ends in a working dictation** — onboarding starts your Speech Engine's download as soon as you pick it, skips the permissions you have already granted, sets up a shortcut (the Fn key, or a recorded one), and ends with a "Try it" step where you dictate into a text field and see it work.
