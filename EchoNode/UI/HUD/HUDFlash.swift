@@ -123,7 +123,9 @@ extension CommandOutcome {
         self.present = present
         self.dismiss = dismiss
         appState.observePhase { [weak self] phase in
-            if phase != .idle { self?.cancel() }
+            if phase != .idle {
+                self?.cancel()
+            }
         }
     }
 
