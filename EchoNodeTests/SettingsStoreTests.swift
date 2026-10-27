@@ -229,30 +229,22 @@ struct SettingsStoreTests {
         #expect(reloaded.muteSystemAudioWhileDictating)
     }
 
-    @Test func microphonePreferencesDefaultToSystemDefault() {
+    @Test func aFreshInstallRanksOnlyTheSystemDefault() {
         let store = SettingsStore(defaults: makeDefaults())
-        #expect(store.preferredInputDeviceUID == nil)
-        #expect(!store.preferBuiltInMicrophone)
+        #expect(store.microphoneRanking == [.systemDefault])
     }
 
-    @Test func preferredInputDeviceUIDPersists() {
+    @Test func theMicrophoneRankingPersistsInOrder() {
         let defaults = makeDefaults()
+        let ranking = [
+            RankedMicrophone(uid: "usb", name: "Studio USB"),
+            RankedMicrophone(uid: "BuiltInMicrophoneDevice", name: "MacBook Pro Microphone"),
+            .systemDefault
+        ]
 
-        let store = SettingsStore(defaults: defaults)
-        store.preferredInputDeviceUID = "BuiltInMicrophoneDevice"
+        SettingsStore(defaults: defaults).microphoneRanking = ranking
 
-        let reloaded = SettingsStore(defaults: defaults)
-        #expect(reloaded.preferredInputDeviceUID == "BuiltInMicrophoneDevice")
-    }
-
-    @Test func preferBuiltInMicrophoneEnablingPersists() {
-        let defaults = makeDefaults()
-
-        let store = SettingsStore(defaults: defaults)
-        store.preferBuiltInMicrophone = true
-
-        let reloaded = SettingsStore(defaults: defaults)
-        #expect(reloaded.preferBuiltInMicrophone)
+        #expect(SettingsStore(defaults: defaults).microphoneRanking == ranking)
     }
 
     @Test func mouseButtonDefaultsToDisabledWithButtonThree() {

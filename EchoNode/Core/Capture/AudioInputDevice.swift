@@ -12,6 +12,9 @@ nonisolated struct AudioInputDevice: Identifiable, Equatable {
     let uid: String
     let name: String
     let isBuiltIn: Bool
+    /// A software device (Krisp, NVIDIA Broadcast, BlackHole, an aggregate):
+    /// never picked for the user, only used when they rank it themselves.
+    let isVirtual: Bool
 }
 
 /// Enumerates system audio input devices via Core Audio (`AudioObjectGetPropertyData`).
@@ -21,13 +24,22 @@ nonisolated struct AudioInputDevice: Identifiable, Equatable {
 /// to actually redirect `AVAudioEngine`'s input, so this goes straight to
 /// the same Core Audio layer `AudioCaptureService` needs to talk to anyway.
 nonisolated enum AudioInputDeviceDirectory {
+    private static let virtualTransports: Set<UInt32> = [
+        kAudioDeviceTransportTypeVirtual, kAudioDeviceTransportTypeAggregate, kAudioDeviceTransportTypeAutoAggregate
+    ]
+
     /// All devices Core Audio reports with at least one input stream.
     static func availableInputDevices() -> [AudioInputDevice] {
         allDeviceIDs().compactMap { deviceID in
             guard hasInputStreams(deviceID), let name = stringProperty(deviceID, selector: kAudioObjectPropertyName),
                   let uid = stringProperty(deviceID, selector: kAudioDevicePropertyDeviceUID)
             else { return nil }
-            return AudioInputDevice(id: deviceID, uid: uid, name: name, isBuiltIn: isBuiltIn(deviceID))
+            let transport = transportType(deviceID)
+            return AudioInputDevice(
+                id: deviceID, uid: uid, name: name,
+                isBuiltIn: transport == kAudioDeviceTransportTypeBuiltIn,
+                isVirtual: transport.map(virtualTransports.contains) ?? false
+            )
         }
     }
 
@@ -87,7 +99,7 @@ nonisolated enum AudioInputDeviceDirectory {
         return size > 0
     }
 
-    private static func isBuiltIn(_ deviceID: AudioDeviceID) -> Bool {
+    private static func transportType(_ deviceID: AudioDeviceID) -> UInt32? {
         var address = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyTransportType,
             mScope: kAudioObjectPropertyScopeGlobal,
@@ -96,9 +108,9 @@ nonisolated enum AudioInputDeviceDirectory {
         var transportType: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &transportType) == noErr else {
-            return false
+            return nil
         }
-        return transportType == kAudioDeviceTransportTypeBuiltIn
+        return transportType
     }
 
     /// Core Audio hands CFString-typed properties back via the "Get Rule"

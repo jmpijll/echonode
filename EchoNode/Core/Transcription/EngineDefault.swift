@@ -35,7 +35,7 @@ nonisolated enum EngineDefault {
     /// install that was last used on such a version can have nothing else.
     private static let legacyKeys = [
         "appleSpeechStreamingModelReady", "appleSpeechStreamingModelDirectoryPath", "preferLiveTextEngines"
-    ] + UncertainWordsMode.LegacyKeys.all
+    ] + UncertainWordsMode.LegacyKeys.all + MicrophoneRanking.LegacyKeys.all
 
     /// KeyboardShortcuts keeps a recorded shortcut under `KeyboardShortcuts_<name>`
     /// in the standard defaults. The scratchpad shortcut is left out: it has an
