@@ -11,8 +11,17 @@ struct FakeLexicon: WordLexicon {
         knownWords.contains(word.lowercased())
     }
 
-    func isName(_ word: String, in _: String, languageCode _: String?) -> Bool {
-        names.contains(word)
+    final class Asked {
+        var occurrences: [String] = []
+    }
+
+    var asked = Asked()
+
+    func isName(_ word: String, at range: NSRange, in context: String, languageCode _: String?) -> Bool {
+        if range.location != NSNotFound {
+            asked.occurrences.append((context as NSString).substring(with: range))
+        }
+        return names.contains(word)
     }
 }
 
@@ -28,7 +37,7 @@ struct CorrectionCandidateFilterTests {
 
     private func learned(_ replacements: [WordReplacement], lexicon: FakeLexicon? = nil) -> [String] {
         CorrectionCandidateFilter(lexicon: lexicon ?? self.lexicon)
-            .learnable(replacements, editedContext: "", languageCode: "en").map(\.word)
+            .learnable(replacements, edited: EditedText(text: "", newWordRanges: []), languageCode: "en").map(\.word)
     }
 
     @Test func aNameTheTaggerRecognisesIsLearnedEvenIfTheDictionaryKnowsIt() {
@@ -94,14 +103,32 @@ struct CorrectionCandidateFilterTests {
                 return false
             }
 
-            func isName(_: String, in _: String, languageCode _: String?) -> Bool {
+            func isName(_: String, at _: NSRange, in _: String, languageCode _: String?) -> Bool {
                 false
             }
         }
         let box = Spy.Box()
         let filter = CorrectionCandidateFilter(lexicon: Spy(seen: box))
-        _ = filter.learnable([replacement(["sjoert"], ["Sjoerd"])], editedContext: "Bel Sjoerd", languageCode: "nl")
+        _ = filter.learnable(
+            [replacement(["sjoert"], ["Sjoerd"])], edited: EditedText(text: "Bel Sjoerd", newWordRanges: []), languageCode: "nl"
+        )
         #expect(box.languages == ["nl"])
+    }
+
+    @Test func theLexiconIsAskedAboutTheCorrectedWordsOwnOccurrence() {
+        let lexicon = FakeLexicon(knownWords: ["john", "marie"], names: ["John", "Marie"])
+        let before = "Ask jon and marie about it. John knows."
+        let after = "Ask John and Marie about it. John knows."
+        let span = NSRange(location: 0, length: before.utf16.count)
+        let found = CorrectionExtractor.replacements(before: before, after: after, span: span)
+        let edited = CorrectionExtractor.editedText(inserted: before, span: span, replacements: found)
+
+        let learned = CorrectionCandidateFilter(lexicon: lexicon).learnable(found, edited: edited, languageCode: "en")
+
+        #expect(learned.map(\.word) == ["John", "Marie"])
+        #expect(lexicon.asked.occurrences == ["John", "Marie"])
+        #expect(edited.text == "Ask John and Marie about it. John knows.")
+        #expect(edited.newWordRanges == [[NSRange(location: 4, length: 4)], [NSRange(location: 13, length: 5)]])
     }
 
     @Test func nameShapeRules() {
@@ -131,6 +158,35 @@ struct SystemWordLexiconTests {
     }
 
     @Test func anOrdinaryNounIsNotAName() {
-        #expect(!SystemWordLexicon().isName("meeting", in: "Tell them about the meeting", languageCode: "en"))
+        let context = "Tell them about the meeting"
+        let range = (context as NSString).range(of: "meeting")
+        #expect(!SystemWordLexicon().isName("meeting", at: range, in: context, languageCode: "en"))
+    }
+
+    @Test func aRangeThatIsNotTheWordIsNeverAName() {
+        let context = "The Man called Manchester yesterday"
+        let lexicon = SystemWordLexicon()
+        #expect(!lexicon.isName("Man", at: NSRange(location: NSNotFound, length: 0), in: context, languageCode: "en"))
+        #expect(!lexicon.isName("Man", at: NSRange(location: 4, length: 99), in: context, languageCode: "en"))
+        #expect(
+            !lexicon.isName("Manchester", at: NSRange(location: 4, length: 3), in: context, languageCode: "en"),
+            "range holds Man, not the word"
+        )
+        #expect(!lexicon.isName("Man", at: NSRange(location: -1, length: 3), in: context, languageCode: "en"))
+    }
+
+    /// A word inside a longer tagged name is not itself a name: "Man" sits in
+    /// "Manchester". Run through the whole pipeline with the real lexicon.
+    @Test func aCommonWordInsideATaggedNameIsNotLearned() {
+        let before = "The man called Manchester yesterday"
+        let after = "The Man called Manchester yesterday"
+        let span = NSRange(location: 0, length: before.utf16.count)
+        let found = CorrectionExtractor.replacements(before: before, after: after, span: span)
+        let edited = CorrectionExtractor.editedText(inserted: before, span: span, replacements: found)
+
+        let learned = CorrectionCandidateFilter(lexicon: SystemWordLexicon()).learnable(found, edited: edited, languageCode: "en")
+
+        #expect(found.map(\.new) == [["Man"]])
+        #expect(learned.isEmpty)
     }
 }

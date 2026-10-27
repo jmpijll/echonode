@@ -114,9 +114,9 @@ import NaturalLanguage
         let span = NSRange(location: anchor.caret - length, length: length)
         let replacements = CorrectionExtractor.replacements(before: anchor.field.text, after: currentText, span: span)
         guard !replacements.isEmpty else { return }
-        let context = CorrectionExtractor.editedText(inserted: anchor.insertedText, span: span, replacements: replacements)
+        let edited = CorrectionExtractor.editedText(inserted: anchor.insertedText, span: span, replacements: replacements)
         let language = NLLanguageRecognizer.dominantLanguage(for: anchor.insertedText)?.rawValue
-        let candidates = filter.learnable(replacements, editedContext: context, languageCode: language)
+        let candidates = filter.learnable(replacements, edited: edited, languageCode: language)
         for candidate in candidates where vocabulary.learn(candidate.word) {
             Log.ai.info("Learned a vocabulary word from a correction")
         }

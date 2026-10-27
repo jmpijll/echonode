@@ -93,7 +93,7 @@ struct CorrectionExtractorTests {
         let inserted = "Ask jon and mary about it"
         let span = whole(inserted)
         let found = CorrectionExtractor.replacements(before: inserted, after: "Ask John and Marie about it", span: span)
-        #expect(CorrectionExtractor.editedText(inserted: inserted, span: span, replacements: found) == "Ask John and Marie about it")
+        #expect(CorrectionExtractor.editedText(inserted: inserted, span: span, replacements: found).text == "Ask John and Marie about it")
     }
 
     @Test func theEditedTextIsBuiltFromTheInsertedTextOnly() {
@@ -102,6 +102,6 @@ struct CorrectionExtractorTests {
         let inserted = (before as NSString).substring(with: span)
         let found = CorrectionExtractor.replacements(before: before, after: "Notes: secret plan. Tell John now", span: span)
         let edited = CorrectionExtractor.editedText(inserted: inserted, span: span, replacements: found)
-        #expect(edited == "Tell John now")
+        #expect(edited.text == "Tell John now")
     }
 }
