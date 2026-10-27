@@ -8,6 +8,7 @@ nonisolated struct MeetingTranscriptionResult: Sendable {
 
 nonisolated enum MeetingTranscriptionError: Error {
     case missingTimings
+    case incompleteTimings
 }
 
 @MainActor final class MeetingTranscription {
@@ -24,6 +25,11 @@ nonisolated enum MeetingTranscriptionError: Error {
             audio.samples, language: language, using: engine, includeWordConfidence: true, forMeeting: true
         )
         try Task.checkCancellation()
+        let words = try Self.timedWords(from: transcript, engine: engine)
+        return MeetingTranscriptionResult(words: words, duration: audio.duration)
+    }
+
+    static func timedWords(from transcript: Transcript, engine: TranscriptionEngineKind) throws -> [MeetingWord] {
         guard let timings = transcript.tokenTimings, !timings.isEmpty else {
             throw MeetingTranscriptionError.missingTimings
         }
@@ -38,6 +44,13 @@ nonisolated enum MeetingTranscriptionError: Error {
             }.filter { !$0.text.isEmpty }
         }
         guard !words.isEmpty else { throw MeetingTranscriptionError.missingTimings }
-        return MeetingTranscriptionResult(words: words, duration: audio.duration)
+        guard normalized(transcript.text) == normalized(words.map(\.text).joined()) else {
+            throw MeetingTranscriptionError.incompleteTimings
+        }
+        return words
+    }
+
+    private static func normalized(_ text: String) -> String {
+        String(text.precomposedStringWithCanonicalMapping.lowercased().filter { $0.isLetter || $0.isNumber })
     }
 }
