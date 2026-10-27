@@ -31,6 +31,7 @@ nonisolated enum MeetingNotesStage: Equatable {
     private let releaseSpeechModel: Release
     private let diarize: Diarize
     private let summarize: Summarize
+    private let finish: @MainActor () async -> Void
     private var task: Task<Void, Never>?
     private(set) var stage: MeetingNotesStage = .idle
     private(set) var result: MeetingNotesResult?
@@ -39,7 +40,8 @@ nonisolated enum MeetingNotesStage: Equatable {
     init(
         appState: AppState, canStart: @escaping @MainActor () -> Bool,
         transcribe: @escaping Transcribe, releaseSpeechModel: @escaping Release,
-        diarize: @escaping Diarize, summarize: @escaping Summarize
+        diarize: @escaping Diarize, summarize: @escaping Summarize,
+        finish: @escaping @MainActor () async -> Void = {}
     ) {
         self.appState = appState
         self.canStart = canStart
@@ -47,6 +49,7 @@ nonisolated enum MeetingNotesStage: Equatable {
         self.releaseSpeechModel = releaseSpeechModel
         self.diarize = diarize
         self.summarize = summarize
+        self.finish = finish
     }
 
     @discardableResult
@@ -68,10 +71,6 @@ nonisolated enum MeetingNotesStage: Equatable {
     }
 
     private func run(fileURL: URL, includeNotes: Bool) async {
-        defer {
-            appState.transition(to: .idle)
-            task = nil
-        }
         do {
             let transcript = try await transcribe(fileURL)
             try Task.checkCancellation()
@@ -97,5 +96,8 @@ nonisolated enum MeetingNotesStage: Equatable {
             self.error = error
             stage = .failed
         }
+        await finish()
+        appState.transition(to: .idle)
+        task = nil
     }
 }
