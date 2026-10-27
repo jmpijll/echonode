@@ -13,6 +13,8 @@ struct MenuBarView: View {
     /// this codebase lived only in the Settings scene before this.
     @Query(sort: \TransformPreset.sortOrder) private var transforms: [TransformPreset]
 
+    @Query(sort: \DictationHistoryEntry.timestamp, order: .reverse) private var history: [DictationHistoryEntry]
+
     var body: some View {
         Text(dependencies.appState.phase.displayName)
             .onAppear {
@@ -28,22 +30,16 @@ struct MenuBarView: View {
             Text(ModelPreparingStatus.message(progress: progress))
         }
 
-        // Hidden once stale — this is a long-running menu-bar app, so
-        // a status from a much earlier session shouldn't read as current.
-        if dependencies.dictation.lastOutcomeIsRecent, let outcome = dependencies.dictation.lastOutcome {
-            Text(outcome.statusDescription)
-        }
-        if dependencies.commandMode.lastOutcomeIsRecent, let outcome = dependencies.commandMode.lastOutcome {
-            Text(outcome.statusDescription)
-        }
-        if dependencies.fileTranscription.lastOutcomeIsRecent, let outcome = dependencies.fileTranscription.lastOutcome {
-            Text(outcome.statusDescription)
+        if let status = latestStatus {
+            Text(StatusMessageFormatting.menuLine(status))
+                .help(status)
         }
 
         Divider()
 
         dictationButton
-            .disabled(!canToggleDictation)
+
+        copyLastDictationButton
 
         Divider()
 
@@ -126,11 +122,37 @@ struct MenuBarView: View {
                 .help("Or hold the Fn (Globe) key and speak.")
         } else if dependencies.permissions.microphone.isGranted {
             Button("Start Dictation") { dependencies.dictation.toggleDictation() }
+                .disabled(!canToggleDictation)
                 .help("Or hold the Fn (Globe) key and speak.")
         } else {
-            Button("Start Dictation") { dependencies.dictation.toggleDictation() }
-                .help("Grant microphone access first via Setup & Permissions.")
+            Button("Allow Microphone Access…") {
+                openWindow(id: WindowID.onboarding)
+                WindowActivation.activateNewestWindow()
+            }
         }
+    }
+
+    private var copyLastDictationButton: some View {
+        Button("Copy Last Dictation") {
+            if let text = history.first?.text {
+                FileTranscriptionCoordinator.copyToGeneralPasteboard(text)
+            }
+        }
+        .disabled(history.isEmpty)
+    }
+
+    private var latestStatus: String? {
+        var outcomes: [(date: Date, text: String)] = []
+        if let date = dependencies.dictation.lastOutcomeSetAt, let outcome = dependencies.dictation.lastOutcome {
+            outcomes.append((date, outcome.statusDescription))
+        }
+        if let date = dependencies.commandMode.lastOutcomeSetAt, let outcome = dependencies.commandMode.lastOutcome {
+            outcomes.append((date, outcome.statusDescription))
+        }
+        if let date = dependencies.fileTranscription.lastOutcomeSetAt, let outcome = dependencies.fileTranscription.lastOutcome {
+            outcomes.append((date, outcome.statusDescription))
+        }
+        return StatusMessageFormatting.mostRecent(outcomes)
     }
 
     @ViewBuilder

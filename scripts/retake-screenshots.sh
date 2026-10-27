@@ -41,7 +41,15 @@ WORK="$(mktemp -d)"
 cleanup() {
     # Only the throwaway ID's leftovers, never the installed app's.
     defaults delete "$RUN_ID" >/dev/null 2>&1 || true
-    rm -rf "$WORK" "$HOME/Library/Preferences/$RUN_ID.plist" "$HOME/Library/Saved Application State/$RUN_ID.savedState"
+    python3 - "$WORK" "$HOME/Library/Preferences/$RUN_ID.plist" "$HOME/Library/Saved Application State/$RUN_ID.savedState" <<'PY_CLEAN'
+import pathlib, shutil, sys
+for name in sys.argv[1:]:
+    path = pathlib.Path(name)
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+PY_CLEAN
 }
 trap cleanup EXIT
 

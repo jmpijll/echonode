@@ -52,9 +52,8 @@ nonisolated enum CommandOutcome {
         case let .completed(result):
             // `result.text` is the AI-rewritten/generated content in whatever
             // language the user was working in — never translated, only the
-            // surrounding wrapper text is looked up. Truncated so a long
-            // result can't blow up the menu row.
-            String(localized: "Last command: \u{201C}\(StatusMessageFormatting.truncatedPreview(result.text))\u{201D}")
+            // surrounding wrapper text is looked up.
+            String(localized: "Last command: \u{201C}\(result.text)\u{201D}")
         case .silence:
             String(localized: "Last command: no instruction heard")
         case .unavailable:
@@ -71,9 +70,8 @@ nonisolated enum CommandOutcome {
                 String(localized: "Command Mode did not start — a recovered recording was still being transcribed.")
             }
         case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and truncated so a raw system error can't blow up the menu row.
-            String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
+            // `message` is a system/engine error description — not translated.
+            String(localized: "Command failed: \(message)")
         case let .transformCompleted(presetName, _):
             // Deliberately no result preview here — same reasoning as
             // `CaptureOutcome.recovered`'s status message: the result is
