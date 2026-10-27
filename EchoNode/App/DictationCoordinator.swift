@@ -36,7 +36,7 @@ import Observation
     /// "Undo cleanup" after an insertion; see its own doc comment.
     let cleanupUndo: CleanupUndoOffer
     /// "Learn words from my corrections"; see its own doc comment for what it reads.
-    let correctionLearner: CorrectionLearner,
+    let correctionLearner: CorrectionLearner
     /// Orders the reads around an insertion; see its own doc comment.
     let readback: InsertionReadback
     /// "Sounded like German — switch?" after an insertion; see its own doc comment.
