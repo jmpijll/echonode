@@ -25,13 +25,17 @@ nonisolated struct CoachSnapshot: Sendable {
 }
 
 /// Identifies one state of the history: `(count, newest timestamp)` covers
-/// `HistoryStore`'s whole mutation surface — `record` stamps the new row with
-/// the current time (newer than every existing row), every delete changes the
-/// count, and there is no in-place edit. Cheap to read from the `@Query`
+/// `HistoryStore`'s mutation surface except one — `record` stamps the new row
+/// with the current time (newer than every existing row) and every delete
+/// changes the count, while `replaceText` edits a row in place, which `edits`
+/// counts. Cheap to read from the `@Query`
 /// (newest first), which is why the view hands over a key, not the entries.
 nonisolated struct HistoryKey: Hashable, Sendable {
     let count: Int
     let newestTimestamp: Date?
+    /// Counts in-place text replacements (`HistoryStore.replaceText`), which
+    /// change neither of the other two.
+    var edits = 0
 }
 
 /// Runs the O(entries) passes off the main actor. It reads history itself

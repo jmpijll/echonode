@@ -94,6 +94,10 @@ private struct Stores {
     let commandMode: CommandModeCoordinator
     let fileTranscription: FileTranscriptionCoordinator
     let scratchpad: ScratchpadWindowController
+    /// Plays kept recordings in the Library, one at a time.
+    let recordingPlayer = RecordingPlayer()
+    /// Library → "Transcribe Again With ▸".
+    let retranscription: RetranscriptionService
     /// Where dictation aimed at EchoNode's own onboarding field is delivered.
     let inProcessTextSink = InProcessTextSink()
     /// Owns onboarding's engine pick and its (debounced) download start.
@@ -113,6 +117,7 @@ private struct Stores {
     ///   - permissions: where the permission states come from; live TCC by default.
     ///   - modelContainer: the SwiftData container; the on-disk store by default.
     ///   - voiceEnrollment: where the enrolled voice is stored; the app-support file by default.
+    ///   - recordings: where "Keep recordings" stores audio; the app-support folder by default.
     ///   - startsServices: whether launch recovery, the shortcut listeners and
     ///     the model preparation run. Off only for the screenshot run, which
     ///     must touch no real state, audio or permissions; it then does not
@@ -121,6 +126,7 @@ private struct Stores {
         permissions: PermissionsService = PermissionsService(),
         modelContainer: ModelContainer = AppDependencies.makeModelContainer(),
         voiceEnrollment: VoiceEnrollmentStore = VoiceEnrollmentStore(),
+        recordings: RecordingFiles = RecordingFiles(directory: RecordingFiles.defaultDirectory),
         startsServices: Bool = true
     ) {
         self.permissions = permissions
@@ -150,7 +156,7 @@ private struct Stores {
             prepare: { [modelManager] kind in await modelManager.prepare(kind) }
         )
         self.modelContainer = modelContainer
-        stores = Self.makeStores(context: modelContainer.mainContext)
+        stores = Self.makeStores(context: modelContainer.mainContext, settings: settings, recordings: recordings)
 
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
@@ -188,6 +194,9 @@ private struct Stores {
             vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         scratchpad = ScratchpadWindowController(settings: settings)
+        retranscription = RetranscriptionService(
+            appState: appState, modelManager: modelManager, transcriber: transcriber, history: stores.history
+        )
         wireHUDMenu(hud)
 
         if startsServices {
@@ -219,6 +228,16 @@ private struct Stores {
         // trying to recover. See `RecordingRecovery.claimOrphanedRecording`'s
         // doc comment.
         let recoveredSamples = RecordingRecovery().claimOrphanedRecording()
+
+        // Kept recordings expire after 7 days: sweep now, then every few hours
+        // for a session that stays open longer.
+        let history = history
+        Task {
+            while !Task.isCancelled {
+                await history.purgeExpiredRecordings()
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+            }
+        }
 
         // The app has exactly one composition root, created at launch — this
         // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
@@ -283,9 +302,9 @@ private struct Stores {
         )
     }
 
-    private static func makeStores(context: ModelContext) -> Stores {
+    private static func makeStores(context: ModelContext, settings: SettingsStore, recordings: RecordingFiles) -> Stores {
         Stores(
-            history: HistoryStore(context: context),
+            history: HistoryStore(context: context, recordings: recordings, keepsRecordings: { settings.keepRecordings }),
             dictionary: DictionaryStore(context: context),
             snippets: SnippetStore(context: context),
             appCategories: AppCategoryStore(context: context),

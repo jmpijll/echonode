@@ -28,11 +28,13 @@ struct LibrarySettingsTab: View {
     private struct StatsRequest: Hashable {
         let count: Int
         let newestTimestamp: Date?
+        let textEdits: Int
         let showsCoach: Bool
     }
 
     var body: some View {
         let insights = dependencies.insights
+        @Bindable var retranscription = dependencies.retranscription
         VStack(spacing: 8) {
             if entries.isEmpty {
                 ContentUnavailableView(
@@ -67,21 +69,54 @@ struct LibrarySettingsTab: View {
                     Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
                 }
             }
+            Divider()
+            KeepRecordingsSection()
         }
         .padding(.vertical, 8)
-        .task(id: StatsRequest(count: entries.count, newestTimestamp: entries.first?.timestamp, showsCoach: showsCoach)) {
+        .task(
+            id: StatsRequest(
+                count: entries.count, newestTimestamp: entries.first?.timestamp, textEdits: dependencies.history.textEdits,
+                showsCoach: showsCoach
+            )
+        ) {
             insights.update(
-                historyKey: HistoryKey(count: entries.count, newestTimestamp: entries.first?.timestamp), coachDemanded: showsCoach
+                historyKey: HistoryKey(
+                    count: entries.count, newestTimestamp: entries.first?.timestamp, edits: dependencies.history.textEdits
+                ),
+                coachDemanded: showsCoach
             )
         }
-        .onDisappear { insights.stop() }
+        .onDisappear {
+            insights.stop()
+            dependencies.recordingPlayer.stop()
+        }
+        .sheet(item: $retranscription.candidate) { candidate in
+            RetranscriptionResultSheet(candidate: candidate)
+        }
+        .alert(
+            "Couldn't transcribe again",
+            isPresented: Binding(
+                get: { retranscription.failureMessage != nil }, set: {
+                    if !$0 {
+                        retranscription.failureMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(retranscription.failureMessage ?? "")
+        }
         // Destructive, one click, no undo — confirm before it happens.
         .confirmationDialog(
             "Clear all dictation history?",
             isPresented: $isConfirmingClearAll,
             titleVisibility: .visible
         ) {
-            Button("Clear All", role: .destructive) { dependencies.history.deleteAll() }
+            Button("Clear All", role: .destructive) {
+                dependencies.recordingPlayer.stop()
+                dependencies.history.deleteAll()
+            }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes every recorded dictation. This can't be undone.")
@@ -89,6 +124,7 @@ struct LibrarySettingsTab: View {
     }
 
     private func delete(at offsets: IndexSet) {
+        dependencies.recordingPlayer.stop()
         for index in offsets {
             dependencies.history.delete(filteredEntries[index])
         }

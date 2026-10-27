@@ -213,6 +213,7 @@ EchoNode is designed so that **no audio, transcript, or any derived data ever le
 - AI enhancement uses Apple's on-device Foundation Models — no cloud LLM, no API keys.
 - The app has no networking except downloading ASR models (in-app, from public model repositories) into `~/Library/Application Support/EchoNode/Models`.
 - History is stored locally and can be cleared at any time.
+- Audio is not kept by default: while you record it sits in a temporary recovery file that is deleted when the dictation ends. If you turn on **Keep recordings for 7 days** (Settings → Library), each dictation's audio is also saved, compressed, in `~/Library/Application Support/EchoNode/Recordings`; it is deleted after 7 days, when you delete its History entry, and when you turn the setting off.
 
 ## FAQ
 
@@ -220,7 +221,7 @@ EchoNode is designed so that **no audio, transcript, or any derived data ever le
 No, except once per Speech Engine to download its model the first time you select it (a few hundred MB–GB, shown as a progress status in the menu bar). After that, dictation, AI polish, and everything else run fully offline.
 
 **Where does my audio and transcript data go?**
-Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](#privacy). History is stored locally in SwiftData and can be cleared at any time from the History window.
+Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](#privacy). History is stored locally in SwiftData and can be cleared at any time from the History window. Audio is only kept if you opt in to "Keep recordings for 7 days", and then only on this Mac.
 
 **Why do I have to grant Microphone/Accessibility access again after rebuilding from source?**
 This only happens for ad-hoc builds — building without a Developer ID certificate (`CODE_SIGNING_ALLOWED=NO`) gives the app a new signature on every rebuild, and macOS ties TCC permissions to the exact signature, so each rebuild looks like a new app to the system. The onboarding flow (Setup & Permissions…) detects this and walks you through re-granting. Builds signed with a stable Developer ID certificate — including the notarized DMG releases from the [Releases page](https://github.com/jmpijll/echonode/releases) — keep the same signature across rebuilds and updates, so permissions persist. See [docs/SIGNING.md](docs/SIGNING.md).

@@ -43,6 +43,7 @@ nonisolated extension SettingsStore.Keys {
         crossLanguageTranslationEnabled,
         crossLanguageTargetLanguageCode,
         standingInstruction,
-        showExperimentalEngines
+        showExperimentalEngines,
+        keepRecordings
     ]
 }

@@ -7,9 +7,10 @@ extension DictationCoordinator {
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
     /// Returns what the HUD should flash about the insertion, if anything.
+    /// `audio` is kept with the entry when "Keep recordings" is on.
     func insertAndRecord(
         _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
-        ownApp: OwnAppDestination?
+        ownApp: OwnAppDestination?, audio: [Float]
     ) async -> HUDFlash? {
         let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
@@ -18,14 +19,17 @@ extension DictationCoordinator {
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
-        recordOnly(capture, targeting: bundleID)
+        recordOnly(capture, targeting: bundleID, audio: audio)
         return delivery.hudFlash
     }
 
     /// Files a capture to History without inserting anywhere — shared by
     /// `insertAndRecord` (after a real insertion attempt) and the
     /// low-confidence review gate's Discard path (no insertion attempted at all).
-    func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?) {
+    /// Only a dictation that was actually delivered passes `audio`: a discarded
+    /// one (a voice that didn't match, a rejected review) keeps its text but
+    /// not its sound, and neither does a recovered or cancelled recording.
+    func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?, audio: [Float]? = nil) {
         guard !capture.transcript.isEmpty else { return }
         history.record(
             text: capture.transcript,
@@ -33,7 +37,8 @@ extension DictationCoordinator {
             targetAppBundleID: bundleID,
             duration: capture.duration,
             engine: capture.engine.rawValue,
-            tokenTimings: capture.tokenTimings
+            tokenTimings: capture.tokenTimings,
+            audio: audio
         )
     }
 

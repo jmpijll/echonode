@@ -77,6 +77,33 @@ final class DictationOutcomeBuilder {
         }
     }
 
+    /// Runs a kept recording through `engine` (Library → Transcribe Again): the
+    /// same recognition, boosting and cleanup as a live dictation, minus what
+    /// only makes sense live — no VAD trim (the stored audio was trimmed when
+    /// it was kept) and no field context. The language and cleanup level are
+    /// resolved for the app the dictation went into, as they were then.
+    func retranscribedOutcome(
+        from samples: [Float], engine: TranscriptionEngineKind, bundleID: String?
+    ) async -> CaptureOutcome {
+        guard samples.count >= SpeechTrimming.minimumTranscribableSamples else { return .silence }
+        let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
+        let language = appOverrides.language(forBundleID: bundleID, url: nil, fallback: settings.dictationLanguage)
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: nil, fallback: settings.cleanupIntensity)
+        do {
+            let terms = currentVocabularyTerms
+            var transcript = try await modelManager.transcribe(
+                samples, language: language, using: engine, terms: terms, includeWordConfidence: false
+            )
+            transcript = await boosted(transcript, terms: terms, audioSamples: samples)
+            transcript = withDetectedLanguage(transcript)
+            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: nil, bundleID: bundleID)
+            return await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+        } catch {
+            Log.asr.error("Transcribing a kept recording again failed: \(error.localizedDescription, privacy: .public)")
+            return .failed(error.localizedDescription)
+        }
+    }
+
     /// The streaming counterpart to `transcribeOutcome` — the ASR
     /// already ran live during recording via `appendSamples`; this just
     /// closes the session. No VAD trim needed: an all-silence recording

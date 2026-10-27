@@ -2,6 +2,7 @@ import FluidAudio
 import SwiftUI
 
 struct HistoryRow: View {
+    @Environment(AppDependencies.self) private var dependencies
     let entry: DictationHistoryEntry
 
     /// Only worth a second line when it actually differs — most of the time
@@ -96,6 +97,10 @@ struct HistoryRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
+            if let name = entry.audioFileName, dependencies.retranscription.runningRecording == name {
+                ProgressView().controlSize(.small)
+            }
+            RecordingPlayButton(entry: entry)
             Button {
                 copy(entry.text)
             } label: {
@@ -110,6 +115,7 @@ struct HistoryRow: View {
             if showsRawText {
                 Button("Copy Original") { copy(entry.rawText) }
             }
+            TranscribeAgainMenu(entry: entry)
         }
     }
 
