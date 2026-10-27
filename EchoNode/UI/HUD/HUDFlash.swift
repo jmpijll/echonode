@@ -122,6 +122,9 @@ extension CommandOutcome {
         timer = AutoStopTimer(clock: clock)
         self.present = present
         self.dismiss = dismiss
+        appState.observePhase { [weak self] phase in
+            if phase != .idle { self?.cancel() }
+        }
     }
 
     func flash(_ flash: HUDFlash, then after: (() -> Void)? = nil) {
