@@ -202,3 +202,12 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
     }
 }
+
+#if DEBUG
+    extension AudioCaptureService {
+        /// Lets the screenshot run drive the HUD's level meter without a microphone.
+        func setLevelForScreenshot(_ value: Float) {
+            level = value
+        }
+    }
+#endif

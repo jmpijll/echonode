@@ -18,7 +18,10 @@
         static let installedAppBundleID = "com.jmpijll.EchoNode"
 
         let dependencies: AppDependencies
-        private let outputDirectory: URL
+        let outputDirectory: URL
+        let scene: Scene?
+        let appearance: Appearance
+        let permissionStates: PermissionStates
 
         /// The directory named after the launch flag, if the arguments carry both.
         static func outputDirectory(in arguments: [String]) -> URL? {
@@ -44,7 +47,16 @@
             Fixture.recordDictationShortcut()
             let container = AppDependencies.makeModelContainer(inMemory: true)
             Fixture.seedStores(container.mainContext)
-            let permissions = PermissionsService { (microphone: .granted, accessibility: .granted) }
+            // The README's Library numbers stay as they were; the Coach needs a month of history.
+            if scene(in: CommandLine.arguments) != nil {
+                Fixture.seedMonthOfHistory(container.mainContext)
+            }
+            let scene = scene(in: CommandLine.arguments)
+            let permissionStates = PermissionStates(
+                microphone: scene?.startsWithoutPermissions == true ? .notDetermined : .granted,
+                accessibility: scene?.startsWithoutPermissions == true ? .denied : .granted
+            )
+            let permissions = PermissionsService { (permissionStates.microphone, permissionStates.accessibility) }
             // A path that never exists, so no enrollment is read and none can be written.
             let enrollment = VoiceEnrollmentStore(
                 fileURL: FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/enrollment.f32")
@@ -56,12 +68,20 @@
                 ),
                 startsServices: false
             )
-            return ScreenshotRun(dependencies: dependencies, outputDirectory: outputDirectory)
+            return ScreenshotRun(
+                dependencies: dependencies, outputDirectory: outputDirectory, scene: scene,
+                appearance: appearance(in: CommandLine.arguments), permissionStates: permissionStates
+            )
         }
 
-        private init(dependencies: AppDependencies, outputDirectory: URL) {
+        private init(
+            dependencies: AppDependencies, outputDirectory: URL, scene: Scene?, appearance: Appearance, permissionStates: PermissionStates
+        ) {
             self.dependencies = dependencies
             self.outputDirectory = outputDirectory
+            self.scene = scene
+            self.appearance = appearance
+            self.permissionStates = permissionStates
         }
 
         /// Opens Settings and photographs every pane, then terminates the app.
@@ -77,9 +97,13 @@
         }
 
         private func run() async throws {
-            NSApp.appearance = NSAppearance(named: .aqua)
+            NSApp.appearance = appearance.nsAppearance
             try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
             try await pause(1.5)
+            if let scene {
+                try await run(scene)
+                return
+            }
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
             let window = try await settingsWindow()
             // A background launch can lose the activation race; an inactive window
@@ -104,7 +128,7 @@
         /// pane is mostly explanatory text.
         private static let scrollOffsets: [SettingsTab: CGFloat] = [.apps: 190, .dictation: 480]
 
-        private func scrollDetail(of window: NSWindow, to offset: CGFloat) {
+        func scrollDetail(of window: NSWindow, to offset: CGFloat) {
             guard let scrollView = Self.descendants(of: window.contentView?.superview).compactMap({ $0 as? NSScrollView })
                 .first(where: { $0.documentView?.isFlipped == true && $0.frame.width > 400 })
             else { return }
@@ -112,7 +136,7 @@
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
 
-        private static func descendants(of view: NSView?) -> [NSView] {
+        static func descendants(of view: NSView?) -> [NSView] {
             guard let view else { return [] }
             return view.subviews + view.subviews.flatMap { descendants(of: $0) }
         }
@@ -120,7 +144,7 @@
         /// Opens the menu bar menu the way a click does and photographs its window
         /// while it is open. Opening blocks the main thread in menu tracking, so
         /// the capture is scheduled from the main queue ahead of the click.
-        private func captureMenu() async throws {
+        func captureMenu(as name: String = "menu-bar.png") async throws {
             let button = NSApp.windows
                 .compactMap { Self.descendants(of: $0.contentView).compactMap { $0 as? NSStatusBarButton }.first }
                 .first
@@ -133,16 +157,16 @@
                 MainActor.assumeIsolated {
                     do {
                         guard let menu = Self.menuWindow() else { throw CaptureError.noMenuWindow }
-                        try write(menu, as: "menu-bar.png")
+                        try write(menu, as: name)
                     } catch {
                         fail("Menu capture failed: \(error)")
                     }
                     NSApp.terminate(nil)
                 }
             }
-            let lighten = Timer(timeInterval: 1.0, repeats: false) { _ in
+            let lighten = Timer(timeInterval: 1.0, repeats: false) { [appearance] _ in
                 MainActor.assumeIsolated {
-                    guard let menu = Self.menuWindow() else { return }
+                    guard appearance == .light, let menu = Self.menuWindow() else { return }
                     menu.appearance = NSAppearance(named: .aqua)
                     menu.contentView?.appearance = NSAppearance(named: .aqua)
                     for view in Self.descendants(of: menu.contentView) {
@@ -160,11 +184,11 @@
             button.performClick(nil)
         }
 
-        private static func menuWindow() -> NSWindow? {
+        static func menuWindow() -> NSWindow? {
             NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Menu") }
         }
 
-        private func settingsWindow() async throws -> NSWindow {
+        func settingsWindow() async throws -> NSWindow {
             for _ in 0 ..< 100 {
                 if let window = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) }) {
                     window.makeKeyAndOrderFront(nil)
@@ -175,40 +199,54 @@
             throw CaptureError.noSettingsWindow
         }
 
-        private func pause(_ seconds: Double) async throws {
+        func pause(_ seconds: Double) async throws {
             try await Task.sleep(for: .seconds(seconds))
         }
 
         /// The window as the compositor draws it: title bar, toolbar and the
         /// sidebar's glass, which `cacheDisplay` and `CALayer.render` leave out.
+        func write(_ window: NSWindow, as name: String) throws {
+            let includingWindow: UInt32 = 1 << 3
+            let ignoreFraming: UInt32 = 1 << 0
+            try save(
+                compositedImage(of: .null, listOption: includingWindow, windowID: UInt32(window.windowNumber), imageOption: ignoreFraming),
+                as: name
+            )
+        }
+
         /// `CGWindowListCreateImage` is unavailable to Swift in this SDK, hence
-        /// `dlsym`. Asking for only this process's own window ID needs no Screen
+        /// `dlsym`. Asking for only this process's own windows needs no Screen
         /// Recording permission.
-        private func write(_ window: NSWindow, as name: String) throws {
+        func compositedImage(of rect: CGRect, listOption: UInt32, windowID: UInt32, imageOption: UInt32) throws -> CGImage {
             typealias CreateImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
             let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
             guard let symbol = dlsym(rtldDefault, "CGWindowListCreateImage") else { throw CaptureError.noWindowCapture }
             let createImage = unsafeBitCast(symbol, to: CreateImage.self)
-            let includingWindow: UInt32 = 1 << 3
-            let ignoreFraming: UInt32 = 1 << 0
-            guard let image = createImage(.null, includingWindow, UInt32(window.windowNumber), ignoreFraming)?.takeRetainedValue()
-            else { throw CaptureError.noWindowCapture }
+            guard let image = createImage(rect, listOption, windowID, imageOption)?.takeRetainedValue() else {
+                throw CaptureError.noWindowCapture
+            }
+            return image
+        }
+
+        func save(_ image: CGImage, as name: String) throws {
             guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
                 throw CaptureError.noWindowCapture
             }
             try png.write(to: outputDirectory.appending(path: name))
         }
 
-        private enum CaptureError: Error {
+        enum CaptureError: Error {
             case noSettingsWindow
             case noWindowCapture
             case noMenuBarItem
             case noMenuWindow
+            case noScrollView
+            case noPanel
         }
 
         /// Reports through stderr and, for the script that launched the app through
         /// `open` (which drops stderr), an `ERROR.txt` beside the images.
-        private func fail(_ message: String) -> Never {
+        func fail(_ message: String) -> Never {
             try? Data((message + "\n").utf8).write(to: outputDirectory.appending(path: "ERROR.txt"))
             Self.fail(message)
         }

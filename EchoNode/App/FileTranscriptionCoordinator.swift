@@ -248,3 +248,12 @@ nonisolated enum FileTranscriptionOutcome {
         return candidate
     }
 }
+
+#if DEBUG
+    extension FileTranscriptionCoordinator {
+        /// Lets the screenshot run show a status line without transcribing a file.
+        func showOutcomeForScreenshot(_ outcome: FileTranscriptionOutcome) {
+            setOutcome(outcome)
+        }
+    }
+#endif

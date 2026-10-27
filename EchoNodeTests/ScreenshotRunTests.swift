@@ -62,5 +62,41 @@
             #expect(try context.fetchCount(FetchDescriptor<AppOverride>()) > 0)
             #expect(try context.fetchCount(FetchDescriptor<URLOverride>()) > 0)
         }
+
+        @Test func aSceneIsOnlyRequestedByName() {
+            let flag = ScreenshotRun.sceneArgument
+            #expect(ScreenshotRun.scene(in: ["EchoNode", flag, "hud"]) == .hud)
+            #expect(ScreenshotRun.scene(in: ["EchoNode", flag, "menu-errors"]) == .menuErrors)
+            #expect(ScreenshotRun.scene(in: ["EchoNode", flag, "nonsense"]) == nil)
+            #expect(ScreenshotRun.scene(in: ["EchoNode", flag]) == nil)
+            #expect(ScreenshotRun.scene(in: ["EchoNode"]) == nil)
+        }
+
+        @Test func theAppearanceDefaultsToLight() {
+            let flag = ScreenshotRun.appearanceArgument
+            #expect(ScreenshotRun.appearance(in: ["EchoNode"]) == .light)
+            #expect(ScreenshotRun.appearance(in: ["EchoNode", flag, "dark"]) == .dark)
+            #expect(ScreenshotRun.appearance(in: ["EchoNode", flag, "contrast"]) == .contrast)
+            #expect(ScreenshotRun.appearance(in: ["EchoNode", flag, "sepia"]) == .light)
+        }
+
+        @Test func onlyTheScenesAboutMissingPermissionsStartWithoutThem() {
+            let without = ScreenshotRun.Scene.allCases.filter(\.startsWithoutPermissions)
+
+            #expect(Set(without) == [.onboarding, .menuPermissions])
+        }
+
+        @Test func theMonthOfHistoryTopsTheSampleUpToWhatTheCoachNeeds() throws {
+            let container = AppDependencies.makeModelContainer(inMemory: true)
+            let context = container.mainContext
+
+            ScreenshotRun.Fixture.seedStores(context)
+            ScreenshotRun.Fixture.seedMonthOfHistory(context)
+
+            let entries = try context.fetch(FetchDescriptor<DictationHistoryEntry>())
+            let lastMonth = Date().addingTimeInterval(-30 * 86400)
+            #expect(entries.filter { $0.timestamp > lastMonth }.count >= DictationCoachInsights.minimumSampleCount)
+            #expect(entries.contains { $0.timestamp <= lastMonth })
+        }
     }
 #endif

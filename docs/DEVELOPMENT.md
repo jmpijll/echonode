@@ -58,6 +58,16 @@ scripts/retake-screenshots.sh        # writes docs/images/{menu-bar,settings-*}.
 
 Builds the Debug app, then runs a copy of it under a throwaway bundle ID with `-EchoNodeScreenshots <dir>` (`EchoNode/App/ScreenshotRun.swift`, `#if DEBUG` only). That mode skips the real startup like the test host does: sample data in an in-memory store, fake "ready" models and granted permissions, no audio, shortcuts, recovery or network. It opens each Settings pane and the menu bar menu, saves their windows as @2x PNGs (light appearance, English) and quits. It needs no permission, but the window briefly takes focus while it runs, so leave the Mac alone for about 20 seconds. Never launch the installed app with that flag: the run erases its own defaults domain, so it refuses to start as `com.jmpijll.EchoNode`. Edit the sample data in `EchoNode/App/ScreenshotFixture.swift`. `SKIP_BUILD=1` reuses the last build; Pillow, if installed, recompresses the PNGs losslessly.
 
+### UX capture scenes
+
+For UX reviews the same run can photograph more than the README set: `SCREENSHOT_SCENES` takes a list of scenes (`settings hud onboarding scratchpad menu-typical menu-errors menu-recording menu-permissions menu-icons`, or `all`), each its own app launch; `SCREENSHOT_LANG=nl` and `SCREENSHOT_APPEARANCE=dark|contrast` change the language and appearance.
+
+```bash
+SCREENSHOT_SCENES=all SCREENSHOT_LANG=nl scripts/retake-screenshots.sh /tmp/shots-nl
+```
+
+The HUD is shot over a fake document with the real `HUDPanelController`; onboarding steps run in a hosted `OnboardingView(initialStep:)` with ungranted permissions and no downloads. Limits: the menus capture only their first level (submenus and right-click menus need a pointer), nothing clicks into SwiftUI disclosure groups, and `contrast` swaps `NSApp.appearance` for the high-contrast Aqua appearance, which AppKit controls follow but the HUD's `colorSchemeContrast` check does not appear to. Reduce Transparency has no per-process switch at all. Leave the Mac alone while a run is going: other windows taking focus spoil captures, and two runs at once corrupt each other.
+
 ## Commit conventions
 
 - **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`.

@@ -336,3 +336,12 @@ nonisolated enum PrepareFailure: Equatable {
         onEngineUnloaded?(kind)
     }
 }
+
+#if DEBUG
+    extension ModelManager {
+        /// Lets the screenshot run show a download state without downloading anything.
+        func setStatusForScreenshot(_ status: ModelStatus, for kind: TranscriptionEngineKind) {
+            self.status[kind] = status
+        }
+    }
+#endif
