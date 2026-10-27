@@ -11,11 +11,12 @@
             settings.hudOffsetX = 0
             settings.hudOffsetY = 0
             let shooter = HUDShooter(
-                run: self, appState: dependencies.appState, backdrop: makeBackdrop(),
+                run: self, appState: dependencies.appState, audio: dependencies.audioCapture, backdrop: makeBackdrop(),
                 hud: HUDPanelController(appState: dependencies.appState, audio: dependencies.audioCapture, settings: settings)
             )
             try await pause(0.8)
             try await shootRecordingStates(shooter)
+            try await shootWarningAndUndo(shooter)
             try await shootProgressStates(shooter)
             try await shootOutcomeStates(shooter)
             shooter.hud.hide()
@@ -41,6 +42,29 @@
                 appState.transition(to: .recording)
                 appState.liveTranscript = "Hi Priya, thanks for sending the report over."
                 appState.cancelConfirmationPending = true
+            }
+        }
+
+        /// The silent-microphone warning (three widths) and the Undo cleanup offer.
+        private func shootWarningAndUndo(_ shooter: HUDShooter) async throws {
+            let appState = shooter.appState
+            let audio = shooter.audio
+            for (name, device, command) in [
+                ("hud-silent-input", "MacBook Pro Microphone", false),
+                ("hud-silent-input-long-name", "Jamie\u{2019}s AirPods Pro with Spatial Audio", false),
+                ("hud-silent-input-command", "MacBook Pro Microphone", true)
+            ] {
+                try await shooter.shoot(
+                    "\(name).png",
+                    afterShow: { audio.setSilentInputForScreenshot(true, deviceName: device) },
+                    setup: {
+                        appState.hudMode = command ? .command : .dictation
+                        appState.transition(to: .recording)
+                    }
+                )
+            }
+            try await shooter.shoot("hud-undo-offer.png", undoOffer: true) {
+                appState.requestCleanupUndo = {}
             }
         }
 
@@ -113,6 +137,7 @@
         struct HUDShooter {
             let run: ScreenshotRun
             let appState: AppState
+            let audio: AudioCaptureService
             let backdrop: NSWindow
             let hud: HUDPanelController
 
@@ -127,16 +152,25 @@
                 appState.cancelConfirmationPending = false
                 appState.lastInsertionFlaggedLowConfidence = false
                 appState.hudFlash = nil
+                appState.requestCleanupUndo = nil
+                audio.setSilentInputForScreenshot(false, deviceName: nil)
             }
 
-            func shoot(_ name: String, expanded: Bool = false, review: Bool = false, setup: () -> Void) async throws {
+            func shoot(
+                _ name: String, expanded: Bool = false, review: Bool = false, undoOffer: Bool = false,
+                afterShow: (() -> Void)? = nil, setup: () -> Void
+            ) async throws {
                 reset()
                 setup()
                 if review {
                     hud.showReview()
+                } else if undoOffer {
+                    hud.showUndoOffer()
                 } else {
                     hud.show(expanded: expanded)
                 }
+                // Applied once the pill is up, as in use: the warning arrives a second into a recording.
+                afterShow?()
                 try await run.pause(0.3)
                 try await run.pulseLevels(count: appState.phase == .recording ? 30 : 0)
                 try await run.pause(0.4)

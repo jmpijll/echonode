@@ -155,11 +155,16 @@
             }
         }
 
+        /// Brings `window` forward and waits until it is key; an inactive window draws grey
+        /// controls, so a capture that could not get there is reported instead of kept.
         func activate(_ window: NSWindow) async throws {
-            for _ in 0 ..< 30 where !window.isKeyWindow {
+            for _ in 0 ..< 100 where !window.isKeyWindow {
                 NSApp.activate(ignoringOtherApps: true)
                 window.makeKeyAndOrderFront(nil)
                 try await pause(0.1)
+            }
+            guard window.isKeyWindow else {
+                fail("Window never became key (app active: \(NSApp.isActive), visible: \(window.isVisible), can become key: \(window.canBecomeKey)).")
             }
         }
 

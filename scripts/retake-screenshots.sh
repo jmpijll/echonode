@@ -26,6 +26,7 @@ RUN_ID="$REAL_ID.screenshots"
 
 [ -n "${SKIP_BUILD:-}" ] || make generate build >/dev/null
 # Stale images must not pass the check at the end if the run dies early.
+FAILED_SCENES=""
 SCENES="${SCREENSHOT_SCENES:-}"
 [ "$SCENES" != all ] || SCENES="settings hud onboarding scratchpad menu-typical menu-errors menu-recording menu-permissions menu-icons"
 LANG_CODE="${SCREENSHOT_LANG:-en}"
@@ -57,9 +58,11 @@ launch() {
     ( sleep 120; pkill -f "$WORK/EchoNode.app/Contents/MacOS" 2>/dev/null ) &
     local watchdog=$!
     disown
+    local status=0
     open -n -W -a "$WORK/EchoNode.app" --args -EchoNodeScreenshots "$OUT" -AppleLanguages "($LANG_CODE)" \
-        -AppleLocale "$([ "$LANG_CODE" = nl ] && echo nl_NL || echo en_US)" -EchoNodeScreenshotAppearance "$APPEARANCE" "$@"
+        -AppleLocale "$([ "$LANG_CODE" = nl ] && echo nl_NL || echo en_US)" -EchoNodeScreenshotAppearance "$APPEARANCE" "$@" || status=$?
     kill "$watchdog" 2>/dev/null || true
+    [ "$status" -eq 0 ] || return "$status"
     [ ! -f "$OUT/ERROR.txt" ] || { cat "$OUT/ERROR.txt" >&2; rm "$OUT/ERROR.txt"; return 1; }
 }
 
@@ -68,12 +71,27 @@ if [ -z "$SCENES" ]; then
 else
     for scene in $SCENES; do
         echo "scene: $scene"
-        launch -EchoNodeScreenshotScene "$scene" || echo "error: scene $scene failed" >&2
+        scene_ok=""
+        for attempt in 1 2 3; do
+            touch "$WORK/scene-started"
+            # A crash or the watchdog leaves no ERROR.txt, so a scene also fails if it wrote no picture.
+            if launch -EchoNodeScreenshotScene "$scene" \
+                && [ -n "$(find "$OUT" -name '*.png' -newer "$WORK/scene-started" -print -quit)" ]; then
+                scene_ok=1
+                break
+            fi
+            echo "scene $scene: attempt $attempt failed" >&2
+        done
+        if [ -z "$scene_ok" ]; then
+            echo "error: scene $scene failed" >&2
+            FAILED_SCENES="${FAILED_SCENES:+$FAILED_SCENES }$scene"
+        fi
     done
 fi
 
 after="$(defaults export "$REAL_ID" - 2>/dev/null | shasum || true)"
 [ "$before" = "$after" ] || { echo "error: the real defaults domain changed during the run" >&2; exit 1; }
+[ -z "$FAILED_SCENES" ] || { echo "error: scenes failed: $FAILED_SCENES" >&2; exit 1; }
 [ -z "$SCENES" ] || { ls "$OUT"; exit 0; }
 for name in settings-{general,dictation,text,apps,library}.png menu-bar.png; do
     [ -f "$OUT/$name" ] || { echo "error: $name was not written" >&2; exit 1; }

@@ -50,8 +50,15 @@
             // The README's Library numbers stay as they were; the Coach needs a month of history.
             if scene(in: CommandLine.arguments) != nil {
                 Fixture.seedMonthOfHistory(container.mainContext)
+                Fixture.attachKeptRecordingNames(container.mainContext)
+                UserDefaults.standard.set(true, forKey: SettingsStore.Keys.keepRecordings)
             }
             let scene = scene(in: CommandLine.arguments)
+            if scene == nil, CommandLine.arguments.contains(sceneArgument) {
+                let message = "Unknown \(sceneArgument) value; the scenes are \(Scene.allCases.map(\.rawValue).joined(separator: ", "))."
+                try? Data((message + "\n").utf8).write(to: outputDirectory.appending(path: "ERROR.txt"))
+                fail(message)
+            }
             let permissionStates = PermissionStates(
                 microphone: scene?.startsWithoutPermissions == true ? .notDetermined : .granted,
                 accessibility: scene?.startsWithoutPermissions == true ? .denied : .granted

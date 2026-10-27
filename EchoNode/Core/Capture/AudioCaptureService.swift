@@ -209,5 +209,11 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         func setLevelForScreenshot(_ value: Float) {
             level = value
         }
+
+        /// Lets the screenshot run show the pill's "no sound" warning without a silent microphone.
+        func setSilentInputForScreenshot(_ isSilent: Bool, deviceName: String?) {
+            inputIsSilent = isSilent
+            inputDeviceName = deviceName
+        }
     }
 #endif
