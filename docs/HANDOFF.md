@@ -5,18 +5,16 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-26.
+**Last updated:** 2026-10-27.
 
 ## Where things stand
 
-- **Release:** `v4.0.0` is prepared and **not yet tagged** — the owner's explicit go-ahead is the only thing
-  missing (standing rule 2). The release commit carries the version bump (`MARKETING_VERSION` 4.0.0, build 1), the
-  dated CHANGELOG section, the README and this file; the last tagged release is `v3.1.0` (2026-07-30). 4.0.0 is the
-  cleanup release planned in the `release:next` issues (#1–#14), all merged: five-pane Settings and a short menu,
-  a first run that ends in a working dictation, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for
-  new installs, exclusive microphone ownership for enrollment and recovery, idle-engine unloading, safer text
-  insertion, offline Whisper, and a release gate that now covers all six engine entries. 727 tests; `make validate`
-  passes 30/30 cells.
+- **Release:** `v4.0.0` is tagged and published (2026-10-27, notarized DMG on GitHub Releases; the release body is
+  the short user-facing notes, the full list is the CHANGELOG's 4.0.0 section). 4.0.0 is the cleanup release planned
+  in the `release:next` issues (#1–#14), all merged: five-pane Settings and a short menu, a first run that ends in a
+  working dictation, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for new installs, exclusive
+  microphone ownership for enrollment and recovery, idle-engine unloading, safer text insertion, offline Whisper, and
+  a release gate that now covers all six engine entries. 727 tests; `make validate` passes 30/30 cells.
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
@@ -26,7 +24,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   Library) and the menu is short, with the rarely used actions under More. The wider surface (Command Mode,
   Transforms, Casing, overrides, file transcription, Insights, the Advanced features) is described in the README.
 - **Repo:** `jmpijll/echonode` — **must stay private** until #16, linear conventional commits on `main`, tags
-  through `v3.1.0`.
+  through `v4.0.0`.
 - **Environment (the owner's machine):** Apple M4, 16 GB RAM, macOS 27.0.1, Xcode 27.2, `gh` as `jmpijll`.
   Homebrew: `xcodegen`, `swiftlint`, `swiftformat`, `create-dmg`, `librsvg`, `actionlint`. This is the owner's
   real, shared testing environment, not a disposable sandbox — never run destructive resets (`defaults delete`,
@@ -38,11 +36,8 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 ## What is open
 
-- **Tag and publish `v4.0.0`** — owner's call. Order: merge the release PR, `git tag -a v4.0.0` and push it, then
-  `NOTARY_PROFILE=echonode-notary make release-local VERSION=4.0.0` (it publishes the CHANGELOG's 4.0.0 section as
-  the release body; the PR carries a shorter user-facing draft if the owner prefers it), then rebuild and relaunch
-  the local app (standing rule 6) and run the owner smoke test in [`DEVELOPMENT.md`](DEVELOPMENT.md) on a real
-  microphone.
+- **Owner smoke test of 4.0.0** on a real microphone: the checklist in [`DEVELOPMENT.md`](DEVELOPMENT.md). The
+  locally running copy was rebuilt and relaunched from the tag (standing rule 6).
 - **#16 — public launch** (needs the owner): secrets/PII scan of the full git history and a decision on shipping
   `docs/archive/`, a LICENSE/README pass for a public audience, then Sparkle updates (EdDSA-signed appcast hosted
   on GitHub, signed by `release-local.sh`, "Check for Updates…" restored via `AppInfo.offersUpdateCheck`). The
