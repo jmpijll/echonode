@@ -42,10 +42,9 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
         }
     }
 
-    /// SentencePiece continuations belong to the previous timed word. Whisper
-    /// and Apple Speech return word or phrase runs instead of subword pieces.
+    /// Unmarked continuations belong to the previous timed word, including
+    /// attributed runs whose boundaries do not necessarily coincide with words.
     private static func timedWords(from timings: [TokenTiming], engine: TranscriptionEngineKind) -> [MeetingWord] {
-        let usesSubwords = engine == .parakeet || engine == .parakeetUltra || engine == .nemotronStreaming
         var result: [MeetingWord] = []
         var current: MeetingWord?
         var boundaryPending = false
@@ -60,9 +59,9 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
                 continue
             }
             let valid = timing.startTime.isFinite && timing.endTime.isFinite && timing.startTime >= 0
-                && timing.endTime >= timing.startTime
+                && timing.endTime > timing.startTime
             for (index, piece) in pieces.enumerated() {
-                if !usesSubwords || startsWord || boundaryPending || index > 0 {
+                if startsWord || boundaryPending || index > 0 {
                     if let current {
                         result.append(current)
                     }

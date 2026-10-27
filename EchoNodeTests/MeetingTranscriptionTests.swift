@@ -32,7 +32,7 @@ struct MeetingTranscriptionTests {
     @Test func untimedWordsRemainUnderUnknownSpeaker() throws {
         let transcript = Transcript(
             text: "hello untimed action item",
-            tokenTimings: [token("hello", 0), token("action", 2), token("item", 3)]
+            tokenTimings: [token("hello", 0), token(" action", 2), token(" item", 3)]
         )
         let words = try MeetingTranscription.timedWords(from: transcript, engine: .whisper)
         let lines = SpeakerTranscript.merge(words: words, turns: [MeetingSpeakerTurn(speaker: "S1", start: 0, end: 4)])
@@ -47,12 +47,14 @@ struct MeetingTranscriptionTests {
 
     @Test func untimedAanDoesNotConsumeTheStartOfAandacht() throws {
         let transcript = Transcript(text: "aan aandacht", tokenTimings: [token(" aan", 1), token("dacht", 1.5)])
-        let words = try MeetingTranscription.timedWords(from: transcript, engine: .parakeetUltra)
-        #expect(words.map(\.text) == ["aan", "aandacht"])
-        #expect(words[0].start == nil)
-        #expect(words[1].start == 1)
-        let lines = SpeakerTranscript.merge(words: words, turns: [MeetingSpeakerTurn(speaker: "S1", start: 1, end: 2)])
-        #expect(lines.map(\.speaker) == [nil, "S1"])
+        for engine in TranscriptionEngineKind.allCases {
+            let words = try MeetingTranscription.timedWords(from: transcript, engine: engine)
+            #expect(words.map(\.text) == ["aan", "aandacht"])
+            #expect(words[0].start == nil)
+            #expect(words[1].start == 1)
+            let lines = SpeakerTranscript.merge(words: words, turns: [MeetingSpeakerTurn(speaker: "S1", start: 1, end: 2)])
+            #expect(lines.map(\.speaker) == [nil, "S1"])
+        }
     }
 
     @Test func untimedBahnDoesNotConsumeTheEndOfStrassenbahn() throws {
@@ -72,8 +74,20 @@ struct MeetingTranscriptionTests {
         #expect(words[2].start == 2)
     }
 
+    @Test func pathologicalRepetitionKeepsAlignmentBounded() {
+        let words = Array(repeating: "we", count: 1001)
+        let matches = MeetingWordAlignment.align(transcript: words, timed: words)
+        #expect(matches == words.indices.map { Optional($0) })
+    }
+
+    @Test func missingTimeRangeIsNotAttributed() throws {
+        let timing = TokenTiming(token: "hello", tokenId: 1, startTime: 0, endTime: 0, confidence: 1)
+        let words = try MeetingTranscription.timedWords(from: Transcript(text: "hello", tokenTimings: [timing]), engine: .appleSpeech)
+        #expect(words[0].start == nil)
+    }
+
     @Test func symbolsAndSpacingArePreserved() throws {
-        let transcript = Transcript(text: "Hello, C++ world!", tokenTimings: [token("Hello", 0), token("C", 1), token("world", 2)])
+        let transcript = Transcript(text: "Hello, C++ world!", tokenTimings: [token("Hello", 0), token(" C", 1), token(" world", 2)])
         let words = try MeetingTranscription.timedWords(from: transcript, engine: .whisper)
         #expect(words.map(\.text) == ["Hello,", "C++", "world!"])
         #expect(words.allSatisfy { $0.start != nil })
