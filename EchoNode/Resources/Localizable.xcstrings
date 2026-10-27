@@ -6561,6 +6561,38 @@
         }
       }
     },
+    "EchoNode lives up here": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode lives up here"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode staat hier in de menubalk"
+          }
+        }
+      }
+    },
+    "Dictate with %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictate with %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteer met %@"
+          }
+        }
+      }
+    },
     "Show all %@ languages ›": {
       "localizations": {
         "en": {
