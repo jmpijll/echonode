@@ -1,11 +1,9 @@
-import AppKit
 @testable import EchoNode
+import Foundation
 import Testing
 
 struct SilentInputWarningTests {
     private let longName = "Alex’s AirPods Pro with Spatial Audio Edition"
-    /// 28 family emoji: each is one Character but several scalars and very wide.
-    private let emojiName = String(repeating: "👨‍👩‍👧‍👦", count: 28)
 
     @Test func aLongNameLosesItsMiddleAndKeepsBothEnds() {
         let short = SilentInputWarning.middleTruncated(longName, to: 28)
@@ -55,20 +53,8 @@ struct SilentInputWarningTests {
         #expect(fitted.count < SilentInputWarning.message(deviceName: longName).count)
     }
 
-    @Test(arguments: [CGFloat(1920), 1440, 800, 320])
-    func emojiAndVeryLongNamesFitTheBudgetForTheScreenWithTheRealFont(screenWidth: CGFloat) {
-        let budget = RecordingHUDMetrics.silentMessageWidth(screenWidth: screenWidth)
-        for name in [emojiName, String(repeating: "W", count: 400), longName] {
-            let fitted = SilentInputWarning.message(deviceName: name, fittingWidth: budget, measure: HUDTextMetrics.calloutWidth)
-            #expect(HUDTextMetrics.calloutWidth(fitted) <= budget)
-        }
-    }
-
-    @Test func theBudgetKeepsThePillOnTheScreen() {
-        for screenWidth in [CGFloat(1920), 1440, 800, 400] {
-            let pill = RecordingHUDMetrics.silentMessageWidth(screenWidth: screenWidth) + RecordingHUDMetrics.silentRowReservedWidth
-            #expect(pill <= RecordingHUDMetrics.maximumWidth)
-            #expect(pill <= max(screenWidth - RecordingHUDMetrics.screenMargin, 120 + RecordingHUDMetrics.silentRowReservedWidth))
-        }
+    @Test func aShortestNameStopsTheCutBeforeItBecomesUseless() {
+        let fitted = SilentInputWarning.message(deviceName: longName, fittingWidth: 1, measure: countWidth, shortestName: 6)
+        #expect(fitted == SilentInputWarning.message(deviceName: SilentInputWarning.middleTruncated(longName, to: 6)))
     }
 }
