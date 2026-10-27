@@ -27,30 +27,84 @@ extension SettingsStore {
     }
 }
 
-/// Closes once, either when a menu begins tracking or after the timeout.
-@MainActor final class OnboardingPointerDismissal {
+/// Waits for the current capture or other operation to finish before presenting.
+@MainActor final class OnboardingPointerRetry {
+    private let appState: AppState
+    private let isPending: () -> Bool
+    private let present: () -> Void
+    private var waiting = false
+    private var observing = false
+
+    init(appState: AppState, isPending: @escaping () -> Bool, present: @escaping () -> Void) {
+        self.appState = appState
+        self.isPending = isPending
+        self.present = present
+    }
+
+    func attempt() {
+        guard isPending() else { return }
+        guard appState.phase == .idle else {
+            waiting = true
+            if !observing {
+                observing = true
+                appState.observePhase { [weak self] phase in
+                    guard let self, phase == .idle, waiting else { return }
+                    waiting = false
+                    attempt()
+                }
+            }
+            return
+        }
+        waiting = false
+        present()
+    }
+}
+
+/// Cleans up on menu tracking, timeout, or AppKit's own transient dismissal.
+@MainActor final class OnboardingPointerDismissal: NSObject, NSPopoverDelegate {
     private let center: NotificationCenter
     private let close: () -> Void
+    private let onClosed: () -> Void
     private var observer: NSObjectProtocol?
+    private var cancelTimer: (() -> Void)?
     private var closed = false
 
-    init(center: NotificationCenter = .default, schedule: (@escaping () -> Void) -> Void, close: @escaping () -> Void) {
+    init(
+        center: NotificationCenter = .default,
+        schedule: (@escaping () -> Void) -> (() -> Void),
+        close: @escaping () -> Void,
+        onClosed: @escaping () -> Void = {}
+    ) {
         self.center = center
         self.close = close
+        self.onClosed = onClosed
+        super.init()
         observer = center.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dismiss() }
         }
-        schedule { [weak self] in self?.dismiss() }
+        cancelTimer = schedule { [weak self] in self?.dismiss() }
     }
 
     func dismiss() {
+        guard !closed else { return }
+        close()
+        cleanup()
+    }
+
+    func popoverDidClose(_: Notification) {
+        cleanup()
+    }
+
+    private func cleanup() {
         guard !closed else { return }
         closed = true
         if let observer {
             center.removeObserver(observer)
         }
         observer = nil
-        close()
+        cancelTimer?()
+        cancelTimer = nil
+        onClosed()
     }
 }
 
@@ -113,13 +167,20 @@ extension SettingsStore {
             self.popover = nil
             return false
         }
-        dismissal = OnboardingPointerDismissal(schedule: { action in
-            DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: action)
-        }, close: {
-            popover.close()
-            self.popover = nil
-            dismissal = nil
+        let dismissal = OnboardingPointerDismissal(schedule: { action in
+            let work = DispatchWorkItem(block: action)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+            return { work.cancel() }
+        }, close: { [weak popover] in
+            popover?.close()
+        }, onClosed: { [weak popover] in
+            if self.popover === popover {
+                self.popover = nil
+                self.dismissal = nil
+            }
         })
+        self.dismissal = dismissal
+        popover.delegate = dismissal
         return true
     }
 
