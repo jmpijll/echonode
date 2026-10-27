@@ -41,7 +41,11 @@ import UniformTypeIdentifiers
     }
 
     func start() {
-        guard let source, coordinator.start(fileURL: source, includeNotes: includeNotes) else { return }
+        guard let source else { return }
+        guard coordinator.start(fileURL: source, includeNotes: includeNotes) else {
+            failure = String(localized: "EchoNode is busy. Try again when it is ready.")
+            return
+        }
         destination = nil
         entry = nil
         names = [:]
