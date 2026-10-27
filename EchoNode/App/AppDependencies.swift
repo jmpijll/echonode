@@ -164,7 +164,7 @@ private struct Stores {
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
-        let (cleanupUndo, correctionLearner, languageSuggestion) = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
+        let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
@@ -181,8 +181,8 @@ private struct Stores {
             audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
-            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: cleanupUndo,
-            correctionLearner: correctionLearner, languageSuggestion: languageSuggestion
+            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: offers.undo,
+            correctionLearner: offers.learner, languageSuggestion: offers.suggestion
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
@@ -295,9 +295,15 @@ private struct Stores {
     /// cleanup" offer, and "Learn words from my corrections", which is gated on
     /// its setting and on the per-app and per-site "dictation off" rules. An
     /// undo ends the learner's session.
+    private struct AfterInsertion {
+        let undo: CleanupUndoOffer
+        let learner: CorrectionLearner
+        let suggestion: LanguageSuggestionOffer
+    }
+
     private static func makeAfterInsertion(
         appState: AppState, settings: SettingsStore, stores: Stores, hud: HUDPanelController
-    ) -> (CleanupUndoOffer, CorrectionLearner, LanguageSuggestionOffer) {
+    ) -> AfterInsertion {
         let undo = CleanupUndoOffer(
             appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
             present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
@@ -317,7 +323,7 @@ private struct Stores {
             isDisabled: { stores.appOverrides.isDisabled(bundleID: $0, url: $1) }
         )
         undo.onRestored = { [weak learner] in learner?.stop() }
-        return (undo, learner, offer)
+        return AfterInsertion(undo: undo, learner: learner, suggestion: offer)
     }
 
     /// Without services (the screenshot run) the engine step must not start a download.
