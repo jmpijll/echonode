@@ -226,7 +226,6 @@ private struct Stores {
             self?.microphoneSectionRequest.request()
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
         }
-        hud.onOpenSystemMicrophoneSettings = { [weak self] in self?.permissions.openMicrophoneSettings() }
         hud.lastDictationText = { [weak self] in self?.stores.history.latestText() }
         hud.onOpenHistory = { [weak self] in
             self?.selectedSettingsTab = .library
