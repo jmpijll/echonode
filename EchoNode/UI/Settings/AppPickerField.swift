@@ -12,6 +12,7 @@ import UniformTypeIdentifiers
 /// the same pattern several other Mac apps use for this exact situation.
 struct AppPickerField: View {
     @Binding var bundleID: String
+    let placeholder: String
     @State private var isPresented = false
     @State private var searchText = ""
 
@@ -31,7 +32,7 @@ struct AppPickerField: View {
         } label: {
             HStack(spacing: 6) {
                 selectedIcon
-                Text(selectedApp?.displayName ?? String(localized: "Choose an App…"))
+                Text(selectedApp?.displayName ?? placeholder)
                     .foregroundStyle(selectedApp == nil ? .secondary : .primary)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down")

@@ -257,6 +257,38 @@
         }
       }
     },
+    "Add an app to give it its own category, cleanup, Speech Engine or language, or to turn dictation off in it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add an app to give it its own category, cleanup, Speech Engine or language, or to turn dictation off in it."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg een app toe om er een eigen categorie, opschoning, spraakengine of taal voor in te stellen, of om dicteren erin uit te zetten."
+          }
+        }
+      }
+    },
+    "Add App…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add App…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App toevoegen…"
+          }
+        }
+      }
+    },
     "Advanced": {
       "localizations": {
         "en": {
@@ -529,18 +561,18 @@
         }
       }
     },
-    "Assign an app to a category below so its tone applies automatically. Unassigned apps use “Other.”": {
+    "Assign an app to a category in its settings so its tone applies automatically. Unassigned apps use “Other.”": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assign an app to a category below so its tone applies automatically. Unassigned apps use “Other.”"
+            "value": "Assign an app to a category in its settings so its tone applies automatically. Unassigned apps use “Other.”"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken een app hieronder een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
+            "value": "Ken een app in de instellingen van die app een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
           }
         }
       }
@@ -989,22 +1021,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kies een app"
-          }
-        }
-      }
-    },
-    "Choose an App…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose an App…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kies een app…"
           }
         }
       }
@@ -3405,6 +3421,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen app"
+          }
+        }
+      }
+    },
+    "No apps yet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No apps yet"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen apps"
           }
         }
       }
