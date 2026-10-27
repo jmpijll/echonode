@@ -43,16 +43,29 @@ nonisolated enum UndoResult: Equatable {
 @MainActor final class CleanupUndoer {
     private let platform: any InsertionPlatform
     private let ownBundleID: String?
+    private let ownProcessID: pid_t
 
-    init(platform: any InsertionPlatform = SystemInsertionPlatform(), ownBundleID: String? = Bundle.main.bundleIdentifier) {
+    init(
+        platform: any InsertionPlatform = SystemInsertionPlatform(),
+        ownBundleID: String? = Bundle.main.bundleIdentifier,
+        ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) {
         self.platform = platform
         self.ownBundleID = ownBundleID
+        self.ownProcessID = ownProcessID
+    }
+
+    /// Whether `element` provably belongs to another app. EchoNode's own
+    /// windows are never read or edited, whatever app is reported frontmost.
+    private func belongsToAnotherApp(_ element: AXUIElement) -> Bool {
+        platform.owningProcessID(of: element).map { $0 != ownProcessID } ?? false
     }
 
     /// `element`'s text and selection, read just before inserting so
     /// `anchor` can tell what the insertion changed.
     func snapshot(of element: AXUIElement?) -> FieldSnapshot? {
-        element.flatMap { platform.fieldSnapshot(of: $0) }.flatMap { $0.hasValidSelection ? $0 : nil }
+        guard let element, belongsToAnotherApp(element) else { return nil }
+        return platform.fieldSnapshot(of: element).flatMap { $0.hasValidSelection ? $0 : nil }
     }
 
     /// Reads `element` back right after `text` was inserted into it. `nil`
@@ -64,7 +77,7 @@ nonisolated enum UndoResult: Equatable {
     /// nothing, whatever it holds.
     func anchor(afterInserting text: String, element: AXUIElement?, bundleID: String?, before: FieldSnapshot?) -> InsertionAnchor? {
         guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty, let before, before.hasValidSelection,
-              platform.isFocused(element),
+              belongsToAnotherApp(element), platform.isFocused(element),
               let after = platform.fieldSnapshot(of: element), after.hasValidSelection,
               !after.text.utf16.elementsEqual(before.text.utf16)
         else {
@@ -118,6 +131,7 @@ nonisolated enum UndoResult: Equatable {
         guard let frontmost = platform.frontmostBundleID, frontmost == anchor.bundleID, frontmost != ownBundleID else {
             return .appChanged
         }
+        guard belongsToAnotherApp(anchor.element) else { return .appChanged }
         return platform.isFocused(anchor.element) ? nil : .fieldChanged
     }
 

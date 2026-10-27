@@ -32,6 +32,7 @@ import NaturalLanguage
     private let vocabulary: VocabularyStore
     private let filter: CorrectionCandidateFilter
     private let ownBundleID: String?
+    private let ownProcessID: pid_t
     private let isEnabled: () -> Bool
     private let isDisabled: (String, String?) -> Bool
     private let isIdle: () -> Bool
@@ -44,6 +45,7 @@ import NaturalLanguage
         vocabulary: VocabularyStore,
         lexicon: any WordLexicon = SystemWordLexicon(),
         ownBundleID: String? = Bundle.main.bundleIdentifier,
+        ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
         clock: any Clock<Duration> = ContinuousClock(),
         isEnabled: @escaping () -> Bool,
         isDisabled: @escaping (String, String?) -> Bool,
@@ -53,6 +55,7 @@ import NaturalLanguage
         self.vocabulary = vocabulary
         filter = CorrectionCandidateFilter(lexicon: lexicon)
         self.ownBundleID = ownBundleID
+        self.ownProcessID = ownProcessID
         self.clock = clock
         self.isEnabled = isEnabled
         self.isDisabled = isDisabled
@@ -63,11 +66,22 @@ import NaturalLanguage
         session != nil
     }
 
+    /// Whether `element` provably belongs to another app. The bundle ID of the
+    /// frontmost app is not enough: with EchoNode's scratchpad holding keyboard
+    /// focus another app can still be reported frontmost.
+    private func belongsToAnotherApp(_ element: AXUIElement) -> Bool {
+        platform.owningProcessID(of: element).map { $0 != ownProcessID } ?? false
+    }
+
     /// Starts watching the field `anchor` describes, replacing any earlier
     /// session. Does nothing when the setting is off or the app is excluded.
     func begin(watching anchor: InsertionAnchor, url: String?) {
         stop()
-        guard isEnabled(), anchor.bundleID != ownBundleID, !isDisabled(anchor.bundleID, url) else { return }
+        guard isEnabled(), anchor.bundleID != ownBundleID, belongsToAnotherApp(anchor.element),
+              !isDisabled(anchor.bundleID, url)
+        else {
+            return
+        }
         session = Session(anchor: anchor, url: url)
         task = Task { [weak self, clock] in
             var elapsed = Duration.zero
@@ -92,6 +106,7 @@ import NaturalLanguage
     private func poll() -> Bool {
         guard var current = session, isEnabled(), !isDisabled(current.anchor.bundleID, current.url) else { return false }
         // Not our turn, or the user is elsewhere: skip the tick without reading.
+        guard belongsToAnotherApp(current.anchor.element) else { return false }
         guard isIdle(), platform.frontmostBundleID == current.anchor.bundleID,
               platform.isFocused(current.anchor.element)
         else {

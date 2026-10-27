@@ -16,7 +16,7 @@ struct CleanupUndoerTests {
     }
 
     private func undoer(_ platform: FakeInsertionPlatform) -> CleanupUndoer {
-        CleanupUndoer(platform: platform, ownBundleID: "com.echonode")
+        CleanupUndoer(platform: platform, ownBundleID: "com.echonode", ownProcessID: FakeInsertionPlatform.echoNodeProcessID)
     }
 
     /// Reads the field, inserts `text` into it the way an Accessibility write

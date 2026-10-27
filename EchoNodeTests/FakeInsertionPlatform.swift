@@ -17,6 +17,10 @@ import Foundation
     /// `fieldSnapshot`/`setSelection` read and move it.
     var field: FieldSnapshot?
     var focusedElementMatches = true
+    /// Which process owns every element; `nil` models an unreadable owner.
+    var elementProcessID: pid_t? = FakeInsertionPlatform.otherAppProcessID
+    static let otherAppProcessID: pid_t = 4242
+    static let echoNodeProcessID: pid_t = 1111
     var selectionAccepts = true
     /// Runs inside `setSelection`, to simulate the world moving on while
     /// Accessibility is busy.
@@ -53,6 +57,10 @@ import Foundation
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
         snapshotRequests.append(element)
         return field
+    }
+
+    func owningProcessID(of _: AXUIElement) -> pid_t? {
+        elementProcessID
     }
 
     func isFocused(_: AXUIElement) -> Bool {

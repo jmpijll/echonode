@@ -12,6 +12,11 @@ import ApplicationServices
     /// `element`'s text and selection, or `nil` when it exposes no readable
     /// value (or is a secure field).
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot?
+    /// The process that owns `element`, or `nil` when it can't be told. The
+    /// frontmost app's bundle ID is not proof of ownership: an accessory app's
+    /// own window (the scratchpad) can hold focus while another app is still
+    /// reported frontmost.
+    func owningProcessID(of element: AXUIElement) -> pid_t?
     /// Whether `element` is the system-wide focused element right now.
     func isFocused(_ element: AXUIElement) -> Bool
     /// Whether `element`'s selection was moved to `range` (UTF-16 offsets).
@@ -65,6 +70,11 @@ struct SystemInsertionPlatform: InsertionPlatform {
         guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range) else { return nil }
         let snapshot = FieldSnapshot(text: text, selection: NSRange(location: range.location, length: range.length))
         return snapshot.hasValidSelection ? snapshot : nil
+    }
+
+    func owningProcessID(of element: AXUIElement) -> pid_t? {
+        var pid: pid_t = 0
+        return AXUIElementGetPid(element, &pid) == .success ? pid : nil
     }
 
     func isFocused(_ element: AXUIElement) -> Bool {
