@@ -1,14 +1,22 @@
 import FluidAudio
 import Foundation
 
+nonisolated enum MeetingDiarizerStorage {
+    static func load<T: Sendable>(in appSupport: URL, using loader: @Sendable (URL) async throws -> T) async throws -> T {
+        let directory = appSupport.appending(path: "MeetingDiarization", directoryHint: .isDirectory)
+        return try await loader(directory)
+    }
+}
+
 /// Runs offline diarization in isolation, releasing the manager after each file.
 actor MeetingDiarizer {
     func diarize(fileURL: URL, progress: @escaping @Sendable (Int, Int) -> Void) async throws -> [MeetingSpeakerTurn] {
         try Task.checkCancellation()
-        // Voice lock uses this repository in FluidAudio's normal model cache.
-        // Load directly: prepareModels() purges that cache on a load failure.
-        let directory = DiarizerModels.defaultModelsDirectory().deletingLastPathComponent()
-        let models = try await OfflineDiarizerModels.load(from: directory)
+        // FluidAudio can purge its repository after a failed load. Keep the
+        // meeting download separate from voice lock's repository.
+        let models = try await MeetingDiarizerStorage.load(in: ModelStorage.appSupportDirectory) { directory in
+            try await OfflineDiarizerModels.load(from: directory)
+        }
         try Task.checkCancellation()
         let manager = OfflineDiarizerManager(config: .default)
         manager.initialize(models: models)
