@@ -69,7 +69,9 @@
 
         private func shootOutcomeStates(_ shooter: HUDShooter) async throws {
             let appState = shooter.appState
-            for flash in [HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed] {
+            for flash in [
+                HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone, .undoCopiedToClipboard
+            ] {
                 shooter.reset()
                 shooter.hud.flash(flash)
                 try await pause(0.6)
@@ -102,6 +104,8 @@
             case .pastedViaClipboard: "pasted"
             case .microphoneAccessNeeded: "microphone-access"
             case .insertionFailed: "insertion-failed"
+            case .cleanupUndone: "cleanup-undone"
+            case .undoCopiedToClipboard: "undo-copied"
             }
         }
 
