@@ -1953,18 +1953,18 @@
         }
       }
     },
-    "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends.": {
+    "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends."
+            "value": "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode luistert alleen terwijl je dicteert. Audio wordt op deze Mac getranscribeerd en nooit geüpload; tijdens het opnemen staat het in een tijdelijk herstelbestand dat meteen wordt verwijderd zodra het dictaat klaar is."
+            "value": "EchoNode luistert alleen terwijl je dicteert. Audio wordt op deze Mac getranscribeerd en nooit geüpload. Standaard staat het tijdens het opnemen in een tijdelijk herstelbestand dat meteen wordt verwijderd zodra het dictaat klaar is; je kunt er in Instellingen → Bibliotheek voor kiezen om opnames 7 dagen te bewaren."
           }
         }
       }
