@@ -49,7 +49,7 @@ struct HUDFlashTests {
 
     @Test func problemsStayUpLongerThanNotices() {
         #expect(HUDFlash.insertionFailed.duration > HUDFlash.noSpeech.duration)
-        #expect(HUDFlash.microphoneAccessNeeded.duration > HUDFlash.pastedViaClipboard.duration)
+        #expect(HUDFlash.microphoneAccessNeeded.duration > HUDFlash.cleanupUndone.duration)
         #expect(HUDFlash.undoCopiedToClipboard.duration > HUDFlash.cleanupUndone.duration)
     }
 

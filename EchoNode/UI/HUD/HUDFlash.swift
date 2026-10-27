@@ -60,13 +60,15 @@ nonisolated enum HUDFlash: Equatable {
     }
 
     /// The one thing the user can do about this alert, if there is one.
-    /// Notices that need nothing, and alerts whose fix is already done (the
-    /// original text was copied for them), carry no button.
+    /// Copy is offered wherever the text may not be where the user expects it
+    /// (the insertion failed, or went through the clipboard, which is restored
+    /// afterwards). Notices that need nothing, and alerts whose fix is already
+    /// done (the original text was copied for them), carry no button.
     var action: HUDFlashAction? {
         switch self {
         case .microphoneAccessNeeded: .openSystemSettings
-        case .insertionFailed: .copyLastDictation
-        case .noSpeech, .pastedViaClipboard, .cleanupUndone, .undoCopiedToClipboard, .protectedFieldNotRead, .languageSwitched,
+        case .insertionFailed, .pastedViaClipboard: .copyLastDictation
+        case .noSpeech, .cleanupUndone, .undoCopiedToClipboard, .protectedFieldNotRead, .languageSwitched,
              .languageSuggestionsOff, .copiedToClipboard: nil
         }
     }
