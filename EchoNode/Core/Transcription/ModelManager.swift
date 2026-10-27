@@ -275,7 +275,9 @@ nonisolated enum PrepareFailure: Equatable {
             inFlightUnloads[kind] = task
             unloads.append(task)
         }
-        for task in unloads { await task.value }
+        for task in unloads {
+            await task.value
+        }
     }
 
     func endMeetingProcessing() {
