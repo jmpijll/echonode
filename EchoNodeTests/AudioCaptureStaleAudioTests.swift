@@ -141,43 +141,118 @@ struct AudioCaptureStaleAudioTests {
 
     // MARK: - An attempt that stays pending for a long time
 
-    @Test func aLongPendingAttemptKeepsTheSpoolWorkingAndHandsOverABoundedTailInOrder() async throws {
-        let rig = try makeRig()
+    private struct PendingResult {
+        let streamed: [Float]
+        let spool: [Float]
+        let captured: [Float]
+    }
+
+    /// Runs a recovery whose attempt is pending for `seconds` of audio (a second
+    /// per chunk, each second at its own level) and returns what the streaming
+    /// consumer, the spool and the recording ended up with.
+    private func pendingAttempt(
+        seconds: Int, spoolCapacity: Int = 4 << 20
+    ) async throws -> PendingResult {
+        let rig = try CaptureRig(
+            ranking: [
+                RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name),
+                RankedMicrophone(uid: Self.builtIn.uid, name: Self.builtIn.name)
+            ],
+            connected: [Self.usb, Self.builtIn], spoolCapacity: spoolCapacity
+        )
         rig.recoveryBuildsBeforeWaiting = true
         let gate = AttemptGate()
         rig.recoveryGate = gate
         let streamed = Mutex<[Float]>([])
         try rig.service.start { chunk in streamed.withLock { $0 += chunk } }
+        try #require(rig.sessions.first).hear(0.2, count: 1600)
         loseUSB(rig)
         while !gate.isWaiting {
             await Task.yield()
         }
         let late = try #require(rig.sessions.last)
-
-        // 70 s of audio, a second per chunk, each second a distinct level.
-        let seconds = 70
         for second in 0 ..< seconds {
             try late.hear(0.1 + 0.01 * Float(second), count: 16000)
         }
-        #expect(streamed.withLock { $0.count } == 0, "nothing is passed on while the attempt is pending")
+        #expect(streamed.withLock { $0.count } == 1600, "nothing of the pending attempt is passed on before it is accepted")
 
         gate.release()
         await rig.settle()
         try late.hear(0.5, count: 1600)
         let spool = try rig.readSpool()
         let captured = rig.service.stop()
+        return PendingResult(streamed: streamed.withLock { $0 }, spool: spool, captured: captured)
+    }
 
-        // Staging keeps the last 5 s; everything after the hand-over flows on.
-        let kept = AttemptSink.defaultStagingCapacity
-        #expect(spool.count == kept + 1600, "the spool still works after a long wait, and holds only the bounded tail")
-        #expect(streamed.withLock { $0 } == spool)
-        for index in 0 ..< 5 {
-            let level = 0.1 + 0.01 * Float(seconds - 5 + index)
-            let slice = spool[index * 16000 ..< (index + 1) * 16000]
-            #expect(slice.allSatisfy { abs(abs($0) - level) < 1e-5 }, "second \(index) of the tail, in order")
+    @Test func aSixSecondPendingAttemptReachesStreamingCompleteAndInOrder() async throws {
+        let result = try await pendingAttempt(seconds: 6)
+
+        let expectedCount = 1600 + 6 * 16000 + 1600
+        #expect(result.captured.count == expectedCount)
+        #expect(result.streamed == result.captured, "the final transcript is built from this stream")
+        #expect(result.spool == result.captured)
+    }
+
+    @Test func aSeventySecondPendingAttemptNeverLeavesAGapInTheMiddleOfTheSpool() async throws {
+        let result = try await pendingAttempt(seconds: 70)
+
+        let expectedCount = 1600 + 70 * 16000 + 1600
+        #expect(result.captured.count == expectedCount)
+        #expect(result.streamed == result.captured)
+        // Whatever the spool kept is a continuous prefix of the recording.
+        #expect(!result.spool.isEmpty)
+        #expect(result.spool == Array(result.captured.prefix(result.spool.count)))
+    }
+
+    @Test func whenTheReplayWouldExceedTheSpoolCapTheSpoolKeepsAContinuousPrefix() async throws {
+        let result = try await pendingAttempt(seconds: 30, spoolCapacity: 256 << 10)
+
+        #expect(result.streamed == result.captured, "the cap only limits the backup, never live transcription")
+        #expect(!result.spool.isEmpty)
+        #expect(result.spool.count < result.captured.count)
+        #expect(result.spool == Array(result.captured.prefix(result.spool.count)))
+    }
+
+    @Test func anAttemptAcceptedWhileItsTapKeepsDeliveringHasNoGapOrRepeatAtTheSeam() async throws {
+        for _ in 0 ..< 10 {
+            let rig = try makeRig()
+            rig.recoveryBuildsBeforeWaiting = true
+            let gate = AttemptGate()
+            rig.recoveryGate = gate
+            let streamed = Mutex<[Float]>([])
+            try rig.service.start { chunk in streamed.withLock { $0 += chunk } }
+            loseUSB(rig)
+            while !gate.isWaiting {
+                await Task.yield()
+            }
+            let processor = try #require(rig.sessions.last).processor
+            let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+            let fed = Mutex(0)
+            let chunks = 300
+            nonisolated(unsafe) let unsafeProcessor = processor
+            nonisolated(unsafe) let unsafeFormat = format
+            // The tap thread feeds ever-increasing values while the attempt is accepted.
+            let producer = Task.detached {
+                for index in 0 ..< chunks {
+                    let buffer = AVAudioPCMBuffer(pcmFormat: unsafeFormat, frameCapacity: 160)!
+                    buffer.frameLength = 160
+                    for frame in 0 ..< 160 {
+                        buffer.floatChannelData?[0][frame] = Float(index * 160 + frame) / 100_000
+                    }
+                    _ = unsafeProcessor.process(buffer)
+                    fed.withLock { $0 += 1 }
+                }
+            }
+            while fed.withLock({ $0 }) < 20 {
+                await Task.yield()
+            }
+            gate.release()
+            await producer.value
+            await rig.settle()
+            let captured = rig.service.stop()
+
+            #expect(captured.count == chunks * 160)
+            #expect(streamed.withLock { $0 } == captured, "every sample once, in order, across the seam")
         }
-        #expect(spool.suffix(1600).allSatisfy { abs(abs($0) - 0.5) < 1e-5 })
-        // The recording itself lost nothing: the session's own accumulator holds it all.
-        #expect(captured.count == seconds * 16000 + 1600)
     }
 }
