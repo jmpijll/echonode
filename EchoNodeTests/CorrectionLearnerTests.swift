@@ -26,13 +26,14 @@ private final class LearnerHarness {
         container = try ModelContainer(for: VocabularyTerm.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         vocabulary = VocabularyStore(context: container.mainContext)
         platform.field = FieldSnapshot(text: "", selection: NSRange(location: 0, length: 0))
-        let undoer = CleanupUndoer(platform: platform, ownBundleID: "com.echonode")
+        let undoer = CleanupUndoer(platform: platform, ownBundleID: "com.echonode", ownProcessID: FakeInsertionPlatform.echoNodeProcessID)
         let before = undoer.snapshot(of: element)
         _ = platform.setSelectedText(inserted, on: element)
         anchor = undoer.anchor(afterInserting: inserted, element: element, bundleID: Self.bundleID, before: before)
         platform.resetReadLog()
         learner = CorrectionLearner(
-            platform: platform, vocabulary: vocabulary, lexicon: lexicon, ownBundleID: "com.echonode", clock: clock,
+            platform: platform, vocabulary: vocabulary, lexicon: lexicon, ownBundleID: "com.echonode",
+            ownProcessID: FakeInsertionPlatform.echoNodeProcessID, clock: clock,
             isEnabled: { [unowned self] in enabled },
             isDisabled: { [unowned self] bundle, _ in disabledApps.contains(bundle) },
             isIdle: { [unowned self] in appState.phase == .idle }
@@ -321,6 +322,45 @@ struct CorrectionLearnerTests {
         #expect(harness.vocabulary.all().map(\.text) == ["John"])
         #expect(harness.learner.isWatching)
         harness.learner.stop()
+        #expect(!harness.learner.isWatching)
+    }
+}
+
+@MainActor
+struct CorrectionLearnerOwnershipTests {
+    @Test func anElementOwnedByEchoNodeIsNeverWatchedEvenIfAnotherAppIsFrontmost() async throws {
+        let harness = try LearnerHarness()
+        // The scratchpad holds keyboard focus while the other app is still reported frontmost.
+        harness.platform.elementProcessID = FakeInsertionPlatform.echoNodeProcessID
+
+        harness.begin()
+        await harness.ticks(3)
+
+        #expect(!harness.learner.isWatching)
+        #expect(harness.platform.snapshotRequests.isEmpty)
+    }
+
+    @Test func anElementWhoseOwnerCannotBeToldIsNeverWatched() async throws {
+        let harness = try LearnerHarness()
+        harness.platform.elementProcessID = nil
+
+        harness.begin()
+        await harness.ticks(2)
+
+        #expect(!harness.learner.isWatching)
+        #expect(harness.platform.snapshotRequests.isEmpty)
+    }
+
+    @Test func aSessionEndsWithoutAReadIfTheElementTurnsOutToBeEchoNodes() async throws {
+        let harness = try LearnerHarness()
+        harness.begin()
+        await harness.tick()
+        let reads = harness.platform.snapshotRequests.count
+
+        harness.platform.elementProcessID = FakeInsertionPlatform.echoNodeProcessID
+        await harness.ticks(3)
+
+        #expect(harness.platform.snapshotRequests.count == reads)
         #expect(!harness.learner.isWatching)
     }
 }

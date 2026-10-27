@@ -42,7 +42,11 @@ private final class OfferHarness {
         history = HistoryStore(context: container.mainContext)
         platform.field = FieldSnapshot(text: "Hi. ", selection: NSRange(location: 4, length: 0))
         offer = CleanupUndoOffer(
-            appState: appState, undoer: CleanupUndoer(platform: platform, ownBundleID: "com.echonode"), history: history,
+            appState: appState, undoer: CleanupUndoer(
+                platform: platform,
+                ownBundleID: "com.echonode",
+                ownProcessID: FakeInsertionPlatform.echoNodeProcessID
+            ), history: history,
             shortcut: shortcut, clock: clock,
             present: { [unowned self] in presented += 1 }, dismissPill: { [unowned self] in dismissed += 1 },
             flash: { [unowned self] in flashes.append($0) }
