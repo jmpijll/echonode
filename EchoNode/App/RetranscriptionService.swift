@@ -59,15 +59,24 @@ import Observation
         }
         guard appState.transition(to: .transcribingFile) else { return }
         runningRecording = name
-        defer {
-            runningRecording = nil
-            appState.transition(to: .idle)
-        }
+        await run(entry, url: url, engine: engine)
+        runningRecording = nil
+        appState.transition(to: .idle)
+        // Using a non-selected engine loaded it; release it again now that
+        // the app is idle, as after any other engine switch.
+        await modelManager.requestInactiveEngineUnload()
+    }
+
+    /// Cancellation is checked after every awaited stage and is not a failure:
+    /// a cancelled run publishes nothing and says nothing.
+    private func run(_ entry: DictationHistoryEntry, url: URL, engine: TranscriptionEngineKind) async {
         do {
             let decoded = try await AudioFileDecoder.decode(fileURL: url)
+            try Task.checkCancellation()
             let outcome = await transcriber.retranscribedOutcome(
                 from: decoded.samples, engine: engine, bundleID: entry.targetAppBundleID
             )
+            try Task.checkCancellation()
             switch outcome {
             case let .transcribed(capture) where !capture.transcript.isEmpty:
                 candidate = Candidate(entry: entry, engine: engine, text: capture.transcript, rawText: capture.rawTranscript)
@@ -76,6 +85,8 @@ import Observation
             default:
                 failureMessage = String(localized: "No words were recognized in this recording.")
             }
+        } catch is CancellationError {
+            Log.asr.info("Transcribing a kept recording again was cancelled")
         } catch {
             Log.asr.error("Could not read a kept recording: \(error.localizedDescription, privacy: .public)")
             failureMessage = error.localizedDescription
