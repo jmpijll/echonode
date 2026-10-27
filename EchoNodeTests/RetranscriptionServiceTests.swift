@@ -10,6 +10,7 @@ private actor OtherEngine: TranscriptionEngine {
     private var isOpen = false
     private var waiter: CheckedContinuation<Void, Never>?
     private(set) var runs = 0
+    private(set) var unloads = 0
     private(set) var hasStarted = false
 
     init(text: String, gated: Bool = false) {
@@ -34,6 +35,10 @@ private actor OtherEngine: TranscriptionEngine {
             await withCheckedContinuation { waiter = $0 }
         }
         return Transcript(text: text)
+    }
+
+    func unload() async {
+        unloads += 1
     }
 
     func open() {
@@ -72,6 +77,7 @@ private final class NoTranslator: DictationTranslating {
 struct RetranscriptionServiceTests {
     private struct Rig {
         let service: RetranscriptionService
+        let settings: SettingsStore
         let appState: AppState
         let history: HistoryStore
         let container: ModelContainer
@@ -117,7 +123,7 @@ struct RetranscriptionServiceTests {
         )
         await history.settleRecordingWrites()
         let service = RetranscriptionService(appState: appState, modelManager: manager, transcriber: transcriber, history: history)
-        return Rig(service: service, appState: appState, history: history, container: container, entry: entry)
+        return Rig(service: service, settings: settings, appState: appState, history: history, container: container, entry: entry)
     }
 
     @Test func transcribingAgainOffersTheNewTextWithoutTouchingTheEntry() async throws {
@@ -183,6 +189,54 @@ struct RetranscriptionServiceTests {
         #expect(rig.appState.phase == .idle)
         #expect(rig.service.runningRecording == nil)
         #expect(rig.service.candidate != nil)
+    }
+
+    @Test func aNonSelectedEngineLoadedForTheRunIsReleasedAfterwards() async throws {
+        let engine = OtherEngine(text: "hello from another engine")
+        let rig = try await makeRig(engine: engine)
+        defer { withExtendedLifetime(rig.container) {} }
+        #expect(rig.settings.transcriptionEngine != .whisper)
+
+        await rig.service.retranscribe(rig.entry, using: .whisper)
+
+        #expect(await engine.unloads == 1)
+    }
+
+    @Test func cancellingDuringRecognitionPublishesNothingAndIsNotAFailure() async throws {
+        let engine = OtherEngine(text: "too late", gated: true)
+        let rig = try await makeRig(engine: engine)
+        defer { withExtendedLifetime(rig.container) {} }
+
+        let run = Task { await rig.service.retranscribe(rig.entry, using: .whisper) }
+        while await !engine.hasStarted {
+            await Task.yield()
+        }
+        run.cancel()
+        await engine.open()
+        await run.value
+
+        #expect(rig.service.candidate == nil)
+        #expect(rig.service.failureMessage == nil)
+        #expect(rig.appState.phase == .idle)
+        #expect(rig.service.runningRecording == nil)
+    }
+
+    @Test func cancellingBeforeRecognitionNeverStartsTheEngine() async throws {
+        let engine = OtherEngine(text: "never")
+        let rig = try await makeRig(engine: engine)
+        defer { withExtendedLifetime(rig.container) {} }
+
+        let run = Task {
+            await Task.yield()
+            await rig.service.retranscribe(rig.entry, using: .whisper)
+        }
+        run.cancel()
+        await run.value
+
+        #expect(await engine.runs == 0)
+        #expect(rig.service.candidate == nil)
+        #expect(rig.service.failureMessage == nil)
+        #expect(rig.appState.phase == .idle)
     }
 
     @Test func anEngineThatIsNotDownloadedIsNotOffered() async throws {
