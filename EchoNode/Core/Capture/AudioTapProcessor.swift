@@ -97,19 +97,54 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
 
     /// Measures the device's own samples, before the converter's start-up
     /// output (which differs from its input even for a constant signal) can
-    /// reach them.
+    /// reach them. The span is taken per channel and the widest one kept: a
+    /// span across channels would read two different constant offsets as signal.
+    /// Formats the buffer exposes no normalized view of (64-bit float) are
+    /// never measured, so they never warn.
     private func noteSilence(of buffer: AVAudioPCMBuffer) {
-        guard let channels = buffer.floatChannelData, buffer.frameLength > 0 else { return }
-        var low = Float.infinity
-        var high = -Float.infinity
+        let frames = Int(buffer.frameLength)
+        guard frames > 0 else { return }
+        let stride = buffer.stride
+        var widest: Float = 0
         for channel in 0 ..< Int(buffer.format.channelCount) {
-            for sample in UnsafeBufferPointer(start: channels[channel], count: Int(buffer.frameLength)) {
-                low = min(low, sample)
-                high = max(high, sample)
+            let span: Float
+            if let data = buffer.floatChannelData {
+                let (low, high) = Self.extremes(of: data[channel], frames: frames, stride: stride)
+                span = high - low
+            } else if let data = buffer.int16ChannelData {
+                let (low, high) = Self.extremes(of: data[channel], frames: frames, stride: stride)
+                span = (Float(high) - Float(low)) / 32768
+            } else if let data = buffer.int32ChannelData {
+                let (low, high) = Self.extremes(of: data[channel], frames: frames, stride: stride)
+                span = (Float(high) - Float(low)) / 2_147_483_648
+            } else {
+                return
             }
+            widest = max(widest, span)
         }
-        let duration = Double(buffer.frameLength) / buffer.format.sampleRate
-        silence.withLock { $0.ingest(span: high - low, duration: duration) }
+        let duration = Double(frames) / buffer.format.sampleRate
+        silence.withLock { $0.ingest(span: widest, duration: duration) }
+    }
+
+    /// Lowest and highest sample of one channel; `stride` steps over the other
+    /// channels' samples in an interleaved buffer.
+    private static func extremes<Sample: Comparable>(
+        of samples: UnsafePointer<Sample>, frames: Int, stride: Int
+    ) -> (low: Sample, high: Sample) {
+        var low = samples[0]
+        var high = low
+        var index = stride
+        for _ in 1 ..< frames {
+            let sample = samples[index]
+            if sample < low {
+                low = sample
+            }
+            if sample > high {
+                high = sample
+            }
+            index += stride
+        }
+        return (low, high)
     }
 
     /// True once the recording's first second held nothing but silence and no
