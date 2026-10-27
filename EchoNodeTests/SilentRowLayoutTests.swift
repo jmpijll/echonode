@@ -14,8 +14,12 @@ struct SilentRowLayoutTests {
         _ name: String?, _ mode: HUDMode, screen: CGFloat, locale: String, elapsed: TimeInterval? = nil
     ) -> SilentRowLayout.Plan {
         SilentRowLayout.plan(
-            deviceName: name, mode: mode, elapsed: elapsed ?? longRecording, timerStyle: .trailingBadgeWords,
-            screenWidth: screen, locale: Locale(identifier: locale), measure: measure
+            deviceName: name,
+            context: SilentRowLayout.Context(
+                mode: mode, elapsed: elapsed ?? longRecording, timerStyle: .trailingBadgeWords, screenWidth: screen,
+                locale: Locale(identifier: locale)
+            ),
+            measure: measure
         )
     }
 
