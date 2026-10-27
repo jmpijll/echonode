@@ -60,7 +60,7 @@ Builds the Debug app, then runs a copy of it under a throwaway bundle ID with `-
 
 ### UX capture scenes
 
-For UX reviews the same run can photograph more than the README set: `SCREENSHOT_SCENES` takes a list of scenes (`settings hud onboarding scratchpad menu-typical menu-errors menu-recording menu-permissions menu-icons`, or `all`), each its own app launch; `SCREENSHOT_LANG=nl` and `SCREENSHOT_APPEARANCE=dark|contrast` change the language and appearance.
+For UX reviews the same run can photograph more than the README set: `SCREENSHOT_SCENES` takes a list of scenes (`settings hud onboarding scratchpad menu-typical menu-errors menu-recording menu-permissions menu-icons`, or `all`; `hud-variants` draws every alternative of the pill's button style and elapsed timer and is not part of `all`), each its own app launch; `SCREENSHOT_LANG=nl` and `SCREENSHOT_APPEARANCE=dark|contrast` change the language and appearance.
 
 ```bash
 SCREENSHOT_SCENES=all SCREENSHOT_LANG=nl scripts/retake-screenshots.sh /tmp/shots-nl
