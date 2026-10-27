@@ -13,6 +13,7 @@ struct SpeechEngineSections: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
+        .settingsAnchor(.dictation, "Speech Engine")
         ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in
             Section {
                 ForEach(group.engines, id: \.self) { kind in

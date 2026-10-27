@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The Settings panes. Persisted by raw value so the window reopens on the
@@ -71,9 +72,10 @@ private struct SettingsSidebarIcon: View {
 /// possibly-drifting copy. Deliberately each control's own name/section
 /// title, not full description paragraphs — matches System Settings' own
 /// search, which indexes control names, not body copy.
-private struct SearchableSetting {
+struct SearchableSetting: Hashable {
     let tab: SettingsTab
     let label: String
+    var appBundleID: String?
 }
 
 /// Settings window (SwiftUI `Settings` scene): a native, non-collapsible
@@ -82,13 +84,14 @@ private struct SearchableSetting {
 struct SettingsView: View {
     @Environment(AppDependencies.self) private var dependencies
     @State private var searchQuery = ""
+    @Query private var appOverrides: [AppOverride]
 
     /// A single static window size — a per-pane height would resize (and
     /// visibly stutter) the window on every switch. Panes taller than this
     /// scroll inside their own `Form`.
     private static let windowSize = CGSize(width: 800, height: 640)
 
-    private static let searchIndex: [SearchableSetting] = [
+    static let searchIndex: [SearchableSetting] = [
         SearchableSetting(tab: .general, label: "Launch EchoNode at login"),
         SearchableSetting(tab: .general, label: "Play a sound when recording starts and stops"),
         SearchableSetting(tab: .general, label: "Mute system audio while dictating"),
@@ -185,14 +188,21 @@ struct SettingsView: View {
     /// specifically matched (rendered as sub-rows). Empty when `query` is
     /// empty — the call site treats that as "show the plain, unfiltered
     /// list" rather than "nothing matches."
-    private func searchResults(for query: String) -> [(tab: SettingsTab, matchedLabels: [String])] {
+    private func searchResults(for query: String) -> [(tab: SettingsTab, matchedLabels: [SearchableSetting])] {
         guard !query.isEmpty else { return [] }
         return SettingsTab.allCases.compactMap { tab in
             let titleMatches = localized(tab.rawTitle).localizedCaseInsensitiveContains(query)
-            let matchedLabels = Self.searchIndex
+            var matchedLabels = Self.searchIndex
                 .filter { $0.tab == tab }
-                .map { localized($0.label) }
-                .filter { $0.localizedCaseInsensitiveContains(query) }
+                .filter { localized($0.label).localizedCaseInsensitiveContains(query) }
+            if tab == .apps {
+                let apps = AppsListModel.entries(bundleIDs: appOverrides.map(\.bundleID)) {
+                    InstalledApplicationDirectory.displayName(forBundleID: $0)
+                }
+                matchedLabels += apps.filter { $0.name.localizedCaseInsensitiveContains(query) }.map {
+                    SearchableSetting(tab: .apps, label: $0.name, appBundleID: $0.bundleID)
+                }
+            }
             return (titleMatches || !matchedLabels.isEmpty) ? (tab, matchedLabels) : nil
         }
     }
@@ -208,7 +218,11 @@ struct SettingsView: View {
                         sidebarRow(tab).tag(tab)
                     }
                 } else if results.isEmpty {
-                    ContentUnavailableView.search(text: searchQuery)
+                    ContentUnavailableView {
+                        Label("No Results", systemImage: "magnifyingglass")
+                    } description: {
+                        Text("Saved data is searched in the Library.")
+                    }
                 } else {
                     ForEach(results, id: \.tab) { result in
                         sidebarRow(result.tab, matchedLabels: result.matchedLabels).tag(result.tab)
@@ -226,14 +240,19 @@ struct SettingsView: View {
             // toolbar either.
             .toolbar(removing: .sidebarToggle)
         } detail: {
-            tabContent(for: dependencies.selectedSettingsTab)
-                .scenePadding()
-                .navigationTitle(dependencies.selectedSettingsTab.title)
+            ScrollViewReader { proxy in
+                tabContent(for: dependencies.selectedSettingsTab)
+                    .onAppear { scrollIfRequested(proxy) }
+                    .onChange(of: dependencies.microphoneSectionRequest.count) { scrollIfRequested(proxy) }
+                    .onChange(of: dependencies.selectedSettingsTab) { scrollIfRequested(proxy) }
+            }
+            .scenePadding()
+            .navigationTitle(dependencies.selectedSettingsTab.title)
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
     }
 
-    private func sidebarRow(_ tab: SettingsTab, matchedLabels: [String] = []) -> some View {
+    private func sidebarRow(_ tab: SettingsTab, matchedLabels: [SearchableSetting] = []) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Label {
                 Text(tab.title)
@@ -241,11 +260,36 @@ struct SettingsView: View {
                 SettingsSidebarIcon(tab: tab)
             }
             ForEach(matchedLabels, id: \.self) { label in
-                Text(label)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 32)
+                Button {
+                    dependencies.selectedSettingsTab = tab
+                    dependencies.microphoneSectionRequest.request(
+                        SettingsAnchor(tab: tab, label: label.appBundleID == nil ? label.label : "App detail"),
+                        appBundleID: label.appBundleID
+                    )
+                } label: {
+                    Text(label.appBundleID == nil ? localized(label.label) : label.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.leading, 32)
+                }
+                .buttonStyle(.plain)
             }
+        }
+    }
+
+    private func scrollIfRequested(_ proxy: ScrollViewProxy) {
+        let request = dependencies.microphoneSectionRequest
+        guard request.isPending, request.target.tab == dependencies.selectedSettingsTab else { return }
+        let target = request.target
+        let count = request.count
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard request.count == count else { return }
+            withAnimation { proxy.scrollTo(target, anchor: .center) }
+            try? await Task.sleep(for: .milliseconds(500))
+            guard request.count == count else { return }
+            withAnimation { proxy.scrollTo(target, anchor: .center) }
+            request.consume()
         }
     }
 

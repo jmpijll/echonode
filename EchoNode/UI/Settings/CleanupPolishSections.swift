@@ -15,12 +15,14 @@ struct CleanupPolishSections: View {
                     Text(level.displayName).tag(level)
                 }
             }
+            .settingsAnchor(.text, "Cleanup intensity")
             .pickerStyle(.segmented)
             Text(settings.cleanupIntensity.explanation)
                 .font(.callout)
                 .foregroundStyle(.secondary)
             availabilityStatus
             RecordedShortcutRow(title: "Undo cleanup shortcut", name: .undoCleanup, purpose: .undoCleanup)
+                .settingsAnchor(.text, "Undo cleanup shortcut")
             Text(
                 """
                 After a dictation whose text was cleaned up, a button appears on the pill for a few seconds. \
@@ -31,6 +33,7 @@ struct CleanupPolishSections: View {
             .font(.callout)
             .foregroundStyle(.secondary)
         }
+        .settingsAnchor(.text, "Cleanup & Polish")
 
         Section("Standing Instruction") {
             // A single literal (a multi-line string, not concatenated)
@@ -52,6 +55,7 @@ struct CleanupPolishSections: View {
                         .stroke(.separator, lineWidth: 1)
                 )
         }
+        .settingsAnchor(.text, "Standing Instruction")
     }
 
     @ViewBuilder

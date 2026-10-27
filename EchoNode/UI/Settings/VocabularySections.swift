@@ -20,6 +20,7 @@ struct VocabularySections: View {
 
         Section("Vocabulary") {
             Toggle("Enable vocabulary boosting", isOn: $settings.vocabularyBoostingEnabled)
+                .settingsAnchor(.text, "Enable vocabulary boosting")
                 .onChange(of: settings.vocabularyBoostingEnabled) { _, enabled in
                     guard enabled else { return }
                     Task { await dependencies.vocabularyBoosting.prepare() }
@@ -39,6 +40,7 @@ struct VocabularySections: View {
                 downloadStatusRow
             }
         }
+        .settingsAnchor(.text, "Vocabulary")
         // Self-heal: if boosting is enabled but the CTC model isn't loaded
         // (fresh launch before the launch task finished, or a previously
         // failed download), visiting this pane retries — `prepare()` no-ops
@@ -51,6 +53,8 @@ struct VocabularySections: View {
 
         Section {
             Toggle("Learn words from my corrections", isOn: $settings.learnWordsFromCorrections)
+                .settingsAnchor(.text, "Learn words from my corrections")
+                .settingsAnchor(.text, terms.contains(where: \.isLearned) ? "Learned words fallback" : "Remove all learned words")
                 .onChange(of: settings.learnWordsFromCorrections) { _, enabled in
                     if !enabled {
                         dependencies.dictation.correctionLearner.stop()
@@ -70,6 +74,7 @@ struct VocabularySections: View {
             .foregroundStyle(.secondary)
             if terms.contains(where: \.isLearned) {
                 Button("Remove all learned words", role: .destructive) { isConfirmingRemoveLearned = true }
+                    .settingsAnchor(.text, "Remove all learned words")
                     .confirmationDialog("Remove all learned words?", isPresented: $isConfirmingRemoveLearned, titleVisibility: .visible) {
                         Button("Remove all learned words", role: .destructive) { dependencies.vocabulary.removeAllLearned() }
                         Button("Cancel", role: .cancel) {}
@@ -102,6 +107,7 @@ struct VocabularySections: View {
                 }
             }
         }
+        .settingsAnchor(.text, "Saved Terms")
     }
 
     private var downloadStatusRow: some View {

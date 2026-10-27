@@ -15,8 +15,11 @@ struct InsightsStrip: View {
         VStack(spacing: 6) {
             HStack(spacing: 0) {
                 stat("Words dictated", value: insights.wordCount.formatted())
+                    .settingsAnchor(.library, "Words dictated")
                 stat("Dictation time", value: formatted(insights.dictationTime))
+                    .settingsAnchor(.library, "Dictation time")
                 stat("Time saved vs. typing", value: formatted(insights.estimatedTimeSaved))
+                    .settingsAnchor(.library, "Time saved vs. typing")
                     .help("Time saved assumes an average typing speed of 40 words per minute.")
             }
             DisclosureGroup("By App", isExpanded: $showsByApp) {
@@ -27,6 +30,7 @@ struct InsightsStrip: View {
                 }
                 .padding(.top, 4)
             }
+            .settingsAnchor(.library, "By App")
             if snapshot.coachHasEnoughData {
                 DisclosureGroup("Coach", isExpanded: $showsCoach) {
                     if let coach {
@@ -39,6 +43,7 @@ struct InsightsStrip: View {
                             .padding(.top, 4)
                     }
                 }
+                .settingsAnchor(.library, "Coach")
             }
         }
         .padding(10)
@@ -87,19 +92,25 @@ private struct CoachRows: View {
                 label: Text("Filler words"), value: Text("\(perHundred(coach.fillerWordRate.current)) per 100 words"),
                 trend: coach.fillerWordRate.percentChange, lowerIsBetter: true
             )
+            .settingsAnchor(.library, "Filler words")
             coachRow(
                 label: Text("Self-corrections"),
                 value: Text("\(perHundred(coach.selfCorrectionRate.current)) per 100 words"),
                 trend: coach.selfCorrectionRate.percentChange, lowerIsBetter: true
             )
+            .settingsAnchor(.library, "Self-corrections")
             coachRow(
                 label: Text("Pace"), value: Text("\(wordsPerMinute(coach.pace.current)) words/min"),
                 trend: coach.pace.percentChange, lowerIsBetter: nil
             )
+            .settingsAnchor(.library, "Pace")
             if !coach.topCorrectedWords.isEmpty {
                 LabeledContent("Words you correct most") {
                     Text(coach.topCorrectedWords.map(\.word).joined(separator: ", "))
                 }
+                .settingsAnchor(.library, "Words you correct most")
+            } else {
+                EmptyView().settingsAnchor(.library, "Words you correct most")
             }
             Text("Filler words, self-corrections, and pace compare the last 30 days to the 30 days before that.")
                 .font(.caption)

@@ -15,6 +15,7 @@ struct KeepRecordingsSection: View {
         let history = dependencies.history
         VStack(alignment: .leading, spacing: 4) {
             Toggle("Keep recordings for 7 days", isOn: Binding(get: { settings.keepRecordings }, set: setKeeps))
+                .settingsAnchor(.library, "Keep recordings for 7 days")
             Text(
                 """
                 The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again \

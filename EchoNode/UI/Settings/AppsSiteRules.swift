@@ -24,10 +24,13 @@ private struct URLOverrideRow: View {
     let rule: URLOverride
     let appOverride: AppOverride
     let store: AppOverrideStore
+    @Environment(AppDependencies.self) private var dependencies
+    @State private var isExpanded = false
 
     var body: some View {
-        DisclosureGroup(rule.urlPattern) {
+        DisclosureGroup(rule.urlPattern, isExpanded: $isExpanded) {
             Toggle("Disable dictation for this site", isOn: isDisabledBinding)
+                .settingsAnchor(.apps, "Disable dictation for this site")
             Picker("Cleanup intensity", selection: cleanupIntensityBinding) {
                 Text("Inherit").tag(CleanupIntensity?.none)
                 ForEach(CleanupIntensity.allCases, id: \.self) { level in
@@ -51,6 +54,15 @@ private struct URLOverrideRow: View {
             } label: {
                 Label("Remove site rule", systemImage: "trash")
             }
+        }
+        .onAppear { revealSearchTarget() }
+        .onChange(of: dependencies.microphoneSectionRequest.count) { revealSearchTarget() }
+    }
+
+    private func revealSearchTarget() {
+        let request = dependencies.microphoneSectionRequest
+        if request.isPending, request.target == SettingsAnchor(tab: .apps, label: "Disable dictation for this site") {
+            isExpanded = true
         }
     }
 
@@ -110,6 +122,7 @@ private struct AddURLOverrideRow: View {
             TextField("Site (e.g. \u{201C}mail.google.com\u{201D})", text: $pattern)
                 .textFieldStyle(.roundedBorder)
             Button("Detect Current URL", action: detectCurrentURL)
+                .settingsAnchor(.apps, "Detect Current URL")
             Button("Add", action: addRule)
                 .disabled(trimmedPattern.isEmpty)
         }
