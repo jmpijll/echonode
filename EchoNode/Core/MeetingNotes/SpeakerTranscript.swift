@@ -1,0 +1,43 @@
+import Foundation
+
+nonisolated struct MeetingWord: Equatable, Sendable {
+    let text: String
+    let start: TimeInterval
+    let end: TimeInterval
+}
+
+nonisolated struct MeetingSpeakerTurn: Equatable, Sendable {
+    let speaker: String
+    let start: TimeInterval
+    let end: TimeInterval
+}
+
+nonisolated struct MeetingTranscriptLine: Equatable, Sendable {
+    let speaker: String?
+    let start: TimeInterval
+    var words: [String]
+}
+
+nonisolated enum SpeakerTranscript {
+    /// Assign words by midpoint, choosing the nearest turn for gaps. Overlapping
+    /// turns are resolved in chronological order so results are deterministic.
+    static func merge(words: [MeetingWord], turns: [MeetingSpeakerTurn]) -> [MeetingTranscriptLine] {
+        let orderedTurns = turns.sorted { $0.start < $1.start }
+        var lines: [MeetingTranscriptLine] = []
+        for word in words {
+            let midpoint = (word.start + word.end) / 2
+            let speaker = orderedTurns.first { $0.start <= midpoint && midpoint <= $0.end }?.speaker
+                ?? orderedTurns.min { distance(midpoint, to: $0) < distance(midpoint, to: $1) }?.speaker
+            if let last = lines.indices.last, lines[last].speaker == speaker {
+                lines[last].words.append(word.text)
+            } else {
+                lines.append(MeetingTranscriptLine(speaker: speaker, start: word.start, words: [word.text]))
+            }
+        }
+        return lines
+    }
+
+    private static func distance(_ time: TimeInterval, to turn: MeetingSpeakerTurn) -> TimeInterval {
+        max(turn.start - time, time - turn.end, 0)
+    }
+}
