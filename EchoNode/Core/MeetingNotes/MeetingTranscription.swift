@@ -50,12 +50,13 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
         var boundaryPending = false
         for timing in timings {
             let startsWord = timing.token.hasPrefix("▁") || timing.token.first?.isWhitespace == true
+            let endsWord = timing.token.hasSuffix("▁") || timing.token.last?.isWhitespace == true
             let raw = timing.token.replacingOccurrences(of: "▁", with: " ")
             let filtered = engine == .nemotronStreaming
                 ? NemotronArtifactFilter.stripLeakedTokens(raw) : UnknownTokenFilter.strip(raw)
             let pieces = filtered.split(whereSeparator: \.isWhitespace)
             if pieces.isEmpty {
-                boundaryPending = boundaryPending || startsWord
+                boundaryPending = boundaryPending || startsWord || endsWord
                 continue
             }
             let valid = timing.startTime.isFinite && timing.endTime.isFinite && timing.startTime >= 0
@@ -68,14 +69,22 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
                     current = nil
                 }
                 if let previous = current {
-                    let end = valid && previous.end != nil && timing.endTime >= (previous.start ?? .infinity)
-                        ? timing.endTime : nil
-                    current = MeetingWord(text: previous.text + String(piece), start: end == nil ? nil : previous.start, end: end)
+                    let text = previous.text + String(piece)
+                    if normalized(String(piece)).isEmpty {
+                        current = MeetingWord(text: text, start: previous.start, end: previous.end)
+                    } else if normalized(previous.text).isEmpty {
+                        current = MeetingWord(text: text, start: valid ? timing.startTime : nil, end: valid ? timing.endTime : nil)
+                    } else {
+                        let end = valid && previous.end != nil && timing.endTime >= (previous.start ?? .infinity)
+                            ? timing.endTime : nil
+                        current = MeetingWord(text: text, start: end == nil ? nil : previous.start, end: end)
+                    }
                 } else {
                     current = MeetingWord(text: String(piece), start: valid ? timing.startTime : nil, end: valid ? timing.endTime : nil)
                 }
                 boundaryPending = false
             }
+            boundaryPending = endsWord
         }
         if let current {
             result.append(current)
