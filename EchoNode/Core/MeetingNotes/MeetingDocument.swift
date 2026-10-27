@@ -17,11 +17,16 @@ nonisolated enum MeetingDocument {
         let base = source.deletingPathExtension()
         var destination = base.appendingPathExtension("md")
         var suffix = 1
-        while FileManager.default.fileExists(atPath: destination.path) {
-            destination = URL(fileURLWithPath: "\(base.path) (\(suffix)).md")
-            suffix += 1
+        let data = Data(text.utf8)
+        while true {
+            do {
+                try data.write(to: destination, options: .withoutOverwriting)
+                return destination
+            } catch {
+                guard FileManager.default.fileExists(atPath: destination.path) else { throw error }
+                destination = URL(fileURLWithPath: "\(base.path) (\(suffix)).md")
+                suffix += 1
+            }
         }
-        try text.write(to: destination, atomically: true, encoding: .utf8)
-        return destination
     }
 }

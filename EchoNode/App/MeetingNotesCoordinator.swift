@@ -64,6 +64,18 @@ nonisolated enum MeetingNotesStage: Equatable {
         return true
     }
 
+    var isRunning: Bool {
+        task != nil
+    }
+
+    func reset() {
+        guard task == nil else { return }
+        result = nil
+        error = nil
+        progress = nil
+        stage = .idle
+    }
+
     func waitUntilFinished() async {
         await task?.value
     }

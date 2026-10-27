@@ -59,6 +59,10 @@ struct MenuBarView: View {
         }
         .disabled(dependencies.appState.phase != .idle)
 
+        Button("Meeting Notes…") {
+            dependencies.meetingNotes.show()
+        }
+
         Button("History…") {
             dependencies.selectedSettingsTab = .library
             openSettings()

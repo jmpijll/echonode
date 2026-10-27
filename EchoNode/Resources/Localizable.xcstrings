@@ -881,6 +881,22 @@
         }
       }
     },
+    "Cancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geannuleerd"
+          }
+        }
+      }
+    },
     "Casing": {
       "localizations": {
         "en": {
@@ -977,6 +993,22 @@
         }
       }
     },
+    "Choose File…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose File…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies bestand…"
+          }
+        }
+      }
+    },
     "Choose Your Dictation Shortcut": {
       "localizations": {
         "en": {
@@ -1037,6 +1069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kies een audiobestand"
+          }
+        }
+      }
+    },
+    "Choose an Audio or Video File": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an Audio or Video File"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies een audio- of videobestand"
           }
         }
       }
@@ -1501,6 +1549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kon dit niet als audiobestand lezen. Controleer of het een ondersteund formaat is en probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Could not save the meeting notes beside the file.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save the meeting notes beside the file."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vergadernotities konden niet naast het bestand worden bewaard."
           }
         }
       }
@@ -2417,6 +2481,22 @@
         }
       }
     },
+    "Finished": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltooid"
+          }
+        }
+      }
+    },
     "Finishing setup…": {
       "localizations": {
         "en": {
@@ -2509,6 +2589,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algemeen"
+          }
+        }
+      }
+    },
+    "Generate draft notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generate draft notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceptnotities maken"
           }
         }
       }
@@ -2669,6 +2765,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hybride"
+          }
+        }
+      }
+    },
+    "Identifying speakers…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifying speakers…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprekers herkennen…"
           }
         }
       }
@@ -3121,6 +3233,54 @@
         }
       }
     },
+    "Meeting Notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting Notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergadernotities"
+          }
+        }
+      }
+    },
+    "Meeting Notes…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting Notes…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergadernotities…"
+          }
+        }
+      }
+    },
+    "Meeting processing failed. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting processing failed. Try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vergadering kon niet worden verwerkt. Probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Microphone": {
       "localizations": {
         "en": {
@@ -3453,6 +3613,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geen download"
+          }
+        }
+      }
+    },
+    "No file selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No file selected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen bestand geselecteerd"
           }
         }
       }
@@ -4289,6 +4465,22 @@
         }
       }
     },
+    "Releasing speech models…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Releasing speech models…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakmodellen vrijmaken…"
+          }
+        }
+      }
+    },
     "Remove Download": {
       "localizations": {
         "en": {
@@ -4477,6 +4669,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Controleren voor het invoegen…"
+          }
+        }
+      }
+    },
+    "Save Names": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Names"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Namen bewaren"
           }
         }
       }
@@ -4945,6 +5153,38 @@
         }
       }
     },
+    "Speaker count can be wrong. Notes are a draft; check them against the recording.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaker count can be wrong. Notes are a draft; check them against the recording."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het aantal sprekers kan onjuist zijn. De notities zijn een concept; controleer ze met de opname."
+          }
+        }
+      }
+    },
+    "Speaker name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speaker name"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naam van spreker"
+          }
+        }
+      }
+    },
     "Speech Engine": {
       "localizations": {
         "en": {
@@ -5005,6 +5245,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vaste instructie"
+          }
+        }
+      }
+    },
+    "Start": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
           }
         }
       }
@@ -6301,6 +6557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Werkt ook zonder toegankelijkheidstoegang."
+          }
+        }
+      }
+    },
+    "Writing draft notes…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing draft notes…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceptnotities maken…"
           }
         }
       }

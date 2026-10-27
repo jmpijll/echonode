@@ -40,10 +40,9 @@ nonisolated enum SpeakerTranscript {
     static func anonymousLabels(_ turns: [MeetingSpeakerTurn]) -> [MeetingSpeakerTurn] {
         var labels: [String: String] = [:]
         return turns.sorted { $0.start < $1.start }.map { turn in
-            if labels[turn.speaker] == nil {
-                labels[turn.speaker] = "S\(labels.count + 1)"
-            }
-            return MeetingSpeakerTurn(speaker: labels[turn.speaker]!, start: turn.start, end: turn.end)
+            let label = labels[turn.speaker] ?? "S\(labels.count + 1)"
+            labels[turn.speaker] = label
+            return MeetingSpeakerTurn(speaker: label, start: turn.start, end: turn.end)
         }
     }
 
