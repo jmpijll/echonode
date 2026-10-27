@@ -63,7 +63,8 @@ struct SystemInsertionPlatform: InsertionPlatform {
         // Type checked above via CFGetTypeID, so the cast cannot fail.
         // swiftlint:disable:next force_cast
         guard AXValueGetValue(rangeRef as! AXValue, .cfRange, &range) else { return nil }
-        return FieldSnapshot(text: text, selection: NSRange(location: range.location, length: range.length))
+        let snapshot = FieldSnapshot(text: text, selection: NSRange(location: range.location, length: range.length))
+        return snapshot.hasValidSelection ? snapshot : nil
     }
 
     func isFocused(_ element: AXUIElement) -> Bool {
@@ -123,6 +124,16 @@ struct SystemInsertionPlatform: InsertionPlatform {
 struct FieldSnapshot: Equatable {
     let text: String
     let selection: NSRange
+
+    /// Whether `selection` lies inside `text`. Accessibility reports whatever
+    /// the app says, including negative values and `NSNotFound`; using such a
+    /// range raises an Objective-C exception, so every range from outside is
+    /// checked here first, without arithmetic that could overflow.
+    var hasValidSelection: Bool {
+        let count = text.utf16.count
+        return selection.location >= 0 && selection.length >= 0
+            && selection.location <= count && selection.length <= count - selection.location
+    }
 
     /// Compares the text unit by unit: Swift's own `String ==` treats
     /// canonically equivalent spellings as equal, which would let a changed
