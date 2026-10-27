@@ -22,6 +22,8 @@ import ApplicationServices
     func secureVerdict(of element: AXUIElement) -> SecureVerdict
     /// `element`'s text value alone, or `nil` when it has none.
     func fieldText(of element: AXUIElement) -> String?
+    /// The text selected in `element`, or `nil` when nothing is selected.
+    func selectedText(of element: AXUIElement) -> String?
     /// The process that owns `element`, or `nil` when it can't be told. The
     /// frontmost app's bundle ID is not proof of ownership: an accessory app's
     /// own window (the scratchpad) can hold focus while another app is still
@@ -93,6 +95,12 @@ struct SystemInsertionPlatform: InsertionPlatform {
     func fieldText(of element: AXUIElement) -> String? {
         var valueRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success else { return nil }
+        return valueRef as? String
+    }
+
+    func selectedText(of element: AXUIElement) -> String? {
+        var valueRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &valueRef) == .success else { return nil }
         return valueRef as? String
     }
 

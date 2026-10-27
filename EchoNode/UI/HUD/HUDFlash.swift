@@ -16,6 +16,7 @@ nonisolated enum HUDFlash: Equatable {
     case insertionFailed
     case cleanupUndone
     case undoCopiedToClipboard
+    case protectedFieldNotRead
     case languageSwitched(String)
     case languageSuggestionsOff
 
@@ -27,6 +28,7 @@ nonisolated enum HUDFlash: Equatable {
         case .insertionFailed: String(localized: "Couldn't insert — saved to History")
         case .cleanupUndone: String(localized: "Cleanup undone")
         case .undoCopiedToClipboard: String(localized: "Couldn't undo here — original copied")
+        case .protectedFieldNotRead: String(localized: "Protected field — not read")
         case let .languageSwitched(name): String(localized: "Switched to \(name)")
         case .languageSuggestionsOff: String(localized: "Language suggestions off")
         }
@@ -40,6 +42,7 @@ nonisolated enum HUDFlash: Equatable {
         case .insertionFailed: "exclamationmark.triangle.fill"
         case .cleanupUndone: "arrow.uturn.backward"
         case .undoCopiedToClipboard: "doc.on.clipboard"
+        case .protectedFieldNotRead: "lock.fill"
         case .languageSwitched: "globe"
         case .languageSuggestionsOff: "bell.slash"
         }
@@ -48,7 +51,7 @@ nonisolated enum HUDFlash: Equatable {
     /// Problems the user has to act on stay up a little longer than notices.
     var isProblem: Bool {
         switch self {
-        case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard: true
+        case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard, .protectedFieldNotRead: true
         case .noSpeech, .pastedViaClipboard, .cleanupUndone, .languageSwitched, .languageSuggestionsOff: false
         }
     }
@@ -96,6 +99,7 @@ extension CommandOutcome {
     var hudFlash: HUDFlash? {
         switch self {
         case .silence: .noSpeech
+        case .protectedField: .protectedFieldNotRead
         default: nil
         }
     }

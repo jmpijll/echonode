@@ -132,6 +132,7 @@
             case .undoCopiedToClipboard: "undo-copied"
             case .languageSwitched: "language-switched"
             case .languageSuggestionsOff: "language-suggestions-off"
+            case .protectedFieldNotRead: "protected-field"
             }
         }
 

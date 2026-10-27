@@ -36,6 +36,9 @@ nonisolated enum CommandOutcome {
     /// Running a Transform needs a selection — unlike spoken Command Mode,
     /// there's no "generate inline" fallback for a preset instruction.
     case nothingSelected
+    /// The focused field is a password or other protected field (or couldn't
+    /// be checked), so nothing was read from it and nothing was generated.
+    case protectedField
 
     /// The outcome for a start refused in `phase`, or `nil` when the phase
     /// is not an exclusive reservation (a busy cycle already shows its own
@@ -82,6 +85,8 @@ nonisolated enum CommandOutcome {
             String(localized: "Transform \u{201C}\(presetName)\u{201D} applied.")
         case .nothingSelected:
             String(localized: "Select some text first, then choose a transform.")
+        case .protectedField:
+            String(localized: "EchoNode didn\u{2019}t read that field because it is protected or couldn\u{2019}t be checked.")
         }
     }
 }

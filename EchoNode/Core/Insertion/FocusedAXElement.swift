@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Locates the system-wide focused UI element — shared by `InsertionService`
-/// (writing text) and Command Mode's selection read.
+/// (writing text) and the context and selection readers.
 @MainActor enum FocusedAXElement {
     /// EchoNode never reads or types into its own windows over Accessibility:
     /// the request would round-trip through our own main run loop and can
@@ -22,20 +22,5 @@ import ApplicationServices
         }
         // Type checked above via CFGetTypeID, so the cast cannot fail.
         return (focusedRef as! AXUIElement) // swiftlint:disable:this force_cast
-    }
-
-    /// The focused element's currently selected text, or `nil` when nothing
-    /// is selected — the input Command Mode rewrites. A read of
-    /// `kAXSelectedTextAttribute`, symmetric with `InsertionService`'s
-    /// existing write of the same attribute.
-    static func currentSelection() -> String? {
-        guard let element = current() else { return nil }
-        var valueRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &valueRef) == .success,
-              let text = valueRef as? String, !text.isEmpty
-        else {
-            return nil
-        }
-        return text
     }
 }

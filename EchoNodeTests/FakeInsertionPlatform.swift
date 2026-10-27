@@ -19,6 +19,8 @@ import Foundation
     var focusedElementMatches = true
     /// What `focusedElement()` returns; `nil` models nothing readable focused.
     var focusedElementValue: AXUIElement? = AXUIElementCreateSystemWide()
+    /// What `selectedText(of:)` returns.
+    var selectedTextValue: String?
     /// What `secureVerdict(of:)` answers for every element.
     var secureAnswer = SecureVerdict.notSecure
     /// Every read, in order: "verdict", "text", "snapshot".
@@ -82,6 +84,11 @@ import Foundation
         valueReads += 1
         readLog.append("text")
         return field?.text
+    }
+
+    func selectedText(of _: AXUIElement) -> String? {
+        readLog.append("selection")
+        return selectedTextValue
     }
 
     func owningProcessID(of _: AXUIElement) -> pid_t? {
