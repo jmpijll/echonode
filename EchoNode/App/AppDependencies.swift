@@ -149,12 +149,7 @@ private struct Stores {
             settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting, nemotronStreaming: nemotronStreaming
         )
         self.modelManager = modelManager
-        // Without services (the screenshot run) the engine step must not start a download.
-        engineSelector = OnboardingEngineSelector(settings: settings) { kind in
-            if startsServices {
-                await modelManager.prepare(kind)
-            }
-        }
+        engineSelector = Self.makeEngineSelector(settings: settings, modelManager: modelManager, downloads: startsServices)
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
             appState: appState,
@@ -323,6 +318,17 @@ private struct Stores {
         )
         undo.onRestored = { [weak learner] in learner?.stop() }
         return (undo, learner)
+    }
+
+    /// Without services (the screenshot run) the engine step must not start a download.
+    private static func makeEngineSelector(
+        settings: SettingsStore, modelManager: ModelManager, downloads: Bool
+    ) -> OnboardingEngineSelector {
+        OnboardingEngineSelector(settings: settings) { kind in
+            if downloads {
+                await modelManager.prepare(kind)
+            }
+        }
     }
 
     private static func makeEnhancer(
