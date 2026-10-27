@@ -16,6 +16,15 @@ struct MeetingDocumentTests {
         #expect(document.contains("S2 Alex"))
     }
 
+    @Test func unattributedWarningAppearsAtTenPercent() {
+        let warning = String(localized: "Some words could not be attributed to a speaker.")
+        let unknown = MeetingTranscriptLine(speaker: nil, start: nil, words: ["unmatched"])
+        let nineKnown = MeetingTranscriptLine(speaker: "S1", start: 0, words: Array(repeating: "word", count: 9))
+        let tenKnown = MeetingTranscriptLine(speaker: "S1", start: 0, words: Array(repeating: "word", count: 10))
+        #expect(MeetingDocument.render(lines: [unknown, nineKnown], notes: [], names: [:]).contains(warning))
+        #expect(!MeetingDocument.render(lines: [unknown, tenKnown], notes: [], names: [:]).contains(warning))
+    }
+
     @Test func failedWriteLeavesNoPartialExportOrTemporaryFile() throws {
         enum Failure: Error, Equatable { case write }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
