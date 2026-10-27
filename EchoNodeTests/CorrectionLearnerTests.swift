@@ -33,7 +33,7 @@ final class LearnerHarness {
         platform.resetReadLog()
         learner = CorrectionLearner(
             appState: appState, platform: platform, vocabulary: vocabulary, lexicon: lexicon, ownBundleID: "com.echonode",
-            ownProcessID: FakeInsertionPlatform.echoNodeProcessID, clock: clock,
+            ownProcessID: FakeInsertionPlatform.echoNodeProcessID, clock: LearnerClock(clock),
             isEnabled: { [unowned self] in enabled },
             isDisabled: { [unowned self] bundle, _ in disabledApps.contains(bundle) }
         )

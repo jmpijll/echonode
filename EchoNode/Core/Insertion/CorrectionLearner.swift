@@ -2,6 +2,23 @@ import ApplicationServices
 import Foundation
 import NaturalLanguage
 
+/// The one clock the learner schedules on and measures its window by, over any
+/// concrete clock: a manual one in tests, a continuous one in the app.
+struct LearnerClock {
+    let sleep: (Duration) async throws -> Void
+    /// A check, fixed at the moment it is made, for whether `duration` has
+    /// passed on this clock.
+    let deadline: (Duration) -> () -> Bool
+
+    init<C: Clock>(_ clock: C) where C.Duration == Duration {
+        sleep = { try await clock.sleep(for: $0) }
+        deadline = { duration in
+            let end = clock.now.advanced(by: duration)
+            return { clock.now > end }
+        }
+    }
+}
+
 /// "Learn words from my corrections": for about a minute after a dictation is
 /// inserted, re-reads the one field it went into to see which of the inserted
 /// words the user replaced, and adds the ones that look like names to the
@@ -24,6 +41,8 @@ import NaturalLanguage
     private struct Session {
         let anchor: InsertionAnchor
         let url: String?
+        /// True once `window` has passed since `begin`, on the injected clock.
+        let hasExpired: () -> Bool
         var lastText: String?
         var evaluatedText: String?
     }
@@ -35,7 +54,7 @@ import NaturalLanguage
     private let ownProcessID: pid_t
     private let isEnabled: () -> Bool
     private let isDisabled: (String, String?) -> Bool
-    private let clock: any Clock<Duration>
+    private let clock: LearnerClock
     private var session: Session?
     private var task: Task<Void, Never>?
 
@@ -46,7 +65,7 @@ import NaturalLanguage
         lexicon: any WordLexicon = SystemWordLexicon(),
         ownBundleID: String? = Bundle.main.bundleIdentifier,
         ownProcessID: pid_t = ProcessInfo.processInfo.processIdentifier,
-        clock: any Clock<Duration> = ContinuousClock(),
+        clock: LearnerClock = LearnerClock(ContinuousClock()),
         isEnabled: @escaping () -> Bool,
         isDisabled: @escaping (String, String?) -> Bool
     ) {
@@ -81,13 +100,13 @@ import NaturalLanguage
         else {
             return
         }
-        session = Session(anchor: anchor, url: url)
+        session = Session(anchor: anchor, url: url, hasExpired: clock.deadline(Self.window))
         task = Task { [weak self, clock] in
-            var elapsed = Duration.zero
-            while elapsed < Self.window {
-                try? await clock.sleep(for: Self.pollInterval)
+            // Ticks are only a schedule; `poll` checks the deadline itself, so a
+            // late wake-up can never stretch the window.
+            while true {
+                try? await clock.sleep(Self.pollInterval)
                 guard !Task.isCancelled, let self else { return }
-                elapsed += Self.pollInterval
                 guard poll() else { break }
             }
             self?.stop()
@@ -113,7 +132,9 @@ import NaturalLanguage
 
     /// One look at the field. `false` ends the session.
     private func poll() -> Bool {
-        guard var current = session, isEnabled(), !isDisabled(current.anchor.bundleID, current.url) else { return false }
+        guard var current = session, !current.hasExpired(), isEnabled(), !isDisabled(current.anchor.bundleID, current.url) else {
+            return false
+        }
         // Not our turn, or the user is elsewhere: skip the tick without reading.
         guard belongsToAnotherApp(current.anchor.element) else { return false }
         guard platform.frontmostBundleID == current.anchor.bundleID,
