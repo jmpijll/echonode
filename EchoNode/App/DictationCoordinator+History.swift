@@ -28,9 +28,7 @@ extension DictationCoordinator {
     /// `audio` is kept with the entry when "Keep recordings" is on.
     func insertAndRecord(_ capture: CapturedDictation, to destination: InsertionDestination, audio: [Float]) async -> InsertionReport {
         let bundleID = destination.bundleID
-        let target = cleanupUndo.targetBeforeInserting(
-            capture, element: destination.element, bundleID: bundleID, alsoRead: settings.learnWordsFromCorrections
-        )
+        let target = readback.target(for: capture, to: destination)
         let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: destination.element,
             ownApp: destination.ownApp
@@ -39,10 +37,7 @@ extension DictationCoordinator {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
         let entry = recordOnly(capture, targeting: bundleID, audio: audio)
-        let undo = cleanupUndo.pending(for: capture, delivery: delivery, target: target, entry: entry)
-        if let anchor = cleanupUndo.anchor(for: capture, delivery: delivery, target: target) {
-            correctionLearner.begin(watching: anchor, url: destination.url)
-        }
+        let undo = readback.finish(capture, delivery: delivery, target: target, to: destination, entry: entry)
         return InsertionReport(flash: delivery.hudFlash, undo: undo)
     }
 

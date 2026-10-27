@@ -225,8 +225,8 @@ struct CorrectionLearnerTests {
 
     @Test func doesNotReadWhileAnotherAppIsInFront() async throws {
         let harness = try LearnerHarness()
-        harness.platform.frontmostBundleID = "com.other"
         harness.begin()
+        harness.platform.frontmostBundleID = "com.other"
 
         await harness.ticks(4)
 
@@ -238,8 +238,8 @@ struct CorrectionLearnerTests {
 
     @Test func doesNotReadWhileEchoNodeIsInFront() async throws {
         let harness = try LearnerHarness()
-        harness.platform.frontmostBundleID = "com.echonode"
         harness.begin()
+        harness.platform.frontmostBundleID = "com.echonode"
 
         await harness.ticks(3)
 
@@ -248,12 +248,24 @@ struct CorrectionLearnerTests {
 
     @Test func doesNotReadWhileTheFieldIsNotFocused() async throws {
         let harness = try LearnerHarness()
-        harness.platform.focusedElementMatches = false
         harness.begin()
+        harness.platform.focusedElementMatches = false
 
         await harness.ticks(4)
 
         #expect(harness.platform.snapshotRequests.isEmpty)
+    }
+
+    @Test func neverStartsWatchingAnAppThatIsNotInFrontOrAFieldWithoutFocus() throws {
+        let away = try LearnerHarness()
+        away.platform.frontmostBundleID = "com.other"
+        away.begin()
+        #expect(!away.learner.isWatching)
+
+        let unfocused = try LearnerHarness()
+        unfocused.platform.focusedElementMatches = false
+        unfocused.begin()
+        #expect(!unfocused.learner.isWatching)
     }
 
     @Test func neverReadsInAnAppWhereDictationIsOff() async throws {
