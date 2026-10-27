@@ -43,8 +43,9 @@ struct MicrophoneStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded; \
-                it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends.
+                EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. \
+                By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; \
+                you can choose to keep recordings for 7 days in Settings → Library.
                 """
             )
             .multilineTextAlignment(.center)
