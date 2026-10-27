@@ -9,17 +9,4 @@ extension SettingsStore {
         case .mouseButton: mouseButtonMode
         }
     }
-
-    func tone(for category: AppCategory) -> ToneStyle {
-        if let saved = toneByCategory[category.rawValue].flatMap(ToneStyle.init) {
-            return saved
-        }
-        // Code defaults to Literal, not Casual — every other tone
-        // implies rewording, which corrupts dictated identifiers.
-        return category == .code ? .literal : .casual
-    }
-
-    func setTone(_ tone: ToneStyle, for category: AppCategory) {
-        toneByCategory[category.rawValue] = tone.rawValue
-    }
 }
