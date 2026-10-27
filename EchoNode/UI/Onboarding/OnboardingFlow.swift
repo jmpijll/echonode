@@ -43,6 +43,13 @@ nonisolated struct OnboardingFlow {
     }
 }
 
+/// A shortcut must be usable before the user moves on to the dictation trial.
+nonisolated enum OnboardingShortcut {
+    static func canContinue(fnEnabled: Bool, accessibilityGranted: Bool, customShortcut: String?) -> Bool {
+        fnEnabled ? accessibilityGranted : customShortcut != nil
+    }
+}
+
 /// What the "Try it" step tells the user to do, derived from the primary
 /// shortcut they chose.
 nonisolated enum TryItInstruction: Equatable {

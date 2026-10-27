@@ -27,6 +27,7 @@ struct TryItStepView: View {
         VStack(spacing: 12) {
             Image(systemName: text.isEmpty ? "mic.fill" : "checkmark.circle.fill")
                 .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(text.isEmpty ? Color.accentColor : Color.green)
             Text("Try It")
                 .font(.title2.bold())

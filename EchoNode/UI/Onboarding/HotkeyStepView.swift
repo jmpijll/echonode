@@ -15,6 +15,7 @@ struct HotkeyStepView: View {
         VStack(spacing: 12) {
             Image(systemName: "keyboard")
                 .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(.tint)
             Text("Choose Your Dictation Shortcut")
                 .font(.title2.bold())
