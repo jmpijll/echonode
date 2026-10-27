@@ -158,19 +158,27 @@ nonisolated enum PrepareFailure: Equatable {
             await persistModelDirectory(for: kind, engine: engine)
             return true
         }
+        let previousStatus = status[kind] ?? .notDownloaded
         status[kind] = .downloading(progress: 0)
         failedWithFilesOnDisk.remove(kind)
         let hadModelOnDisk = await engine.hasModelFilesOnDisk
         do {
             try await engine.prepare { [weak self] progress in
                 Task { @MainActor [weak self] in
-                    self?.status[kind] = .downloading(progress: progress)
+                    guard let self, case .downloading = self.status[kind] else { return }
+                    status[kind] = .downloading(progress: progress)
                 }
+            }
+            if meetingReserved {
+                try Task.checkCancellation()
             }
             status[kind] = .ready
             settings.setModelReady(true, for: kind)
             await persistModelDirectory(for: kind, engine: engine)
             return true
+        } catch is CancellationError where meetingReserved {
+            status[kind] = previousStatus
+            return false
         } catch {
             Log.asr.error("Failed to prepare \(kind.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
             status[kind] = .failed(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk).message)
@@ -262,6 +270,13 @@ nonisolated enum PrepareFailure: Equatable {
               transcriptionsInFlight.values.allSatisfy({ $0 == 0 }) else { return false }
         meetingReserved = true
         return true
+    }
+
+    func cancelMeetingPreparation() {
+        guard meetingReserved else { return }
+        for task in inFlightPrepares.values {
+            task.cancel()
+        }
     }
 
     /// Called only while the meeting owns the app phase. Files remain on disk.

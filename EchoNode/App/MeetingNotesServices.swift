@@ -26,7 +26,8 @@ import Foundation
             finish: {
                 await models.releaseMeetingModels()
                 models.endMeetingProcessing()
-            }
+            },
+            cancelPreparation: { models.cancelMeetingPreparation() }
         )
     }
 }
