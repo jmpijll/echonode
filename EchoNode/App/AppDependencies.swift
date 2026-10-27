@@ -99,6 +99,9 @@ private struct Stores {
     /// Owns onboarding's engine pick and its (debounced) download start.
     let engineSelector: OnboardingEngineSelector
 
+    /// Asks Settings → General to scroll to its Microphone section.
+    let microphoneSectionRequest = SettingsScrollRequest()
+
     /// Which Settings pane is showing (persisted by `SettingsStore`); shared so
     /// menu bar and HUD actions like "History…" can select a pane.
     var selectedSettingsTab: SettingsTab {
@@ -198,6 +201,7 @@ private struct Stores {
         hud.onOpenSettings = { NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil) }
         hud.onOpenMicrophoneSettings = { [weak self] in
             self?.selectedSettingsTab = .general
+            self?.microphoneSectionRequest.request()
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
         }
         hud.onOpenHistory = { [weak self] in
