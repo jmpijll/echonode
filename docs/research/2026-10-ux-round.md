@@ -144,7 +144,7 @@ Fix: size the pill to its content with a minimum width instead of fixed metrics 
 
 The merged silent-input warning names the microphone; a long device name is truncated in the fixed-width pill. The merged undo offer is already a clickable action. These are fixture states, not microphone or insertion tests.
 
-**T2. Alerts that can be acted on.** Wispr's failed transcripts appear with a retry button, interrupted dictations come with a "saved" notice, and its microphone warnings carry "Open Sound Settings" or "Select microphone" ([what's new](https://wisprflow.ai/whats-new), June 17 and October 19 entries). EchoNode's flashes are text only: "Microphone access needed" lasts 3 seconds and offers nothing to click, and "Pasted via clipboard" has no way to undo or copy. The panel does accept mouse clicks (it is draggable), so the flash could carry one button: “Open Settings” / “Open instellingen”, “Copy” / “Kopieer”, or “Try Again” / “Probeer opnieuw” where a retry exists. Fit those actions alongside the existing #44 undo offer and #41 warning; the latter currently names the microphone but has no action. Effort M.
+**T2. Alerts that can be acted on.** Wispr's failed transcripts appear with a retry button, interrupted dictations come with a "saved" notice, and its microphone warnings carry "Open Sound Settings" or "Select microphone" ([what's new](https://wisprflow.ai/whats-new), June 17 and October 19 entries). EchoNode's flashes are text only: "Microphone access needed" lasts 3 seconds and offers nothing to click, and "Pasted via clipboard" has no way to undo or copy. The panel does accept mouse clicks (it is draggable), so the flash could carry one button: “Open Settings” / “Instellingen openen”, “Copy” / “Kopiëren”, or “Try Again” / “Opnieuw proberen” where a retry exists. Fit those actions alongside the existing #44 undo offer and #41 warning; the warning already opens General → Microphone when clicked, so it fits the same one-button shape. Effort M.
 
 **T3. An elapsed timer.** The pill shows no time. Wispr added an always-on live timer on iOS in June (the only entry I found); I found nothing about a desktop timer, so this is optional. A timer that appears only after about 10 seconds avoids clutter on short dictations and tells a long dictation how long it has run (there is a silent auto-stop at 20 minutes). It also gives #41's warning a natural place to sit. Effort S.
 
@@ -162,7 +162,7 @@ Measured from the captures, the explanatory text is about 3.9:1, the system's ow
 
 ![Text pane, first page](images/ux-round/settings-text-1.png)
 
-and the Command Mode and Scratchpad shortcuts live there while the dictation shortcut lives in Dictation. A single "Shortcuts" section, or splitting Text into "Cleanup" and "Words and snippets", would help. This is a restructure, so it is a taste call. Effort M–L.
+and the Command Mode and Scratchpad shortcuts live there while the dictation shortcut lives in Dictation. A single "Shortcuts" section (nl "Sneltoetsen"), or splitting Text into "Cleanup" (nl "Opschonen") and "Words and snippets" (nl "Woorden en fragmenten", matching the catalog's "Spraakfragmenten"), would help. This is a restructure, so it is a taste call. Effort M–L.
 
 **F9. Search finds the pane, not the control.** ([code](../../EchoNode/UI/Settings/SettingsView.swift#L186)) Typing "mic" lists General with the matching labels as sub-rows, and clicking it opens General at the top; the matching control is wherever it is on the page. The Text and Apps panes are five screens long.
 
