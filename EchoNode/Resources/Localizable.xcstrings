@@ -5121,6 +5121,22 @@
         }
       }
     },
+    "Some transcript content has no timing. Try another Speech Engine.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some transcript content has no timing. Try another Speech Engine."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voor een deel van het transcript ontbreekt de timing. Probeer een andere spraakengine."
+          }
+        }
+      }
+    },
     "Some words may be wrong — review before inserting": {
       "localizations": {
         "en": {
