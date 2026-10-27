@@ -14,10 +14,12 @@ private actor FakeEngine: TranscriptionEngine {
     private var ready = false
     private let transcribeDelay: Duration
     private let unloadDelay: Duration
+    private let prepareDelay: Duration
 
-    init(transcribeDelay: Duration = .zero, unloadDelay: Duration = .zero) {
+    init(transcribeDelay: Duration = .zero, unloadDelay: Duration = .zero, prepareDelay: Duration = .milliseconds(50)) {
         self.transcribeDelay = transcribeDelay
         self.unloadDelay = unloadDelay
+        self.prepareDelay = prepareDelay
     }
 
     var isReady: Bool {
@@ -29,7 +31,7 @@ private actor FakeEngine: TranscriptionEngine {
         events.append("prepare")
         // Long enough that a second caller reliably arrives while this one
         // is still in flight — what the dedup test below depends on.
-        try await Task.sleep(for: .milliseconds(50))
+        try await Task.sleep(for: prepareDelay)
         ready = true
         progress(1)
     }
@@ -102,6 +104,21 @@ struct ModelManagerTests {
             try? await Task.sleep(for: .milliseconds(5))
         }
         return false
+    }
+
+    @Test func cancellingMeetingPreparationStopsTheModelAndRestoresStatus() async {
+        let engine = FakeEngine(prepareDelay: .seconds(5))
+        let fixture = makeFixture(parakeet: engine)
+        #expect(fixture.appState.transition(to: .transcribingFile))
+        #expect(fixture.manager.beginMeetingProcessing())
+        let task = Task { try? await fixture.manager.transcribe([], language: .auto, using: .parakeet, forMeeting: true) }
+        #expect(await waitUntil { await engine.prepareCallCount == 1 })
+        fixture.manager.cancelMeetingPreparation()
+        _ = await task.value
+        #expect(await !(engine.isReady))
+        #expect(fixture.manager.status[.parakeet] == .notDownloaded)
+        fixture.manager.endMeetingProcessing()
+        #expect(fixture.appState.transition(to: .idle))
     }
 
     @Test func meetingReservationBlocksOtherPreparesAndReleasesModels() async {
