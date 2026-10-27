@@ -29,7 +29,7 @@ nonisolated enum MeetingWordAlignment {
         var tails: [Tail] = []
         for (index, word) in transcript.enumerated() where !word.isEmpty {
             for timing in (positions[word] ?? []).reversed() {
-                let slot = lowerBound(tails.map(\\.timingIndex), timing)
+                let slot = lowerBound(tails, timing)
                 if slot < tails.count, tails[slot].timingIndex == timing {
                     continue
                 }
