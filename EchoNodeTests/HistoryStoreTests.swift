@@ -9,6 +9,17 @@ struct HistoryStoreTests {
         try ModelContainer(for: DictationHistoryEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 
+    @Test func latestTextIsTheMostRecentEntryOrNilForAnEmptyHistory() throws {
+        let container = try makeContainer()
+        let store = HistoryStore(context: container.mainContext)
+        #expect(store.latestText() == nil)
+
+        store.record(text: "first", rawText: "first", targetAppBundleID: nil, duration: 1, engine: "parakeet")
+        store.record(text: "second", rawText: "second", targetAppBundleID: nil, duration: 1, engine: "parakeet")
+
+        #expect(store.latestText() == "second")
+    }
+
     @Test func recordInsertsAnEntryWithTheGivenFields() throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)

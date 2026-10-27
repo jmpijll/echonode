@@ -7,6 +7,15 @@ struct AppStateTests {
         #expect(AppState().phase == .idle)
     }
 
+    @Test func theRecordingStartIsKnownOnlyWhileRecording() {
+        let state = AppState()
+        #expect(state.recordingStartedAt == nil)
+        state.transition(to: .recording)
+        #expect(state.recordingStartedAt != nil)
+        state.transition(to: .transcribing)
+        #expect(state.recordingStartedAt == nil)
+    }
+
     @Test func validTransitionUpdatesPhaseAndReturnsTrue() {
         let state = AppState()
         #expect(state.transition(to: .recording))

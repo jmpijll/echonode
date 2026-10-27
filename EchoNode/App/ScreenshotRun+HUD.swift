@@ -30,7 +30,7 @@
                 appState.hudMode = .command
                 appState.transition(to: .recording)
             }
-            try await shooter.shoot("hud-recording-live.png", expanded: true) {
+            try await shooter.shoot("hud-recording-live.png") {
                 appState.transition(to: .recording)
                 appState.liveTranscript = "Hi Priya, thanks for sending the report over. I'll read it this afternoon and send my comments"
             }
@@ -38,7 +38,7 @@
                 appState.transition(to: .recording)
                 appState.cancelConfirmationPending = true
             }
-            try await shooter.shoot("hud-cancel-confirm-live.png", expanded: true) {
+            try await shooter.shoot("hud-cancel-confirm-live.png") {
                 appState.transition(to: .recording)
                 appState.liveTranscript = "Hi Priya, thanks for sending the report over."
                 appState.cancelConfirmationPending = true
@@ -51,7 +51,7 @@
             let audio = shooter.audio
             for (name, device, command) in [
                 ("hud-silent-input", "MacBook Pro Microphone", false),
-                ("hud-silent-input-long-name", "Jamie\u{2019}s AirPods Pro with Spatial Audio", false),
+                ("hud-silent-input-long-name", "Alex\u{2019}s AirPods Pro with Spatial Audio", false),
                 ("hud-silent-input-command", "MacBook Pro Microphone", true)
             ] {
                 try await shooter.shoot(
@@ -63,8 +63,11 @@
                     }
                 )
             }
-            try await shooter.shoot("hud-undo-offer.png", undoOffer: true) {
+            try await shooter.shoot("hud-undo-offer.png", presenting: .undoOffer) {
                 appState.requestCleanupUndo = {}
+            }
+            try await shooter.shoot("hud-language-suggestion.png", presenting: .languageSuggestion) {
+                shooter.suggestGerman()
             }
         }
 
@@ -94,14 +97,12 @@
         private func shootOutcomeStates(_ shooter: HUDShooter) async throws {
             let appState = shooter.appState
             for flash in [
-                HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone, .undoCopiedToClipboard
+                HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone, .undoCopiedToClipboard,
+                .copiedToClipboard
             ] {
-                shooter.reset()
-                shooter.hud.flash(flash)
-                try await pause(0.6)
-                try writeHUD(hud: shooter.backdrop, as: "hud-flash-\(Self.slug(flash)).png")
+                try await shooter.shootFlash("hud-flash-\(Self.slug(flash)).png", flash)
             }
-            try await shooter.shoot("hud-review-low-confidence.png", review: true) {
+            try await shooter.shoot("hud-review-low-confidence.png", presenting: .review) {
                 appState.transition(to: .recording)
                 appState.transition(to: .transcribing)
                 let words = ["Please", "send", "the", "invoice", "to", "Okonkwo", "by", "Friday", "afternoon"]
@@ -114,7 +115,7 @@
                 }
                 appState.transition(to: .reviewingLowConfidence)
             }
-            try await shooter.shoot("hud-review-voice-mismatch.png", review: true) {
+            try await shooter.shoot("hud-review-voice-mismatch.png", presenting: .review) {
                 appState.transition(to: .recording)
                 appState.transition(to: .transcribing)
                 appState.voiceMismatchTranscript = "Please send the invoice to Okonkwo by Friday afternoon."
@@ -122,7 +123,7 @@
             }
         }
 
-        private static func slug(_ flash: HUDFlash) -> String {
+        static func slug(_ flash: HUDFlash) -> String {
             switch flash {
             case .noSpeech: "no-speech"
             case .pastedViaClipboard: "pasted"
@@ -133,6 +134,7 @@
             case .languageSwitched: "language-switched"
             case .languageSuggestionsOff: "language-suggestions-off"
             case .protectedFieldNotRead: "protected-field"
+            case .copiedToClipboard: "copied"
             }
         }
 
@@ -156,27 +158,49 @@
                 appState.lastInsertionFlaggedLowConfidence = false
                 appState.hudFlash = nil
                 appState.requestCleanupUndo = nil
+                appState.languageSuggestion = nil
                 audio.setSilentInputForScreenshot(false, deviceName: nil)
             }
 
+            func suggestGerman() {
+                appState.languageSuggestion = LanguageSuggestionPrompt(
+                    languageName: Locale.current.localizedString(forLanguageCode: "de") ?? "German",
+                    switchLanguage: {}, disableSuggestions: {}
+                )
+            }
+
+            enum Presentation {
+                case recording
+                case review
+                case undoOffer
+                case languageSuggestion
+            }
+
+            /// Flashes `flash` while idle and photographs it.
+            func shootFlash(_ name: String, _ flash: HUDFlash) async throws {
+                reset()
+                hud.flash(flash)
+                try await run.pause(0.6)
+                try run.writeHUD(hud: backdrop, as: name)
+            }
+
             func shoot(
-                _ name: String, expanded: Bool = false, review: Bool = false, undoOffer: Bool = false,
-                afterShow: (() -> Void)? = nil, setup: () -> Void
+                _ name: String, presenting: Presentation = .recording, afterShow: (() -> Void)? = nil, setup: () -> Void
             ) async throws {
                 reset()
                 setup()
-                if review {
-                    hud.showReview()
-                } else if undoOffer {
-                    hud.showUndoOffer()
-                } else {
-                    hud.show(expanded: expanded)
+                switch presenting {
+                case .review: hud.showReview()
+                case .undoOffer: hud.showUndoOffer()
+                case .languageSuggestion: hud.showLanguageSuggestion()
+                case .recording: hud.show()
                 }
                 // Applied once the pill is up, as in use: the warning arrives a second into a recording.
                 afterShow?()
                 try await run.pause(0.3)
                 try await run.pulseLevels(count: appState.phase == .recording ? 30 : 0)
-                try await run.pause(0.4)
+                // The glass morphs for a moment when the pill changes width (the warning, the timer).
+                try await run.pause(1.1)
                 try run.writeHUD(hud: backdrop, as: name)
             }
         }
@@ -190,7 +214,7 @@
             }
         }
 
-        private func makeBackdrop() -> NSWindow {
+        func makeBackdrop() -> NSWindow {
             let visible = (NSScreen.main ?? NSScreen.screens[0]).visibleFrame
             let size = NSSize(width: 640, height: 300)
             let window = NSWindow(

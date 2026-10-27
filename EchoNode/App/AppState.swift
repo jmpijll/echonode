@@ -1,4 +1,5 @@
 import FluidAudio
+import Foundation
 import Observation
 
 /// Central observable app state, owning the dictation phase state machine.
@@ -57,6 +58,17 @@ import Observation
     /// (never left over from a previous one).
     var lastInsertionFlaggedLowConfidence = false
 
+    /// When the current recording began; `nil` outside `.recording`. The pill's
+    /// elapsed timer counts from it.
+    private(set) var recordingStartedAt: Date?
+
+    #if DEBUG
+        /// Makes a screenshot of the elapsed timer possible without waiting.
+        func setRecordingStartForScreenshot(secondsAgo: TimeInterval) {
+            recordingStartedAt = Date(timeIntervalSinceNow: -secondsAgo)
+        }
+    #endif
+
     /// Which kind of recording the HUD is showing. Command Mode sets it for
     /// the duration of its recording so the pill can say so; dictation (and
     /// every idle moment) leaves it at `.dictation`.
@@ -108,6 +120,7 @@ import Observation
         }
         Log.app.debug("Phase \(self.phase.rawValue, privacy: .public) → \(next.rawValue, privacy: .public)")
         phase = next
+        recordingStartedAt = next == .recording ? Date() : nil
         phaseObservers.forEach { $0(next) }
         return true
     }

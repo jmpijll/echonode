@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import SwiftData
@@ -225,6 +226,12 @@ private struct Stores {
             self?.selectedSettingsTab = .general
             self?.microphoneSectionRequest.request()
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
+        }
+        hud.onOpenSystemMicrophoneSettings = { [weak self] in self?.permissions.openMicrophoneSettings() }
+        hud.onCopyLastDictation = { [weak self] in
+            guard let text = self?.stores.history.latestText() else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
         }
         hud.onOpenHistory = { [weak self] in
             self?.selectedSettingsTab = .library
