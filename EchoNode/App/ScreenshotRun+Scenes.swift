@@ -164,7 +164,8 @@
                 try await pause(0.1)
             }
             guard window.isKeyWindow else {
-                fail("Window never became key (app active: \(NSApp.isActive), visible: \(window.isVisible), can become key: \(window.canBecomeKey)).")
+                fail("Window never became key (app active: \(NSApp.isActive), visible: \(window.isVisible), "
+                    + "can become key: \(window.canBecomeKey)).")
             }
         }
 
