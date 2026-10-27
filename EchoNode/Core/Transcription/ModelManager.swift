@@ -192,8 +192,9 @@ nonisolated enum PrepareFailure: Equatable {
 
     /// Whether `kind`'s engine may be running right now: the app is busy
     /// (any dictation, command or file transcription could be using it), a
-    /// `transcribe` call is under way, or it is being prepared. Deleting
-    /// its files or releasing its model is refused while this is true.
+    /// `transcribe` call is under way, it is being prepared, or its files
+    /// are being removed. Deleting its files or releasing its model is refused
+    /// while this is true.
     func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
         !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0 || inFlightPrepares[kind] != nil || inFlightRemovals.contains(kind)
     }
