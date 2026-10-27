@@ -2145,6 +2145,22 @@
         }
       }
     },
+    "EchoNode is busy. Try again when it is ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is busy. Try again when it is ready."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is bezig. Probeer het opnieuw zodra de app klaar is."
+          }
+        }
+      }
+    },
     "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library.": {
       "localizations": {
         "en": {
@@ -3901,6 +3917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uit"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notities"
           }
         }
       }
@@ -6061,6 +6093,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcriberen…"
+          }
+        }
+      }
+    },
+    "Transcript": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
           }
         }
       }

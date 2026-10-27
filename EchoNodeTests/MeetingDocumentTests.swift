@@ -5,9 +5,9 @@ import Testing
 struct MeetingDocumentTests {
     @Test func rendersRenamedSpeakersAndAllNotes() {
         let lines = [MeetingTranscriptLine(speaker: "S1", start: 61, words: ["hello"])]
-        let document = MeetingDocument.render(lines: lines, notes: ["first", "second"], names: ["S1": "Alex"])
+        let document = MeetingDocument.render(lines: lines, notes: ["first S1 and S10", "second"], names: ["S1": "Alex"])
         #expect(document.contains("[1:01] Alex: hello"))
-        #expect(document.contains("first"))
+        #expect(document.contains("first Alex and S10"))
         #expect(document.contains("second"))
     }
 
