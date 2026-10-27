@@ -72,7 +72,7 @@ import UniformTypeIdentifiers
     }
 
     func saveNames() {
-        guard let entry else { return }
+        guard let entry, entry.modelContext != nil, !entry.isDeleted else { return }
         let text = document
         do {
             if let destination {

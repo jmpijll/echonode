@@ -1,6 +1,12 @@
 import Foundation
 
 @MainActor enum MeetingNotesServices {
+    static func makeWindow(
+        appState: AppState, models: ModelManager, settings: SettingsStore, history: HistoryStore
+    ) -> MeetingNotesWindowController {
+        MeetingNotesWindowController(coordinator: make(appState: appState, models: models, settings: settings), history: history)
+    }
+
     static func make(appState: AppState, models: ModelManager, settings: SettingsStore) -> MeetingNotesCoordinator {
         let transcription = MeetingTranscription(models: models)
         let diarizer = MeetingDiarizer()
