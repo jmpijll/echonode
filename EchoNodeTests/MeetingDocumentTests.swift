@@ -1,0 +1,26 @@
+@testable import EchoNode
+import Foundation
+import Testing
+
+struct MeetingDocumentTests {
+    @Test func rendersRenamedSpeakersAndAllNotes() {
+        let lines = [MeetingTranscriptLine(speaker: "S1", start: 61, words: ["hello"])]
+        let document = MeetingDocument.render(lines: lines, notes: ["first", "second"], names: ["S1": "Alex"])
+        #expect(document.contains("[1:01] Alex: hello"))
+        #expect(document.contains("first"))
+        #expect(document.contains("second"))
+    }
+
+    @Test func choosesANewSiblingInsteadOfOverwriting() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("meeting.wav")
+        let existing = directory.appendingPathComponent("meeting.md")
+        try "old".write(to: existing, atomically: true, encoding: .utf8)
+        let saved = try MeetingDocument.writeNew("new", beside: source)
+        #expect(saved.lastPathComponent == "meeting (1).md")
+        #expect(try String(contentsOf: existing, encoding: .utf8) == "old")
+        #expect(try String(contentsOf: saved, encoding: .utf8) == "new")
+    }
+}
