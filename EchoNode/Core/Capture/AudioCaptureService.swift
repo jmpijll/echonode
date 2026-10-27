@@ -99,11 +99,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             let rms = processor.process(buffer)
             let silent = processor.inputIsSilent
             Task { @MainActor [weak self] in
-                guard let self, isCapturing else { return }
-                level = AudioLevel.smoothed(previous: level, next: AudioLevel.displayLevel(rms: rms))
-                if inputIsSilent != silent {
-                    inputIsSilent = silent
-                }
+                self?.publishMeter(rms: rms, inputIsSilent: silent, from: processor)
             }
         }
 
@@ -118,11 +114,33 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             throw error
         }
         self.engine = engine
-        self.processor = processor
+        beginMetering(processor)
         isCapturing = true
-        inputIsSilent = false
         inputDeviceName = (chosenDevice ?? AudioInputDeviceDirectory.systemDefaultDevice())?.name
         Log.audio.info("Audio capture started (input: \(inputFormat.sampleRate, privacy: .public) Hz)")
+    }
+
+    /// Makes `processor` the session whose readings `publishMeter` accepts.
+    func beginMetering(_ processor: AudioTapProcessor) {
+        self.processor = processor
+        inputIsSilent = false
+    }
+
+    /// Applies one tap buffer's reading. A reading is dropped unless `processor`
+    /// is the live session's: the hop from the tap thread is asynchronous, so a
+    /// cancelled recording's last readings can arrive after the next one began.
+    func publishMeter(rms: Float, inputIsSilent silent: Bool, from processor: AudioTapProcessor) {
+        guard self.processor === processor else { return }
+        level = AudioLevel.smoothed(previous: level, next: AudioLevel.displayLevel(rms: rms))
+        if inputIsSilent != silent {
+            inputIsSilent = silent
+        }
+    }
+
+    func endMetering() {
+        processor = nil
+        level = 0
+        inputIsSilent = false
     }
 
     /// Stops the engine and returns the full 16 kHz mono recording.
@@ -131,10 +149,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
-        self.processor = nil
+        endMetering()
         isCapturing = false
-        level = 0
-        inputIsSilent = false
         // A normal end (whatever the outcome) means the crash-recovery
         // backup is no longer needed — it only matters if the process
         // dies before ever reaching this line.
