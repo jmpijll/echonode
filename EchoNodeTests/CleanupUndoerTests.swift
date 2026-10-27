@@ -110,6 +110,26 @@ struct CleanupUndoerTests {
         #expect(platform.accessibilityWrites.isEmpty)
     }
 
+    /// Field A has the same words selected that the dictation holds. A paste
+    /// that lands in field B leaves A's text alone, and clicking at the end of A
+    /// collapses the selection: A then looks like "text + collapsed caret" even
+    /// though nothing was inserted. With no change to the text there is no proof.
+    @Test func doesNotAnchorWhenTheSelectedTextAlreadyEqualedTheInsertion() {
+        let platform = platform("Hello world.")
+        platform.field = FieldSnapshot(text: "Hello world.", selection: NSRange(location: 0, length: 12))
+        let undoer = undoer(platform)
+        let before = undoer.snapshot(of: element)
+        // The paste goes to another field; the user clicks back at the end of this one.
+        platform.field = FieldSnapshot(text: "Hello world.", selection: NSRange(location: 12, length: 0))
+
+        let anchor = undoer.anchor(afterInserting: "Hello world.", element: element, bundleID: Self.bundleID, before: before)
+
+        #expect(anchor == nil)
+        #expect(undoer.replace(anchor, with: "raw") == .copiedToClipboard(.notVerifiable))
+        #expect(platform.field?.text == "Hello world.")
+        #expect(platform.accessibilityWrites.isEmpty)
+    }
+
     @Test func doesNotAnchorWhenSomethingElseChangedTheFieldToo() {
         let platform = platform("Hi. ")
         let undoer = undoer(platform)
@@ -127,6 +147,55 @@ struct CleanupUndoerTests {
 
         #expect(anchor?.field.text == "Say new now")
         #expect(anchor?.caret == 7)
+    }
+
+    // MARK: - Ranges from Accessibility
+
+    private nonisolated static let impossibleRanges = [
+        NSRange(location: -1, length: 0),
+        NSRange(location: 0, length: -1),
+        NSRange(location: -5, length: -5),
+        NSRange(location: NSNotFound, length: 0),
+        NSRange(location: NSNotFound, length: 3),
+        NSRange(location: Int.max - 1, length: 5),
+        NSRange(location: 2, length: Int.max),
+        NSRange(location: 5, length: 0), // past the end of "Hi. " (4 units)
+        NSRange(location: 2, length: 3)
+    ]
+
+    @Test(arguments: impossibleRanges)
+    func anImpossibleSelectionBeforeInsertingNeverAnchorsOrCrashes(range: NSRange) {
+        let platform = platform("Hi. ")
+        platform.field = FieldSnapshot(text: "Hi. ", selection: range)
+        let undoer = undoer(platform)
+
+        #expect(undoer.snapshot(of: element) == nil)
+        let invalid = FieldSnapshot(text: "Hi. ", selection: range)
+        #expect(undoer.anchor(afterInserting: "Hello", element: element, bundleID: Self.bundleID, before: invalid) == nil)
+    }
+
+    @Test(arguments: impossibleRanges)
+    func anImpossibleSelectionAfterInsertingNeverAnchorsOrCrashes(range: NSRange) {
+        let platform = platform("Hi. ")
+        let undoer = undoer(platform)
+        let before = undoer.snapshot(of: element)
+        platform.field = FieldSnapshot(text: "Hi. Hello", selection: range)
+
+        let anchor = undoer.anchor(afterInserting: "Hello", element: element, bundleID: Self.bundleID, before: before)
+
+        #expect(anchor == nil)
+        #expect(undoer.replace(anchor, with: "raw") == .copiedToClipboard(.notVerifiable))
+    }
+
+    @Test func aSelectionMustLieInsideTheText() {
+        #expect(FieldSnapshot(text: "abc", selection: NSRange(location: 0, length: 3)).hasValidSelection)
+        #expect(FieldSnapshot(text: "abc", selection: NSRange(location: 3, length: 0)).hasValidSelection)
+        #expect(FieldSnapshot(text: "", selection: NSRange(location: 0, length: 0)).hasValidSelection)
+        #expect(FieldSnapshot(text: "👋", selection: NSRange(location: 0, length: 2)).hasValidSelection)
+        #expect(!FieldSnapshot(text: "👋", selection: NSRange(location: 0, length: 3)).hasValidSelection)
+        #expect(!FieldSnapshot(text: "abc", selection: NSRange(location: -1, length: 0)).hasValidSelection)
+        #expect(!FieldSnapshot(text: "abc", selection: NSRange(location: NSNotFound, length: 0)).hasValidSelection)
+        #expect(!FieldSnapshot(text: "abc", selection: NSRange(location: 1, length: Int.max)).hasValidSelection)
     }
 
     // MARK: - Restoring

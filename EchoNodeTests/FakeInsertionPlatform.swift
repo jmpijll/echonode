@@ -36,7 +36,7 @@ import Foundation
     func setSelectedText(_ text: String, on _: AXUIElement) -> Bool {
         guard accessibilityAccepts else { return false }
         accessibilityWrites.append(text)
-        if let current = field {
+        if let current = field, current.hasValidSelection {
             let edited = (current.text as NSString).replacingCharacters(in: current.selection, with: text)
             field = FieldSnapshot(text: edited, selection: NSRange(location: current.selection.location + text.utf16.count, length: 0))
         }

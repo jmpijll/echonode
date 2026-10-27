@@ -52,19 +52,21 @@ nonisolated enum UndoResult: Equatable {
     /// `element`'s text and selection, read just before inserting so
     /// `anchor` can tell what the insertion changed.
     func snapshot(of element: AXUIElement?) -> FieldSnapshot? {
-        element.flatMap { platform.fieldSnapshot(of: $0) }
+        element.flatMap { platform.fieldSnapshot(of: $0) }.flatMap { $0.hasValidSelection ? $0 : nil }
     }
 
     /// Reads `element` back right after `text` was inserted into it. `nil`
     /// unless `element` is focused in an app other than EchoNode and now holds
     /// exactly `before` with `text` replacing its selection and the caret
     /// right after it. That comparison is also what proves a paste landed in
-    /// this field and not in another one.
+    /// this field and not in another one, which is why the text must actually
+    /// have changed: a field that reads the same before and after proves
+    /// nothing, whatever it holds.
     func anchor(afterInserting text: String, element: AXUIElement?, bundleID: String?, before: FieldSnapshot?) -> InsertionAnchor? {
-        guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty, let before,
-              NSMaxRange(before.selection) <= before.text.utf16.count,
+        guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty, let before, before.hasValidSelection,
               platform.isFocused(element),
-              let after = platform.fieldSnapshot(of: element)
+              let after = platform.fieldSnapshot(of: element), after.hasValidSelection,
+              !after.text.utf16.elementsEqual(before.text.utf16)
         else {
             return nil
         }
