@@ -32,6 +32,22 @@ import Testing
         #expect(state.phase == .idle)
     }
 
+    @Test func notesFailureKeepsTheSpeakerTranscript() async {
+        let state = AppState()
+        let coordinator = MeetingNotesCoordinator(
+            appState: state, canStart: { true },
+            transcribe: { _ in MeetingTranscriptionResult(words: [MeetingWord(text: "hello", start: 0, end: 1)], duration: 1) },
+            releaseSpeechModel: {},
+            diarize: { _, _ in [MeetingSpeakerTurn(speaker: "speaker", start: 0, end: 1)] },
+            summarize: { _, _ in throw MeetingNotesError.unavailable }
+        )
+        #expect(coordinator.start(fileURL: url, includeNotes: true))
+        await coordinator.waitUntilFinished()
+        #expect(coordinator.result?.notesFailed == true)
+        #expect(coordinator.result?.lines.first?.words == ["hello"])
+        #expect(coordinator.stage == .completed)
+    }
+
     @Test func refusesToStartWhenAppIsBusy() {
         let state = AppState()
         #expect(state.transition(to: .recording))
