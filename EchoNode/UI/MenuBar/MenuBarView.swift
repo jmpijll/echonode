@@ -31,13 +31,13 @@ struct MenuBarView: View {
         }
 
         if let status = latestStatus {
-            if let text = status.copyableDictation(hasHistory: !history.isEmpty) {
+            if let text = status.copyableDictation(historyText: history.first?.text, isIdle: dependencies.appState.phase == .idle) {
                 let preview = StatusMessageFormatting.menuLine(text, maxLength: 42)
                 Button(String(localized: "“\(preview)” — Copy")) {
                     FileTranscriptionCoordinator.copyToGeneralPasteboard(text)
                 }
                 .accessibilityLabel(Text("Copy last dictation: \(preview)"))
-                .help(status.helpText)
+                .help(text)
             } else {
                 Text(StatusMessageFormatting.menuLine(status.text))
                     .help(status.helpText)
