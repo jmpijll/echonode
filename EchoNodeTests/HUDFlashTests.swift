@@ -199,4 +199,20 @@ struct HUDFlashTests {
 
         #expect(handedOver == 0, "a recording taking the panel over must not get a stale suggestion behind it")
     }
+
+    @Test func failedRecordingCancelsQueuedFollowUpBeforeHUDShows() async {
+        let state = AppState()
+        let clock = ManualClock()
+        let visibility = Visibility()
+        let presenter = presenter(state, clock, visibility)
+        var handedOver = false
+        presenter.flash(.noSpeech) { handedOver = true }
+        await waitForSleeper(clock)
+        state.transition(to: .recording)
+        state.transition(to: .idle)
+        clock.advance(by: .seconds(60))
+        await Task.yield()
+        #expect(!handedOver)
+        #expect(state.hudFlash == nil)
+    }
 }
