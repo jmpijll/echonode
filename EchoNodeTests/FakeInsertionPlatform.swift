@@ -26,6 +26,13 @@ import Foundation
     private(set) var pasteboardChangeCount = 0
     private(set) var accessibilityWrites: [String] = []
     private(set) var selectionRequests: [NSRange] = []
+    /// Every element whose text was read, in order.
+    private(set) var snapshotRequests: [AXUIElement] = []
+
+    func resetReadLog() {
+        snapshotRequests.removeAll()
+    }
+
     private(set) var keyPresses: [CGKeyCode] = []
 
     init(frontmostBundleID: String? = nil, pasteboardString: String? = nil) {
@@ -43,8 +50,9 @@ import Foundation
         return true
     }
 
-    func fieldSnapshot(of _: AXUIElement) -> FieldSnapshot? {
-        field
+    func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
+        snapshotRequests.append(element)
+        return field
     }
 
     func isFocused(_: AXUIElement) -> Bool {

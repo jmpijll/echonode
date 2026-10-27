@@ -288,6 +288,16 @@ struct SettingsStoreTests {
         #expect(reloaded.whisperModeEnabled)
     }
 
+    @Test func learningWordsFromCorrectionsIsOffByDefaultAndPersists() {
+        let defaults = makeDefaults()
+        let store = SettingsStore(defaults: defaults)
+        #expect(!store.learnWordsFromCorrections)
+
+        store.learnWordsFromCorrections = true
+
+        #expect(SettingsStore(defaults: defaults).learnWordsFromCorrections)
+    }
+
     // MARK: - Last-open Settings pane
 
     @Test func settingsPaneDefaultsToGeneralAndIsRestoredOnRelaunch() {

@@ -51,6 +51,7 @@ import Observation
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
         static let keepRecordings = "keepRecordings"
+        static let learnWordsFromCorrections = "learnWordsFromCorrections"
     }
 
     /// `internal`, not `private` — `SettingsStore+ModelReadiness.swift` needs it too.
@@ -231,6 +232,14 @@ import Observation
         didSet { defaults.set(vocabularyBoostingEnabled, forKey: Keys.vocabularyBoostingEnabled) }
     }
 
+    /// After a dictation, watch the one field it went into for about a minute
+    /// and add names you correct there to the Vocabulary (`CorrectionLearner`).
+    /// Off by default: it is the only feature that reads text back from another
+    /// app's field after the dictation is done.
+    var learnWordsFromCorrections: Bool {
+        didSet { defaults.set(learnWordsFromCorrections, forKey: Keys.learnWordsFromCorrections) }
+    }
+
     /// Keep each dictation's audio on this Mac for 7 days, for replay and
     /// "Transcribe Again With" (Library). Off by default. Turning it off is
     /// done through `HistoryStore.deleteAllRecordings` after a confirmation,
@@ -351,6 +360,7 @@ import Observation
         )
         standingInstruction = defaults.string(forKey: Keys.standingInstruction) ?? ""
         keepRecordings = defaults.bool(forKey: Keys.keepRecordings)
+        learnWordsFromCorrections = defaults.bool(forKey: Keys.learnWordsFromCorrections)
     }
 
     /// Which behavior a given hotkey source should use.

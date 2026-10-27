@@ -164,7 +164,7 @@ private struct Stores {
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
-        let cleanupUndo = Self.makeCleanupUndo(appState: appState, history: stores.history, hud: hud)
+        let (cleanupUndo, correctionLearner) = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
@@ -181,7 +181,8 @@ private struct Stores {
             audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
-            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: cleanupUndo
+            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: cleanupUndo,
+            correctionLearner: correctionLearner
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
@@ -299,6 +300,24 @@ private struct Stores {
         )
         hud.onTakeover = { [weak offer] in offer?.withdraw() }
         return offer
+    }
+
+    /// What watches the field after a dictation was inserted: the "Undo
+    /// cleanup" offer, and "Learn words from my corrections", which is gated on
+    /// its setting and on the per-app and per-site "dictation off" rules. An
+    /// undo ends the learner's session.
+    private static func makeAfterInsertion(
+        appState: AppState, settings: SettingsStore, stores: Stores, hud: HUDPanelController
+    ) -> (CleanupUndoOffer, CorrectionLearner) {
+        let undo = makeCleanupUndo(appState: appState, history: stores.history, hud: hud)
+        let learner = CorrectionLearner(
+            vocabulary: stores.vocabulary,
+            isEnabled: { settings.learnWordsFromCorrections },
+            isDisabled: { stores.appOverrides.isDisabled(bundleID: $0, url: $1) },
+            isIdle: { appState.phase == .idle }
+        )
+        undo.onRestored = { [weak learner] in learner?.stop() }
+        return (undo, learner)
     }
 
     private static func makeEnhancer(

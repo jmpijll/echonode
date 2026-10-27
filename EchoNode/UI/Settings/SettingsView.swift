@@ -122,6 +122,8 @@ struct SettingsView: View {
         SearchableSetting(tab: .text, label: "Standing Instruction"),
         SearchableSetting(tab: .text, label: "Vocabulary"),
         SearchableSetting(tab: .text, label: "Enable vocabulary boosting"),
+        SearchableSetting(tab: .text, label: "Learn words from my corrections"),
+        SearchableSetting(tab: .text, label: "Remove all learned words"),
         SearchableSetting(tab: .text, label: "Saved Terms"),
         SearchableSetting(tab: .text, label: "Personal Dictionary"),
         SearchableSetting(tab: .text, label: "Voice Snippets"),

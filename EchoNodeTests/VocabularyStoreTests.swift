@@ -65,4 +65,56 @@ struct VocabularyStoreTests {
         let term = VocabularyTerm(text: "NVIDIA", sortOrder: 0)
         #expect(term.aliases.isEmpty)
     }
+
+    // MARK: - Learned words
+
+    @Test func learnAddsAMarkedTermWithoutAliases() throws {
+        let container = try makeContainer()
+        let store = VocabularyStore(context: container.mainContext)
+
+        #expect(store.learn("Sjoerd"))
+
+        let term = try #require(store.all().first)
+        #expect(term.text == "Sjoerd")
+        #expect(term.isLearned)
+        #expect(term.aliases.isEmpty)
+        #expect(!store.add(text: "Typed").isLearned)
+    }
+
+    @Test func learnSkipsWhatIsAlreadySavedInAnyCaseOrAccent() throws {
+        let container = try makeContainer()
+        let store = VocabularyStore(context: container.mainContext)
+        store.add(text: "Jürgen", aliasesText: "Yurgen")
+
+        #expect(!store.learn("jurgen"))
+        #expect(!store.learn("YURGEN"))
+        #expect(!store.learn("  "))
+        #expect(store.learn("Sjoerd"))
+        #expect(!store.learn("sjoerd"))
+        #expect(store.all().count == 2)
+    }
+
+    @Test func learnStopsAtTheCap() throws {
+        let container = try makeContainer()
+        let store = VocabularyStore(context: container.mainContext)
+        for index in 0 ..< VocabularyStore.maxLearnedTerms {
+            #expect(store.learn("Term\(String(repeating: "x", count: index))"))
+        }
+
+        #expect(!store.learn("OneTooMany"))
+        store.add(text: "StillAllowedByHand")
+        #expect(store.all().count == VocabularyStore.maxLearnedTerms + 1)
+    }
+
+    @Test func removeAllLearnedKeepsTheTermsTheUserTyped() throws {
+        let container = try makeContainer()
+        let store = VocabularyStore(context: container.mainContext)
+        store.add(text: "NVIDIA")
+        store.learn("Sjoerd")
+        store.learn("Marie")
+
+        store.removeAllLearned()
+
+        #expect(store.all().map(\.text) == ["NVIDIA"])
+    }
 }

@@ -11,6 +11,7 @@ struct VocabularySections: View {
     @State private var newText = ""
     @State private var newAliases = ""
     @State private var isConfirmingRemoval = false
+    @State private var isConfirmingRemoveLearned = false
 
     private static let modelDisplayName = String(localized: "vocabulary-boosting")
 
@@ -45,6 +46,34 @@ struct VocabularySections: View {
         .task {
             if settings.vocabularyBoostingEnabled, !dependencies.vocabularyBoosting.isReady {
                 await dependencies.vocabularyBoosting.prepare()
+            }
+        }
+
+        Section {
+            Toggle("Learn words from my corrections", isOn: $settings.learnWordsFromCorrections)
+                .onChange(of: settings.learnWordsFromCorrections) { _, enabled in
+                    if !enabled {
+                        dependencies.dictation.correctionLearner.stop()
+                    }
+                }
+            Text(
+                """
+                After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the \
+                one field it just typed into, only while that app is in front and that field is selected. Nothing \
+                else on your screen is read, and nothing at all in password fields or in apps and sites where \
+                dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word \
+                is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word \
+                you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            if terms.contains(where: \.isLearned) {
+                Button("Remove all learned words", role: .destructive) { isConfirmingRemoveLearned = true }
+                    .confirmationDialog("Remove all learned words?", isPresented: $isConfirmingRemoveLearned, titleVisibility: .visible) {
+                        Button("Remove all learned words", role: .destructive) { dependencies.vocabulary.removeAllLearned() }
+                        Button("Cancel", role: .cancel) {}
+                    }
             }
         }
 
@@ -136,6 +165,12 @@ private struct VocabularyTermRow: View {
 
     var body: some View {
         HStack {
+            if term.isLearned {
+                Image(systemName: "sparkles")
+                    .foregroundStyle(.yellow)
+                    .help("Learned from your corrections")
+                    .accessibilityLabel("Learned from your corrections")
+            }
             VStack(alignment: .leading) {
                 Text(term.text).fontWeight(.medium)
                 if !term.aliases.isEmpty {

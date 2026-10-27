@@ -1,0 +1,124 @@
+import ApplicationServices
+import Foundation
+import NaturalLanguage
+
+/// "Learn words from my corrections": for about a minute after a dictation is
+/// inserted, re-reads the one field it went into to see which of the inserted
+/// words the user replaced, and adds the ones that look like names to the
+/// Vocabulary.
+///
+/// What it may read, and when, is the whole privacy contract of the feature:
+/// - only the `AXUIElement` the text was inserted into (the anchor `CleanupUndoer`
+///   proved), never anything else on screen;
+/// - only while the setting is on, for `window` after the insertion, once per
+///   `pollInterval`, and only while that app is frontmost, that element focused
+///   and EchoNode idle;
+/// - never in an app or site where dictation is turned off, and never in a
+///   secure field (those read as unreadable);
+/// - the text read lives in memory for this one session; nothing is stored
+///   except the words that pass the filter, and nothing leaves the Mac.
+@MainActor final class CorrectionLearner {
+    static let window: Duration = .seconds(60)
+    static let pollInterval: Duration = .seconds(3)
+
+    private struct Session {
+        let anchor: InsertionAnchor
+        let url: String?
+        var lastText: String?
+        var evaluatedText: String?
+    }
+
+    private let platform: any InsertionPlatform
+    private let vocabulary: VocabularyStore
+    private let filter: CorrectionCandidateFilter
+    private let ownBundleID: String?
+    private let isEnabled: () -> Bool
+    private let isDisabled: (String, String?) -> Bool
+    private let isIdle: () -> Bool
+    private let clock: any Clock<Duration>
+    private var session: Session?
+    private var task: Task<Void, Never>?
+
+    init(
+        platform: any InsertionPlatform = SystemInsertionPlatform(),
+        vocabulary: VocabularyStore,
+        lexicon: any WordLexicon = SystemWordLexicon(),
+        ownBundleID: String? = Bundle.main.bundleIdentifier,
+        clock: any Clock<Duration> = ContinuousClock(),
+        isEnabled: @escaping () -> Bool,
+        isDisabled: @escaping (String, String?) -> Bool,
+        isIdle: @escaping () -> Bool
+    ) {
+        self.platform = platform
+        self.vocabulary = vocabulary
+        filter = CorrectionCandidateFilter(lexicon: lexicon)
+        self.ownBundleID = ownBundleID
+        self.clock = clock
+        self.isEnabled = isEnabled
+        self.isDisabled = isDisabled
+        self.isIdle = isIdle
+    }
+
+    var isWatching: Bool {
+        session != nil
+    }
+
+    /// Starts watching the field `anchor` describes, replacing any earlier
+    /// session. Does nothing when the setting is off or the app is excluded.
+    func begin(watching anchor: InsertionAnchor, url: String?) {
+        stop()
+        guard isEnabled(), anchor.bundleID != ownBundleID, !isDisabled(anchor.bundleID, url) else { return }
+        session = Session(anchor: anchor, url: url)
+        task = Task { [weak self, clock] in
+            var elapsed = Duration.zero
+            while elapsed < Self.window {
+                try? await clock.sleep(for: Self.pollInterval)
+                guard !Task.isCancelled, let self else { return }
+                elapsed += Self.pollInterval
+                guard poll() else { break }
+            }
+            self?.stop()
+        }
+    }
+
+    /// Ends the session and forgets everything read in it.
+    func stop() {
+        task?.cancel()
+        task = nil
+        session = nil
+    }
+
+    /// One look at the field. `false` ends the session.
+    private func poll() -> Bool {
+        guard var current = session, isEnabled(), !isDisabled(current.anchor.bundleID, current.url) else { return false }
+        // Not our turn, or the user is elsewhere: skip the tick without reading.
+        guard isIdle(), platform.frontmostBundleID == current.anchor.bundleID,
+              platform.isFocused(current.anchor.element)
+        else {
+            return true
+        }
+        guard let snapshot = platform.fieldSnapshot(of: current.anchor.element), snapshot.hasValidSelection else { return false }
+        // Learn only once an edit has settled, never from a half-typed word.
+        let settled = snapshot.text == current.lastText
+        current.lastText = snapshot.text
+        if settled, snapshot.text != current.evaluatedText, snapshot.text != current.anchor.field.text {
+            current.evaluatedText = snapshot.text
+            learn(from: snapshot.text, anchor: current.anchor)
+        }
+        session = current
+        return true
+    }
+
+    private func learn(from currentText: String, anchor: InsertionAnchor) {
+        let length = anchor.insertedText.utf16.count
+        let span = NSRange(location: anchor.caret - length, length: length)
+        let replacements = CorrectionExtractor.replacements(before: anchor.field.text, after: currentText, span: span)
+        guard !replacements.isEmpty else { return }
+        let context = CorrectionExtractor.editedText(inserted: anchor.insertedText, span: span, replacements: replacements)
+        let language = NLLanguageRecognizer.dominantLanguage(for: anchor.insertedText)?.rawValue
+        let candidates = filter.learnable(replacements, editedContext: context, languageCode: language)
+        for candidate in candidates where vocabulary.learn(candidate.word) {
+            Log.ai.info("Learned a vocabulary word from a correction")
+        }
+    }
+}
