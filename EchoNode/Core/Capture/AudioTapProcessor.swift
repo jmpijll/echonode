@@ -99,8 +99,8 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// output (which differs from its input even for a constant signal) can
     /// reach them. The span is taken per channel and the widest one kept: a
     /// span across channels would read two different constant offsets as signal.
-    /// Formats the buffer exposes no normalized view of (64-bit float) are
-    /// never measured, so they never warn.
+    /// Formats outside Float32, Float64, Int16 and Int32 are never measured, so
+    /// they never warn.
     private func noteSilence(of buffer: AVAudioPCMBuffer) {
         let frames = Int(buffer.frameLength)
         guard frames > 0 else { return }
@@ -117,6 +117,9 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
             } else if let data = buffer.int32ChannelData {
                 let (low, high) = Self.extremes(of: data[channel], frames: frames, stride: stride)
                 span = (Float(high) - Float(low)) / 2_147_483_648
+            } else if buffer.format.commonFormat == .pcmFormatFloat64 {
+                guard let measured = Self.float64Span(of: buffer, channel: channel) else { return }
+                span = measured
             } else {
                 return
             }
@@ -124,6 +127,17 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         }
         let duration = Double(frames) / buffer.format.sampleRate
         silence.withLock { $0.ingest(span: widest, duration: duration) }
+    }
+
+    /// `AVAudioPCMBuffer` has no typed channel view of 64-bit float, so this
+    /// reads the buffer list directly.
+    private static func float64Span(of buffer: AVAudioPCMBuffer, channel: Int) -> Float? {
+        let list = UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList)
+        let interleaved = buffer.format.isInterleaved
+        guard let raw = list[interleaved ? 0 : channel].mData else { return nil }
+        let first = raw.assumingMemoryBound(to: Double.self) + (interleaved ? channel : 0)
+        let (low, high) = extremes(of: first, frames: Int(buffer.frameLength), stride: buffer.stride)
+        return Float(high) - Float(low)
     }
 
     /// Lowest and highest sample of one channel; `stride` steps over the other

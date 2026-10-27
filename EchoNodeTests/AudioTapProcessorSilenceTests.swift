@@ -121,4 +121,33 @@ struct AudioTapProcessorSilenceTests {
         }
         #expect(try !isSilent(faint))
     }
+
+    // MARK: - 64-bit float
+
+    @Test func anAllZeroFloat64BufferIsSilence() throws {
+        let zeros = try buffer(format(.pcmFormatFloat64, channels: 1, interleaved: false))
+        let data = try #require(zeros.mutableAudioBufferList.pointee.mBuffers.mData).assumingMemoryBound(to: Double.self)
+        data.update(repeating: 0, count: Self.frames)
+        #expect(try isSilent(zeros))
+    }
+
+    @Test func aFloat64SignalLateOnTheSecondInterleavedChannelIsHeard() throws {
+        let stereo = try buffer(format(.pcmFormatFloat64, channels: 2, interleaved: true))
+        let data = try #require(stereo.mutableAudioBufferList.pointee.mBuffers.mData).assumingMemoryBound(to: Double.self)
+        data.update(repeating: 0, count: Self.frames * 2)
+        for frame in 3000 ..< Self.frames {
+            data[frame * 2 + 1] = frame.isMultiple(of: 2) ? 0.1 : -0.1
+        }
+        #expect(try !isSilent(stereo))
+    }
+
+    @Test func differentConstantOffsetsPerFloat64ChannelAreSilence() throws {
+        let stereo = try buffer(format(.pcmFormatFloat64, channels: 2, interleaved: false))
+        let list = UnsafeMutableAudioBufferListPointer(stereo.mutableAudioBufferList)
+        for (channel, value) in [0.02, -0.02].enumerated() {
+            let data = try #require(list[channel].mData).assumingMemoryBound(to: Double.self)
+            data.update(repeating: value, count: Self.frames)
+        }
+        #expect(try isSilent(stereo))
+    }
 }
