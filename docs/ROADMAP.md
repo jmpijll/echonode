@@ -17,7 +17,8 @@ Seeded by the 2026-10-27 Wispr Flow research round (findings, sources and owner 
 - [ ] #45 Learn names from the user's own corrections (opt-in, local)
 - [ ] #46 Keep recordings for 7 days: replay and transcribe again (opt-in)
 - [ ] #47 Measure and cut dictation latency
-- Research only: #48 a fully local meeting-notes mode
+- [x] #68 Meeting notes step 1: process an existing recording with speakers and optional draft notes
+- Research: #48 a fully local meeting-notes mode
 
 ## Open — trigger-based, not scheduled
 
@@ -47,7 +48,7 @@ Both triggers fired. The first half is done; the second is blocked on a verifica
 ## Deliberately not pursued (scope guard)
 
 - **Cloud sync, shared/team dictionaries, cross-device scratchpad, remote telemetry** — every one conflicts with the core "nothing ever leaves your Mac" promise. This is the product's moat, not a gap — reinforced by the 2026-07-15 field research: the market leader's biggest documented controversy is transmitting active-window screenshots to its cloud, and its worst organic reviews are cloud-reliability failures.
-- **Meeting transcription / speaker diarization** *(considered and rejected, 2026-07-15; research reopened 2026-10-27, #48)* — system-audio capture, diarization, and meeting exports are a different product with a big surface area; MacWhisper and the note-taker category own it. Wispr Flow and superwhisper both shipped meeting notes in autumn 2026, so the owner asked for research into a fully local version (#48). Nothing gets built until that research and a new owner decision. Research report: [`docs/research/2026-10-local-meeting-notes.md`](research/2026-10-local-meeting-notes.md).
+- **Live meeting capture** — step 1 processes existing recordings (#68); live system-audio and microphone capture remains gated on the owner’s real-call test and decisions on microphone ownership, retention and consent. No live captions, calendar access or cloud service is included. Research report: [`docs/research/2026-10-local-meeting-notes.md`](research/2026-10-local-meeting-notes.md).
 - **Style memory (learning tone from the user's edits over time)** *(considered and rejected, 2026-07-15)* — Willow Voice's differentiator. Our explicit per-category tone settings are the honest version of the same idea. *Narrowed 2026-10-27, built in 4.1 (#45):* learning **words** (names) from the user's own corrections is an opt-in (off by default), fully local feature that re-reads only the one field EchoNode just inserted into, for about a minute, never in secure fields or where dictation is off, and stores only the words it adds. Learning tone or style, or reading anything beyond that field, stays rejected.
 - **Windows/iOS/Android ports** — EchoNode is a native macOS app; breadth is Wispr Flow's game.
 - **Deep IDE editor integration (Wispr Flow's "Variable Recognition")** *(considered and deferred, 2026-07-17 — M25 parity re-check, `docs/archive/RESEARCH.md`)* — reading a specific IDE's live editor buffer (Cursor/Windsurf/VS Code) to bias transcription toward the open file's actual symbol names. Materially deeper than M24's "Code" category + Casing menu, which the roadmap always scoped as the light version for exactly this reason. Revisit only if there's real signal the user base skews toward professional developers using those specific IDEs — the same trigger M24's own original roadmap entry already named.
