@@ -43,7 +43,7 @@ nonisolated struct SilentInputDetector: Equatable {
         phase == .silent
     }
 
-    /// `span`: the buffer's highest sample minus its lowest, over all channels.
+    /// `span`: the widest peak-to-peak span of any one channel in the buffer.
     /// `duration`: the buffer's length in seconds at the device's sample rate.
     mutating func ingest(span: Float, duration: Double) {
         guard phase != .heard else { return }
