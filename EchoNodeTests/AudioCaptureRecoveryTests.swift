@@ -90,24 +90,51 @@ struct AudioCaptureRecoveryTests {
         _ = rig.service.stop()
     }
 
-    @Test func theRetriesStopAfterTheirLimitAndAStopCancelsThem() async throws {
+    @Test func theRetriesRunTheirFullSequenceThenStopAndAStopCancelsThem() async throws {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
         try rig.service.start()
         rig.failsEverywhere = true
         try await rig.interrupt(#require(rig.live))
+        // One start, then the recovery's first round: two candidates each
+        // (System Default, then the built-in as a real-device fallback).
+        #expect(rig.attempts.count == 1 + 2)
 
-        for _ in 0 ..< 25 {
+        // Every retry waits on the timer, which only exists once the task that
+        // registers it has run, so each round is waited for explicitly.
+        for round in 1 ... 20 {
             await rig.advanceRetryClock()
-            if !rig.clock.hasSleepers {
-                break
-            }
+            #expect(rig.attempts.count == 1 + 2 + 2 * round, "retry \(round) tried both candidates")
         }
-        let attemptsAtTheLimit = rig.attempts.count
-        #expect(attemptsAtTheLimit <= 1 + 1 + 20)
+        #expect(rig.attempts.count == 43)
+
+        // No further timer is armed once the limit is reached.
+        for _ in 0 ..< 100 {
+            await Task.yield()
+        }
         #expect(!rig.clock.hasSleepers)
+        #expect(rig.attempts.count == 43)
 
         _ = rig.service.stop()
-        #expect(rig.attempts.count == attemptsAtTheLimit)
+        #expect(rig.attempts.count == 43)
+    }
+
+    @Test func aStopWhileARetryIsWaitingCancelsIt() async throws {
+        let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
+        try rig.service.start()
+        rig.failsEverywhere = true
+        try await rig.interrupt(#require(rig.live))
+        while !rig.clock.hasSleepers {
+            await Task.yield()
+        }
+        let attempts = rig.attempts.count
+
+        _ = rig.service.stop()
+        rig.clock.advance(by: .seconds(5))
+        for _ in 0 ..< 50 {
+            await Task.yield()
+        }
+
+        #expect(rig.attempts.count == attempts)
     }
 
     // MARK: - Virtual system default
