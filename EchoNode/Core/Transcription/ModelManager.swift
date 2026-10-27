@@ -76,6 +76,7 @@ nonisolated enum PrepareFailure: Equatable {
     /// interleave two downloads of the same files. Cleared when the prepare
     /// finishes, either way.
     private var inFlightPrepares: [TranscriptionEngineKind: Task<Bool, Never>] = [:]
+    private var inFlightRemovals: Set<TranscriptionEngineKind> = []
     /// `transcribe` calls currently running per engine; one of the things
     /// that keeps an engine from being unloaded or deleted.
     private var transcriptionsInFlight: [TranscriptionEngineKind: Int] = [:]
@@ -134,7 +135,7 @@ nonisolated enum PrepareFailure: Equatable {
     /// and every transcription would fail with `.notReady`.
     @discardableResult
     func prepare(_ kind: TranscriptionEngineKind, forMeeting: Bool = false) async -> Bool {
-        guard !meetingReserved || forMeeting else { return false }
+        guard !meetingReserved || forMeeting, !inFlightRemovals.contains(kind) else { return false }
         if let unloading = inFlightUnloads[kind] {
             await unloading.value
         }
@@ -194,7 +195,7 @@ nonisolated enum PrepareFailure: Equatable {
     /// `transcribe` call is under way, or it is being prepared. Deleting
     /// its files or releasing its model is refused while this is true.
     func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
-        !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0 || inFlightPrepares[kind] != nil
+        !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0 || inFlightPrepares[kind] != nil || inFlightRemovals.contains(kind)
     }
 
     /// Whether Settings shows "Remove Download" for `kind`: a ready model, or
@@ -223,6 +224,11 @@ nonisolated enum PrepareFailure: Equatable {
             return false
         }
         guard inFlightPrepares[kind] == nil else { return false }
+        inFlightRemovals.insert(kind)
+        defer {
+            inFlightRemovals.remove(kind)
+            retryDeferredUnloads()
+        }
         do {
             try await engine.removeDownload(knownDirectory: settings.modelDirectory(for: kind))
             status[kind] = .notDownloaded
@@ -266,7 +272,7 @@ nonisolated enum PrepareFailure: Equatable {
 
     /// Reserves model preparation while a file-processing phase owns the app.
     func beginMeetingProcessing() -> Bool {
-        guard !isIdle(), !meetingReserved, inFlightPrepares.isEmpty, inFlightUnloads.isEmpty,
+        guard !isIdle(), !meetingReserved, inFlightPrepares.isEmpty, inFlightUnloads.isEmpty, inFlightRemovals.isEmpty,
               transcriptionsInFlight.values.allSatisfy({ $0 == 0 }) else { return false }
         meetingReserved = true
         return true
