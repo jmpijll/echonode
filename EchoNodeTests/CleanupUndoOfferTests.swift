@@ -76,7 +76,8 @@ private final class OfferHarness {
         if landsInThisField, delivery.succeeded {
             _ = platform.setSelectedText(capture.transcript, on: element)
         }
-        return offer.pending(for: capture, delivery: delivery, target: target, entry: entry)
+        let anchor = offer.anchor(for: capture, delivery: delivery, target: target)
+        return offer.pending(for: capture, delivery: delivery, anchor: anchor, entry: entry)
     }
 
     func settle() async {
@@ -170,7 +171,7 @@ struct CleanupUndoOfferTests {
         let delivery = InsertionDelivery.delivered(via: .accessibility)
 
         #expect(harness.offer.anchor(for: capture, delivery: delivery, target: target) != nil)
-        #expect(harness.offer.pending(for: capture, delivery: delivery, target: target, entry: nil) == nil)
+        #expect(harness.offer.pending(for: capture, delivery: delivery, anchor: nil, entry: nil) == nil)
         #expect(harness.offer.anchor(for: capture, delivery: .failed, target: target) == nil)
         #expect(harness.offer.anchor(for: capture, delivery: .inProcess, target: target) == nil)
     }

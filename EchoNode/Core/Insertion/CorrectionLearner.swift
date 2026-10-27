@@ -91,15 +91,25 @@ struct LearnerClock {
         platform.owningProcessID(of: element).map { $0 != ownProcessID } ?? false
     }
 
+    /// Whether the field `element` of `bundleID` may be read for corrections
+    /// right now: the setting is on, the app is not excluded (app or site), and
+    /// the element is another app's, belongs to the frontmost app and has
+    /// focus. Every read, including the one taken just before a dictation is
+    /// inserted, waits for this.
+    func mayWatch(bundleID: String?, url: String?, element: AXUIElement?) -> Bool {
+        guard isEnabled(), let bundleID, bundleID != ownBundleID, let element,
+              !isDisabled(bundleID, url), belongsToAnotherApp(element)
+        else {
+            return false
+        }
+        return platform.frontmostBundleID == bundleID && platform.isFocused(element)
+    }
+
     /// Starts watching the field `anchor` describes, replacing any earlier
     /// session. Does nothing when the setting is off or the app is excluded.
     func begin(watching anchor: InsertionAnchor, url: String?) {
         stop()
-        guard isEnabled(), anchor.bundleID != ownBundleID, belongsToAnotherApp(anchor.element),
-              !isDisabled(anchor.bundleID, url)
-        else {
-            return
-        }
+        guard mayWatch(bundleID: anchor.bundleID, url: url, element: anchor.element) else { return }
         session = Session(anchor: anchor, url: url, hasExpired: clock.deadline(Self.window))
         task = Task { [weak self, clock] in
             // Ticks are only a schedule; `poll` checks the deadline itself, so a

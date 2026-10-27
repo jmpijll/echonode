@@ -99,7 +99,7 @@ struct PendingCleanupUndo {
     /// Whether cleanup changed `capture` in a way that could be taken back:
     /// the raw transcript differs, and no Return followed the text (the field
     /// may have been submitted and cleared).
-    private static func canUndo(_ capture: CapturedDictation) -> Bool {
+    static func canUndo(_ capture: CapturedDictation) -> Bool {
         !capture.shouldPressEnter && !capture.rawTranscript.isEmpty && capture.rawTranscript != capture.transcript
     }
 
@@ -129,15 +129,14 @@ struct PendingCleanupUndo {
 
     /// What can be undone about `capture` after `delivery`, or `nil` when
     /// nothing can: cleanup changed nothing, or the text never landed in
-    /// another app's field. Reads the field back now, while it still shows the
-    /// insertion.
+    /// another app's field. `anchor` is the field as read back right after the
+    /// insertion (`anchor(for:delivery:target:)`); without it the offer can
+    /// only copy.
     func pending(
-        for capture: CapturedDictation, delivery: InsertionDelivery, target: InsertionTarget, entry: DictationHistoryEntry?
+        for capture: CapturedDictation, delivery: InsertionDelivery, anchor: InsertionAnchor?, entry: DictationHistoryEntry?
     ) -> PendingCleanupUndo? {
         guard case let .delivered(via: method) = delivery, method != nil, Self.canUndo(capture) else { return nil }
-        return PendingCleanupUndo(
-            rawText: capture.rawTranscript, anchor: anchor(for: capture, delivery: delivery, target: target), entry: entry
-        )
+        return PendingCleanupUndo(rawText: capture.rawTranscript, anchor: anchor, entry: entry)
     }
 
     func offer(_ pending: PendingCleanupUndo) {

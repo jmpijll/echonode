@@ -37,6 +37,8 @@ import Observation
     let cleanupUndo: CleanupUndoOffer
     /// "Learn words from my corrections"; see its own doc comment for what it reads.
     let correctionLearner: CorrectionLearner
+    /// Orders the reads around an insertion; see its own doc comment.
+    let readback: InsertionReadback
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     let cancelGate: RecordingCancelGate
@@ -119,6 +121,7 @@ import Observation
         self.streamingController = streamingController
         self.cleanupUndo = cleanupUndo
         self.correctionLearner = correctionLearner
+        readback = InsertionReadback(undo: cleanupUndo, learner: correctionLearner)
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
