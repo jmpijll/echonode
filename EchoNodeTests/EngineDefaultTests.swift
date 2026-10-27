@@ -63,6 +63,7 @@ struct EngineDefaultTests {
         let legacyKeys = [
             "confidenceHighlightingEnabled", "insertionConfidenceMarkerEnabled", "reviewLowConfidenceBeforeInsertEnabled",
             "appleSpeechStreamingModelReady", "appleSpeechStreamingModelDirectoryPath", "preferLiveTextEngines",
+            "preferredInputDeviceUID", "preferBuiltInMicrophone",
             "hotkeyMode", "KeyboardShortcuts_dictation", "KeyboardShortcuts_commandMode"
         ]
         for key in legacyKeys {

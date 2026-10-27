@@ -209,6 +209,22 @@
         }
       }
     },
+    "Add microphone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add microphone"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfoon toevoegen"
+          }
+        }
+      }
+    },
     "Add Term": {
       "localizations": {
         "en": {
@@ -2081,6 +2097,22 @@
         }
       }
     },
+    "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default is always available, so anything below it is never used. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode records from the first connected microphone in this list, and carries on with the next if it disappears. System Default is always available, so anything below it is never used. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to call quality."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode neemt op met de eerste aangesloten microfoon in deze lijst en gaat door met de volgende als die wegvalt. Systeemstandaard is altijd beschikbaar, dus alles daaronder wordt nooit gebruikt. Zet je ingebouwde microfoon bovenaan, dan schakelt een Bluetooth-headset je opname niet terug naar belkwaliteit."
+          }
+        }
+      }
+    },
     "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device.": {
       "localizations": {
         "en": {
@@ -2657,22 +2689,6 @@
         }
       }
     },
-    "If a Bluetooth headset becomes your Mac's default input, this switches to the built-in microphone instead — Bluetooth input often drops call quality and hurts transcription accuracy.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If a Bluetooth headset becomes your Mac's default input, this switches to the built-in microphone instead — Bluetooth input often drops call quality and hurts transcription accuracy."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Als een Bluetooth-headset de standaardinvoer van je Mac wordt, schakelt dit over naar de ingebouwde microfoon — Bluetooth-invoer verlaagt vaak de audiokwaliteit en daarmee de transcriptienauwkeurigheid."
-          }
-        }
-      }
-    },
     "In use right now": {
       "localizations": {
         "en": {
@@ -2701,22 +2717,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overgenomen"
-          }
-        }
-      }
-    },
-    "Input device": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input device"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invoerapparaat"
           }
         }
       }
@@ -3265,6 +3265,38 @@
         }
       }
     },
+    "Move down": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omlaag"
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omhoog"
+          }
+        }
+      }
+    },
     "Mute system audio while dictating": {
       "localizations": {
         "en": {
@@ -3565,6 +3597,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "In deze opname zijn geen woorden herkend."
+          }
+        }
+      }
+    },
+    "Not connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet aangesloten"
           }
         }
       }
@@ -3953,22 +4001,6 @@
         }
       }
     },
-    "Prefer built-in microphone": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prefer built-in microphone"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liever ingebouwde microfoon gebruiken"
-          }
-        }
-      }
-    },
     "Prepare": {
       "localizations": {
         "en": {
@@ -4193,6 +4225,22 @@
         }
       }
     },
+    "Remove": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijderen"
+          }
+        }
+      }
+    },
     "Remove all learned words": {
       "localizations": {
         "en": {
@@ -4317,6 +4365,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een probleem melden"
+          }
+        }
+      }
+    },
+    "Show other devices": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show other devices"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere apparaten tonen"
           }
         }
       }

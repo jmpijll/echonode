@@ -38,8 +38,7 @@ import Observation
         static let muteSystemAudioWhileDictating = "muteSystemAudioWhileDictating"
         static let hudOffsetX = "hudOffsetX"
         static let hudOffsetY = "hudOffsetY"
-        static let preferredInputDeviceUID = "preferredInputDeviceUID"
-        static let preferBuiltInMicrophone = "preferBuiltInMicrophone"
+        static let microphoneRanking = "microphoneRanking"
         static let mouseButtonEnabled = "mouseButtonEnabled"
         static let primaryHotkeySource = "primaryHotkeySource"
         static let mouseButtonNumber = "mouseButtonNumber"
@@ -193,22 +192,12 @@ import Observation
         didSet { defaults.set(hudOffsetY, forKey: Keys.hudOffsetY) }
     }
 
-    /// A specific input device's UID to force capture onto, or `nil` for
-    /// whatever macOS considers the system default (the existing, unchanged
-    /// behavior). Stored as a UID (stable across reconnects/reboots), not an
-    /// `AudioDeviceID` (only stable for the current hardware session) — see
-    /// `AudioInputDevice`'s doc comment.
-    var preferredInputDeviceUID: String? {
-        didSet { defaults.set(preferredInputDeviceUID, forKey: Keys.preferredInputDeviceUID) }
-    }
-
-    /// When on and no specific device is chosen above, actively selects the
-    /// Mac's built-in microphone instead of whatever the system default
-    /// happens to be: a Bluetooth headset as the default input silently
-    /// drops macOS into low-bandwidth call-quality audio and transcription
-    /// accuracy collapses with no hint why.
-    var preferBuiltInMicrophone: Bool {
-        didSet { defaults.set(preferBuiltInMicrophone, forKey: Keys.preferBuiltInMicrophone) }
+    /// The microphones to record from, best first: EchoNode uses the first one
+    /// that is connected and falls back down the list (see `MicrophoneRanking`).
+    /// Devices are stored by UID (stable across reconnects/reboots), not by
+    /// `AudioDeviceID` (only stable for the current hardware session).
+    var microphoneRanking: [RankedMicrophone] {
+        didSet { defaults.set(MicrophoneRanking.encode(microphoneRanking), forKey: Keys.microphoneRanking) }
     }
 
     /// Whether a spare mouse button also starts/stops dictation,
@@ -323,9 +312,12 @@ import Observation
     /// - Parameter hasCustomShortcut: whether a custom dictation shortcut is
     ///   recorded; only consulted to choose the primary shortcut the first
     ///   time, for a user who predates that choice.
+    /// - Parameter connectedDevices: the input devices, read only to migrate the
+    ///   single chosen device or "prefer built-in" into the ranking.
     init(
         defaults: UserDefaults = .standard,
-        hasCustomShortcut: () -> Bool = { KeyboardShortcuts.getShortcut(for: .dictation) != nil }
+        hasCustomShortcut: () -> Bool = { KeyboardShortcuts.getShortcut(for: .dictation) != nil },
+        connectedDevices: () -> [AudioInputDevice] = { AudioInputDeviceDirectory.availableInputDevices() }
     ) {
         self.defaults = defaults
         // First, before any migration below writes or removes a key: a fresh
@@ -358,8 +350,8 @@ import Observation
         muteSystemAudioWhileDictating = defaults.bool(forKey: Keys.muteSystemAudioWhileDictating)
         hudOffsetX = defaults.double(forKey: Keys.hudOffsetX)
         hudOffsetY = defaults.double(forKey: Keys.hudOffsetY)
-        preferredInputDeviceUID = defaults.string(forKey: Keys.preferredInputDeviceUID)
-        preferBuiltInMicrophone = defaults.bool(forKey: Keys.preferBuiltInMicrophone)
+        MicrophoneRanking.migrateLegacySettings(in: defaults, key: Keys.microphoneRanking, connectedDevices: connectedDevices)
+        microphoneRanking = MicrophoneRanking.decode(defaults.array(forKey: Keys.microphoneRanking) as? [[String: String]] ?? [])
         mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
         primaryHotkeySource = defaults.string(forKey: Keys.primaryHotkeySource).flatMap(HotkeySource.init(rawValue:))
