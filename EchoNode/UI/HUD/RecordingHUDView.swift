@@ -51,6 +51,8 @@ struct RecordingHUDView: View {
         HStack(spacing: 8) {
             if let flash = appState.hudFlash, appState.phase == .idle {
                 flashContent(flash)
+            } else if let undo = appState.requestCleanupUndo, appState.phase == .idle {
+                undoCleanupButton(undo)
             } else {
                 phaseContent
             }
@@ -170,6 +172,20 @@ struct RecordingHUDView: View {
             .minimumScaleFactor(0.8)
     }
 
+    /// The one-click way to take back a cleanup right after insertion. Mouse
+    /// only, like the review buttons: the pill never becomes key, and the
+    /// recorded shortcut covers the keyboard.
+    private func undoCleanupButton(_ undo: @escaping () -> Void) -> some View {
+        Button(action: undo) {
+            Label("Undo cleanup", systemImage: "arrow.uturn.backward")
+                .font(.callout)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text("Put the original wording back"))
+    }
+
     /// Takes up its space even while invisible so the pill never shifts when
     /// the pointer arrives. The panel never becomes key, so this is also the
     /// only way to cancel with the mouse.
@@ -260,7 +276,7 @@ struct RecordingHUDView: View {
     /// continuously as live text grows), so this doesn't need to track
     /// `liveTranscript`'s length, only whether it's non-empty.
     private var currentSize: CGSize {
-        if appState.phase == .idle, appState.hudFlash != nil {
+        if appState.phase == .idle, appState.hudFlash != nil || appState.requestCleanupUndo != nil {
             RecordingHUDMetrics.flashSize
         } else if appState.phase == .recording, !appState.liveTranscript.isEmpty {
             RecordingHUDMetrics.expandedSize

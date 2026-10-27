@@ -164,6 +164,10 @@ private struct Stores {
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
+        let cleanupUndo = CleanupUndoOffer(
+            appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
+            present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
+        )
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
@@ -180,7 +184,7 @@ private struct Stores {
             audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
-            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment
+            voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: cleanupUndo
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,

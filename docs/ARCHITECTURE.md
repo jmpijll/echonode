@@ -99,7 +99,7 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── Permissions/       PermissionsService (microphone + accessibility)
 │   ├── Capture/           Fn event tap, hotkey mapping, AVAudioEngine capture, Silero VAD, SoundFeedback + SystemAudioMuter (M8), EscapeKeyMonitor, RecordingRecovery (crash-recovery spool)
 │   ├── Transcription/     TranscriptionEngine + StreamingTranscriptionEngine (M39) protocols, Parakeet v3 + WhisperKit + Nemotron streaming (v1.2) + Apple Speech (M23; batch + streaming instances, one merged engine since M47) backends, EngineFeature badge matrix, ModelManager, VocabularyBoosting/ (CTC rescoring, M22)
-│   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection, FocusedAXElement, InProcessTextSink (text for EchoNode's own onboarding field)
+│   ├── Insertion/         AX direct insertion + clipboard-paste fallback, per-app strategy selection, FocusedAXElement, CleanupUndoer (the guarded "Undo cleanup" replacement), InProcessTextSink (text for EchoNode's own onboarding field)
 │   ├── History/           SwiftData DictationHistoryEntry model + HistoryStore (which also owns the link to kept recordings), RecordingFiles (AAC files in `Application Support/EchoNode/Recordings`, 7-day expiry), RecordingPlayer, HistoryInsights (M18), InsightsStore/InsightsEngine/InsightsEntry
 │   ├── Enhancement/       EnhancementPipeline + rule stages, CasingConverter (M24), FoundationModelsPolisher, Dictionary/Snippet/AppCategory models + stores
 │   ├── Command/           CommandPromptBuilder + CommandModelSession (Command Mode's instruction-following step, M7), TransformPreset + TransformStore (saved rewrite presets, M16)

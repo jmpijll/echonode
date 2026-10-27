@@ -1,5 +1,6 @@
 import ApplicationServices
 @testable import EchoNode
+import Foundation
 
 /// In-memory stand-in for the system surface `InsertionService` drives: a
 /// pasteboard with a real change counter, a scripted frontmost app, and a
@@ -10,6 +11,13 @@ import ApplicationServices
     var accessibilityAccepts = true
     var keyPressSucceeds = true
     var onSleep: (() -> Void)?
+
+    /// A simulated text field. When set, `setSelectedText` edits it for real
+    /// (replacing the selection, leaving the caret after the new text), and
+    /// `fieldSnapshot`/`setSelection` read and move it.
+    var field: FieldSnapshot?
+    var focusedElementMatches = true
+    var selectionAccepts = true
 
     private(set) var pasteboardString: String?
     private(set) var pasteboardChangeCount = 0
@@ -24,6 +32,24 @@ import ApplicationServices
     func setSelectedText(_ text: String, on _: AXUIElement) -> Bool {
         guard accessibilityAccepts else { return false }
         accessibilityWrites.append(text)
+        if let current = field {
+            let edited = (current.text as NSString).replacingCharacters(in: current.selection, with: text)
+            field = FieldSnapshot(text: edited, selection: NSRange(location: current.selection.location + text.utf16.count, length: 0))
+        }
+        return true
+    }
+
+    func fieldSnapshot(of _: AXUIElement) -> FieldSnapshot? {
+        field
+    }
+
+    func isFocused(_: AXUIElement) -> Bool {
+        focusedElementMatches
+    }
+
+    func setSelection(_ range: NSRange, on _: AXUIElement) -> Bool {
+        guard selectionAccepts, let current = field else { return false }
+        field = FieldSnapshot(text: current.text, selection: range)
         return true
     }
 

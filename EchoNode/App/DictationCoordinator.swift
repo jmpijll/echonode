@@ -33,6 +33,8 @@ import Observation
     let confidenceReviewGate: LowConfidenceReviewGate
     /// The voice-lock feature; see its own doc comment.
     let voiceLockGate: VoiceLockGate
+    /// "Undo cleanup" after an insertion; see its own doc comment.
+    let cleanupUndo: CleanupUndoOffer
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     let cancelGate: RecordingCancelGate
@@ -95,7 +97,8 @@ import Observation
         systemAudioMuter: SystemAudioMuter,
         streamingController: StreamingDictationController,
         voiceLockModel: VoiceLockModel,
-        voiceEnrollment: VoiceEnrollmentStore
+        voiceEnrollment: VoiceEnrollmentStore,
+        cleanupUndo: CleanupUndoOffer
     ) {
         self.appState = appState
         self.settings = settings
@@ -111,6 +114,7 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
+        self.cleanupUndo = cleanupUndo
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
@@ -200,6 +204,7 @@ import Observation
         }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
+        cleanupUndo.withdraw()
         ownAppDestination = insertion.ownAppDestination(frontmostBundleID: bundleID)
         // Locked in now — re-resolving from a possibly-different
         // frontmost app in endDictation() would desync the coordinator.
@@ -338,6 +343,7 @@ import Observation
 
         appState.lastInsertionFlaggedLowConfidence = false
         var flash = outcome.hudFlash
+        var undo: PendingCleanupUndo?
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
             // `trimmedSamples` — voice lock verifies against the
@@ -351,10 +357,12 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                flash = await insertAndRecord(
+                let report = await insertAndRecord(
                     capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination,
                     audio: trimmedSamples ?? samples
                 )
+                flash = report.flash
+                undo = report.undo
                 if settings.uncertainWordsMode.flagsAfterInserting, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }
@@ -372,7 +380,9 @@ import Observation
         appState.transition(to: .idle)
         appState.lastInsertionFlaggedLowConfidence = false
         isDictating = false
-        if let flash {
+        if let undo {
+            cleanupUndo.offer(undo)
+        } else if let flash {
             hud.flash(flash)
         }
     }

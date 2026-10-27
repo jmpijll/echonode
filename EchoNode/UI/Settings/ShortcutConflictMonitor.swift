@@ -6,7 +6,8 @@ import Observation
 /// moment a combination is recorded and disappears when it is changed again.
 @MainActor @Observable final class ShortcutConflictMonitor {
     private static let names: [ShortcutPurpose: KeyboardShortcuts.Name] = [
-        .dictation: .dictation, .commandMode: .commandMode, .scratchpad: .scratchpad
+        .dictation: .dictation, .commandMode: .commandMode, .scratchpad: .scratchpad,
+        .undoCleanup: .undoCleanup
     ]
 
     private(set) var assignments: [ShortcutPurpose: KeyboardShortcuts.Shortcut] = [:]

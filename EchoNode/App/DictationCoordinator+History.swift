@@ -1,17 +1,25 @@
 import AppKit
 import ApplicationServices
 
+/// What `insertAndRecord` leaves for the HUD: a notice about the insertion,
+/// and an undo offer when the cleanup can be taken back.
+struct InsertionReport {
+    let flash: HUDFlash?
+    let undo: PendingCleanupUndo?
+}
+
 /// `DictationCoordinator`'s History-recording paths.
 extension DictationCoordinator {
     /// Inserts the transcript into the frontmost app and records a history
     /// entry. Insertion failure is logged, not fatal — the text still lands
     /// in history so it isn't lost, and the user can copy it from there.
-    /// Returns what the HUD should flash about the insertion, if anything.
+    /// Returns what the HUD should flash about the insertion, if anything, and
+    /// the "Undo cleanup" offer when the inserted text can be taken back.
     /// `audio` is kept with the entry when "Keep recordings" is on.
     func insertAndRecord(
         _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
         ownApp: OwnAppDestination?, audio: [Float]
-    ) async -> HUDFlash? {
+    ) async -> InsertionReport {
         let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
             ownApp: ownApp
@@ -19,8 +27,9 @@ extension DictationCoordinator {
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
-        recordOnly(capture, targeting: bundleID, audio: audio)
-        return delivery.hudFlash
+        let entry = recordOnly(capture, targeting: bundleID, audio: audio)
+        let undo = cleanupUndo.pending(for: capture, delivery: delivery, element: element, bundleID: bundleID, entry: entry)
+        return InsertionReport(flash: delivery.hudFlash, undo: undo)
     }
 
     /// Files a capture to History without inserting anywhere — shared by
@@ -29,9 +38,10 @@ extension DictationCoordinator {
     /// Only a dictation that was actually delivered passes `audio`: a discarded
     /// one (a voice that didn't match, a rejected review) keeps its text but
     /// not its sound, and neither does a recovered or cancelled recording.
-    func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?, audio: [Float]? = nil) {
-        guard !capture.transcript.isEmpty else { return }
-        history.record(
+    @discardableResult
+    func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?, audio: [Float]? = nil) -> DictationHistoryEntry? {
+        guard !capture.transcript.isEmpty else { return nil }
+        return history.record(
             text: capture.transcript,
             rawText: capture.rawTranscript,
             targetAppBundleID: bundleID,

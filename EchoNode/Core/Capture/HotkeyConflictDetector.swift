@@ -5,6 +5,7 @@ nonisolated enum ShortcutPurpose: CaseIterable, Hashable {
     case dictation
     case commandMode
     case scratchpad
+    case undoCleanup
 }
 
 /// Finds recorded shortcuts that share one key combination. Two global
