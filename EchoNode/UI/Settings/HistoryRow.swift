@@ -83,7 +83,7 @@ struct HistoryRow: View {
                 if showsRawText {
                     rawTextLine
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
                 if entry.cleanupUndone {

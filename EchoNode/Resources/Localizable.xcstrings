@@ -6560,6 +6560,22 @@
           }
         }
       }
+    },
+    "Supports: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ondersteunt: %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
