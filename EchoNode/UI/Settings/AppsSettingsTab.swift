@@ -39,6 +39,9 @@ struct AppsSettingsTab: View {
             }
         }
         .onAppear(perform: giveCategorizedAppsAnOverride)
+        .onChange(of: overrides.map(\.bundleID)) { _, bundleIDs in
+            AppIconCache.shared.prune(keeping: Set(bundleIDs))
+        }
     }
 
     private var listEntries: [AppListEntry] {

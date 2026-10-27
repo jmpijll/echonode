@@ -46,4 +46,34 @@ struct AppIconCacheTests {
 
         #expect(calls.all.count == 2)
     }
+
+    @Test func pruningDropsIconsOfAppsThatAreNoLongerListed() async {
+        let cache = AppIconCache { _ in NSImage(size: NSSize(width: 1, height: 1)) }
+        _ = await cache.icon(for: "com.example.kept")
+        _ = await cache.icon(for: "com.example.removed")
+
+        cache.prune(keeping: ["com.example.kept"])
+
+        #expect(cache.cached("com.example.kept") != nil)
+        #expect(cache.cached("com.example.removed") == nil)
+    }
+
+    @Test func thumbnailsAreOneBitmapSizedForTheLargestDrawing() throws {
+        let original = NSImage(size: NSSize(width: 512, height: 512))
+        for pixels in [512, 1024, 2048] {
+            let rep = try #require(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8,
+                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                bytesPerRow: 0, bitsPerPixel: 0
+            ))
+            original.addRepresentation(rep)
+        }
+
+        let thumbnail = AppIconCache.thumbnail(of: original)
+
+        let reps = thumbnail.representations.compactMap { $0 as? NSBitmapImageRep }
+        #expect(thumbnail.representations.count == 1)
+        #expect(reps.first?.pixelsWide == Int(AppIconCache.maxPointSize * 2))
+        #expect(thumbnail.size == NSSize(width: AppIconCache.maxPointSize, height: AppIconCache.maxPointSize))
+    }
 }
