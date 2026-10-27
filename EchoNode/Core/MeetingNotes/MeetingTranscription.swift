@@ -6,7 +6,7 @@ nonisolated struct MeetingTranscriptionResult: Sendable {
     let duration: TimeInterval
 }
 
-nonisolated enum MeetingTranscriptionError: Error {
+nonisolated enum MeetingTranscriptionError: Error, Equatable {
     case missingTimings
     case incompleteTimings
 }

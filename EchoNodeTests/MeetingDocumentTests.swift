@@ -17,7 +17,7 @@ struct MeetingDocumentTests {
     }
 
     @Test func failedWriteLeavesNoPartialExportOrTemporaryFile() throws {
-        enum Failure: Error { case write }
+        enum Failure: Error, Equatable { case write }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
