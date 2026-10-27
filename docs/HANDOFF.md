@@ -36,6 +36,8 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 ## What is open
 
+- **Meeting notes step 1 (#68):** file-based speaker transcription and draft notes are in progress on its branch; the real pipeline and Dutch UI still need a manual verification. Live capture remains gated on an owner real-call test.
+
 - **Owner smoke test of 4.0.0** on a real microphone: the checklist in [`DEVELOPMENT.md`](DEVELOPMENT.md). The
   locally running copy was rebuilt and relaunched from the tag (standing rule 6).
 - **4.1, planned** (tracking issue #49, `release:next` #41–#47): a silent-microphone warning, ranked microphones

@@ -26,7 +26,7 @@ flowchart LR
     insert --> history[(SwiftData history)]
 ```
 
-Two more entry points reuse this same engine/enhancement machinery without a live recording: **file transcription** (M17, `FileTranscriptionCoordinator`) transcribes an existing audio file — normalization only, no cleanup pipeline/AI polish/vocabulary boosting — to a sibling `.txt` and the clipboard; **Transforms and Casing** (M16/M24, `CommandModeCoordinator` + `TransformRunner`) rewrite or re-case the current selection with no capture step at all.
+Two more entry points reuse this same engine/enhancement machinery without a live recording: **file transcription** (M17, `FileTranscriptionCoordinator`) transcribes an existing audio file — normalization and optional vocabulary boosting, without the cleanup pipeline or AI polish — to a sibling `.txt` and the clipboard; **Transforms and Casing** (M16/M24, `CommandModeCoordinator` + `TransformRunner`) rewrite or re-case the current selection with no capture step at all.
 
 ## Streaming transcription (v1.2; a second streaming engine added M39)
 
@@ -72,6 +72,10 @@ Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph. One deliberate, narrow exception since M30: `AppDependencies.shared`, a `private(set) static var` set once at the end of `init()`, exists solely so App Intents (below) — which run outside the SwiftUI view hierarchy and have no `@Environment` — can reach the running app's state. It is set by the live startup only (`startsServices: true`), which is also what `EchoNodeLauncher`'s two other entries leave out: under XCTest `AppInfo.isHostedByTests` makes the `@main` run an empty `TestHostApp` before any `AppDependencies` exists, and a Debug build launched with `-EchoNodeScreenshots` composes one over fixture data with no services started (`ScreenshotRun`, see `DEVELOPMENT.md`).
 
+## Meeting notes from a file
+
+`MeetingNotesCoordinator` reserves `.transcribingFile`, then uses the selected engine with timings, releases speech models, runs FluidAudio offline diarization, merges words with speaker turns, and optionally makes draft notes with `SystemLanguageModel`. The stages run sequentially and cancellation is checked between them; the coordinator keeps the shared phase until cleanup finishes. Offline models load directly from FluidAudio's normal diarizer repository without `prepareModels()`'s cache-purge fallback. `MeetingNotesGenerator` keeps each chunk's notes as a section so a final model reduction cannot discard an entire chunk. `MeetingNotesWindowController` saves a Markdown sibling and records the text in the existing Library; its window allows speaker labels to be renamed. No capture or permission is added.
+
 ## App Intents (M30)
 
 `App/Intents/` exposes three `AppIntent`s — `StartDictationIntent`, `StopDictationIntent`, `TranscribeAudioFileIntent` — discoverable in Shortcuts/Spotlight/Siri via `EchoNodeShortcuts: AppShortcutsProvider`. All three declare `supportedModes: .background` (macOS 26), so `perform()` runs without activating or foregrounding EchoNode — the load-bearing property for a menu-bar (`LSUIElement`) app, verified live: the frontmost app stays frontmost across a real `shortcuts run`. `StartDictationIntent`/`StopDictationIntent` call `DictationCoordinator`'s deterministic `startDictation()`/`stopDictation()` (added alongside the existing hotkey-driven `toggleDictation()`); `TranscribeAudioFileIntent` reuses `FileTranscriptionCoordinator.transcribeFile(at:)` (M17) unchanged and returns the transcript text via `ReturnsValue<String>`.
@@ -87,6 +91,8 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 ├── App/                   @main entry (`EchoNodeLauncher` picks the real app, the empty test host under XCTest, or the DEBUG screenshot run; EchoNodeApp), AppState + AppPhase (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), DictationCoordinator and CommandModeCoordinator (plus `DictationCoordinator+History` and `+VoiceLock`), StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), ReviewDecisionAwaiter (M58), LowConfidenceReviewGate (M49), VoiceLockGate (M51), FileTranscriptionCoordinator (M17/M30), RetranscriptionService, HotkeyMonitorController (M15), RecordingCancelGate (Esc cancel), ScreenshotRun + ScreenshotFixture (DEBUG only), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
 │   └── Intents/           StartDictationIntent, StopDictationIntent, TranscribeAudioFileIntent, EchoNodeShortcuts, EchoNodeIntentError (M30)
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
+├── Core/MeetingNotes/     File diarization, timed transcription, speaker merge, chunked notes and Markdown output
+├── UI/MeetingNotes/       Meeting window and file workflow
 ├── Resources/             Localizable.xcstrings — the English/Dutch String Catalog (v0.10.0)
 ├── UI/
 │   ├── MenuBar/           MenuBarExtra content, MenuBarIcon (state-driven, pulses while non-idle, M13)
