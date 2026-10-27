@@ -154,6 +154,19 @@
                     notes.append("could not type \(query) into the search field")
                 }
             }
+            _ = setSearchText("", in: window)
+            dependencies.selectedSettingsTab = .text
+            try await pause(0.8)
+            dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .text, label: "Saved Transforms"))
+            try await pause(1)
+            try write(window, as: "settings-jump-text.png")
+            dependencies.selectedSettingsTab = .apps
+            try await pause(0.8)
+            dependencies.microphoneSectionRequest.request(
+                SettingsAnchor(tab: .apps, label: "App detail"), appBundleID: "com.apple.Safari"
+            )
+            try await pause(1)
+            try write(window, as: "settings-jump-app.png")
             if !notes.isEmpty {
                 try Data(notes.joined(separator: "\n").utf8).write(to: outputDirectory.appending(path: "settings-notes.txt"))
             }
@@ -175,7 +188,8 @@
 
         private func detailScrollView(of window: NSWindow) -> NSScrollView? {
             Self.descendants(of: window.contentView?.superview).compactMap { $0 as? NSScrollView }
-                .first { $0.documentView?.isFlipped == true && $0.frame.width > 400 }
+                .filter { $0.documentView?.isFlipped == true && $0.frame.width > 200 }
+                .max { $0.frame.width < $1.frame.width }
         }
 
         private func setSearchText(_ text: String, in window: NSWindow) -> Bool {

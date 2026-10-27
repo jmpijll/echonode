@@ -25,4 +25,15 @@ struct SettingsScrollRequestTests {
         request.request()
         #expect(request.count > first + 1)
     }
+
+    @Test func requestCarriesTheTargetAndSelectedApp() {
+        let request = SettingsScrollRequest()
+        let target = SettingsAnchor(tab: .apps, label: "App detail")
+        request.request(target, appBundleID: "example.app")
+        #expect(request.target == target)
+        #expect(request.appBundleID == "example.app")
+        request.request()
+        #expect(request.target == SettingsAnchor(tab: .general, label: "Microphone"))
+        #expect(request.appBundleID == nil)
+    }
 }
