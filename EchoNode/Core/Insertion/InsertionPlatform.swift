@@ -123,4 +123,11 @@ struct SystemInsertionPlatform: InsertionPlatform {
 struct FieldSnapshot: Equatable {
     let text: String
     let selection: NSRange
+
+    /// Compares the text unit by unit: Swift's own `String ==` treats
+    /// canonically equivalent spellings as equal, which would let a changed
+    /// field pass as unchanged.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.selection == rhs.selection && lhs.text.utf16.elementsEqual(rhs.text.utf16)
+    }
 }

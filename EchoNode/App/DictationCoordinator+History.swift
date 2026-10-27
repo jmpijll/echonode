@@ -20,6 +20,7 @@ extension DictationCoordinator {
         _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
         ownApp: OwnAppDestination?, audio: [Float]
     ) async -> InsertionReport {
+        let target = cleanupUndo.targetBeforeInserting(capture, element: element, bundleID: bundleID)
         let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
             ownApp: ownApp
@@ -28,7 +29,7 @@ extension DictationCoordinator {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
         let entry = recordOnly(capture, targeting: bundleID, audio: audio)
-        let undo = cleanupUndo.pending(for: capture, delivery: delivery, element: element, bundleID: bundleID, entry: entry)
+        let undo = cleanupUndo.pending(for: capture, delivery: delivery, target: target, entry: entry)
         return InsertionReport(flash: delivery.hudFlash, undo: undo)
     }
 

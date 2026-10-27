@@ -40,7 +40,7 @@ private final class OfferHarness {
     init() throws {
         container = try ModelContainer(for: DictationHistoryEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         history = HistoryStore(context: container.mainContext)
-        platform.field = FieldSnapshot(text: "Hello world.", selection: NSRange(location: 12, length: 0))
+        platform.field = FieldSnapshot(text: "Hi. ", selection: NSRange(location: 4, length: 0))
         offer = CleanupUndoOffer(
             appState: appState, undoer: CleanupUndoer(platform: platform, ownBundleID: "com.echonode"), history: history,
             shortcut: shortcut, clock: clock,
@@ -61,10 +61,18 @@ private final class OfferHarness {
         )
     }
 
+    /// Runs the insertion the way the coordinator brackets it: read the field,
+    /// let the delivery put the text into it (when it lands in this field),
+    /// then ask for the offer.
     func pending(
-        _ capture: CapturedDictation, delivery: InsertionDelivery = .delivered(via: .accessibility), entry: DictationHistoryEntry? = nil
+        _ capture: CapturedDictation, delivery: InsertionDelivery = .delivered(via: .accessibility),
+        landsInThisField: Bool = true, entry: DictationHistoryEntry? = nil
     ) -> PendingCleanupUndo? {
-        offer.pending(for: capture, delivery: delivery, element: element, bundleID: "com.app", entry: entry)
+        let target = offer.targetBeforeInserting(capture, element: element, bundleID: "com.app")
+        if landsInThisField, delivery.succeeded {
+            _ = platform.setSelectedText(capture.transcript, on: element)
+        }
+        return offer.pending(for: capture, delivery: delivery, target: target, entry: entry)
     }
 
     func settle() async {
@@ -111,6 +119,26 @@ struct CleanupUndoOfferTests {
         #expect(pending?.anchor == nil)
     }
 
+    @Test func aPasteThatLandedInAnotherFieldCanOnlyCopy() throws {
+        let harness = try OfferHarness()
+        // The pinned field already ends with the same words as the dictation.
+        harness.platform.field = FieldSnapshot(text: "Hello world.", selection: NSRange(location: 12, length: 0))
+        let pending = harness.pending(harness.capture(), delivery: .delivered(via: .clipboardPaste), landsInThisField: false)
+        #expect(pending != nil)
+        #expect(pending?.anchor == nil)
+    }
+
+    @Test func readsTheFieldBeforeInsertingOnlyWhenThereIsSomethingToUndo() throws {
+        let harness = try OfferHarness()
+        let element = AXUIElementCreateSystemWide()
+        func read(_ capture: CapturedDictation) -> FieldSnapshot? {
+            harness.offer.targetBeforeInserting(capture, element: element, bundleID: "com.app").before
+        }
+        #expect(read(harness.capture()) != nil)
+        #expect(read(harness.capture(raw: "Hello world.")) == nil)
+        #expect(read(harness.capture(pressEnter: true)) == nil)
+    }
+
     // MARK: - Offering and performing
 
     @Test func offeringShowsThePillAndArmsTheShortcut() throws {
@@ -130,7 +158,7 @@ struct CleanupUndoOfferTests {
 
         harness.appState.requestCleanupUndo?()
 
-        #expect(harness.platform.field?.text == "um hello world")
+        #expect(harness.platform.field?.text == "Hi. um hello world")
         #expect(entry.cleanupUndone)
         #expect(entry.text == "um hello world")
         #expect(entry.rawText == "um hello world")
@@ -145,7 +173,7 @@ struct CleanupUndoOfferTests {
 
         harness.shortcut.press()
 
-        #expect(harness.platform.field?.text == "um hello world")
+        #expect(harness.platform.field?.text == "Hi. um hello world")
         #expect(harness.flashes == [.cleanupUndone])
     }
 
@@ -158,7 +186,7 @@ struct CleanupUndoOfferTests {
 
         harness.shortcut.press()
 
-        #expect(harness.platform.field?.text == "Hello world.")
+        #expect(harness.platform.field?.text == "Hi. Hello world.")
         #expect(harness.platform.pasteboardString == "um hello world")
         #expect(!entry.cleanupUndone)
         #expect(entry.text == "Hello world.")
@@ -174,17 +202,18 @@ struct CleanupUndoOfferTests {
         undo?()
 
         #expect(harness.flashes.count == 1)
-        #expect(harness.platform.accessibilityWrites == ["um hello world"])
+        #expect(harness.platform.accessibilityWrites == ["Hello world.", "um hello world"])
     }
 
-    @Test func nothingHappensWhileAnotherCycleIsRunning() throws {
+    @Test func theButtonDoesNothingWhileAnotherCycleIsRunning() throws {
         let harness = try OfferHarness()
         try harness.offer.offer(#require(harness.pending(harness.capture())))
+        let undo = harness.appState.requestCleanupUndo
         harness.appState.transition(to: .recording)
 
-        harness.shortcut.press()
+        undo?()
 
-        #expect(harness.platform.accessibilityWrites.isEmpty)
+        #expect(harness.platform.accessibilityWrites == ["Hello world."])
         #expect(harness.flashes.isEmpty)
     }
 
@@ -204,7 +233,7 @@ struct CleanupUndoOfferTests {
         #expect(harness.appState.requestCleanupUndo == nil)
         #expect(!harness.shortcut.isArmed)
         harness.shortcut.press()
-        #expect(harness.platform.accessibilityWrites.isEmpty)
+        #expect(harness.platform.accessibilityWrites == ["Hello world."])
     }
 
     @Test func aLapsedOfferLeavesAnActiveRecordingsPanelAlone() async throws {
@@ -233,6 +262,37 @@ struct CleanupUndoOfferTests {
         #expect(harness.dismissed == 0, "the new recording takes the panel over itself")
     }
 
+    @Test(arguments: [AppPhase.recording, .transcribingFile, .generating, .enrollingVoice])
+    func anotherActivityStartingEndsTheOfferAtOnce(phase: AppPhase) throws {
+        let harness = try OfferHarness()
+        try harness.offer.offer(#require(harness.pending(harness.capture())))
+        let undo = harness.appState.requestCleanupUndo
+
+        #expect(harness.appState.transition(to: phase))
+
+        #expect(!harness.offer.isOffering)
+        #expect(!harness.shortcut.isArmed)
+        #expect(harness.appState.requestCleanupUndo == nil)
+        // Whatever finishes next must not bring the stale offer back to life.
+        harness.appState.transition(to: .idle)
+        harness.shortcut.press()
+        undo?()
+        #expect(harness.platform.accessibilityWrites == ["Hello world."])
+        #expect(harness.flashes.isEmpty)
+    }
+
+    @Test func theHUDBeingTakenOverEndsTheOffer() throws {
+        let harness = try OfferHarness()
+        try harness.offer.offer(#require(harness.pending(harness.capture())))
+
+        // What HUDPanelController.onTakeover does for a flash, a review or a hide.
+        harness.offer.withdraw()
+        harness.shortcut.press()
+
+        #expect(!harness.offer.isOffering)
+        #expect(harness.platform.accessibilityWrites == ["Hello world."])
+    }
+
     @Test func aNewOfferReplacesTheOldOne() throws {
         let harness = try OfferHarness()
         try harness.offer.offer(#require(harness.pending(harness.capture(raw: "first raw"))))
@@ -240,6 +300,6 @@ struct CleanupUndoOfferTests {
 
         harness.appState.requestCleanupUndo?()
 
-        #expect(harness.platform.accessibilityWrites == ["second raw"])
+        #expect(harness.platform.accessibilityWrites.last == "second raw")
     }
 }
