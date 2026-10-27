@@ -8,6 +8,16 @@ struct InsertionReport {
     let undo: PendingCleanupUndo?
 }
 
+/// Where one dictation's text is headed, decided when the recording ended and
+/// carried through insertion unchanged.
+struct InsertionDestination {
+    let bundleID: String?
+    /// The browser tab's address when the app has site rules; see `AppOverrideStore.resolutionURL`.
+    let url: String?
+    let element: AXUIElement?
+    let ownApp: OwnAppDestination?
+}
+
 /// `DictationCoordinator`'s History-recording paths.
 extension DictationCoordinator {
     /// Inserts the transcript into the frontmost app and records a history
@@ -16,20 +26,23 @@ extension DictationCoordinator {
     /// Returns what the HUD should flash about the insertion, if anything, and
     /// the "Undo cleanup" offer when the inserted text can be taken back.
     /// `audio` is kept with the entry when "Keep recordings" is on.
-    func insertAndRecord(
-        _ capture: CapturedDictation, targeting bundleID: String?, element: AXUIElement?,
-        ownApp: OwnAppDestination?, audio: [Float]
-    ) async -> InsertionReport {
-        let target = cleanupUndo.targetBeforeInserting(capture, element: element, bundleID: bundleID)
+    func insertAndRecord(_ capture: CapturedDictation, to destination: InsertionDestination, audio: [Float]) async -> InsertionReport {
+        let bundleID = destination.bundleID
+        let target = cleanupUndo.targetBeforeInserting(
+            capture, element: destination.element, bundleID: bundleID, alsoRead: settings.learnWordsFromCorrections
+        )
         let delivery = await insertion.deliver(
-            capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: element,
-            ownApp: ownApp
+            capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: destination.element,
+            ownApp: destination.ownApp
         )
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
         let entry = recordOnly(capture, targeting: bundleID, audio: audio)
         let undo = cleanupUndo.pending(for: capture, delivery: delivery, target: target, entry: entry)
+        if let anchor = cleanupUndo.anchor(for: capture, delivery: delivery, target: target) {
+            correctionLearner.begin(watching: anchor, url: destination.url)
+        }
         return InsertionReport(flash: delivery.hudFlash, undo: undo)
     }
 

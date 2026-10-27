@@ -289,6 +289,22 @@
         }
       }
     },
+    "After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the one field it just typed into, only while that app is in front and that field is selected. Nothing else on your screen is read, and nothing at all in password fields or in apps and sites where dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After each dictation, for about a minute and every few seconds, EchoNode re-reads the text of the one field it just typed into, only while that app is in front and that field is selected. Nothing else on your screen is read, and nothing at all in password fields or in apps and sites where dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing saved is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na elk dictaat leest EchoNode ongeveer een minuut lang, om de paar seconden, de tekst van het ene veld waarin het net heeft getypt, en alleen zolang die app vooraan staat en dat veld is geselecteerd. Er wordt niets anders op je scherm gelezen, en helemaal niets in wachtwoordvelden of in apps en sites waar dicteren is uitgezet. Vervang je een woord dat EchoNode typte door een naam of een ongewone term, dan komt dat woord hieronder te staan, gemarkeerd met ✨. De tekst wordt alleen in het geheugen bekeken; het enige dat wordt bewaard is het woord dat je hebt toegevoegd, en er verlaat niets je Mac. Geleerde woorden helpen als de vocabulaire-boost aan staat."
+          }
+        }
+      }
+    },
     "Aggressive": {
       "localizations": {
         "en": {
@@ -2913,6 +2929,22 @@
         }
       }
     },
+    "Learn words from my corrections": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learn words from my corrections"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woorden leren van mijn correcties"
+          }
+        }
+      }
+    },
     "Learned": {
       "localizations": {
         "en": {
@@ -2941,6 +2973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatisch aangeleerd via een correctie in de opdrachtmodus"
+          }
+        }
+      }
+    },
+    "Learned from your corrections": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Learned from your corrections"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geleerd van je correcties"
           }
         }
       }
@@ -4093,6 +4141,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opname herstellen…"
+          }
+        }
+      }
+    },
+    "Remove all learned words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove all learned words"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle geleerde woorden verwijderen"
+          }
+        }
+      }
+    },
+    "Remove all learned words?": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove all learned words?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle geleerde woorden verwijderen?"
           }
         }
       }

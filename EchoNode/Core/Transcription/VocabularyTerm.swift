@@ -19,11 +19,16 @@ final class VocabularyTerm {
     /// Preserves the user's own arrangement order — SwiftData doesn't
     /// guarantee insertion order for a plain unsorted fetch.
     var sortOrder: Int
+    /// Added by "Learn words from my corrections" rather than typed in; shown
+    /// with a ✨ and removable all at once. Additive with a `false` default,
+    /// like other later-added fields, so existing stores migrate lightweight.
+    var isLearned: Bool = false
 
-    init(text: String, aliasesText: String = "", sortOrder: Int) {
+    init(text: String, aliasesText: String = "", sortOrder: Int, isLearned: Bool = false) {
         self.text = text
         self.aliasesText = aliasesText
         self.sortOrder = sortOrder
+        self.isLearned = isLearned
     }
 
     /// `aliasesText` split on commas, trimmed, empty entries dropped.

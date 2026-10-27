@@ -67,6 +67,9 @@ struct PendingCleanupUndo {
     private let dismissPill: () -> Void
     private let flash: (HUDFlash) -> Void
     private var pending: PendingCleanupUndo?
+    /// Called after an undo rewrote the field, so what watched it for
+    /// corrections stops: that edit was not a correction.
+    var onRestored: (() -> Void)?
 
     init(
         appState: AppState,
@@ -103,9 +106,24 @@ struct PendingCleanupUndo {
     /// Reads the field `capture` is about to be inserted into; hand the result
     /// to `pending` afterwards. Nothing is read when there is nothing to undo,
     /// so ordinary dictations never touch the field.
-    func targetBeforeInserting(_ capture: CapturedDictation, element: AXUIElement?, bundleID: String?) -> InsertionTarget {
+    /// `alsoRead` asks for the field even when there is nothing to undo, for
+    /// the feature that learns from corrections.
+    func targetBeforeInserting(
+        _ capture: CapturedDictation, element: AXUIElement?, bundleID: String?, alsoRead: Bool = false
+    ) -> InsertionTarget {
         InsertionTarget(
-            element: element, bundleID: bundleID, before: Self.canUndo(capture) ? undoer.snapshot(of: element) : nil
+            element: element, bundleID: bundleID,
+            before: (alsoRead && !capture.shouldPressEnter) || Self.canUndo(capture) ? undoer.snapshot(of: element) : nil
+        )
+    }
+
+    /// The proof that `capture` is now in the field of `target`, as it was
+    /// read back right after delivery, or `nil` when that can't be shown.
+    /// A dictation followed by Return has no anchor: the field may be gone.
+    func anchor(for capture: CapturedDictation, delivery: InsertionDelivery, target: InsertionTarget) -> InsertionAnchor? {
+        guard case let .delivered(via: method) = delivery, method != nil, !capture.shouldPressEnter else { return nil }
+        return undoer.anchor(
+            afterInserting: capture.transcript, element: target.element, bundleID: target.bundleID, before: target.before
         )
     }
 
@@ -117,10 +135,9 @@ struct PendingCleanupUndo {
         for capture: CapturedDictation, delivery: InsertionDelivery, target: InsertionTarget, entry: DictationHistoryEntry?
     ) -> PendingCleanupUndo? {
         guard case let .delivered(via: method) = delivery, method != nil, Self.canUndo(capture) else { return nil }
-        let anchor = undoer.anchor(
-            afterInserting: capture.transcript, element: target.element, bundleID: target.bundleID, before: target.before
+        return PendingCleanupUndo(
+            rawText: capture.rawTranscript, anchor: anchor(for: capture, delivery: delivery, target: target), entry: entry
         )
-        return PendingCleanupUndo(rawText: capture.rawTranscript, anchor: anchor, entry: entry)
     }
 
     func offer(_ pending: PendingCleanupUndo) {
@@ -149,6 +166,7 @@ struct PendingCleanupUndo {
             if let entry = pending.entry {
                 history.markCleanupUndone(entry)
             }
+            onRestored?()
             flash(.cleanupUndone)
         case .copiedToClipboard:
             flash(.undoCopiedToClipboard)

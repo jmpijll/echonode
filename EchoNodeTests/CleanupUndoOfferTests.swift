@@ -139,6 +139,54 @@ struct CleanupUndoOfferTests {
         #expect(read(harness.capture(pressEnter: true)) == nil)
     }
 
+    // MARK: - Reading the field for learning
+
+    @Test func theFieldIsReadForLearningEvenWhenNothingChangedButNeverAfterReturn() throws {
+        let harness = try OfferHarness()
+        let element = AXUIElementCreateSystemWide()
+        let unchanged = harness.capture(raw: "Hello world.")
+
+        let plain = harness.offer.targetBeforeInserting(unchanged, element: element, bundleID: "com.app")
+        let learning = harness.offer.targetBeforeInserting(unchanged, element: element, bundleID: "com.app", alsoRead: true)
+        let submitted = harness.offer.targetBeforeInserting(
+            harness.capture(raw: "Hello world.", pressEnter: true), element: element, bundleID: "com.app", alsoRead: true
+        )
+
+        #expect(plain.before == nil)
+        #expect(learning.before != nil)
+        #expect(submitted.before == nil)
+    }
+
+    @Test func anAnchorExistsForAnUnchangedDictationButNoOfferDoes() throws {
+        let harness = try OfferHarness()
+        let capture = harness.capture(raw: "Hello world.")
+        let element = AXUIElementCreateSystemWide()
+        let target = harness.offer.targetBeforeInserting(capture, element: element, bundleID: "com.app", alsoRead: true)
+        _ = harness.platform.setSelectedText(capture.transcript, on: element)
+        let delivery = InsertionDelivery.delivered(via: .accessibility)
+
+        #expect(harness.offer.anchor(for: capture, delivery: delivery, target: target) != nil)
+        #expect(harness.offer.pending(for: capture, delivery: delivery, target: target, entry: nil) == nil)
+        #expect(harness.offer.anchor(for: capture, delivery: .failed, target: target) == nil)
+        #expect(harness.offer.anchor(for: capture, delivery: .inProcess, target: target) == nil)
+    }
+
+    @Test func aSuccessfulUndoTellsTheLearnerButARefusedOneDoesNot() throws {
+        let harness = try OfferHarness()
+        var restored = 0
+        harness.offer.onRestored = { restored += 1 }
+
+        try harness.offer.offer(#require(harness.pending(harness.capture())))
+        harness.platform.frontmostBundleID = "com.other"
+        harness.appState.requestCleanupUndo?()
+        #expect(restored == 0)
+
+        harness.platform.frontmostBundleID = "com.app"
+        try harness.offer.offer(#require(harness.pending(harness.capture())))
+        harness.appState.requestCleanupUndo?()
+        #expect(restored == 1)
+    }
+
     // MARK: - Offering and performing
 
     @Test func offeringShowsThePillAndArmsTheShortcut() throws {

@@ -35,6 +35,8 @@ import Observation
     let voiceLockGate: VoiceLockGate
     /// "Undo cleanup" after an insertion; see its own doc comment.
     let cleanupUndo: CleanupUndoOffer
+    /// "Learn words from my corrections"; see its own doc comment for what it reads.
+    let correctionLearner: CorrectionLearner
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     let cancelGate: RecordingCancelGate
@@ -98,7 +100,8 @@ import Observation
         streamingController: StreamingDictationController,
         voiceLockModel: VoiceLockModel,
         voiceEnrollment: VoiceEnrollmentStore,
-        cleanupUndo: CleanupUndoOffer
+        cleanupUndo: CleanupUndoOffer,
+        correctionLearner: CorrectionLearner
     ) {
         self.appState = appState
         self.settings = settings
@@ -115,6 +118,7 @@ import Observation
         self.systemAudioMuter = systemAudioMuter
         self.streamingController = streamingController
         self.cleanupUndo = cleanupUndo
+        self.correctionLearner = correctionLearner
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
@@ -357,10 +361,10 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                let report = await insertAndRecord(
-                    capture, targeting: bundleID, element: focusedElement, ownApp: ownAppDestination,
-                    audio: trimmedSamples ?? samples
+                let destination = InsertionDestination(
+                    bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination
                 )
+                let report = await insertAndRecord(capture, to: destination, audio: trimmedSamples ?? samples)
                 flash = report.flash
                 undo = report.undo
                 if settings.uncertainWordsMode.flagsAfterInserting, hasLowConfidence {

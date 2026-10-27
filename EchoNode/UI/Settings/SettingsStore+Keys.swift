@@ -44,6 +44,7 @@ nonisolated extension SettingsStore.Keys {
         crossLanguageTargetLanguageCode,
         standingInstruction,
         showExperimentalEngines,
-        keepRecordings
+        keepRecordings,
+        learnWordsFromCorrections
     ]
 }
