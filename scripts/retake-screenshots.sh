@@ -62,8 +62,8 @@ launch() {
     open -n -W -a "$WORK/EchoNode.app" --args -EchoNodeScreenshots "$OUT" -AppleLanguages "($LANG_CODE)" \
         -AppleLocale "$([ "$LANG_CODE" = nl ] && echo nl_NL || echo en_US)" -EchoNodeScreenshotAppearance "$APPEARANCE" "$@" || status=$?
     kill "$watchdog" 2>/dev/null || true
-    [ "$status" -eq 0 ] || return "$status"
     [ ! -f "$OUT/ERROR.txt" ] || { cat "$OUT/ERROR.txt" >&2; rm "$OUT/ERROR.txt"; return 1; }
+    [ "$status" -eq 0 ] || return "$status"
 }
 
 if [ -z "$SCENES" ]; then
