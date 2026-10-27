@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- EchoNode now tells you while you are still recording when the microphone hears nothing. If the input stays at digital silence for the first second (a muted, disconnected or dead device), the pill swaps its waveform for "No sound from <microphone name>" in orange, without stopping the recording. It clears as soon as any sound arrives, and clicking it, or choosing Microphone Settings… from the pill's right-click menu, opens Settings → General. Quiet room noise and whispered speech never trigger it.
+
 ## [4.0.0] - 2026-10-26
 
 A cleanup release. First run now ends with a working dictation, Settings shrinks from twelve panes to five, the menu bar menu gets short, and Esc cancels a recording. Parakeet Ultra, a more accurate post-training of Parakeet v3, becomes the default Speech Engine for new installs. Underneath are fixes to text insertion, live dictation, recovery and Whisper's offline start, and the release gate now covers every engine. Existing installs keep their settings and their Speech Engine.

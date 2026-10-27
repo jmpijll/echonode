@@ -2961,6 +2961,22 @@
         }
       }
     },
+    "Microphone Settings…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone Settings…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfooninstellingen…"
+          }
+        }
+      }
+    },
     "Minor wording tweaks; stays very close to what you said.": {
       "localizations": {
         "en": {
@@ -3185,6 +3201,38 @@
         }
       }
     },
+    "No sound from %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sound from %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen geluid van %@"
+          }
+        }
+      }
+    },
+    "No sound from your microphone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No sound from your microphone"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen geluid van je microfoon"
+          }
+        }
+      }
+    },
     "No speech detected": {
       "localizations": {
         "en": {
@@ -3389,6 +3437,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Geschiedenis openen"
+          }
+        }
+      }
+    },
+    "Open microphone settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open microphone settings"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microfooninstellingen openen"
           }
         }
       }

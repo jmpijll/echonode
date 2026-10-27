@@ -24,6 +24,11 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
 @MainActor @Observable final class AudioCaptureService {
     private(set) var isCapturing = false
     private(set) var level: Float = 0
+    /// True once the first second of the recording was digital silence and no
+    /// signal has arrived since — see `SilentInputDetector`.
+    private(set) var inputIsSilent = false
+    /// The microphone this recording is using, for the silence warning.
+    private(set) var inputDeviceName: String?
 
     private var engine: AVAudioEngine?
     private var processor: AudioTapProcessor?
@@ -58,8 +63,9 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         // Must happen before reading `inputFormat` below — switching devices
         // can change the native sample rate/channel count, and the tap needs
         // to convert from whatever device actually ends up capturing.
-        if let deviceID = Self.resolvedInputDeviceID(settings: settings) {
-            Self.setInputDevice(deviceID, on: engine)
+        let chosenDevice = Self.resolvedInputDevice(settings: settings)
+        if let chosenDevice {
+            Self.setInputDevice(chosenDevice.id, on: engine)
         }
         let input = engine.inputNode
         let inputFormat = input.inputFormat(forBus: 0)
@@ -91,9 +97,13 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             // Audio tap thread: convert + accumulate, then hop to the main
             // actor with the level (~12 Hz at the requested buffer size).
             let rms = processor.process(buffer)
+            let silent = processor.inputIsSilent
             Task { @MainActor [weak self] in
                 guard let self, isCapturing else { return }
                 level = AudioLevel.smoothed(previous: level, next: AudioLevel.displayLevel(rms: rms))
+                if inputIsSilent != silent {
+                    inputIsSilent = silent
+                }
             }
         }
 
@@ -110,6 +120,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         self.engine = engine
         self.processor = processor
         isCapturing = true
+        inputIsSilent = false
+        inputDeviceName = (chosenDevice ?? AudioInputDeviceDirectory.systemDefaultDevice())?.name
         Log.audio.info("Audio capture started (input: \(inputFormat.sampleRate, privacy: .public) Hz)")
     }
 
@@ -122,6 +134,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         self.processor = nil
         isCapturing = false
         level = 0
+        inputIsSilent = false
         // A normal end (whatever the outcome) means the crash-recovery
         // backup is no longer needed — it only matters if the process
         // dies before ever reaching this line.
@@ -136,17 +149,17 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// Resolves which device (if any) capture should be forced onto.
     /// `nil` means "leave it alone" — today's exact existing behavior, the
     /// case for every user who hasn't touched either setting.
-    private static func resolvedInputDeviceID(settings: SettingsStore) -> AudioDeviceID? {
+    private static func resolvedInputDevice(settings: SettingsStore) -> AudioInputDevice? {
         if let uid = settings.preferredInputDeviceUID {
             // An explicit choice takes priority — but only while that device
             // is actually still connected. A stale, no-longer-present UID
             // falls back to the system default rather than guessing further,
             // the same reasoning `WhisperKitTranscriptionEngine`'s persisted
             // model directory uses elsewhere in this codebase.
-            return AudioInputDeviceDirectory.device(forUID: uid)?.id
+            return AudioInputDeviceDirectory.device(forUID: uid)
         }
         guard settings.preferBuiltInMicrophone else { return nil }
-        return AudioInputDeviceDirectory.builtInDevice()?.id
+        return AudioInputDeviceDirectory.builtInDevice()
     }
 
     /// Redirects an `AVAudioEngine`'s input away from the system default via
