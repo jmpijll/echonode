@@ -242,9 +242,10 @@ struct SettingsView: View {
         } detail: {
             ScrollViewReader { proxy in
                 tabContent(for: dependencies.selectedSettingsTab)
-                    .onAppear { scrollIfRequested(proxy) }
-                    .onChange(of: dependencies.microphoneSectionRequest.count) { scrollIfRequested(proxy) }
-                    .onChange(of: dependencies.selectedSettingsTab) { scrollIfRequested(proxy) }
+                    .onAppear { prepareScroll(proxy) }
+                    .onChange(of: dependencies.microphoneSectionRequest.count) { prepareScroll(proxy) }
+                    .onChange(of: dependencies.microphoneSectionRequest.readyCount) { scrollIfReady(proxy) }
+                    .onChange(of: dependencies.selectedSettingsTab) { prepareScroll(proxy) }
             }
             .scenePadding()
             .navigationTitle(dependencies.selectedSettingsTab.title)
@@ -277,17 +278,32 @@ struct SettingsView: View {
         }
     }
 
-    private func scrollIfRequested(_ proxy: ScrollViewProxy) {
+    private func prepareScroll(_ proxy: ScrollViewProxy) {
         let request = dependencies.microphoneSectionRequest
         guard request.isPending, request.target.tab == dependencies.selectedSettingsTab else { return }
+        let count = request.count
+        let target = request.target
+        Task { @MainActor in
+            await Task.yield()
+            guard request.isPending, request.count == count else { return }
+            proxy.scrollTo(target, anchor: .center)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(15))
+            request.expire(count)
+        }
+        scrollIfReady(proxy)
+    }
+
+    private func scrollIfReady(_ proxy: ScrollViewProxy) {
+        let request = dependencies.microphoneSectionRequest
+        guard request.isPending, request.target.tab == dependencies.selectedSettingsTab,
+              request.readyCount == request.count else { return }
         let target = request.target
         let count = request.count
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(150))
-            guard request.count == count else { return }
-            withAnimation { proxy.scrollTo(target, anchor: .center) }
-            try? await Task.sleep(for: .milliseconds(500))
-            guard request.count == count else { return }
+            await Task.yield()
+            guard request.isPending, request.count == count, request.readyCount == count else { return }
             withAnimation { proxy.scrollTo(target, anchor: .center) }
             request.consume()
         }

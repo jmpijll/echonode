@@ -160,15 +160,6 @@ nonisolated enum EngineFeature: CaseIterable, Hashable {
     case confidence
     case noDownload
 
-    var symbolName: String {
-        switch self {
-        case .live: "waveform"
-        case .vocabulary: "character.book.closed"
-        case .confidence: "checkmark.seal"
-        case .noDownload: "bolt.fill"
-        }
-    }
-
     /// Short localized label for a supported capability.
     var label: String {
         switch self {
@@ -176,16 +167,6 @@ nonisolated enum EngineFeature: CaseIterable, Hashable {
         case .vocabulary: String(localized: "Custom vocabulary")
         case .confidence: String(localized: "Confidence signal")
         case .noDownload: String(localized: "No download")
-        }
-    }
-
-    /// A longer explanation of the capability.
-    var tooltip: String {
-        switch self {
-        case .live: String(localized: "See your words appear as you speak, instead of waiting until you stop.")
-        case .vocabulary: String(localized: "Corrects names and jargon you've added in Settings → Text.")
-        case .confidence: String(localized: "Flags words it wasn't confident about, visible in History.")
-        case .noDownload: String(localized: "Built into macOS — nothing to download before first use.")
         }
     }
 }

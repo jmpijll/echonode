@@ -104,14 +104,15 @@ private struct CoachRows: View {
                 trend: coach.pace.percentChange, lowerIsBetter: nil
             )
             .settingsAnchor(.library, "Pace")
-            if !coach.topCorrectedWords.isEmpty {
-                LabeledContent("Words you correct most") {
+            LabeledContent("Words you correct most") {
+                if coach.topCorrectedWords.isEmpty {
+                    Text("No corrections yet")
+                        .foregroundStyle(.secondary)
+                } else {
                     Text(coach.topCorrectedWords.map(\.word).joined(separator: ", "))
                 }
-                .settingsAnchor(.library, "Words you correct most")
-            } else {
-                EmptyView().settingsAnchor(.library, "Words you correct most")
             }
+            .settingsAnchor(.library, "Words you correct most")
             Text("Filler words, self-corrections, and pace compare the last 30 days to the 30 days before that.")
                 .font(.caption)
                 .foregroundStyle(.secondary)

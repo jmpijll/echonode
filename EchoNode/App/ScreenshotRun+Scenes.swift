@@ -160,6 +160,11 @@
             dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .text, label: "Saved Transforms"))
             try await pause(1)
             try write(window, as: "settings-jump-text.png")
+            dependencies.selectedSettingsTab = .library
+            try await pause(0.8)
+            dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .library, label: "Words you correct most"))
+            try await pause(1.5)
+            try write(window, as: "settings-jump-library.png")
             dependencies.selectedSettingsTab = .apps
             try await pause(0.8)
             dependencies.microphoneSectionRequest.request(

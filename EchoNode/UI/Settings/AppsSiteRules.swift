@@ -9,10 +9,15 @@ struct SiteRulesRows: View {
         Text("A rule for a specific site wins over this app's own settings above.")
             .font(.caption)
             .foregroundStyle(.secondary)
+        let destination = Self.searchDestination(override.urlOverrides.map(\.urlPattern))
         ForEach(override.urlOverrides.sorted { $0.urlPattern < $1.urlPattern }) { rule in
-            URLOverrideRow(rule: rule, appOverride: override, store: store)
+            URLOverrideRow(rule: rule, appOverride: override, store: store, isSearchDestination: rule.urlPattern == destination)
         }
         AddURLOverrideRow(appOverride: override, store: store)
+    }
+
+    static func searchDestination(_ patterns: [String]) -> String? {
+        patterns.min()
     }
 }
 
@@ -24,13 +29,18 @@ private struct URLOverrideRow: View {
     let rule: URLOverride
     let appOverride: AppOverride
     let store: AppOverrideStore
+    let isSearchDestination: Bool
     @Environment(AppDependencies.self) private var dependencies
     @State private var isExpanded = false
 
     var body: some View {
         DisclosureGroup(rule.urlPattern, isExpanded: $isExpanded) {
-            Toggle("Disable dictation for this site", isOn: isDisabledBinding)
-                .settingsAnchor(.apps, "Disable dictation for this site")
+            if isSearchDestination {
+                Toggle("Disable dictation for this site", isOn: isDisabledBinding)
+                    .settingsAnchor(.apps, "Disable dictation for this site")
+            } else {
+                Toggle("Disable dictation for this site", isOn: isDisabledBinding)
+            }
             Picker("Cleanup intensity", selection: cleanupIntensityBinding) {
                 Text("Inherit").tag(CleanupIntensity?.none)
                 ForEach(CleanupIntensity.allCases, id: \.self) { level in
@@ -61,7 +71,7 @@ private struct URLOverrideRow: View {
 
     private func revealSearchTarget() {
         let request = dependencies.microphoneSectionRequest
-        if request.isPending, request.target == SettingsAnchor(tab: .apps, label: "Disable dictation for this site") {
+        if isSearchDestination, request.isPending, request.target == SettingsAnchor(tab: .apps, label: "Disable dictation for this site") {
             isExpanded = true
         }
     }

@@ -25,4 +25,13 @@ struct SettingsAnchorCoverageTests {
             .filter { !anchors.contains($0) }
         #expect(missing.isEmpty, "Missing settings anchors: \(missing)")
     }
+
+    @Test func emptyCoachStillHasAVisibleWordsDestination() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let file = root.appendingPathComponent("EchoNode/UI/Settings/LibraryInsightsViews.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        #expect(source.contains("Text(\"No corrections yet\")"))
+        #expect(!source.contains("EmptyView().settingsAnchor"))
+        #expect(source.contains(".settingsAnchor(.library, \"Words you correct most\")"))
+    }
 }
