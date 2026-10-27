@@ -43,7 +43,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   recordings for 7 days (opt-in), and a latency pass. #48 is research only (a local meeting-notes mode). UI
   languages stay English + Dutch (owner, 2026-10-27).
   The UX round's Phase 1 report (#51: audit with screenshots, 11 clear fixes and 8 taste proposals) is
-  [`research/2026-10-ux-round.md`](research/2026-10-ux-round.md); the owner picks, then Phase 2 files issues.
+  [`research/2026-10-ux-round.md`](research/2026-10-ux-round.md); the owner picked, and implementation issues #62–#67 are filed.
 - **#16 — public launch** (needs the owner): secrets/PII scan of the full git history and a decision on shipping
   `docs/archive/`, a LICENSE/README pass for a public audience, then Sparkle updates (EdDSA-signed appcast hosted
   on GitHub, signed by `release-local.sh`, "Check for Updates…" restored via `AppInfo.offersUpdateCheck`). The
