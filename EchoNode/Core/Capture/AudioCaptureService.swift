@@ -44,8 +44,15 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// Samples from sessions that were replaced mid-recording, oldest first.
     private var carriedSamples: [Float] = []
     /// What every session of this recording feeds: the caller's live consumer
-    /// plus the crash-recovery spool.
+    /// plus the crash-recovery spool, which only accepts it while this
+    /// recording's spool is the current one.
     private var sampleSink: (@Sendable ([Float]) -> Void)?
+    /// The running session's door into `sampleSink`; closed when that session is
+    /// replaced or the recording ends, so a straggling callback goes nowhere.
+    private var sessionSink: AttemptSink?
+    /// The recovery attempt in flight, whose audio is held back until it is
+    /// accepted; closed the moment it can no longer be.
+    private var pendingSink: AttemptSink?
     private let settings: SettingsStore
     private let makeSession: CaptureSessionFactory
     private let recoverSession: CaptureSessionRecoverer
@@ -112,12 +119,15 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         // dictation/Command Mode) — purely additive, same pattern as the
         // `onSamples` hook itself.
         let recovery = recovery
+        carriedSamples = []
+        // The handle binds every chunk of this recording to its own spool: one
+        // that is still inside a callback when the recording ends can't be
+        // written into the next recording's.
+        let spool = recovery.beginSpool()
         sampleSink = { chunk in
             onSamples?(chunk)
-            recovery.append(chunk)
+            recovery.append(chunk, to: spool)
         }
-        carriedSamples = []
-        recovery.beginSpool()
         devices.refresh()
         do {
             try openSession()
@@ -207,6 +217,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         retryTimer.cancel()
         recoveryTask?.cancel()
         recoveryGeneration += 1
+        pendingSink?.close()
+        pendingSink = nil
         if let old = session {
             // Stopping hands the resampler's last samples to the sink first.
             old.stop()
@@ -214,6 +226,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             session = nil
             endMetering()
         }
+        sessionSink?.close()
+        sessionSink = nil
         isRecovering = true
         let generation = recoveryGeneration
         recoveryTask = Task { @MainActor [weak self] in
@@ -223,28 +237,33 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
 
     private func recover(generation: Int, attempt: Int) async {
         guard let sampleSink else { return }
-        // Samples a discarded attempt's tap may still deliver must not reach
-        // the recording's consumers.
-        let gate = SinkGate(sampleSink)
         var failure: Error = AudioCaptureError.inputUnavailable
         for candidate in currentCandidates() {
             // Each attempt is its own step, so whatever else is waiting on the
             // main actor runs between attempts.
             await Task.yield()
             guard isCurrent(generation) else { return }
+            // What the attempt hears is held back until it is accepted, so an
+            // attempt that is abandoned never reaches the consumers at all.
+            let door = AttemptSink(target: sampleSink, phase: .staging)
+            pendingSink = door
             do {
-                let session = try await recoverSession(candidate, gate.sink, meterPublisher())
+                let session = try await recoverSession(candidate, door.sink, meterPublisher())
                 guard isCurrent(generation) else {
-                    gate.close()
+                    door.close()
                     session.stop()
                     Log.audio.info("Discarded a microphone that came up after the recording moved on")
                     return
                 }
                 install(session)
+                sessionSink = door
+                pendingSink = nil
+                door.adopt()
                 isRecovering = false
                 Log.audio.info("Recording moved to another microphone")
                 return
             } catch {
+                door.close()
                 Log.audio.error("Could not record from a candidate microphone: \(error.localizedDescription, privacy: .public)")
                 failure = error
             }
@@ -305,9 +324,15 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         recoveryTask = nil
         recoveryGeneration += 1
         isRecovering = false
+        // Anything a recovery attempt is still holding is abandoned now, not
+        // when its recoverer finally returns.
+        pendingSink?.close()
+        pendingSink = nil
         devices.endObserving()
         let last = session
         last?.stop()
+        sessionSink?.close()
+        sessionSink = nil
         session = nil
         endMetering()
         isCapturing = false
@@ -343,26 +368,3 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
     }
 #endif
-
-/// Lets a sink be shut off after it was handed to a session that may still
-/// deliver a few chunks.
-private final class SinkGate: @unchecked Sendable {
-    private let open = Mutex(true)
-    private let target: @Sendable ([Float]) -> Void
-
-    init(_ target: @escaping @Sendable ([Float]) -> Void) {
-        self.target = target
-    }
-
-    var sink: @Sendable ([Float]) -> Void {
-        { [self] chunk in
-            if open.withLock({ $0 }) {
-                target(chunk)
-            }
-        }
-    }
-
-    func close() {
-        open.withLock { $0 = false }
-    }
-}

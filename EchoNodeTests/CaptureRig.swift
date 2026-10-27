@@ -49,8 +49,11 @@ extension AudioInputDevice {
     var failing: Set<String> = []
     /// Nothing can start, not even the system default.
     var failsEverywhere = false
-    /// While set, recovery attempts wait on it before they build a session.
+    /// While set, recovery attempts wait on it before they return a session.
     var recoveryGate: AttemptGate?
+    /// Build the session before waiting on the gate, as a real start does: it
+    /// is already running (and hearing) while its owner hasn't got it yet.
+    var recoveryBuildsBeforeWaiting = false
     /// What macOS reports as the default input.
     var systemDefault: AudioInputDevice?
     let clock = ManualClock()
@@ -59,7 +62,7 @@ extension AudioInputDevice {
     let monitor: AudioInputDeviceMonitor
     let service: AudioCaptureService
     let directory: URL
-    private let recovery: RecordingRecovery
+    let recovery: RecordingRecovery
 
     init(ranking: [RankedMicrophone], connected: [AudioInputDevice]) throws {
         self.connected = connected
@@ -111,6 +114,11 @@ extension AudioInputDevice {
         _ candidate: MicrophoneRanking.Candidate, onSamples: @escaping @Sendable ([Float]) -> Void
     ) async throws -> FakeCaptureSession {
         attempts.append(candidate)
+        if recoveryBuildsBeforeWaiting {
+            let session = try build(candidate, onSamples: onSamples, recordAttempt: false)
+            await recoveryGate?.wait()
+            return session
+        }
         if let recoveryGate {
             await recoveryGate.wait()
         }
@@ -164,6 +172,13 @@ extension AudioInputDevice {
         }
     }
 
+    /// The raw spool file as it is on disk right now.
+    func readSpool() throws -> [Float] {
+        _ = recovery.waitUntilIdle(timeout: 2)
+        let data = try Data(contentsOf: directory.appending(path: "recovery.raw"))
+        return data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+    }
+
     func changeSystemDefault(to device: AudioInputDevice?) async {
         systemDefault = device
         monitor.refresh()
@@ -176,8 +191,12 @@ extension AudioInputDevice {
         while !clock.hasSleepers {
             await Task.yield()
         }
+        let attemptsBefore = attempts.count
         clock.advance(by: .seconds(1))
-        await Task.yield()
+        // The retry hops through the main actor before it asks for a session.
+        while attempts.count == attemptsBefore {
+            await Task.yield()
+        }
         await settle()
     }
 
