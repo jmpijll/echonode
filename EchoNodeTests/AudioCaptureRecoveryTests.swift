@@ -111,9 +111,23 @@ struct AudioCaptureRecoveryTests {
 
     // MARK: - Virtual system default
 
-    @Test func anUnrankedVirtualSystemDefaultIsNotRecordedFrom() throws {
+    @Test func aRankedSystemDefaultRecordsFromAVirtualDeviceMacOSSelected() throws {
         let krisp = AudioInputDevice.testKrisp
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [krisp, Self.builtIn])
+        rig.systemDefault = krisp
+        rig.monitor.refresh()
+
+        try rig.service.start()
+
+        #expect(rig.attempts == [.systemDefault])
+        _ = rig.service.stop()
+    }
+
+    @Test func theLastResortSystemDefaultIsNotUsedWhenItIsAnUnrankedVirtualDevice() throws {
+        let krisp = AudioInputDevice.testKrisp
+        let rig = try CaptureRig(
+            ranking: [RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name)], connected: [krisp, Self.builtIn]
+        )
         rig.systemDefault = krisp
         rig.monitor.refresh()
 
@@ -125,7 +139,7 @@ struct AudioCaptureRecoveryTests {
 
     @Test func startingFailsWhenOnlyAnUnrankedVirtualDeviceIsLeft() throws {
         let krisp = AudioInputDevice.testKrisp
-        let rig = try CaptureRig(ranking: [.systemDefault], connected: [krisp])
+        let rig = try CaptureRig(ranking: [RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name)], connected: [krisp])
         rig.systemDefault = krisp
         rig.monitor.refresh()
 
