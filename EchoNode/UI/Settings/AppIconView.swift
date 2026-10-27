@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor final class AppIconCache {
     static let shared = AppIconCache()
 
-    private let images = NSCache<NSString, NSImage>()
+    private var images: [String: NSImage] = [:]
     private let loader: @Sendable (String) -> NSImage?
 
     init(loader: @escaping @Sendable (String) -> NSImage? = AppIconCache.workspaceIcon(forBundleID:)) {
@@ -15,7 +15,7 @@ import SwiftUI
     }
 
     func cached(_ bundleID: String) -> NSImage? {
-        images.object(forKey: bundleID as NSString)
+        images[bundleID]
     }
 
     func icon(for bundleID: String) async -> NSImage? {
@@ -25,7 +25,7 @@ import SwiftUI
         let loader = loader
         let image = await Task.detached { loader(bundleID) }.value
         if let image {
-            images.setObject(image, forKey: bundleID as NSString)
+            images[bundleID] = image
         }
         return image
     }
