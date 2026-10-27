@@ -29,7 +29,7 @@ nonisolated enum MeetingNotesChunks {
         _ text: String, context: Int, instructions: String, prefix: String,
         tokenCount: (String) async throws -> Int?
     ) async throws -> [String] {
-        let inputBudget = context - 1024 // reserve space for the response
+        let inputBudget = context - 1024 - 256 // response and framework framing
         guard inputBudget > 0 else { throw MeetingNotesError.inputTooLarge }
         var chunks = split(text, maximumCharacters: max(1, inputBudget / 3))
         var index = 0
@@ -75,7 +75,7 @@ actor MeetingNotesGenerator {
         for (index, chunk) in chunks.enumerated() {
             try Task.checkCancellation()
             let session = LanguageModelSession(model: model, instructions: instructions)
-            let response = try await session.respond(to: prefix + chunk)
+            let response = try await session.respond(to: prefix + chunk, options: GenerationOptions(maximumResponseTokens: 1024))
             try Task.checkCancellation()
             sections.append(response.content)
             progress(index + 1, chunks.count)
