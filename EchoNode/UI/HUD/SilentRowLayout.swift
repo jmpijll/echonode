@@ -49,11 +49,18 @@ nonisolated enum SilentRowLayout {
         min(RecordingHUDMetrics.maximumWidth, screenWidth - RecordingHUDMetrics.screenMargin)
     }
 
-    static func plan(
-        deviceName: String?, mode: HUDMode, elapsed: TimeInterval, timerStyle: HUDTimerStyle, screenWidth: CGFloat,
-        locale: Locale = .current, measure: (String) -> CGFloat
-    ) -> Plan {
-        let available = availableWidth(screenWidth: screenWidth)
+    /// What the row is drawn for.
+    struct Context {
+        let mode: HUDMode
+        let elapsed: TimeInterval
+        let timerStyle: HUDTimerStyle
+        let screenWidth: CGFloat
+        var locale: Locale = .current
+    }
+
+    static func plan(deviceName: String?, context: Context, measure: (String) -> CGFloat) -> Plan {
+        let (mode, elapsed, timerStyle, locale) = (context.mode, context.elapsed, context.timerStyle, context.locale)
+        let available = availableWidth(screenWidth: context.screenWidth)
         // Badge forms, richest first; a style that is already compact has no shorter form.
         var forms: [(style: HUDTimerStyle?, text: String?)] = []
         if let text = RecordingElapsed.text(elapsed: elapsed, style: timerStyle, locale: locale) {

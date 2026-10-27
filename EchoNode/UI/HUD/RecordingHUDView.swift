@@ -188,8 +188,12 @@ struct RecordingHUDView: View {
     private func silentRowPlan(for content: HUDPillContent) -> SilentRowLayout.Plan? {
         guard case let .silentInput(deviceName) = content else { return nil }
         return SilentRowLayout.plan(
-            deviceName: deviceName, mode: appState.hudMode, elapsed: elapsed, timerStyle: design.timer,
-            screenWidth: NSScreen.main?.visibleFrame.width ?? 1440, measure: HUDTextMetrics.calloutWidth
+            deviceName: deviceName,
+            context: SilentRowLayout.Context(
+                mode: appState.hudMode, elapsed: elapsed, timerStyle: design.timer,
+                screenWidth: NSScreen.main?.visibleFrame.width ?? 1440
+            ),
+            measure: HUDTextMetrics.calloutWidth
         )
     }
 
