@@ -120,7 +120,7 @@ struct RecordingFilesTests {
         #expect(!files.contains(name))
     }
 
-    @Test func aSymlinkedFolderCannotRedirectADeleteToAnotherFolder() throws {
+    @Test func deletingANameNeverTouchesASiblingFolder() throws {
         let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000))
         let base = try GeneratedAudioFile.makeDirectory()
         let real = base.appending(path: "Real", directoryHint: .isDirectory)
@@ -135,6 +135,66 @@ struct RecordingFilesTests {
         files.remove(name)
 
         #expect(FileManager.default.fileExists(atPath: bystander.path))
+    }
+
+    @Test func aRecordingsFolderThatIsASymlinkIsNeverOperatedOn() throws {
+        let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000))
+        let base = try GeneratedAudioFile.makeDirectory()
+        let external = base.appending(path: "External", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
+        let name = "1700000000-0F0F0F0F-0F0F-0F0F-0F0F-0F0F0F0F0F0F.m4a"
+        let outsideFile = external.appending(path: name)
+        try "not yours".write(to: outsideFile, atomically: true, encoding: .utf8)
+        let link = base.appending(path: "Recordings", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: external)
+        #expect(try FileManager.default.attributesOfItem(atPath: link.path)[.type] as? FileAttributeType == .typeSymbolicLink)
+        let files = RecordingFiles(directory: link) { clock.date }
+
+        files.removeAll()
+        files.purgeExpired()
+        files.remove(name)
+        files.removeAll(except: [])
+
+        #expect(FileManager.default.fileExists(atPath: outsideFile.path))
+        #expect(files.allNames().isEmpty)
+        #expect(files.url(for: name) == nil)
+        #expect(!files.contains(name))
+        #expect(files.totalBytes() == 0)
+        #expect(throws: (any Error).self) { try files.write(tone(seconds: 0.5)) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: external.path) == [name])
+    }
+
+    @Test func aSweepStopsDeletingOnceTheCallerSaysSo() throws {
+        let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000))
+        let files = try makeFiles(at: clock)
+        try FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
+        for index in 0 ..< 5 {
+            let name = "170000000\(index)-0F0F0F0F-0F0F-0F0F-0F0F-0F0F0F0F0F0F.m4a"
+            try Data([1]).write(to: files.directory.appending(path: name))
+        }
+        var allowed = 2
+
+        files.removeAll {
+            defer { allowed -= 1 }
+            return allowed > 0
+        }
+
+        #expect(files.allNames().count == 3)
+    }
+
+    @Test func theNameParserAcceptsExactlyTheGeneratedFormat() {
+        let uuid = "0F0F0F0F-0f0f-0F0F-0f0f-0F0F0F0F0F0F"
+        #expect(RecordingFiles.isRecordingName("1800000000-\(uuid).m4a"))
+        #expect(RecordingFiles.isRecordingName("1800000000-\(uuid).m4a.part"))
+        #expect(!RecordingFiles.isRecordingName("1800000000-\(uuid).m4a.part2"))
+        #expect(!RecordingFiles.isRecordingName("1800000000-\(uuid).m4"))
+        #expect(!RecordingFiles.isRecordingName("-\(uuid).m4a"))
+        #expect(!RecordingFiles.isRecordingName("1234567890123-\(uuid).m4a"))
+        #expect(!RecordingFiles.isRecordingName("18000x0000-\(uuid).m4a"))
+        #expect(!RecordingFiles.isRecordingName("1800000000-0F0F0F0F-0F0F-0F0F-0F0F-0F0F0F0F0F0G.m4a"))
+        #expect(!RecordingFiles.isRecordingName("1800000000-0F0F0F0F00F0F-0F0F-0F0F-0F0F0F0F0F.m4a"))
+        #expect(!RecordingFiles.isRecordingName("1800000000-\(uuid)"))
+        #expect(!RecordingFiles.isRecordingName(""))
     }
 
     @Test func filesThatOnlyLookLikeRecordingsAreLeftAlone() throws {
