@@ -4,15 +4,21 @@ import Foundation
 nonisolated enum MeetingDocument {
     static func render(lines: [MeetingTranscriptLine], notes: [String], names: [String: String]) -> String {
         let transcript = lines.map { line in
-            let seconds = max(0, Int(line.start))
-            let time = String(format: "%d:%02d", seconds / 60, seconds % 60)
-            let speaker = line.speaker.map { resolvedName($0, names: names) } ?? "?"
-            return "[\(time)] \(speaker): \(line.words.joined(separator: " "))"
+            let timestamp = line.start.map { start in
+                let seconds = max(0, Int(start))
+                return "[\(String(format: "%d:%02d", seconds / 60, seconds % 60))] "
+            } ?? ""
+            let speaker = line.speaker.map { resolvedName($0, names: names) } ?? String(localized: "Unknown speaker")
+            return "\(timestamp)\(speaker): \(line.words.joined(separator: " "))"
         }.joined(separator: "\n")
         let parts = notes.enumerated().map { index, note in
             "## \(index + 1)\n\n\(renamingSpeakers(in: note, names: names))"
         }.joined(separator: "\n\n")
-        let transcriptSection = "# \(String(localized: "Transcript"))\n\n\(transcript)"
+        let total = lines.reduce(0) { $0 + $1.words.count }
+        let unattributed = lines.filter { $0.speaker == nil }.reduce(0) { $0 + $1.words.count }
+        let warning = total > 0 && unattributed * 10 >= total
+            ? "> \(String(localized: "Some words could not be attributed to a speaker."))\n\n" : ""
+        let transcriptSection = "# \(String(localized: "Transcript"))\n\n\(warning)\(transcript)"
         return parts.isEmpty ? transcriptSection : "# \(String(localized: "Notes"))\n\n\(parts)\n\n\(transcriptSection)"
     }
 

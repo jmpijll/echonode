@@ -70,12 +70,7 @@ struct MeetingNotesView: View {
         case .summarizing: Text("Writing draft notes…")
         case .completed: Text("Finished")
         case .cancelled: Text("Cancelled")
-        case .failed:
-            if controller.coordinator.error as? MeetingTranscriptionError == .incompleteTimings {
-                Text("Some transcript content has no timing. Try another Speech Engine.")
-            } else {
-                Text("Meeting processing failed. Try again.")
-            }
+        case .failed: Text("Meeting processing failed. Try again.")
         }
     }
 }

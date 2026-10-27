@@ -2,8 +2,8 @@ import Foundation
 
 nonisolated struct MeetingWord: Equatable, Sendable {
     let text: String
-    let start: TimeInterval
-    let end: TimeInterval
+    let start: TimeInterval?
+    let end: TimeInterval?
 }
 
 nonisolated struct MeetingSpeakerTurn: Equatable, Sendable {
@@ -14,7 +14,7 @@ nonisolated struct MeetingSpeakerTurn: Equatable, Sendable {
 
 nonisolated struct MeetingTranscriptLine: Equatable, Sendable {
     let speaker: String?
-    let start: TimeInterval
+    let start: TimeInterval?
     var words: [String]
 }
 
@@ -25,9 +25,14 @@ nonisolated enum SpeakerTranscript {
         let orderedTurns = turns.sorted { $0.start < $1.start }
         var lines: [MeetingTranscriptLine] = []
         for word in words {
-            let midpoint = (word.start + word.end) / 2
-            let speaker = orderedTurns.first { $0.start <= midpoint && midpoint <= $0.end }?.speaker
-                ?? orderedTurns.min { distance(midpoint, to: $0) < distance(midpoint, to: $1) }?.speaker
+            let speaker: String?
+            if let start = word.start, let end = word.end {
+                let midpoint = (start + end) / 2
+                speaker = orderedTurns.first { $0.start <= midpoint && midpoint <= $0.end }?.speaker
+                    ?? orderedTurns.min { distance(midpoint, to: $0) < distance(midpoint, to: $1) }?.speaker
+            } else {
+                speaker = nil
+            }
             if let last = lines.indices.last, lines[last].speaker == speaker {
                 lines[last].words.append(word.text)
             } else {

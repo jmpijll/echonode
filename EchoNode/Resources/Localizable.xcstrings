@@ -5121,18 +5121,18 @@
         }
       }
     },
-    "Some transcript content has no timing. Try another Speech Engine.": {
+    "Some words could not be attributed to a speaker.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some transcript content has no timing. Try another Speech Engine."
+            "value": "Some words could not be attributed to a speaker."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voor een deel van het transcript ontbreekt de timing. Probeer een andere spraakengine."
+            "value": "Sommige woorden konden niet aan een spreker worden toegewezen."
           }
         }
       }
@@ -6349,6 +6349,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sneltoets voor opschoning ongedaan maken"
+          }
+        }
+      }
+    },
+    "Unknown speaker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown speaker"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onbekende spreker"
           }
         }
       }
