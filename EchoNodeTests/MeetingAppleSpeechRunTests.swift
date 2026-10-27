@@ -4,24 +4,34 @@ import Testing
 
 /// Run text and time ranges captured from offline Apple Speech recognition of synthesized speech.
 struct MeetingAppleSpeechRunTests {
-    private typealias Run = (text: String, start: Double, end: Double)
+    private struct Run {
+        let text: String
+        let start: Double
+        let end: Double
+
+        init(_ text: String, _ start: Double, _ end: Double) {
+            self.text = text
+            self.start = start
+            self.end = end
+        }
+    }
 
     @Test func englishRunsRetainSpeakerAttribution() throws {
         let runs: [Run] = [
-            ("We ", 0, 0.15), ("should ", 0.15, 0.33), ("schedule ", 0.33, 0.75), ("the ", 0.75, 0.87),
-            ("next ", 0.87, 1.2), ("meeting ", 1.2, 1.53), ("and ", 1.53, 1.65), ("review ", 1.65, 2.01),
-            ("the ", 2.01, 2.19), ("action ", 2.19, 2.55), ("items ", 2.55, 2.91), ("with ", 2.91, 3.09),
-            ("the ", 3.09, 3.21), ("team", 3.21, 3.69)
+            Run("We ", 0, 0.15), Run("should ", 0.15, 0.33), Run("schedule ", 0.33, 0.75), Run("the ", 0.75, 0.87),
+            Run("next ", 0.87, 1.2), Run("meeting ", 1.2, 1.53), Run("and ", 1.53, 1.65), Run("review ", 1.65, 2.01),
+            Run("the ", 2.01, 2.19), Run("action ", 2.19, 2.55), Run("items ", 2.55, 2.91), Run("with ", 2.91, 3.09),
+            Run("the ", 3.09, 3.21), Run("team", 3.21, 3.69)
         ]
         #expect(try attributedWords(runs) == 14)
     }
 
     @Test func dutchRunsRetainSpeakerAttribution() throws {
         let runs: [Run] = [
-            ("We ", 0, 0.12), ("moeten ", 0.12, 0.39), ("de ", 0.39, 0.48), ("volgende ", 0.48, 0.9),
-            ("vergadering ", 0.9, 1.56), ("plannen ", 1.56, 1.92), ("en ", 1.92, 2.01), ("de ", 2.01, 2.19),
-            ("actiepunten ", 2.19, 2.76), ("met ", 2.76, 2.91), ("de ", 2.91, 3), ("team ", 3, 3.21),
-            ("bespreken", 3.21, 3.93)
+            Run("We ", 0, 0.12), Run("moeten ", 0.12, 0.39), Run("de ", 0.39, 0.48), Run("volgende ", 0.48, 0.9),
+            Run("vergadering ", 0.9, 1.56), Run("plannen ", 1.56, 1.92), Run("en ", 1.92, 2.01), Run("de ", 2.01, 2.19),
+            Run("actiepunten ", 2.19, 2.76), Run("met ", 2.76, 2.91), Run("de ", 2.91, 3), Run("team ", 3, 3.21),
+            Run("bespreken", 3.21, 3.93)
         ]
         #expect(try attributedWords(runs) == 13)
     }
