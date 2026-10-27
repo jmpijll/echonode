@@ -164,11 +164,7 @@ private struct Stores {
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
-        let cleanupUndo = CleanupUndoOffer(
-            appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
-            present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
-        )
-        hud.onTakeover = { [weak cleanupUndo] in cleanupUndo?.withdraw() }
+        let cleanupUndo = Self.makeCleanupUndo(appState: appState, history: stores.history, hud: hud)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
@@ -292,6 +288,17 @@ private struct Stores {
         modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
         modelManager.startMonitoring()
         return modelManager
+    }
+
+    /// The "Undo cleanup" offer, tied to the HUD both ways: it shows and hides
+    /// the pill, and anything else taking the pill over ends the offer.
+    private static func makeCleanupUndo(appState: AppState, history: HistoryStore, hud: HUDPanelController) -> CleanupUndoOffer {
+        let offer = CleanupUndoOffer(
+            appState: appState, undoer: CleanupUndoer(), history: history, shortcut: UndoKeyboardShortcut(),
+            present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
+        )
+        hud.onTakeover = { [weak offer] in offer?.withdraw() }
+        return offer
     }
 
     private static func makeEnhancer(

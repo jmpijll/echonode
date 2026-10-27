@@ -27,8 +27,8 @@ nonisolated struct CoachSnapshot: Sendable {
 /// Identifies one state of the history: `(count, newest timestamp)` covers
 /// `HistoryStore`'s mutation surface except one — `record` stamps the new row
 /// with the current time (newer than every existing row) and every delete
-/// changes the count, while `replaceText` edits a row in place, which `edits`
-/// counts. Cheap to read from the `@Query`
+/// changes the count, while `replaceText` and undoing a cleanup edit a row in
+/// place, which `edits` counts. Cheap to read from the `@Query`
 /// (newest first), which is why the view hands over a key, not the entries.
 nonisolated struct HistoryKey: Hashable, Sendable {
     let count: Int
