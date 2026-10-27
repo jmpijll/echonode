@@ -34,9 +34,9 @@ actor MeetingNotesGenerator {
         while index < chunks.count {
             try Task.checkCancellation()
             let count: Int = if #available(macOS 26.4, *) {
-                await (try? model.tokenCount(for: chunks[index])) ?? (chunks[index].count + 2) / 3
+                await (try? model.tokenCount(for: chunks[index])) ?? chunks[index].count
             } else {
-                (chunks[index].count + 2) / 3
+                chunks[index].count
             }
             if count > budget, chunks[index].count > 1 {
                 let parts = MeetingNotesChunks.split(chunks[index], maximumCharacters: max(1, chunks[index].count / 2))

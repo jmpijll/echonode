@@ -11,6 +11,11 @@ struct MeetingDocumentTests {
         #expect(document.contains("second"))
     }
 
+    @Test func renamingDoesNotCascadeIntoAnotherLabel() {
+        let document = MeetingDocument.render(lines: [], notes: ["S1 S2"], names: ["S1": "S2", "S2": "Alex"])
+        #expect(document.contains("S2 Alex"))
+    }
+
     @Test func choosesANewSiblingInsteadOfOverwriting() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

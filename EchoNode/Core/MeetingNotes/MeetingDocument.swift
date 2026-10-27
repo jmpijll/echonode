@@ -21,13 +21,17 @@ nonisolated enum MeetingDocument {
     }
 
     private static func renamingSpeakers(in text: String, names: [String: String]) -> String {
-        names.keys.sorted().reduce(text) { output, label in
-            let pattern = "(?<![A-Za-z0-9_])\(NSRegularExpression.escapedPattern(for: label))(?![A-Za-z0-9_])"
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { return output }
-            let range = NSRange(output.startIndex..., in: output)
-            let replacement = NSRegularExpression.escapedTemplate(for: resolvedName(label, names: names))
-            return regex.stringByReplacingMatches(in: output, range: range, withTemplate: replacement)
+        let alternatives = names.keys.sorted { $0.count > $1.count }.map(NSRegularExpression.escapedPattern).joined(separator: "|")
+        guard !alternatives.isEmpty,
+              let regex = try? NSRegularExpression(pattern: "(?<![A-Za-z0-9_])(\(alternatives))(?![A-Za-z0-9_])") else { return text }
+        let matches = regex.matches(in: text, range: NSRange(text.startIndex..., in: text))
+        var result = text
+        for match in matches.reversed() {
+            guard let range = Range(match.range(at: 1), in: result) else { continue }
+            let label = String(result[range])
+            result.replaceSubrange(range, with: resolvedName(label, names: names))
         }
+        return result
     }
 
     /// A new sibling is chosen so an existing file is never intentionally replaced.
