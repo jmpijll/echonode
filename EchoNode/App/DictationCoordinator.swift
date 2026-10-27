@@ -336,13 +336,14 @@ import Observation
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
         let focusedElement = ownAppDestination == nil ? FocusedAXElement.current() : nil
+        let destination = InsertionDestination(bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination)
 
         appState.transition(to: .transcribing)
         let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
             if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
-                await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, bundleID: bundleID, url: url)
+                await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, destination: destination)
             } else {
-                await transcriber.transcribeOutcome(from: samples, bundleID: bundleID, url: url)
+                await transcriber.transcribeOutcome(from: samples, to: destination)
             }
         let (outcome, trimmedSamples) = outcomeResult
         clearActiveStreamingSession()
@@ -364,9 +365,6 @@ import Observation
 
             if shouldInsert {
                 appState.transition(to: .inserting)
-                let destination = InsertionDestination(
-                    bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination
-                )
                 let report = await insertAndRecord(capture, to: destination, audio: trimmedSamples ?? samples)
                 flash = report.flash
                 undo = report.undo

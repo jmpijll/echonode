@@ -1,14 +1,26 @@
 import ApplicationServices
 import Foundation
 
-/// Reads the text already in the focused field, as context so AI polish can
-/// continue a sentence naturally. The only reader of field text that runs on
-/// every dictation, so it is strict about what it touches:
-/// - only when the polish step will use the text (`contextForPolish`);
-/// - only the system-wide focused element, never a password field and never
-///   an element EchoNode itself owns (judged by process, not bundle ID);
-/// - the secure check comes before any attribute is read from the element, and
-///   only the value is read, truncated to the last `maxLength` characters.
+/// The field a dictation will go into, fixed when the recording ends: the
+/// element, the app it belongs to, and the process that owns it.
+struct PinnedField {
+    let element: AXUIElement
+    let bundleID: String
+    let processID: pid_t
+}
+
+/// Reads the text already in the field a dictation is going into, as context so
+/// AI polish can continue a sentence naturally. It runs on every dictation, so
+/// it is strict about what it touches:
+/// - the field is pinned when the recording ends (`pin`, which reads no content)
+///   and the read happens just before polish, so it must be the very same
+///   field, still focused, in the same app and process, or nothing is read:
+///   polish then runs without context, and never with whatever is focused now;
+/// - never a password field, and never one whose role can't be told
+///   (`SecureVerdict`), never an element EchoNode itself owns (judged by
+///   process, not bundle ID);
+/// - the security verdict comes before any text is read, and only the value is
+///   read, truncated to the last `maxLength` characters.
 @MainActor struct FieldContextReader {
     static let maxLength = 2000
 
@@ -23,18 +35,26 @@ import Foundation
         self.ownProcessID = ownProcessID
     }
 
-    /// The field's text for a polish at `intensity`, or `nil` without touching
-    /// the field when that polish would not use it.
-    func contextForPolish(intensity: CleanupIntensity, polishIsAvailable: Bool) -> String? {
-        guard PolishPromptBuilder.consumesContext(isAvailable: polishIsAvailable, intensity: intensity) else { return nil }
-        return currentText()
+    /// Pins the field of `destination`, or `nil` when there is none worth
+    /// reading (no element, EchoNode's own, an unknown owner). Reads no text.
+    func pin(_ destination: InsertionDestination) -> PinnedField? {
+        guard destination.ownApp == nil, let element = destination.element, let bundleID = destination.bundleID,
+              let processID = platform.owningProcessID(of: element), processID != ownProcessID
+        else {
+            return nil
+        }
+        return PinnedField(element: element, bundleID: bundleID, processID: processID)
     }
 
-    private func currentText() -> String? {
-        guard let element = platform.focusedElement(),
-              platform.owningProcessID(of: element).map({ $0 != ownProcessID }) == true,
-              !platform.isSecureField(element),
-              let text = platform.fieldText(of: element), !text.isEmpty
+    /// The pinned field's text, if it is still the focused field of the same
+    /// app and process and is provably not a password field.
+    func contextForPolish(in field: PinnedField?) -> String? {
+        guard let field,
+              platform.frontmostBundleID == field.bundleID,
+              platform.isFocused(field.element),
+              platform.owningProcessID(of: field.element) == field.processID,
+              platform.secureVerdict(of: field.element).allowsReading,
+              let text = platform.fieldText(of: field.element), !text.isEmpty
         else {
             return nil
         }

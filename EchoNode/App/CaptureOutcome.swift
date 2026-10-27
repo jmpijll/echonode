@@ -7,7 +7,9 @@ import Foundation
 nonisolated struct DictationResolution {
     let language: DictationLanguage
     let intensity: CleanupIntensity
-    let fieldContext: String?
+    /// Reads the field's text just before polish needs it, or `nil` when there is
+    /// no field to read. Called only if polish will actually run.
+    let fieldContext: (@MainActor () -> String?)?
     let bundleID: String?
 }
 

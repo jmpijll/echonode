@@ -27,16 +27,7 @@ nonisolated enum PolishPromptBuilder {
     /// Whether AI polish is worth attempting at all — false skips straight
     /// to the rule pipeline's output with no model call.
     static func shouldAttempt(isAvailable: Bool, intensity: CleanupIntensity, text: String) -> Bool {
-        consumesContext(isAvailable: isAvailable, intensity: intensity) && !text.isEmpty
-    }
-
-    /// Whether a polish at `intensity` would put the field's existing text in
-    /// its prompt: the model is available and cleanup is not off (the level
-    /// already reflects any per-app or per-site override). Decided before the
-    /// transcript exists, so an empty transcript is the one case that still
-    /// reads a context nothing uses.
-    static func consumesContext(isAvailable: Bool, intensity: CleanupIntensity) -> Bool {
-        isAvailable && intensity != .off
+        isAvailable && intensity != .off && !text.isEmpty
     }
 
     /// `languageHint`'s return value: the English language name to tell the

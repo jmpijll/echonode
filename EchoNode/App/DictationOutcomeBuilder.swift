@@ -41,10 +41,11 @@ final class DictationOutcomeBuilder {
         self.contextReader = contextReader
     }
 
-    /// The focused field's text, read only if the polish at `intensity` will
-    /// put it in its prompt (see `FieldContextReader`).
-    private func polishContext(intensity: CleanupIntensity) -> String? {
-        contextReader.contextForPolish(intensity: intensity, polishIsAvailable: enhancer.polishIsAvailable)
+    /// A closure that reads `field`'s text for polish when the enhancer calls
+    /// it, or `nil` when there is no field to read (see `FieldContextReader`).
+    private func polishContext(for field: PinnedField?) -> (@MainActor () -> String?)? {
+        guard let field else { return nil }
+        return { [contextReader] in contextReader.contextForPolish(in: field) }
     }
 
     /// `trimmedSamples` is the
@@ -57,8 +58,10 @@ final class DictationOutcomeBuilder {
     /// any impostor match seen in validation (0.31) — so untrimmed samples
     /// are a real false-reject risk.
     func transcribeOutcome(
-        from samples: [Float], bundleID: String?, url: String?
+        from samples: [Float], to destination: InsertionDestination
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
+        let (bundleID, url) = (destination.bundleID, destination.url)
+        let field = contextReader.pin(destination)
         guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
               trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
@@ -68,7 +71,6 @@ final class DictationOutcomeBuilder {
         let engine = appOverrides.transcriptionEngine(forBundleID: bundleID, url: url, fallback: settings.transcriptionEngine)
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
-        let fieldContext = polishContext(intensity: intensity)
         do {
             let terms = currentVocabularyTerms
             var transcript = try await modelManager.transcribe(
@@ -77,7 +79,9 @@ final class DictationOutcomeBuilder {
             )
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             transcript = withDetectedLanguage(transcript)
-            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            let resolution = DictationResolution(
+                language: language, intensity: intensity, fieldContext: polishContext(for: field), bundleID: bundleID
+            )
             let outcome = await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
             return (outcome, trimmed)
         } catch {
@@ -129,16 +133,19 @@ final class DictationOutcomeBuilder {
     /// dictation. A standing asymmetry versus the batch path, not an
     /// oversight.
     func streamingOutcome(
-        samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, bundleID: String?, url: String?
+        samples: [Float], language: DictationLanguage, engine: TranscriptionEngineKind, destination: InsertionDestination
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
+        let (bundleID, url) = (destination.bundleID, destination.url)
+        let field = contextReader.pin(destination)
         let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
-        let fieldContext = polishContext(intensity: intensity)
         do {
             var transcript = try await streamingController.finish()
             transcript = await boosted(transcript, terms: currentVocabularyTerms, audioSamples: samples)
             transcript = withDetectedLanguage(transcript)
-            let resolution = DictationResolution(language: language, intensity: intensity, fieldContext: fieldContext, bundleID: bundleID)
+            let resolution = DictationResolution(
+                language: language, intensity: intensity, fieldContext: polishContext(for: field), bundleID: bundleID
+            )
             let outcome = await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
             return (outcome, nil)
         } catch {
