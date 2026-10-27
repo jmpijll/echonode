@@ -64,7 +64,12 @@ extension AudioInputDevice {
     let directory: URL
     let recovery: RecordingRecovery
 
-    init(ranking: [RankedMicrophone], connected: [AudioInputDevice], spoolCapacity: Int = 4 << 20) throws {
+    init(
+        ranking: [RankedMicrophone],
+        connected: [AudioInputDevice],
+        spoolCapacity: Int = 4 << 20,
+        spoolWritesWaitFor spoolGate: DispatchSemaphore? = nil
+    ) throws {
         self.connected = connected
         let defaults = try #require(UserDefaults(suiteName: "AudioCaptureFallbackTests-\(UUID().uuidString)"))
         let settings = SettingsStore(defaults: defaults)
@@ -75,7 +80,10 @@ extension AudioInputDevice {
         // exist yet; the closures only run after init.
         let box = Box()
         let clock = clock
-        let recovery = RecordingRecovery(baseDirectory: directory, maxPendingBytes: spoolCapacity)
+        let recovery = RecordingRecovery(baseDirectory: directory, maxPendingBytes: spoolCapacity) { url in
+            guard let file = FileRecoverySink(url: url) else { return nil }
+            return spoolGate.map { GatedRecoverySink(file, gate: $0) } ?? file
+        }
         self.recovery = recovery
         monitor = AudioInputDeviceMonitor(
             listing: { box.rig?.connected ?? [] },
@@ -222,5 +230,27 @@ extension AudioInputDevice {
     func release() {
         continuation?.resume()
         continuation = nil
+    }
+}
+
+/// A spool sink whose writes wait until a test signals the gate (and, once it
+/// has, pass straight through), standing in for a disk that has fallen behind.
+final nonisolated class GatedRecoverySink: RecoverySink {
+    private let file: any RecoverySink
+    private let gate: DispatchSemaphore
+
+    init(_ file: any RecoverySink, gate: DispatchSemaphore) {
+        self.file = file
+        self.gate = gate
+    }
+
+    func write(_ samples: [Float]) throws {
+        gate.wait()
+        gate.signal()
+        try file.write(samples)
+    }
+
+    func close() {
+        file.close()
     }
 }
