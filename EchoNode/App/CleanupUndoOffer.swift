@@ -29,6 +29,14 @@ import KeyboardShortcuts
     }
 }
 
+/// Where an insertion is headed, with the field as it was just before.
+struct InsertionTarget {
+    let element: AXUIElement?
+    let bundleID: String?
+    /// `nil` when there was nothing to undo or the field could not be read.
+    let before: FieldSnapshot?
+}
+
 /// An insertion whose cleaned-up text can still be swapped for the raw
 /// transcript.
 struct PendingCleanupUndo {
@@ -78,27 +86,40 @@ struct PendingCleanupUndo {
         self.present = present
         self.dismissPill = dismissPill
         self.flash = flash
+        appState.onPhaseChange = { [weak self] _ in self?.withdraw() }
     }
 
     var isOffering: Bool {
         pending != nil
     }
 
+    /// Whether cleanup changed `capture` in a way that could be taken back:
+    /// the raw transcript differs, and no Return followed the text (the field
+    /// may have been submitted and cleared).
+    private static func canUndo(_ capture: CapturedDictation) -> Bool {
+        !capture.shouldPressEnter && !capture.rawTranscript.isEmpty && capture.rawTranscript != capture.transcript
+    }
+
+    /// Reads the field `capture` is about to be inserted into; hand the result
+    /// to `pending` afterwards. Nothing is read when there is nothing to undo,
+    /// so ordinary dictations never touch the field.
+    func targetBeforeInserting(_ capture: CapturedDictation, element: AXUIElement?, bundleID: String?) -> InsertionTarget {
+        InsertionTarget(
+            element: element, bundleID: bundleID, before: Self.canUndo(capture) ? undoer.snapshot(of: element) : nil
+        )
+    }
+
     /// What can be undone about `capture` after `delivery`, or `nil` when
-    /// nothing can: cleanup changed nothing, nothing landed in another app's
-    /// field, or a Return went out after the text (the field may have been
-    /// submitted and cleared). Reads the field back now, while it still shows
-    /// the insertion.
+    /// nothing can: cleanup changed nothing, or the text never landed in
+    /// another app's field. Reads the field back now, while it still shows the
+    /// insertion.
     func pending(
-        for capture: CapturedDictation, delivery: InsertionDelivery, element: AXUIElement?, bundleID: String?,
-        entry: DictationHistoryEntry?
+        for capture: CapturedDictation, delivery: InsertionDelivery, target: InsertionTarget, entry: DictationHistoryEntry?
     ) -> PendingCleanupUndo? {
-        guard case let .delivered(via: method) = delivery, method != nil,
-              !capture.shouldPressEnter, !capture.rawTranscript.isEmpty, capture.rawTranscript != capture.transcript
-        else {
-            return nil
-        }
-        let anchor = undoer.anchor(afterInserting: capture.transcript, element: element, bundleID: bundleID)
+        guard case let .delivered(via: method) = delivery, method != nil, Self.canUndo(capture) else { return nil }
+        let anchor = undoer.anchor(
+            afterInserting: capture.transcript, element: target.element, bundleID: target.bundleID, before: target.before
+        )
         return PendingCleanupUndo(rawText: capture.rawTranscript, anchor: anchor, entry: entry)
     }
 
@@ -112,8 +133,10 @@ struct PendingCleanupUndo {
         timer.schedule(after: Self.window) { [weak self] in self?.expire() }
     }
 
-    /// Withdraws the offer without touching the HUD — for a new recording,
-    /// which takes the panel over itself.
+    /// Withdraws the offer without touching the HUD, for anything that takes
+    /// the panel over or dismisses it: a recording, Command Mode, file
+    /// transcription, a flash, or the HUD hiding. The button and the shortcut
+    /// stop at once rather than waiting for the window to lapse.
     func withdraw() {
         clear()
     }

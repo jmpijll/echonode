@@ -2,14 +2,20 @@ import AppKit
 import ApplicationServices
 
 /// Where an insertion ended up: the app and field it went into, the text
-/// that was inserted, and the caret offset (UTF-16) right after it. Only
-/// built when the field read back exactly that way, so undo can later prove
-/// nothing has moved since.
+/// that was inserted, and the whole field (value and selection) as read back
+/// right after it. Only built when that read-back is exactly the field as it
+/// was before, with the inserted text added at the caret, so undo can later
+/// prove nothing at all has changed since.
 struct InsertionAnchor {
     let bundleID: String
     let element: AXUIElement
     let insertedText: String
-    let caret: Int
+    let field: FieldSnapshot
+
+    /// UTF-16 offset right after the inserted text.
+    var caret: Int {
+        field.selection.location
+    }
 }
 
 /// Why an undo did not edit the field.
@@ -30,10 +36,10 @@ nonisolated enum UndoResult: Equatable {
 }
 
 /// Replaces text EchoNode just inserted with something else (the raw
-/// transcript, for "Undo cleanup") — but only after proving the field still
-/// holds exactly what was inserted, in the same app and element, with the
-/// caret where insertion left it. Any doubt copies the replacement to the
-/// clipboard instead; it never edits a field it cannot vouch for.
+/// transcript, for "Undo cleanup") — but only after proving the field is still
+/// exactly as the insertion left it, in the same app and element. Any doubt
+/// copies the replacement to the clipboard instead; it never edits a field it
+/// cannot vouch for.
 @MainActor final class CleanupUndoer {
     private let platform: any InsertionPlatform
     private let ownBundleID: String?
@@ -43,18 +49,31 @@ nonisolated enum UndoResult: Equatable {
         self.ownBundleID = ownBundleID
     }
 
+    /// `element`'s text and selection, read just before inserting so
+    /// `anchor` can tell what the insertion changed.
+    func snapshot(of element: AXUIElement?) -> FieldSnapshot? {
+        element.flatMap { platform.fieldSnapshot(of: $0) }
+    }
+
     /// Reads `element` back right after `text` was inserted into it. `nil`
-    /// unless the field shows `text` ending exactly at a collapsed caret, in
-    /// an app other than EchoNode.
-    func anchor(afterInserting text: String, element: AXUIElement?, bundleID: String?) -> InsertionAnchor? {
-        guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty,
-              let snapshot = platform.fieldSnapshot(of: element),
-              Self.endsWith(text, at: snapshot.selection.location, in: snapshot),
-              snapshot.selection.length == 0
+    /// unless `element` is focused in an app other than EchoNode and now holds
+    /// exactly `before` with `text` replacing its selection and the caret
+    /// right after it. That comparison is also what proves a paste landed in
+    /// this field and not in another one.
+    func anchor(afterInserting text: String, element: AXUIElement?, bundleID: String?, before: FieldSnapshot?) -> InsertionAnchor? {
+        guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty, let before,
+              NSMaxRange(before.selection) <= before.text.utf16.count,
+              platform.isFocused(element),
+              let after = platform.fieldSnapshot(of: element)
         else {
             return nil
         }
-        return InsertionAnchor(bundleID: bundleID, element: element, insertedText: text, caret: snapshot.selection.location)
+        let expected = FieldSnapshot(
+            text: (before.text as NSString).replacingCharacters(in: before.selection, with: text),
+            selection: NSRange(location: before.selection.location + text.utf16.count, length: 0)
+        )
+        guard after == expected else { return nil }
+        return InsertionAnchor(bundleID: bundleID, element: element, insertedText: text, field: after)
     }
 
     /// Swaps `anchor`'s inserted text for `replacement` in place, or copies
@@ -66,12 +85,18 @@ nonisolated enum UndoResult: Equatable {
             return copy(replacement, because: refusal)
         }
 
-        let inserted = NSRange(location: anchor.caret - anchor.insertedText.utf16.count, length: anchor.insertedText.utf16.count)
-        guard platform.setSelection(inserted, on: anchor.element),
-              platform.fieldSnapshot(of: anchor.element)
-              .map({ $0.selection == inserted && Self.endsWith(anchor.insertedText, at: anchor.caret, in: $0) }) == true
-        else {
+        let length = anchor.insertedText.utf16.count
+        let inserted = NSRange(location: anchor.caret - length, length: length)
+        let selected = FieldSnapshot(text: anchor.field.text, selection: inserted)
+        guard platform.setSelection(inserted, on: anchor.element), platform.fieldSnapshot(of: anchor.element) == selected else {
             return copy(replacement, because: .notEditable, restoringCaretTo: anchor)
+        }
+        // Moving the selection takes a moment; focus may have gone elsewhere
+        // meanwhile, and the write would then land in the field left behind.
+        // Nothing is restored in that case: the selection is not ours to touch
+        // once the field has lost focus.
+        if let refusal = focusRefusal(for: anchor) {
+            return copy(replacement, because: refusal)
         }
         guard platform.setSelectedText(replacement, on: anchor.element) else {
             return copy(replacement, because: .notEditable, restoringCaretTo: anchor)
@@ -80,33 +105,26 @@ nonisolated enum UndoResult: Equatable {
     }
 
     private func refusal(for anchor: InsertionAnchor) -> UndoRefusal? {
+        if let refusal = focusRefusal(for: anchor) {
+            return refusal
+        }
+        guard let snapshot = platform.fieldSnapshot(of: anchor.element) else { return .notVerifiable }
+        return snapshot == anchor.field ? nil : .textChanged
+    }
+
+    private func focusRefusal(for anchor: InsertionAnchor) -> UndoRefusal? {
         guard let frontmost = platform.frontmostBundleID, frontmost == anchor.bundleID, frontmost != ownBundleID else {
             return .appChanged
         }
-        guard platform.isFocused(anchor.element) else { return .fieldChanged }
-        guard let snapshot = platform.fieldSnapshot(of: anchor.element) else { return .notVerifiable }
-        guard snapshot.selection.length == 0, snapshot.selection.location == anchor.caret,
-              Self.endsWith(anchor.insertedText, at: anchor.caret, in: snapshot)
-        else {
-            return .textChanged
-        }
-        return nil
+        return platform.isFocused(anchor.element) ? nil : .fieldChanged
     }
 
     private func copy(_ text: String, because refusal: UndoRefusal, restoringCaretTo anchor: InsertionAnchor? = nil) -> UndoResult {
-        if let anchor {
+        if let anchor, focusRefusal(for: anchor) == nil {
             _ = platform.setSelection(NSRange(location: anchor.caret, length: 0), on: anchor.element)
         }
         Log.insertion.info("Undo cleanup left the field alone: \(String(describing: refusal), privacy: .public)")
         platform.replacePasteboard(with: text)
         return .copiedToClipboard(refusal)
-    }
-
-    /// Whether `snapshot`'s text has `text` ending exactly at UTF-16 offset `end`.
-    private static func endsWith(_ text: String, at end: Int, in snapshot: FieldSnapshot) -> Bool {
-        let length = text.utf16.count
-        let whole = snapshot.text as NSString
-        guard end >= length, end <= whole.length else { return false }
-        return whole.substring(with: NSRange(location: end - length, length: length)) == text
     }
 }

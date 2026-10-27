@@ -18,10 +18,14 @@ import Foundation
     var field: FieldSnapshot?
     var focusedElementMatches = true
     var selectionAccepts = true
+    /// Runs inside `setSelection`, to simulate the world moving on while
+    /// Accessibility is busy.
+    var onSetSelection: (() -> Void)?
 
     private(set) var pasteboardString: String?
     private(set) var pasteboardChangeCount = 0
     private(set) var accessibilityWrites: [String] = []
+    private(set) var selectionRequests: [NSRange] = []
     private(set) var keyPresses: [CGKeyCode] = []
 
     init(frontmostBundleID: String? = nil, pasteboardString: String? = nil) {
@@ -48,6 +52,8 @@ import Foundation
     }
 
     func setSelection(_ range: NSRange, on _: AXUIElement) -> Bool {
+        selectionRequests.append(range)
+        onSetSelection?()
         guard selectionAccepts, let current = field else { return false }
         field = FieldSnapshot(text: current.text, selection: range)
         return true
