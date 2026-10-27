@@ -47,17 +47,19 @@ struct StatusMessageFormattingTests {
         ]
         let latest = StatusMessageFormatting.mostRecent(items, now: now)
         #expect(latest?.text == "command")
-        #expect(latest?.copyableDictation(hasHistory: true) == nil)
-        #expect(items[2].copyableDictation(hasHistory: true) == nil)
+        #expect(latest?.copyableDictation(historyText: "edited text", isIdle: true) == nil)
+        #expect(items[2].copyableDictation(historyText: "edited text", isIdle: true) == nil)
         let failure = StatusMessageFormatting.Outcome(date: now, text: "failed", dictation: nil)
-        #expect(failure.copyableDictation(hasHistory: true) == nil)
+        #expect(failure.copyableDictation(historyText: "edited text", isIdle: true) == nil)
         #expect(StatusMessageFormatting.mostRecent([items[0], failure], now: now)?.text == "failed")
         #expect(StatusMessageFormatting.mostRecent([], now: now) == nil)
         #expect(StatusMessageFormatting
             .mostRecent([.init(date: now.addingTimeInterval(-600), text: "old", dictation: nil)], now: now) == nil)
-        #expect(items[0].copyableDictation(hasHistory: true) == "full dictation")
-        #expect(items[0].copyableDictation(hasHistory: false) == nil)
+        #expect(items[0].copyableDictation(historyText: "edited text", isIdle: true) == "edited text")
+        #expect(items[0].copyableDictation(historyText: nil, isIdle: true) == nil)
+        #expect(items[0].copyableDictation(historyText: "edited text", isIdle: false) == nil)
+        #expect(items[0].copyableDictation(historyText: "", isIdle: true) == nil)
         let empty = StatusMessageFormatting.Outcome(date: now, text: "empty", dictation: "")
-        #expect(empty.copyableDictation(hasHistory: true) == nil)
+        #expect(empty.copyableDictation(historyText: "edited text", isIdle: true) == nil)
     }
 }

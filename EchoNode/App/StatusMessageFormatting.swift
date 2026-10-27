@@ -15,9 +15,9 @@ nonisolated enum StatusMessageFormatting {
             return dictation
         }
 
-        func copyableDictation(hasHistory: Bool) -> String? {
-            guard hasHistory, let dictation, !dictation.isEmpty else { return nil }
-            return dictation
+        func copyableDictation(historyText: String?, isIdle: Bool) -> String? {
+            guard isIdle, let dictation, !dictation.isEmpty, let historyText, !historyText.isEmpty else { return nil }
+            return historyText
         }
     }
 
