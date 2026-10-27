@@ -33,8 +33,8 @@ import SwiftUI
     var onOpenMicrophoneSettings: (() -> Void)?
     /// The Privacy pane where microphone access is granted.
     var onOpenSystemMicrophoneSettings: (() -> Void)?
-    /// Puts the most recent dictation on the clipboard.
-    var onCopyLastDictation: (() -> Void)?
+    /// The text of the most recent dictation, for the Copy button.
+    var lastDictationText: (() -> String?)?
     /// Called whenever something other than the undo offer shows, replaces or
     /// hides the panel, so the offer can end with it.
     var onTakeover: (() -> Void)?
@@ -122,7 +122,9 @@ import SwiftUI
         case .openSystemSettings:
             onOpenSystemMicrophoneSettings?()
         case .copyLastDictation:
-            onCopyLastDictation?()
+            guard let text = lastDictationText?() else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
             flash(.copiedToClipboard)
         }
     }
