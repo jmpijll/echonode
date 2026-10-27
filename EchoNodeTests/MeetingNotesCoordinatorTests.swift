@@ -19,7 +19,9 @@ import Testing
                 stages.append("diarize")
                 return [MeetingSpeakerTurn(speaker: "S1", start: 0, end: 1)]
             },
-            summarize: { _, _ in stages.append("notes"); return ["draft"] }
+            summarize: { _, _ in stages.append("notes")
+                return ["draft"]
+            }
         )
         #expect(coordinator.start(fileURL: url, includeNotes: true))
         #expect(state.phase == .transcribingFile)
@@ -53,7 +55,9 @@ import Testing
             releaseSpeechModel: {}, diarize: { _, _ in [] }, summarize: { _, _ in [] }
         )
         #expect(coordinator.start(fileURL: url, includeNotes: true))
-        while continuation == nil { await Task.yield() }
+        while continuation == nil {
+            await Task.yield()
+        }
         coordinator.cancel()
         #expect(state.phase == .transcribingFile)
         continuation?.resume()

@@ -27,14 +27,13 @@ nonisolated enum MeetingTranscriptionError: Error {
         guard let timings = transcript.tokenTimings, !timings.isEmpty else {
             throw MeetingTranscriptionError.missingTimings
         }
-        let words: [MeetingWord]
-        switch engine {
+        let words: [MeetingWord] = switch engine {
         case .parakeet, .parakeetUltra, .nemotronStreaming:
-            words = buildWordTimings(from: timings).map {
+            buildWordTimings(from: timings).map {
                 MeetingWord(text: $0.word, start: $0.startTime, end: $0.endTime)
             }
         case .whisper, .appleSpeech:
-            words = timings.map {
+            timings.map {
                 MeetingWord(text: $0.token.trimmingCharacters(in: .whitespacesAndNewlines), start: $0.startTime, end: $0.endTime)
             }.filter { !$0.text.isEmpty }
         }

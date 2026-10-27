@@ -106,8 +106,12 @@ nonisolated enum MeetingNotesStage: Equatable {
         } catch is CancellationError {
             stage = .cancelled
         } catch {
-            self.error = error
-            stage = .failed
+            if Task.isCancelled {
+                stage = .cancelled
+            } else {
+                self.error = error
+                stage = .failed
+            }
         }
         progress = nil
         await finish()
