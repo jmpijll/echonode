@@ -29,6 +29,7 @@ struct TransformsSections: View {
             Button("Add Transform", action: addPreset)
                 .disabled(trimmed(newName).isEmpty || trimmed(newInstruction).isEmpty)
         }
+        .settingsAnchor(.text, "Transforms")
 
         Section("Saved Transforms") {
             if presets.isEmpty {
@@ -43,6 +44,7 @@ struct TransformsSections: View {
                 }
             }
         }
+        .settingsAnchor(.text, "Saved Transforms")
     }
 
     private func addPreset() {

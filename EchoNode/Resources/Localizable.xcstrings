@@ -6561,6 +6561,38 @@
         }
       }
     },
+    "No Results": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Results"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen resultaten"
+          }
+        }
+      }
+    },
+    "Saved data is searched in the Library.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved data is searched in the Library."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek in de Bibliotheek naar je opgeslagen gegevens."
+          }
+        }
+      }
+    },
     "Supports: %@": {
       "localizations": {
         "en": {

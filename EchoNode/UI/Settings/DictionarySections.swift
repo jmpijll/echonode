@@ -34,6 +34,7 @@ struct DictionarySections: View {
                 }
             }
         }
+        .settingsAnchor(.text, "Personal Dictionary")
 
         Section("Voice Snippets") {
             Text("Say a short cue to expand it into full text — e.g. \u{201C}my email\u{201D} → your address.")
@@ -54,6 +55,7 @@ struct DictionarySections: View {
                 }
             }
         }
+        .settingsAnchor(.text, "Voice Snippets")
     }
 
     private func addDictionaryEntry() {

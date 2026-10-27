@@ -17,10 +17,12 @@ struct DictationSettingsTab: View {
                         Text(language.displayName).tag(language)
                     }
                 }
+                .settingsAnchor(.dictation, "Language")
                 Text("Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Toggle("Suggest switching language", isOn: $settings.languageSuggestionEnabled)
+                    .settingsAnchor(.dictation, "Suggest switching language")
                 Text(
                     """
                     When a dictation is clearly in another language, the pill offers a one-click switch after it \
@@ -35,6 +37,7 @@ struct DictationSettingsTab: View {
 
             Section {
                 Toggle("Recognize whispered speech", isOn: $settings.whisperModeEnabled)
+                    .settingsAnchor(.dictation, "Recognize whispered speech")
                 Text(
                     """
                     Detects quiet or whispered speech that would otherwise be missed entirely. Turn this on before \

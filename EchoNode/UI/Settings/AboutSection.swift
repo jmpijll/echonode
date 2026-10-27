@@ -31,8 +31,11 @@ struct AboutSection: View {
             .foregroundStyle(.secondary)
             HStack(spacing: 16) {
                 Link("GitHub", destination: AppInfo.repositoryURL)
+                    .settingsAnchor(.general, "GitHub")
                 Link("Report an Issue", destination: AppInfo.issuesURL)
+                    .settingsAnchor(.general, "Report an Issue")
             }
         }
+        .settingsAnchor(.general, "About")
     }
 }

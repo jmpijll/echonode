@@ -17,6 +17,7 @@ struct AdvancedSettingsSections: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Toggle("Show experimental Speech Engines", isOn: $settings.showExperimentalEngines)
+                .settingsAnchor(.general, "Show experimental Speech Engines")
             Text(
                 """
                 Experimental Speech Engines work but aren't offered by default while they're still being evaluated. \
@@ -26,6 +27,7 @@ struct AdvancedSettingsSections: View {
             .font(.callout)
             .foregroundStyle(.secondary)
         }
+        .settingsAnchor(.general, "Advanced")
 
         Section {
             Picker("Uncertain words", selection: $settings.uncertainWordsMode) {
@@ -33,6 +35,7 @@ struct AdvancedSettingsSections: View {
                     Text(mode.displayName).tag(mode)
                 }
             }
+            .settingsAnchor(.general, "Uncertain words")
             Text(settings.uncertainWordsMode.explanation)
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -40,6 +43,7 @@ struct AdvancedSettingsSections: View {
 
         Section {
             Toggle("Only transcribe my voice", isOn: $settings.voiceLockEnabled)
+                .settingsAnchor(.general, "Only transcribe my voice")
             Text(
                 """
                 When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in \
@@ -59,6 +63,8 @@ struct AdvancedSettingsSections: View {
 
         Section {
             Toggle("Translate dictation to another language", isOn: $settings.crossLanguageTranslationEnabled)
+                .settingsAnchor(.general, "Translate dictation to another language")
+                .settingsAnchor(.general, settings.crossLanguageTranslationEnabled ? "Translation fallback" : "Translate into")
             Text(
                 """
                 Speak in whatever language comes naturally, and EchoNode inserts it translated into the \
@@ -75,6 +81,7 @@ struct AdvancedSettingsSections: View {
                         Text(language.displayName).tag(language)
                     }
                 }
+                .settingsAnchor(.general, "Translate into")
                 if let sourceCode = settings.dictationLanguage.isoCode {
                     CrossLanguagePreparationRow(
                         sourceCode: sourceCode, targetCode: settings.crossLanguageTargetLanguage.isoCode ?? "en"
@@ -120,5 +127,7 @@ struct AdvancedSettingsSections: View {
                 }
             }
         }
+        .settingsAnchor(.general, "Enroll Voice")
+        .settingsAnchor(.general, "Re-enroll")
     }
 }

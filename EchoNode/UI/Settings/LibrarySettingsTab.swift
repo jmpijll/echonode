@@ -43,16 +43,26 @@ struct LibrarySettingsTab: View {
                     description: Text("Text you dictate will show up here.")
                 )
                 .frame(minHeight: 220)
+                .settingsAnchor(.library, dependencies.microphoneSectionRequest.target.label)
             } else {
                 if let snapshot = insights.snapshot {
                     if snapshot.insights.wordCount > 0 {
                         InsightsStrip(snapshot: snapshot, coach: insights.coach, showsCoach: $showsCoach)
+                            .settingsAnchor(
+                                .library,
+                                !snapshot.coachHasEnoughData && coachLabels
+                                    .contains(dependencies.microphoneSectionRequest.target.label) ? dependencies.microphoneSectionRequest
+                                    .target
+                                    .label : "Insights fallback"
+                            )
                     }
                 } else {
                     InsightsStripPlaceholder()
+                        .settingsAnchor(.library, dependencies.microphoneSectionRequest.target.label)
                 }
 
                 TextField("Search dictations", text: $searchText)
+                    .settingsAnchor(.library, "Search dictations")
                     .textFieldStyle(.roundedBorder)
 
                 List {
@@ -67,6 +77,7 @@ struct LibrarySettingsTab: View {
                 HStack {
                     Spacer()
                     Button("Clear All", role: .destructive) { isConfirmingClearAll = true }
+                        .settingsAnchor(.library, "Clear All")
                 }
             }
             Divider()
@@ -86,6 +97,8 @@ struct LibrarySettingsTab: View {
                 coachDemanded: showsCoach
             )
         }
+        .onAppear { revealCoach() }
+        .onChange(of: dependencies.microphoneSectionRequest.count) { revealCoach() }
         .onDisappear {
             insights.stop()
             dependencies.recordingPlayer.stop()
@@ -120,6 +133,17 @@ struct LibrarySettingsTab: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes every recorded dictation. This can't be undone.")
+        }
+    }
+
+    private var coachLabels: Set<String> {
+        ["Coach", "Filler words", "Self-corrections", "Pace", "Words you correct most"]
+    }
+
+    private func revealCoach() {
+        let request = dependencies.microphoneSectionRequest
+        if request.isPending, request.target.tab == .library, coachLabels.contains(request.target.label) {
+            showsCoach = true
         }
     }
 

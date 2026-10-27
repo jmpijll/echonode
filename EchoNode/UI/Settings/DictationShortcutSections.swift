@@ -19,7 +19,9 @@ struct DictationShortcutSections: View {
                     Text(source.displayName).tag(source)
                 }
             }
+            .settingsAnchor(.dictation, "Dictation shortcut")
             sourceControls(primary)
+                .settingsAnchor(.dictation, "Hotkey behavior")
         }
 
         Section {
@@ -28,10 +30,21 @@ struct DictationShortcutSections: View {
                     sourceControls(source)
                 }
             }
+            .settingsAnchor(.dictation, "Add another shortcut…")
         }
         .onAppear {
             dependencies.shortcutConflicts.refresh()
             showsOtherShortcuts = others.contains(where: isInUse)
+            revealSearchTarget()
+        }
+        .onChange(of: dependencies.microphoneSectionRequest.count) { revealSearchTarget() }
+    }
+
+    private func revealSearchTarget() {
+        let request = dependencies.microphoneSectionRequest
+        guard request.isPending, request.target.tab == .dictation else { return }
+        if ["Use the Fn (Globe) key", "Use a spare mouse button", "Button", "Custom shortcut"].contains(request.target.label) {
+            showsOtherShortcuts = true
         }
     }
 
@@ -49,6 +62,7 @@ struct DictationShortcutSections: View {
         switch source {
         case .fnKey:
             Toggle("Use the Fn (Globe) key", isOn: $settings.fnKeyEnabled)
+                .settingsAnchor(.dictation, "Use the Fn (Globe) key")
             if settings.fnKeyEnabled {
                 HotkeyModePicker(mode: $settings.fnKeyMode)
                 if !dependencies.hotkeys.isFnMonitorActive {
@@ -65,18 +79,22 @@ struct DictationShortcutSections: View {
             }
         case .keyboardShortcut:
             RecordedShortcutRow(title: "Custom shortcut", name: .dictation, purpose: .dictation)
+                .settingsAnchor(.dictation, "Custom shortcut")
             HotkeyModePicker(mode: $settings.keyboardShortcutMode)
             Text("Works even without Accessibility access.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         case .mouseButton:
             Toggle("Use a spare mouse button", isOn: $settings.mouseButtonEnabled)
+                .settingsAnchor(.dictation, "Use a spare mouse button")
+                .settingsAnchor(.dictation, settings.mouseButtonEnabled ? "Use a spare mouse button fallback" : "Button")
             if settings.mouseButtonEnabled {
                 Picker("Button", selection: $settings.mouseButtonNumber) {
                     ForEach(Array(3 ... 8), id: \.self) { number in
                         Text("Button \(String(number))").tag(number)
                     }
                 }
+                .settingsAnchor(.dictation, "Button")
                 HotkeyModePicker(mode: $settings.mouseButtonMode)
                 if !dependencies.hotkeys.isMouseButtonMonitorActive {
                     AccessibilityWarning(

@@ -38,9 +38,31 @@ struct AppsSettingsTab: View {
                 detail(for: selection)
             }
         }
-        .onAppear(perform: giveCategorizedAppsAnOverride)
+        .onAppear {
+            giveCategorizedAppsAnOverride()
+            selectRequestedApp()
+        }
+        .onChange(of: dependencies.microphoneSectionRequest.count) { selectRequestedApp() }
         .onChange(of: overrides.map(\.bundleID)) { _, bundleIDs in
             AppIconCache.shared.prune(keeping: Set(bundleIDs))
+        }
+    }
+
+    private func selectRequestedApp() {
+        let request = dependencies.microphoneSectionRequest
+        guard request.isPending, request.target.tab == .apps else { return }
+        if let bundleID = request.appBundleID {
+            requestedSelection = .app(bundleID)
+        } else if request.target.label == "Tone by App Category" {
+            requestedSelection = .toneDefaults
+        } else if ["Category", "Disable dictation for this app", "Cleanup intensity", "Speech Engine", "Language", "Remove app"]
+            .contains(request.target.label) {
+            if case .toneDefaults = requestedSelection {
+                requestedSelection = listEntries.first.map { .app($0.bundleID) }
+            }
+        } else if ["Site Rules", "Disable dictation for this site", "Detect Current URL"].contains(request.target.label),
+                  let browser = listEntries.first(where: { BrowserURLReader.isKnownBrowser($0.bundleID) }) {
+            requestedSelection = .app(browser.bundleID)
         }
     }
 
@@ -70,6 +92,7 @@ struct AppsSettingsTab: View {
             .accessibilityLabel(Text("Apps"))
 
             AppPickerField(bundleID: $newBundleID, placeholder: String(localized: "Add App…"))
+                .settingsAnchor(.apps, "Add App…")
                 .onChange(of: newBundleID, addPickedApp)
         }
     }
@@ -102,6 +125,7 @@ struct AppsSettingsTab: View {
             } description: {
                 Text("Add an app to give it its own category, cleanup, Speech Engine or language, or to turn dictation off in it.")
             }
+            .settingsAnchor(.apps, dependencies.microphoneSectionRequest.target.label)
         }
     }
 
@@ -124,6 +148,7 @@ struct AppsSettingsTab: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
             }
+            .settingsAnchor(.apps, "Tone by App Category")
         }
         .formStyle(.grouped)
     }
@@ -132,6 +157,7 @@ struct AppsSettingsTab: View {
         Form {
             Section {
                 AppDetailHeader(bundleID: override.bundleID)
+                    .settingsAnchor(.apps, "App detail")
             }
             Section {
                 Picker("Category", selection: categoryBinding(for: override.bundleID)) {
@@ -139,6 +165,7 @@ struct AppsSettingsTab: View {
                         Text(category.displayName).tag(category)
                     }
                 }
+                .settingsAnchor(.apps, "Category")
                 AppOverrideRow(override: override, store: dependencies.appOverrides)
                 Text(
                     """
@@ -153,6 +180,8 @@ struct AppsSettingsTab: View {
                 Section("Site Rules") {
                     SiteRulesRows(override: override, store: dependencies.appOverrides)
                 }
+                .settingsAnchor(.apps, "Site Rules")
+                .settingsAnchor(.apps, override.urlOverrides.isEmpty ? "Disable dictation for this site" : "Site rule fallback")
             }
             Section {
                 Button(role: .destructive) {
@@ -160,6 +189,7 @@ struct AppsSettingsTab: View {
                 } label: {
                     Label("Remove app", systemImage: "trash")
                 }
+                .settingsAnchor(.apps, "Remove app")
             }
         }
         // A new identity per app, so a site typed or detected for one browser
@@ -251,24 +281,28 @@ private struct AppOverrideRow: View {
 
     var body: some View {
         Toggle("Disable dictation for this app", isOn: isDisabledBinding)
+            .settingsAnchor(.apps, "Disable dictation for this app")
         Picker("Cleanup intensity", selection: cleanupIntensityBinding) {
             Text("Global default").tag(CleanupIntensity?.none)
             ForEach(CleanupIntensity.allCases, id: \.self) { level in
                 Text(level.displayName).tag(Optional(level))
             }
         }
+        .settingsAnchor(.apps, "Cleanup intensity")
         Picker("Speech Engine", selection: transcriptionEngineBinding) {
             Text("Global default").tag(TranscriptionEngineKind?.none)
             ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
                 Text(engine.displayName).tag(Optional(engine))
             }
         }
+        .settingsAnchor(.apps, "Speech Engine")
         Picker("Language", selection: languageBinding) {
             Text("Global default").tag(DictationLanguage?.none)
             ForEach(DictationLanguage.selectable) { language in
                 Text(language.displayName).tag(Optional(language))
             }
         }
+        .settingsAnchor(.apps, "Language")
     }
 
     private var isDisabledBinding: Binding<Bool> {

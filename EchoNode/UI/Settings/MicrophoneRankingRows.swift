@@ -84,6 +84,8 @@ struct MicrophoneRankingRows: View {
                 Button("System Default") { settings.microphoneRanking = MicrophoneRanking.adding(.systemDefault, to: ranking) }
             }
         }
+        .settingsAnchor(.general, "Add microphone")
+        .settingsAnchor(.general, virtual.isEmpty ? "Show other devices" : "Other devices fallback")
         .disabled(regular.isEmpty && !systemDefaultMissing)
 
         if !virtual.isEmpty {
@@ -97,6 +99,7 @@ struct MicrophoneRankingRows: View {
                     }
                 }
             }
+            .settingsAnchor(.general, "Show other devices")
         }
     }
 
