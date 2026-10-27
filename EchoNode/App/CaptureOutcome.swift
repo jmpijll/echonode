@@ -66,6 +66,13 @@ nonisolated enum CaptureOutcome {
         phase.captureReservation.map(CaptureOutcome.captureReserved)
     }
 
+    var logDescription: String {
+        if case let .recovered(capture) = self {
+            return capture.transcript
+        }
+        return statusDescription
+    }
+
     var statusDescription: String {
         switch self {
         case let .transcribed(capture) where capture.transcript.isEmpty:

@@ -16,6 +16,7 @@
             case onboarding
             case scratchpad
             case menuTypical = "menu-typical"
+            case menuCopy = "menu-copy"
             case menuErrors = "menu-errors"
             case menuRecording = "menu-recording"
             case menuPermissions = "menu-permissions"
@@ -82,6 +83,9 @@
                     .completed(sourceFileName: "interview.m4a", export: .skipped, text: "")
                 )
                 try await captureMenu(as: "menu-typical.png")
+            case .menuCopy:
+                dependencies.dictation.setOutcome(.transcribed(Self.sampleDictation))
+                try await captureMenu(as: "menu-copy.png")
             case .menuErrors:
                 dependencies.modelManager.setStatusForScreenshot(
                     .downloading(progress: 0.42),

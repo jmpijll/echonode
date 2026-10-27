@@ -5,9 +5,25 @@ import Foundation
 /// or a raw system error description could otherwise blow up the menu's
 /// row height or width.
 nonisolated enum StatusMessageFormatting {
+    struct Outcome {
+        let date: Date
+        let text: String
+        let dictation: String?
+
+        var helpText: String {
+            guard let dictation, !dictation.isEmpty else { return text }
+            return dictation
+        }
+
+        func copyableDictation(hasHistory: Bool) -> String? {
+            guard hasHistory, let dictation, !dictation.isEmpty else { return nil }
+            return dictation
+        }
+    }
+
     /// The newest non-stale outcome, irrespective of which workflow produced it.
-    static func mostRecent(_ outcomes: [(date: Date, text: String)], now: Date = Date()) -> String? {
-        outcomes.filter { now.timeIntervalSince($0.date) < 10 * 60 }.max { $0.date < $1.date }?.text
+    static func mostRecent(_ outcomes: [Outcome], now: Date = Date()) -> Outcome? {
+        outcomes.filter { now.timeIntervalSince($0.date) < 10 * 60 }.max { $0.date < $1.date }
     }
 
     /// Collapse line breaks and bound the whole menu item, including its label.
