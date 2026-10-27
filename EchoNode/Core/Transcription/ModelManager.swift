@@ -86,6 +86,7 @@ nonisolated enum PrepareFailure: Equatable {
     /// Set by an engine switch or a memory-pressure event; consumed by the
     /// next sweep that finds the app idle.
     private var unloadSweepPending = false
+    private var meetingReserved = false
     private var observedEngine: TranscriptionEngineKind
     /// Whether the app is between dictations, command-mode runs and file
     /// transcriptions. Engines used by a live session (streaming engines are
@@ -132,7 +133,8 @@ nonisolated enum PrepareFailure: Equatable {
     /// starts with a nil engine, so trusting `status` here would skip loading
     /// and every transcription would fail with `.notReady`.
     @discardableResult
-    func prepare(_ kind: TranscriptionEngineKind) async -> Bool {
+    func prepare(_ kind: TranscriptionEngineKind, forMeeting: Bool = false) async -> Bool {
+        guard !meetingReserved || forMeeting else { return false }
         if let unloading = inFlightUnloads[kind] {
             await unloading.value
         }
@@ -243,15 +245,41 @@ nonisolated enum PrepareFailure: Equatable {
     /// `TranscriptionEngine.transcribe`'s doc comment.
     func transcribe(
         _ samples: [Float], language: DictationLanguage, using kind: TranscriptionEngineKind,
-        terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false
+        terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false, forMeeting: Bool = false
     ) async throws -> Transcript {
         transcriptionsInFlight[kind, default: 0] += 1
         defer {
             transcriptionsInFlight[kind, default: 0] -= 1
             retryDeferredUnloads()
         }
-        guard await prepare(kind), let engine = engines[kind] else { throw TranscriptionError.notReady }
+        guard await prepare(kind, forMeeting: forMeeting), let engine = engines[kind] else { throw TranscriptionError.notReady }
         return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+    }
+
+    /// Reserves model preparation while a file-processing phase owns the app.
+    func beginMeetingProcessing() -> Bool {
+        guard !isIdle(), !meetingReserved, inFlightPrepares.isEmpty, inFlightUnloads.isEmpty,
+              transcriptionsInFlight.values.allSatisfy({ $0 == 0 }) else { return false }
+        meetingReserved = true
+        return true
+    }
+
+    /// Called only while the meeting owns the app phase. Files remain on disk.
+    func releaseMeetingModels() async {
+        guard meetingReserved else { return }
+        var unloads: [Task<Void, Never>] = []
+        for (kind, engine) in engines {
+            guard inFlightUnloads[kind] == nil, inFlightPrepares[kind] == nil,
+                  (transcriptionsInFlight[kind] ?? 0) == 0 else { continue }
+            let task = Task { await unload(kind, engine: engine) }
+            inFlightUnloads[kind] = task
+            unloads.append(task)
+        }
+        for task in unloads { await task.value }
+    }
+
+    func endMeetingProcessing() {
+        meetingReserved = false
     }
 
     // MARK: - Unloading inactive engines
