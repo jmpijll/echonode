@@ -2,12 +2,13 @@ import SwiftUI
 
 struct WelcomeStepView: View {
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(systemName: "waveform")
-                .font(.system(size: 48, weight: .medium))
+                .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(.tint)
             Text("Welcome to EchoNode")
-                .font(.title.bold())
+                .font(.title2.bold())
             Text(
                 """
                 Hold a key, speak, and clean text appears in whatever app you're using. \
@@ -35,9 +36,10 @@ struct MicrophoneStepView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(systemName: "mic.fill")
-                .font(.system(size: 40, weight: .medium))
+                .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(.tint)
             Text("Microphone Access")
                 .font(.title2.bold())
@@ -90,9 +92,10 @@ struct AccessibilityStepView: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             Image(systemName: "accessibility")
-                .font(.system(size: 40, weight: .medium))
+                .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(.tint)
             Text("Accessibility Access")
                 .font(.title2.bold())

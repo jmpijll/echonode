@@ -2,6 +2,14 @@
 import Testing
 
 struct OnboardingFlowTests {
+    @Test func shortcutRequiresAccessibilityForFnOrARecordedCustomShortcut() {
+        #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: nil))
+        #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: "⌥Space"))
+        #expect(OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: true, customShortcut: nil))
+        #expect(!OnboardingShortcut.canContinue(fnEnabled: false, accessibilityGranted: true, customShortcut: nil))
+        #expect(OnboardingShortcut.canContinue(fnEnabled: false, accessibilityGranted: false, customShortcut: "⌥Space"))
+    }
+
     private func flow(mic: Bool, accessibility: Bool) -> OnboardingFlow {
         OnboardingFlow(microphoneGranted: mic, accessibilityGranted: accessibility)
     }

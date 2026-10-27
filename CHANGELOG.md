@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Onboarding requires Accessibility access for the Fn shortcut before continuing.
+- Onboarding keeps each step's icon and title in a consistent position.
+
 ### Changed
 
 - Settings search waits for loading controls and can reach expanded Library insights; site-rule results lead to one rule.

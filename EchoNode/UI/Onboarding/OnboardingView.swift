@@ -22,9 +22,12 @@ struct OnboardingView: View {
         )
     }
 
-    /// Without Fn and without a recorded shortcut there is no way to dictate.
     private var canContinue: Bool {
-        step != .hotkey || dependencies.settings.fnKeyEnabled || customShortcut != nil
+        step != .hotkey || OnboardingShortcut.canContinue(
+            fnEnabled: dependencies.settings.fnKeyEnabled,
+            accessibilityGranted: dependencies.permissions.accessibility.isGranted,
+            customShortcut: customShortcut
+        )
     }
 
     var body: some View {
@@ -44,7 +47,7 @@ struct OnboardingView: View {
                 case .tryIt: tryItStep
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(24)
 
             Divider()

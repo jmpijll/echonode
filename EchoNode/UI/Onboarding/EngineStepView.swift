@@ -30,9 +30,10 @@ struct EngineStepView: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: "waveform.badge.mic")
-                .font(.system(size: 28, weight: .medium))
+                .font(.system(size: 36, weight: .medium))
+                .frame(height: 44)
                 .foregroundStyle(.tint)
             Text("Choose a Speech Engine")
                 .font(.title2.bold())
