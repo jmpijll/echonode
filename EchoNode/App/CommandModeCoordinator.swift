@@ -14,7 +14,7 @@ import Observation
     private let settings: SettingsStore
     private let permissions: PermissionsService
     private let audio: AudioCaptureService
-    private let hud: HUDPanelController
+    let hud: HUDPanelController
     private let vad: any VoiceActivityDetecting
     private let modelManager: ModelManager
     private let insertion: InsertionService
@@ -25,6 +25,8 @@ import Observation
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
     private let transformRunner: TransformRunner
+    /// Reads the selection Command Mode, Transforms and Casing rewrite, never from a protected field.
+    let selectionReader = SelectionReader()
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     private let cancelGate: RecordingCancelGate
@@ -140,7 +142,7 @@ import Observation
 
     /// Every `lastOutcome` write goes through here so the staleness
     /// timestamp can never drift out of sync with it.
-    private func setOutcome(_ outcome: CommandOutcome) {
+    func setOutcome(_ outcome: CommandOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
     }
@@ -237,19 +239,26 @@ import Observation
         // element for insertion, closing the gap where the AI rewrite call
         // gives the user time to switch windows/fields before the result is
         // actually inserted — see `InsertionService.insert(_:targeting:element:)`.
-        let selection = FocusedAXElement.currentSelection()
+        let selectionRead = selectionReader.read()
         let element = FocusedAXElement.current()
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
-
-        appState.transition(to: .transcribing)
-        let outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID, url: url)
+        // A protected field is neither read nor written to: no spoken
+        // instruction may generate text into a password field either.
+        let outcome: CommandOutcome
+        if selectionRead == .refused {
+            outcome = .protectedField
+        } else {
+            appState.transition(to: .transcribing)
+            let selection = selectionRead.text
+            outcome = await runCommand(from: samples, selection: selection, bundleID: bundleID, url: url)
+        }
         setOutcome(outcome)
 
         var flash = outcome.hudFlash
         if case let .completed(result) = outcome {
             appState.transition(to: .inserting)
-            flash = await insertAndRecord(result, selection: selection, targeting: bundleID, element: element)
+            flash = await insertAndRecord(result, selection: selectionRead.text, targeting: bundleID, element: element)
         }
 
         // Hide before the phase transition — see the note on
@@ -326,10 +335,7 @@ import Observation
             setOutcome(.unavailable)
             return
         }
-        guard let selection = FocusedAXElement.currentSelection(), !selection.isEmpty else {
-            setOutcome(.nothingSelected)
-            return
-        }
+        guard let selection = selectionForMenuAction() else { return }
         // Pinned alongside `selection` — the AI rewrite call below can
         // take a moment, and insertion should still land in the field the
         // selection came from even if focus has since moved on.
@@ -358,10 +364,7 @@ import Observation
     /// this coordinator.
     func runCasing(_ style: CasingStyle) async {
         guard appState.phase == .idle, let (bundleID, _) = resolvedFrontmostTarget() else { return }
-        guard let selection = FocusedAXElement.currentSelection(), !selection.isEmpty else {
-            setOutcome(.nothingSelected)
-            return
-        }
+        guard let selection = selectionForMenuAction() else { return }
         // Pinned alongside `selection` — same reasoning as `runTransform`,
         // even though `CasingConverter` itself is synchronous/instant: keeps
         // both menu-triggered rewrite paths consistent.

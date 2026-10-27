@@ -2033,6 +2033,22 @@
         }
       }
     },
+    "EchoNode didn’t read that field because it is protected or couldn’t be checked.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode didn’t read that field because it is protected or couldn’t be checked."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode heeft dat veld niet gelezen, omdat het beveiligd is of niet gecontroleerd kon worden."
+          }
+        }
+      }
+    },
     "EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.": {
       "localizations": {
         "en": {
@@ -4061,6 +4077,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voorkomt dat achtergrondmuziek of video doorklinkt in de microfoonopname."
+          }
+        }
+      }
+    },
+    "Protected field — not read": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected field — not read"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beveiligd veld — niet gelezen"
           }
         }
       }

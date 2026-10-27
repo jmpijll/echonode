@@ -55,7 +55,7 @@ struct HUDFlashTests {
 
     @Test(arguments: [
         HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone,
-        .undoCopiedToClipboard, .languageSwitched("German"), .languageSuggestionsOff
+        .undoCopiedToClipboard, .languageSwitched("German"), .languageSuggestionsOff, .protectedFieldNotRead
     ])
     func everyFlashHasATextAndAGlyph(flash: HUDFlash) {
         #expect(!flash.message.isEmpty)
