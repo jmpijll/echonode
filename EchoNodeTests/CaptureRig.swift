@@ -64,7 +64,7 @@ extension AudioInputDevice {
     let directory: URL
     let recovery: RecordingRecovery
 
-    init(ranking: [RankedMicrophone], connected: [AudioInputDevice]) throws {
+    init(ranking: [RankedMicrophone], connected: [AudioInputDevice], spoolCapacity: Int = 4 << 20) throws {
         self.connected = connected
         let defaults = try #require(UserDefaults(suiteName: "AudioCaptureFallbackTests-\(UUID().uuidString)"))
         let settings = SettingsStore(defaults: defaults)
@@ -75,7 +75,7 @@ extension AudioInputDevice {
         // exist yet; the closures only run after init.
         let box = Box()
         let clock = clock
-        let recovery = RecordingRecovery(baseDirectory: directory)
+        let recovery = RecordingRecovery(baseDirectory: directory, maxPendingBytes: spoolCapacity)
         self.recovery = recovery
         monitor = AudioInputDeviceMonitor(
             listing: { box.rig?.connected ?? [] },

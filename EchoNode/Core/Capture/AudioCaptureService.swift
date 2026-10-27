@@ -258,10 +258,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
                 install(session)
                 sessionSink = door
                 pendingSink = nil
-                let dropped = door.adopt()
-                if dropped > 0 {
-                    Log.audio.info("A microphone took long to start; \(dropped, privacy: .public) of its earliest samples were dropped")
-                }
+                door.adopt { session.processor.accumulated(in: $0) }
                 isRecovering = false
                 Log.audio.info("Recording moved to another microphone")
                 return

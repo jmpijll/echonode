@@ -193,6 +193,28 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         silence.withLock { $0.isSilent }
     }
 
+    /// A copy of part of what has been accumulated, without disturbing it.
+    /// The destination is allocated before the lock is taken, so the tap thread
+    /// (which appends under the same lock) only ever waits for a plain copy.
+    /// A range past what has been captured is clipped.
+    func accumulated(in range: Range<Int>) -> [Float] {
+        var copy = [Float](repeating: 0, count: max(0, range.count))
+        let copied = samples.withLock { accumulated -> Int in
+            let available = min(range.upperBound, accumulated.count) - range.lowerBound
+            guard available > 0 else { return 0 }
+            copy.withUnsafeMutableBufferPointer { destination in
+                accumulated.withUnsafeBufferPointer { source in
+                    destination.baseAddress?.update(from: source.baseAddress! + range.lowerBound, count: available)
+                }
+            }
+            return available
+        }
+        if copied < copy.count {
+            copy.removeLast(copy.count - max(0, copied))
+        }
+        return copy
+    }
+
     /// Returns everything captured so far and resets the accumulator.
     func drain() -> [Float] {
         samples.withLock { accumulated in
