@@ -114,6 +114,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Custom shortcut"),
         SearchableSetting(tab: .dictation, label: "Hotkey behavior"),
         SearchableSetting(tab: .dictation, label: "Language"),
+        SearchableSetting(tab: .dictation, label: "Suggest switching language"),
         SearchableSetting(tab: .dictation, label: "Recognize whispered speech"),
         SearchableSetting(tab: .dictation, label: "Speech Engine"),
         SearchableSetting(tab: .text, label: "Cleanup & Polish"),

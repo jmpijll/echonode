@@ -19,6 +19,8 @@ import Observation
         static let fnKeyEnabled = "fnKeyEnabled"
         static let transcriptionEngine = "transcriptionEngine"
         static let dictationLanguageCode = "dictationLanguageCode"
+        static let languageSuggestionEnabled = "languageSuggestionEnabled"
+        static let languageSuggestionDates = "languageSuggestionDates"
         static let parakeetModelReady = "parakeetModelReady"
         static let parakeetUltraModelReady = "parakeetUltraModelReady"
         static let whisperModelReady = "whisperModelReady"
@@ -126,6 +128,22 @@ import Observation
     /// Manual language override; `.auto` lets the engine detect it.
     var dictationLanguage: DictationLanguage {
         didSet { defaults.set(dictationLanguage.isoCode, forKey: Keys.dictationLanguageCode) }
+    }
+
+    /// Whether the pill may offer to switch the dictation language when a
+    /// dictation was clearly in another one. On by default; the pill's
+    /// "Don't suggest" button turns it off, and Settings → Dictation turns it
+    /// back on.
+    var languageSuggestionEnabled: Bool {
+        didSet { defaults.set(languageSuggestionEnabled, forKey: Keys.languageSuggestionEnabled) }
+    }
+
+    /// ISO code → when the pill last offered to switch to that language, as
+    /// epoch seconds (a native property-list value). Read and written only by
+    /// `SettingsStore+LanguageSuggestion`, which keeps the offer to one per
+    /// language per day, across launches.
+    var languageSuggestionDates: [String: Double] {
+        didSet { defaults.set(languageSuggestionDates, forKey: Keys.languageSuggestionDates) }
     }
 
     /// How aggressively the Foundation Models AI polish rewrites the
@@ -331,6 +349,8 @@ import Observation
         // never make a user's active engine vanish from the picker.
         showExperimentalEngines = defaults.bool(forKey: Keys.showExperimentalEngines) || resolvedEngine.isExperimental
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
+        languageSuggestionEnabled = defaults.object(forKey: Keys.languageSuggestionEnabled) as? Bool ?? true
+        languageSuggestionDates = defaults.dictionary(forKey: Keys.languageSuggestionDates) as? [String: Double] ?? [:]
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
         scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""

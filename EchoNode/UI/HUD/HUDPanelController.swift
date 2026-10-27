@@ -57,10 +57,11 @@ import SwiftUI
 
     /// Briefly shows an outcome message ("No speech detected") while idle,
     /// then hides again. A recording that starts meanwhile takes the panel
-    /// over via `show`.
-    func flash(_ flash: HUDFlash) {
+    /// over via `show`. `after` runs once the message has gone — the pill's
+    /// next content waits behind what just happened to the text.
+    func flash(_ flash: HUDFlash, then after: (() -> Void)? = nil) {
         onTakeover?()
-        flashPresenter.flash(flash)
+        flashPresenter.flash(flash, then: after)
     }
 
     /// The low-confidence review state — its own size call (not another
@@ -106,6 +107,13 @@ import SwiftUI
     func showUndoOffer() {
         flashPresenter.cancel()
         showPanel(size: RecordingHUDMetrics.flashSize)
+    }
+
+    /// Shows the pill with its "Sounded like German — switch?" offer; the
+    /// caller owns how long it stays up (`LanguageSuggestionOffer`).
+    func showLanguageSuggestion() {
+        flashPresenter.cancel()
+        showPanel(size: RecordingHUDMetrics.suggestionSize)
     }
 
     func hide() {

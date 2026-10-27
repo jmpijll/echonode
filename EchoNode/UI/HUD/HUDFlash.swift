@@ -16,6 +16,8 @@ nonisolated enum HUDFlash: Equatable {
     case insertionFailed
     case cleanupUndone
     case undoCopiedToClipboard
+    case languageSwitched(String)
+    case languageSuggestionsOff
 
     var message: String {
         switch self {
@@ -25,6 +27,8 @@ nonisolated enum HUDFlash: Equatable {
         case .insertionFailed: String(localized: "Couldn't insert — saved to History")
         case .cleanupUndone: String(localized: "Cleanup undone")
         case .undoCopiedToClipboard: String(localized: "Couldn't undo here — original copied")
+        case let .languageSwitched(name): String(localized: "Switched to \(name)")
+        case .languageSuggestionsOff: String(localized: "Language suggestions off")
         }
     }
 
@@ -36,6 +40,8 @@ nonisolated enum HUDFlash: Equatable {
         case .insertionFailed: "exclamationmark.triangle.fill"
         case .cleanupUndone: "arrow.uturn.backward"
         case .undoCopiedToClipboard: "doc.on.clipboard"
+        case .languageSwitched: "globe"
+        case .languageSuggestionsOff: "bell.slash"
         }
     }
 
@@ -43,7 +49,7 @@ nonisolated enum HUDFlash: Equatable {
     var isProblem: Bool {
         switch self {
         case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard: true
-        case .noSpeech, .pastedViaClipboard, .cleanupUndone: false
+        case .noSpeech, .pastedViaClipboard, .cleanupUndone, .languageSwitched, .languageSuggestionsOff: false
         }
     }
 
@@ -118,12 +124,13 @@ extension CommandOutcome {
         self.dismiss = dismiss
     }
 
-    func flash(_ flash: HUDFlash) {
+    func flash(_ flash: HUDFlash, then after: (() -> Void)? = nil) {
         appState.hudFlash = flash
         present()
         timer.schedule(after: flash.duration) { [weak self] in
             self?.appState.hudFlash = nil
             self?.dismiss()
+            after?()
         }
     }
 
