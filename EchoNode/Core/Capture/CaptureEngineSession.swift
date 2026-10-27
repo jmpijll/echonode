@@ -16,6 +16,7 @@ import AVFoundation
     /// Set by the owner; called when the input stopped without being asked to
     /// (the device vanished, or the system changed the route under it).
     var onInterrupted: (() -> Void)? { get set }
+    /// Stops the input and delivers the converter's final samples.
     func stop()
 }
 
@@ -58,7 +59,10 @@ typealias CaptureSessionFactory = @MainActor (
         let chosen: AudioInputDevice?
         switch candidate {
         case let .device(device):
-            Self.setInputDevice(device.id, on: engine)
+            // A device that vanished since it was listed must fail here, so the
+            // next candidate is tried; otherwise the engine would record from
+            // the system default while reporting this device.
+            try Self.setInputDevice(device.id, on: engine)
             chosen = device
         case .systemDefault:
             chosen = nil
@@ -118,15 +122,17 @@ typealias CaptureSessionFactory = @MainActor (
         }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
+        // The tap can't fire again, so the resampler's last samples are final.
+        processor.finish()
     }
 
     /// Redirects an `AVAudioEngine`'s input away from the system default via
     /// the input node's underlying `AudioUnit` — `AVAudioEngine` itself has
     /// no higher-level API for this on macOS.
-    private static func setInputDevice(_ deviceID: AudioDeviceID, on engine: AVAudioEngine) {
+    private static func setInputDevice(_ deviceID: AudioDeviceID, on engine: AVAudioEngine) throws {
         guard let audioUnit = engine.inputNode.audioUnit else {
             Log.audio.error("Could not get the input node's AudioUnit to set a preferred device")
-            return
+            throw AudioCaptureError.inputUnavailable
         }
         var mutableDeviceID = deviceID
         let status = AudioUnitSetProperty(
@@ -139,6 +145,7 @@ typealias CaptureSessionFactory = @MainActor (
         )
         if status != noErr {
             Log.audio.error("Failed to set preferred input device: OSStatus \(status, privacy: .public)")
+            throw AudioCaptureError.inputUnavailable
         }
     }
 }

@@ -31,13 +31,24 @@ nonisolated enum MicrophoneRanking {
 
     /// What to try, best first. Ranked devices that aren't connected are
     /// skipped; the system default is the last resort when the ranking
-    /// doesn't name it, so a ranking can never leave a Mac without input.
-    /// Virtual devices are only here if the user ranked them.
-    static func candidates(ranking: [RankedMicrophone], devices: [AudioInputDevice]) -> [Candidate] {
+    /// doesn't name it. Virtual devices are only here if the user ranked them,
+    /// and that holds for the system default too: when it points at an
+    /// unranked virtual or aggregate device (Krisp, BlackHole), "System
+    /// Default" is skipped rather than recording from it. If that leaves
+    /// nothing, the last resort is the connected non-virtual devices, built-in
+    /// first, so an untouched ranking on a Mac whose default input is Krisp
+    /// still records. With no real device at all the list is empty and the
+    /// caller has no microphone to record from.
+    /// `systemDefault` is the device macOS currently has selected, if known.
+    static func candidates(
+        ranking: [RankedMicrophone], devices: [AudioInputDevice], systemDefault: AudioInputDevice?
+    ) -> [Candidate] {
+        let defaultIsEligible = systemDefault.map { !$0.isVirtual || ranking.contains { $0.uid == systemDefault?.uid } } ?? true
         var result: [Candidate] = []
         for entry in ranking {
             let candidate: Candidate
             if entry.isSystemDefault {
+                guard defaultIsEligible else { continue }
                 candidate = .systemDefault
             } else if let device = devices.first(where: { $0.uid == entry.uid }) {
                 candidate = .device(device)
@@ -48,8 +59,12 @@ nonisolated enum MicrophoneRanking {
                 result.append(candidate)
             }
         }
-        if !result.contains(.systemDefault) {
+        if defaultIsEligible, !result.contains(.systemDefault) {
             result.append(.systemDefault)
+        }
+        if result.isEmpty {
+            let real = devices.filter { !$0.isVirtual }
+            result = (real.filter(\.isBuiltIn) + real.filter { !$0.isBuiltIn }).map(Candidate.device)
         }
         return result
     }
