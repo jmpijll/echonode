@@ -19,7 +19,10 @@ import Foundation
     var focusedElementMatches = true
     /// What `focusedElement()` returns; `nil` models nothing readable focused.
     var focusedElementValue: AXUIElement? = AXUIElementCreateSystemWide()
-    var isSecure = false
+    /// What `secureVerdict(of:)` answers for every element.
+    var secureAnswer = SecureVerdict.notSecure
+    /// Every read, in order: "verdict", "text", "snapshot".
+    private(set) var readLog: [String] = []
     /// How many times a field's value was read.
     private(set) var valueReads = 0
     /// Which process owns every element; `nil` models an unreadable owner.
@@ -40,6 +43,7 @@ import Foundation
 
     func resetReadLog() {
         snapshotRequests.removeAll()
+        readLog.removeAll()
     }
 
     private(set) var keyPresses: [CGKeyCode] = []
@@ -61,6 +65,7 @@ import Foundation
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
         snapshotRequests.append(element)
+        readLog.append("snapshot")
         return field
     }
 
@@ -68,12 +73,14 @@ import Foundation
         focusedElementValue
     }
 
-    func isSecureField(_: AXUIElement) -> Bool {
-        isSecure
+    func secureVerdict(of _: AXUIElement) -> SecureVerdict {
+        readLog.append("verdict")
+        return secureAnswer
     }
 
     func fieldText(of _: AXUIElement) -> String? {
         valueReads += 1
+        readLog.append("text")
         return field?.text
     }
 

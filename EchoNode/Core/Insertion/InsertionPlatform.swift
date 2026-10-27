@@ -15,10 +15,11 @@ import ApplicationServices
     /// The system-wide focused element, or `nil` when none is readable or EchoNode
     /// itself is in front (except for the scratchpad).
     func focusedElement() -> AXUIElement?
-    /// Whether `element` is a password field. Checked before anything else is
-    /// asked of an element: a secure field reports the length of its content
-    /// through its selection range even though its value reads back empty.
-    func isSecureField(_ element: AXUIElement) -> Bool
+    /// Whether `element` is a password field, `.unknown` when that can't be
+    /// told. Asked before anything else is read from an element: a secure
+    /// field reports the length of its content through its selection range
+    /// even though its value reads back empty. Only `.notSecure` allows reading.
+    func secureVerdict(of element: AXUIElement) -> SecureVerdict
     /// `element`'s text value alone, or `nil` when it has none.
     func fieldText(of element: AXUIElement) -> String?
     /// The process that owns `element`, or `nil` when it can't be told. The
@@ -56,7 +57,7 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
-        guard !isSecureField(element) else { return nil }
+        guard secureVerdict(of: element).allowsReading else { return nil }
         var valueRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
               let text = valueRef as? String
@@ -81,12 +82,13 @@ struct SystemInsertionPlatform: InsertionPlatform {
         FocusedAXElement.current()
     }
 
-    func isSecureField(_ element: AXUIElement) -> Bool {
-        let secure = kAXSecureTextFieldSubrole as String
-        return [kAXRoleAttribute, kAXSubroleAttribute].contains { attribute in
+    func secureVerdict(of element: AXUIElement) -> SecureVerdict {
+        func read(_ attribute: String) -> AXStringRead {
             var ref: CFTypeRef?
-            return AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success && ref as? String == secure
+            let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &ref)
+            return AXStringRead(error: error, value: ref)
         }
+        return SecureFieldClassifier.verdict(role: read(kAXRoleAttribute), subrole: read(kAXSubroleAttribute))
     }
 
     func fieldText(of element: AXUIElement) -> String? {

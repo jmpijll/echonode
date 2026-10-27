@@ -64,7 +64,7 @@ nonisolated enum UndoResult: Equatable {
     /// `element`'s text and selection, read just before inserting so
     /// `anchor` can tell what the insertion changed.
     func snapshot(of element: AXUIElement?) -> FieldSnapshot? {
-        guard let element, belongsToAnotherApp(element) else { return nil }
+        guard let element, belongsToAnotherApp(element), platform.secureVerdict(of: element).allowsReading else { return nil }
         return platform.fieldSnapshot(of: element).flatMap { $0.hasValidSelection ? $0 : nil }
     }
 
@@ -77,7 +77,7 @@ nonisolated enum UndoResult: Equatable {
     /// nothing, whatever it holds.
     func anchor(afterInserting text: String, element: AXUIElement?, bundleID: String?, before: FieldSnapshot?) -> InsertionAnchor? {
         guard let element, let bundleID, bundleID != ownBundleID, !text.isEmpty, let before, before.hasValidSelection,
-              belongsToAnotherApp(element), platform.isFocused(element),
+              belongsToAnotherApp(element), platform.isFocused(element), platform.secureVerdict(of: element).allowsReading,
               let after = platform.fieldSnapshot(of: element), after.hasValidSelection,
               !after.text.utf16.elementsEqual(before.text.utf16)
         else {
@@ -123,7 +123,11 @@ nonisolated enum UndoResult: Equatable {
         if let refusal = focusRefusal(for: anchor) {
             return refusal
         }
-        guard let snapshot = platform.fieldSnapshot(of: anchor.element) else { return .notVerifiable }
+        guard platform.secureVerdict(of: anchor.element).allowsReading,
+              let snapshot = platform.fieldSnapshot(of: anchor.element)
+        else {
+            return .notVerifiable
+        }
         return snapshot == anchor.field ? nil : .textChanged
     }
 

@@ -156,7 +156,11 @@ struct LearnerClock {
         else {
             return true
         }
-        guard let snapshot = platform.fieldSnapshot(of: current.anchor.element), snapshot.hasValidSelection else { return false }
+        guard platform.secureVerdict(of: current.anchor.element).allowsReading,
+              let snapshot = platform.fieldSnapshot(of: current.anchor.element), snapshot.hasValidSelection
+        else {
+            return false
+        }
         // Learn only once an edit has settled, never from a half-typed word.
         let settled = snapshot.text == current.lastText
         current.lastText = snapshot.text
