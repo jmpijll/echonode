@@ -159,6 +159,9 @@ struct AppsSettingsTab: View {
                 }
             }
         }
+        // A new identity per app, so a site typed or detected for one browser
+        // is never still sitting in the add row when another is selected.
+        .id(override.bundleID)
         .formStyle(.grouped)
     }
 
