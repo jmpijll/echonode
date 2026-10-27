@@ -230,13 +230,50 @@ struct KeptRecordingsTests {
         // Stands for a finished-but-not-yet-attached file of the in-flight write.
         let inFlight = try rig.files.write(audio)
 
-        rig.store.deleteUnlinkedRecordings()
+        await rig.store.deleteUnlinkedRecordings()
         #expect(rig.files.contains(inFlight))
 
         await rig.store.settleRecordingWrites()
-        rig.store.deleteUnlinkedRecordings()
+        await rig.store.deleteUnlinkedRecordings()
         #expect(!rig.files.contains(inFlight))
         #expect(pending.audioFileName != nil)
+    }
+
+    @Test func aSweepThatStartsBeforeAWriteDoesNotDeleteAnythingOfIt() async throws {
+        let rig = try makeRig()
+        let orphan = try rig.files.write(audio)
+
+        let sweep = Task { await rig.store.deleteUnlinkedRecordings() }
+        let entry = record(rig)
+        await sweep.value
+        await rig.store.settleRecordingWrites()
+
+        #expect(rig.files.contains(orphan))
+        let name = try #require(entry.audioFileName)
+        #expect(rig.files.contains(name))
+    }
+
+    @Test func sweepingAFolderWithManyLinkedRecordingsKeepsThemAllAndRemovesTheOrphan() async throws {
+        let rig = try makeRig()
+        try FileManager.default.createDirectory(at: rig.files.directory, withIntermediateDirectories: true)
+        let context = rig.container.mainContext
+        for index in 0 ..< 1500 {
+            let name = String(format: "1800000000-%08X-0000-0000-0000-000000000000.m4a", index)
+            try Data([1]).write(to: rig.files.directory.appending(path: name))
+            let entry = DictationHistoryEntry(
+                text: "t", rawText: "t", timestamp: Date(), targetAppBundleID: nil, duration: 1, engine: "parakeet"
+            )
+            entry.audioFileName = name
+            context.insert(entry)
+        }
+        try context.save()
+        let orphan = "1800000000-FFFFFFFF-0000-0000-0000-000000000000.m4a"
+        try Data([1]).write(to: rig.files.directory.appending(path: orphan))
+
+        await rig.store.deleteUnlinkedRecordings()
+
+        #expect(!rig.files.contains(orphan))
+        #expect(try rig.recordingNames().count == 1500)
     }
 
     @Test func replacingTheTextUpdatesTheEntryAndBumpsTheEditCount() throws {

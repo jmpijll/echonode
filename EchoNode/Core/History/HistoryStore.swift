@@ -2,6 +2,7 @@ import FluidAudio
 import Foundation
 import Observation
 import SwiftData
+import Synchronization
 
 /// Thin wrapper around a `ModelContext` for recording and managing dictation
 /// history — keeps SwiftData specifics out of `DictationCoordinator` and
@@ -10,6 +11,20 @@ import SwiftData
 /// It also owns the link between an entry and its kept recording
 /// ("Keep recordings for 7 days"): audio is attached when a dictation is
 /// recorded, and deleting an entry deletes its audio.
+/// A counter the background orphan sweep reads off the main actor to learn
+/// that a write has started since it took its snapshot.
+private final nonisolated class WriteSerial: Sendable {
+    private let value = Mutex(0)
+
+    var current: Int {
+        value.withLock { $0 }
+    }
+
+    func bump() {
+        value.withLock { $0 += 1 }
+    }
+}
+
 @MainActor @Observable final class HistoryStore {
     @ObservationIgnored private let context: ModelContext
     /// `nil` means recordings are never kept (tests, the screenshot run).
@@ -22,6 +37,7 @@ import SwiftData
     /// decisions win over any encode still in flight, even if keeping is
     /// switched back on before it finishes.
     @ObservationIgnored private var writeGeneration = 0
+    @ObservationIgnored private let writeSerial = WriteSerial()
 
     /// Bumps whenever kept audio is added or removed, so the "space used" line
     /// knows to re-measure.
@@ -120,6 +136,7 @@ import SwiftData
     private func attachAudio(_ audio: [Float], to entry: DictationHistoryEntry, in recordings: RecordingFiles) {
         let id = UUID()
         let generation = writeGeneration
+        writeSerial.bump()
         pendingWrites[id] = Task { [weak self] in
             let name = await Self.writeRecording(audio, using: recordings)
             guard let self else { return }
@@ -168,7 +185,7 @@ import SwiftData
         guard let recordings else { return }
         if keepsRecordings() {
             await Self.purge(recordings)
-            deleteUnlinkedRecordings()
+            await deleteUnlinkedRecordings()
         } else {
             invalidatePendingWrites()
             await Self.removeAll(recordings)
@@ -184,14 +201,27 @@ import SwiftData
         }
     }
 
-    /// Synchronous on the main actor, and skipped while any encode is in
-    /// flight: a finished file is unlinked until its write attaches it, and
-    /// nothing may look at the folder in that window.
-    func deleteUnlinkedRecordings() {
+    /// Deletes files no entry links to. The main actor only snapshots the
+    /// linked names (and skips the sweep while any encode is in flight, since a
+    /// finished file is unlinked until its write attaches it); the listing and
+    /// deleting happen on the concurrent pool, which stops as soon as a new
+    /// write has started since the snapshot (the serial is read with it, on the main actor). Any file such a write creates
+    /// appears after that start, so it is either not listed or caught by the
+    /// check before the delete.
+    func deleteUnlinkedRecordings() async {
         guard let recordings, pendingWrites.isEmpty else { return }
-        let descriptor = FetchDescriptor<DictationHistoryEntry>(predicate: #Predicate { $0.audioFileName != nil })
+        var descriptor = FetchDescriptor<DictationHistoryEntry>(predicate: #Predicate { $0.audioFileName != nil })
+        descriptor.propertiesToFetch = [\.audioFileName]
         guard let linked = try? context.fetch(descriptor) else { return }
-        recordings.removeAll(except: Set(linked.compactMap(\.audioFileName)))
+        let seen = writeSerial.current
+        await Self.removeUnlinked(recordings, keeping: Set(linked.compactMap(\.audioFileName)), serial: writeSerial, seen: seen)
+    }
+
+    @concurrent
+    private static func removeUnlinked(
+        _ recordings: RecordingFiles, keeping: Set<String>, serial: WriteSerial, seen: Int
+    ) async {
+        recordings.removeAll(except: keeping) { serial.current == seen }
     }
 
     /// Turning "Keep recordings" off: deletes every kept recording and clears
