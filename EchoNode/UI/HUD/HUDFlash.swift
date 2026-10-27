@@ -46,6 +46,16 @@ nonisolated enum HUDFlash: Equatable {
     }
 }
 
+/// The wording of the pill's "the microphone hears nothing" warning.
+nonisolated enum SilentInputWarning {
+    static func message(deviceName: String?) -> String {
+        guard let deviceName, !deviceName.isEmpty else {
+            return String(localized: "No sound from your microphone")
+        }
+        return String(localized: "No sound from \(deviceName)")
+    }
+}
+
 extension InsertionDelivery {
     /// What, if anything, to flash once text has been delivered (or not).
     /// A plain Accessibility write needs no message.

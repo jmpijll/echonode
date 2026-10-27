@@ -25,11 +25,14 @@ import SwiftUI
     /// windows they open.
     var onOpenSettings: (() -> Void)?
     var onOpenHistory: (() -> Void)?
+    var onOpenMicrophoneSettings: (() -> Void)?
 
     init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore) {
         self.appState = appState
         self.audio = audio
         self.settings = settings
+        super.init()
+        trackSilentInput()
     }
 
     /// `expanded`: true for a streaming dictation showing live text
@@ -67,6 +70,31 @@ import SwiftUI
         showPanel(size: RecordingHUDMetrics.reviewSize)
     }
 
+    /// Re-arms itself on every change: the pill grows when the silence
+    /// warning needs the room and shrinks back once signal arrives.
+    private func trackSilentInput() {
+        withObservationTracking {
+            _ = audio.inputIsSilent
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.resizeForSilentInput()
+                self?.trackSilentInput()
+            }
+        }
+    }
+
+    private func resizeForSilentInput() {
+        guard let panel, panel.isVisible else { return }
+        let silentSize = RecordingHUDMetrics.silentInputSize(for: appState.hudMode)
+        if audio.inputIsSilent {
+            if appState.phase == .recording, panel.frame.width < silentSize.width {
+                position(panel, size: silentSize)
+            }
+        } else if panel.frame.size == silentSize {
+            position(panel, size: appState.hudMode == .command ? RecordingHUDMetrics.commandSize : RecordingHUDMetrics.size)
+        }
+    }
+
     func hide() {
         flashPresenter.cancel()
         panel?.orderOut(nil)
@@ -101,7 +129,10 @@ import SwiftUI
         panel.onDoubleClick = { [weak self] in self?.resetPosition() }
         panel.onRightClick = { [weak self] event in self?.showContextMenu(for: event) }
         panel.contentViewController = NSHostingController(
-            rootView: RecordingHUDView(appState: appState, audio: audio)
+            rootView: RecordingHUDView(
+                appState: appState, audio: audio,
+                onOpenMicrophoneSettings: { [weak self] in self?.onOpenMicrophoneSettings?() }
+            )
         )
         self.panel = panel
         return panel
@@ -148,6 +179,10 @@ import SwiftUI
     private func showContextMenu(for event: NSEvent) {
         guard let view = panel?.contentView else { return }
         let menu = NSMenu()
+        if audio.inputIsSilent {
+            menu.addItem(menuItem(String(localized: "Microphone Settings…"), action: #selector(openMicrophoneSettings)))
+            menu.addItem(.separator())
+        }
         menu.addItem(menuItem(String(localized: "Settings…"), action: #selector(openSettings)))
         menu.addItem(menuItem(String(localized: "Open History"), action: #selector(openHistory)))
         menu.addItem(.separator())
@@ -163,6 +198,10 @@ import SwiftUI
 
     @objc private func openSettings() {
         onOpenSettings?()
+    }
+
+    @objc private func openMicrophoneSettings() {
+        onOpenMicrophoneSettings?()
     }
 
     @objc private func openHistory() {

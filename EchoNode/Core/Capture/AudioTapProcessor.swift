@@ -19,6 +19,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     private static let initialAccumulatorCapacity = 60 * Int(targetSampleRate)
 
     private let samples: Mutex<[Float]>
+    private let silence = Mutex(SilentInputDetector())
     /// Reused across callbacks; replaced only when a larger tap buffer needs
     /// more room. Confined to the serial tap callback like `converter`.
     private var converted: AVAudioPCMBuffer?
@@ -90,7 +91,14 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
         samples.withLock { $0.append(contentsOf: chunk) }
         onSamples?(chunk)
+        silence.withLock { $0.ingest(chunk) }
         return AudioLevel.rms(of: chunk)
+    }
+
+    /// True once the recording's first second held nothing but silence and no
+    /// signal has arrived since. Safe from any thread.
+    var inputIsSilent: Bool {
+        silence.withLock { $0.isSilent }
     }
 
     /// Returns everything captured so far and resets the accumulator.

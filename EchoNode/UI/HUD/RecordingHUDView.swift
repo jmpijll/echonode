@@ -8,6 +8,8 @@ import SwiftUI
 struct RecordingHUDView: View {
     let appState: AppState
     let audio: AudioCaptureService
+    /// Opens Settings → General's microphone section; the warning is a button.
+    var onOpenMicrophoneSettings: () -> Void = {}
 
     private static let barCount = 24
 
@@ -81,6 +83,8 @@ struct RecordingHUDView: View {
             recordingGlyph
             if appState.cancelConfirmationPending {
                 cancelConfirmationPrompt
+            } else if audio.inputIsSilent {
+                silentInputWarning
             } else {
                 waveform
             }
@@ -117,6 +121,26 @@ struct RecordingHUDView: View {
             .lineLimit(1)
             .minimumScaleFactor(0.8)
             .frame(maxWidth: .infinity)
+    }
+
+    /// The microphone has delivered nothing but silence since the recording
+    /// began. The recording carries on; this only tells the user why nothing
+    /// will come out of it, and a click opens the microphone settings.
+    private var silentInputWarning: some View {
+        Button(action: onOpenMicrophoneSettings) {
+            Label {
+                Text(SilentInputWarning.message(deviceName: audio.inputDeviceName))
+                    .font(.callout)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            } icon: {
+                Image(systemName: "mic.slash.fill")
+                    .foregroundStyle(.orange)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+        .help(Text("Open microphone settings"))
     }
 
     /// Dictation shows the red microphone; Command Mode swaps in its own
@@ -240,6 +264,8 @@ struct RecordingHUDView: View {
             RecordingHUDMetrics.flashSize
         } else if appState.phase == .recording, !appState.liveTranscript.isEmpty {
             RecordingHUDMetrics.expandedSize
+        } else if appState.phase == .recording, audio.inputIsSilent {
+            RecordingHUDMetrics.silentInputSize(for: appState.hudMode)
         } else if appState.hudMode == .command {
             RecordingHUDMetrics.commandSize
         } else {
@@ -276,6 +302,15 @@ nonisolated enum RecordingHUDMetrics {
     /// Command Mode's pill carries a text label, so it is wider than dictation's.
     static let commandSize = CGSize(width: 290, height: 44)
     static let commandTint = Color.indigo
+    /// Wide enough for "No sound from <microphone name>" next to the glyph
+    /// (Command Mode's label makes its pill wider again).
+    static func silentInputSize(for mode: HUDMode) -> CGSize {
+        switch mode {
+        case .dictation: CGSize(width: 340, height: 44)
+        case .command: CGSize(width: 400, height: 44)
+        }
+    }
+
     /// The low-confidence review state — room for a few lines of
     /// highlighted transcript plus the Insert/Discard buttons.
     static let reviewSize = CGSize(width: 380, height: 180)

@@ -196,6 +196,10 @@ private struct Stores {
     /// items ask the menu bar icon (inside the scene) to open Settings.
     private func wireHUDMenu(_ hud: HUDPanelController) {
         hud.onOpenSettings = { NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil) }
+        hud.onOpenMicrophoneSettings = { [weak self] in
+            self?.selectedSettingsTab = .general
+            NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
+        }
         hud.onOpenHistory = { [weak self] in
             self?.selectedSettingsTab = .library
             NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
