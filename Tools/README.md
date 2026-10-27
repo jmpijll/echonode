@@ -111,7 +111,7 @@ argument.
 
 Throwaway package for `docs/research/2026-10-local-meeting-notes.md` (#48): FluidAudio
 0.17.7 only, not in the main harness's graph. Modes: `fm-info` (Foundation Models context
-window), `asr` (Parakeet Ultra over a whole file), `diarize` (offline VBx, scored against an
+window), `selftest` (DER scoring-order check on synthetic cases), `asr` (Parakeet Ultra over a whole file), `diarize` (offline VBx, scored against an
 RTTM), `merge` (words + speaker turns), `summarize` (chunked Foundation Models notes).
 Takes its audio from paths you pass; the report says which AMI files it used. Run
 `swift package clean` in the directory afterwards.

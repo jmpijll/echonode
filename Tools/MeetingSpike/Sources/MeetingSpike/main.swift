@@ -1,6 +1,7 @@
 import FluidAudio
 import Foundation
 
+// MeetingSpike selftest
 // MeetingSpike fm-info
 // MeetingSpike asr <audio.wav> <words.json>
 // MeetingSpike diarize <audio.wav> <reference.rttm> <turns.json> [clusteringThreshold]
@@ -15,6 +16,9 @@ guard arguments.count >= 2 else {
 
 do {
     switch arguments[1] {
+    case "selftest":
+        print(runSelfTest() ? "selftest passed" : "selftest FAILED")
+        exit(runSelfTest() ? 0 : 1)
     case "fm-info":
         try await runFoundationModelsInfo()
     case "asr":

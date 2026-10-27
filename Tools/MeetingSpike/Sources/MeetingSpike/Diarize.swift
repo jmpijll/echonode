@@ -2,9 +2,7 @@ import FluidAudio
 import Foundation
 
 /// Offline VBx diarization of a whole file, scored against an RTTM with FluidAudio's
-/// own DER code. Collar 0.25 s, overlapped reference speech kept in the score (the
-/// upstream AMI numbers use ignoreOverlap=true, which this scorer does not offer,
-/// so these numbers are stricter than the upstream ones).
+/// DER code in pyannote.metrics' order (see `pyannoteOrderDER`).
 func runDiarization(audio: String, rttm: String, out: String, threshold: Double?) async throws {
     var config = OfflineDiarizerConfig.default
     if let threshold {
@@ -35,29 +33,33 @@ func runDiarization(audio: String, rttm: String, out: String, threshold: Double?
     }
     let referenceSpeakers = Set(reference.map(\.speaker)).count
     let hypothesisSpeakers = Set(turns.map(\.speaker)).count
-    // Scored three ways: strict (overlap counted), and with reference-overlap regions
-    // cut out of both sides, which is how the upstream AMI table is scored (ignoreOverlap).
-    let overlaps = overlapIntervals(reference)
-    let strictRef = reference
-    let cutRef = subtract(reference, overlaps)
-    let cutHyp = subtract(hypothesis, overlaps)
-    let overlapSeconds = overlaps.reduce(0) { $0 + ($1.1 - $1.0) }
+    // pyannote.metrics order: remove collars (around reference boundaries) and, when asked,
+    // reference-overlap regions from BOTH sides first, then find the speaker mapping.
+    // FluidAudio's own DiarizationDER maps first and masks collars afterwards, so it is
+    // only used here on already-cropped input with collar 0.
+    let overlapSeconds = overlapIntervals(reference).reduce(0) { $0 + ($1.1 - $1.0) }
     print("reference overlap (2+ speakers at once): \(fmt(overlapSeconds)) s")
-    for (label, ref, hyp, collar) in [
-        ("strict, collar 0.25", strictRef, hypothesis, 0.25),
-        ("strict, collar 0", strictRef, hypothesis, 0.0),
-        ("ignore overlap, collar 0.25", cutRef, cutHyp, 0.25)
+    for (label, collar, skipOverlap) in [
+        ("overlap ignored, collar 0.25", 0.25, true),
+        ("overlap scored, collar 0.25", 0.25, false),
+        ("overlap scored, collar 0", 0.0, false)
     ] {
-        let der = DiarizationDER.compute(ref: ref, hyp: hyp, collar: collar)
+        let der = pyannoteOrderDER(reference: reference, hypothesis: hypothesis, collar: collar, skipOverlap: skipOverlap)
         let total = max(der.totalRefSpeech, 0.001)
         print(
             "\(label): DER \(fmt(der.der * 100))%  miss \(fmt(der.miss / total * 100))%  false alarm \(fmt(der.falseAlarm / total * 100))%  confusion \(fmt(der.confusion / total * 100))%  (scored reference speech \(fmt(der.totalRefSpeech)) s)"
         )
     }
+    let fluidAudioOrder = DiarizationDER.compute(
+        ref: subtract(reference, overlapIntervals(reference)),
+        hyp: subtract(hypothesis, overlapIntervals(reference)),
+        collar: 0.25
+    )
+    print("(for comparison, FluidAudio's map-then-mask order, overlap removed, collar 0.25: DER \(fmt(fluidAudioOrder.der * 100))%)")
     print("speakers: reference \(referenceSpeakers), hypothesis \(hypothesisSpeakers); turns \(turns.count)")
 }
 
-private func overlapIntervals(_ segments: [DERSpeakerSegment]) -> [(Double, Double)] {
+func overlapIntervals(_ segments: [DERSpeakerSegment]) -> [(Double, Double)] {
     var events: [(Double, Int)] = []
     for segment in segments {
         events.append((segment.start, 1))
@@ -80,7 +82,7 @@ private func overlapIntervals(_ segments: [DERSpeakerSegment]) -> [(Double, Doub
     return result
 }
 
-private func subtract(_ segments: [DERSpeakerSegment], _ cuts: [(Double, Double)]) -> [DERSpeakerSegment] {
+func subtract(_ segments: [DERSpeakerSegment], _ cuts: [(Double, Double)]) -> [DERSpeakerSegment] {
     var result: [DERSpeakerSegment] = []
     for segment in segments {
         var pieces = [(segment.start, segment.end)]
@@ -102,4 +104,19 @@ private func subtract(_ segments: [DERSpeakerSegment], _ cuts: [(Double, Double)
         result += pieces.map { DERSpeakerSegment(speaker: segment.speaker, start: $0.0, end: $0.1) }
     }
     return result
+}
+
+/// Frames inside a collar around a reference segment boundary, or (optionally) where the
+/// reference has 2+ speakers, are removed from reference and hypothesis before the
+/// Hungarian mapping is chosen, as pyannote.metrics does. Equivalent to cropping both to
+/// the evaluated region and scoring with collar 0.
+func pyannoteOrderDER(reference: [DERSpeakerSegment], hypothesis: [DERSpeakerSegment], collar: Double, skipOverlap: Bool) -> DERResult {
+    var cuts: [(Double, Double)] = skipOverlap ? overlapIntervals(reference) : []
+    if collar > 0 {
+        for segment in reference {
+            cuts.append((segment.start - collar / 2, segment.start + collar / 2))
+            cuts.append((segment.end - collar / 2, segment.end + collar / 2))
+        }
+    }
+    return DiarizationDER.compute(ref: subtract(reference, cuts), hyp: subtract(hypothesis, cuts), collar: 0)
 }
