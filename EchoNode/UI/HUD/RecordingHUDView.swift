@@ -53,6 +53,8 @@ struct RecordingHUDView: View {
                 flashContent(flash)
             } else if let undo = appState.requestCleanupUndo, appState.phase == .idle {
                 undoCleanupButton(undo)
+            } else if let suggestion = appState.languageSuggestion, appState.phase == .idle {
+                languageSuggestionContent(suggestion)
             } else {
                 phaseContent
             }
@@ -186,6 +188,33 @@ struct RecordingHUDView: View {
         .help(Text("Put the original wording back"))
     }
 
+    /// "Sounded like German — switch?" Mouse-only for the same reason as the
+    /// undo button; "Don't suggest" is the persistent opt-out at the point of
+    /// annoyance, with Settings → Dictation to turn it back on.
+    private func languageSuggestionContent(_ suggestion: LanguageSuggestionPrompt) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "globe")
+                .foregroundStyle(.secondary)
+            Text("Sounded like \(suggestion.languageName)")
+                .font(.callout)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Button("Switch") {
+                suggestion.switchLanguage()
+            }
+            .buttonStyle(.plain)
+            .font(.callout.weight(.semibold))
+            .foregroundStyle(.tint)
+            .help(Text("Use this language for dictation from now on"))
+            Button("Don't suggest") {
+                suggestion.disableSuggestions()
+            }
+            .buttonStyle(.plain)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+        }
+    }
+
     /// Takes up its space even while invisible so the pill never shifts when
     /// the pointer arrives. The panel never becomes key, so this is also the
     /// only way to cancel with the mouse.
@@ -276,7 +305,9 @@ struct RecordingHUDView: View {
     /// continuously as live text grows), so this doesn't need to track
     /// `liveTranscript`'s length, only whether it's non-empty.
     private var currentSize: CGSize {
-        if appState.phase == .idle, appState.hudFlash != nil || appState.requestCleanupUndo != nil {
+        if appState.phase == .idle, appState.languageSuggestion != nil {
+            RecordingHUDMetrics.suggestionSize
+        } else if appState.phase == .idle, appState.hudFlash != nil || appState.requestCleanupUndo != nil {
             RecordingHUDMetrics.flashSize
         } else if appState.phase == .recording, !appState.liveTranscript.isEmpty {
             RecordingHUDMetrics.expandedSize
@@ -315,6 +346,10 @@ nonisolated enum RecordingHUDMetrics {
     static let expandedSize = CGSize(width: 380, height: 64)
     /// Outcome messages are longer than the waveform pill allows in Dutch.
     static let flashSize = CGSize(width: 320, height: 44)
+    /// The language suggestion carries a sentence plus two buttons, so it needs
+    /// more room than an outcome message ("Klonk als Duits — Wisselen / Niet
+    /// meer voorstellen").
+    static let suggestionSize = CGSize(width: 400, height: 44)
     /// Command Mode's pill carries a text label, so it is wider than dictation's.
     static let commandSize = CGSize(width: 290, height: 44)
     static let commandTint = Color.indigo

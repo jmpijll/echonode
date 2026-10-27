@@ -13,6 +13,8 @@ nonisolated extension SettingsStore.Keys {
         fnKeyEnabled,
         transcriptionEngine,
         dictationLanguageCode,
+        languageSuggestionEnabled,
+        languageSuggestionDates,
         parakeetModelReady,
         parakeetUltraModelReady,
         whisperModelReady,

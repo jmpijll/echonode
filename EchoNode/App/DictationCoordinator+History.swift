@@ -2,10 +2,12 @@ import AppKit
 import ApplicationServices
 
 /// What `insertAndRecord` leaves for the HUD: a notice about the insertion,
-/// and an undo offer when the cleanup can be taken back.
+/// an undo offer when the cleanup can be taken back, and whether the text
+/// actually reached its target.
 struct InsertionReport {
     let flash: HUDFlash?
     let undo: PendingCleanupUndo?
+    let delivered: Bool
 }
 
 /// Where one dictation's text is headed, decided when the recording ended and
@@ -38,7 +40,7 @@ extension DictationCoordinator {
         }
         let entry = recordOnly(capture, targeting: bundleID, audio: audio)
         let undo = readback.finish(capture, delivery: delivery, target: target, to: destination, entry: entry)
-        return InsertionReport(flash: delivery.hudFlash, undo: undo)
+        return InsertionReport(flash: delivery.hudFlash, undo: undo, delivered: delivery.succeeded)
     }
 
     /// Files a capture to History without inserting anywhere — shared by

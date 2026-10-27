@@ -164,7 +164,7 @@ private struct Stores {
         let vad = SileroVoiceActivityDetector()
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
-        let (cleanupUndo, correctionLearner) = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
+        let (cleanupUndo, correctionLearner, languageSuggestion) = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let enhancer = Self.makeEnhancer(
@@ -182,7 +182,7 @@ private struct Stores {
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
             voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: cleanupUndo,
-            correctionLearner: correctionLearner
+            correctionLearner: correctionLearner, languageSuggestion: languageSuggestion
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
@@ -291,25 +291,25 @@ private struct Stores {
         return modelManager
     }
 
-    /// The "Undo cleanup" offer, tied to the HUD both ways: it shows and hides
-    /// the pill, and anything else taking the pill over ends the offer.
-    private static func makeCleanupUndo(appState: AppState, history: HistoryStore, hud: HUDPanelController) -> CleanupUndoOffer {
-        let offer = CleanupUndoOffer(
-            appState: appState, undoer: CleanupUndoer(), history: history, shortcut: UndoKeyboardShortcut(),
-            present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
-        )
-        hud.onTakeover = { [weak offer] in offer?.withdraw() }
-        return offer
-    }
-
     /// What watches the field after a dictation was inserted: the "Undo
     /// cleanup" offer, and "Learn words from my corrections", which is gated on
     /// its setting and on the per-app and per-site "dictation off" rules. An
     /// undo ends the learner's session.
     private static func makeAfterInsertion(
         appState: AppState, settings: SettingsStore, stores: Stores, hud: HUDPanelController
-    ) -> (CleanupUndoOffer, CorrectionLearner) {
-        let undo = makeCleanupUndo(appState: appState, history: stores.history, hud: hud)
+    ) -> (CleanupUndoOffer, CorrectionLearner, LanguageSuggestionOffer) {
+        let undo = CleanupUndoOffer(
+            appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
+            present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
+        )
+        let offer = LanguageSuggestionOffer(
+            appState: appState, settings: settings,
+            present: { hud.showLanguageSuggestion() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
+        )
+        hud.onTakeover = { [weak undo, weak offer] in
+            undo?.withdraw()
+            offer?.withdraw()
+        }
         let learner = CorrectionLearner(
             appState: appState,
             vocabulary: stores.vocabulary,
@@ -317,7 +317,7 @@ private struct Stores {
             isDisabled: { stores.appOverrides.isDisabled(bundleID: $0, url: $1) }
         )
         undo.onRestored = { [weak learner] in learner?.stop() }
-        return (undo, learner)
+        return (undo, learner, offer)
     }
 
     /// Without services (the screenshot run) the engine step must not start a download.

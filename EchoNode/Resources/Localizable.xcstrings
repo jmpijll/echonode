@@ -1921,6 +1921,22 @@
         }
       }
     },
+    "Don't suggest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't suggest"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet meer voorstellen"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "en": {
@@ -2813,6 +2829,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Taalpakket nog niet gedownload"
+          }
+        }
+      }
+    },
+    "Language suggestions off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language suggestions off"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taalsuggesties staan uit"
           }
         }
       }
@@ -4273,6 +4305,22 @@
         }
       }
     },
+    "Sounded like %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sounded like %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klonk als %@"
+          }
+        }
+      }
+    },
     "Space used: %@": {
       "localizations": {
         "en": {
@@ -5073,6 +5121,22 @@
         }
       }
     },
+    "Suggest switching language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suggest switching language"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taalwissel voorstellen"
+          }
+        }
+      }
+    },
     "Supported": {
       "localizations": {
         "en": {
@@ -5085,6 +5149,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ondersteund"
+          }
+        }
+      }
+    },
+    "Switch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wisselen"
+          }
+        }
+      }
+    },
+    "Switched to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switched to %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overgeschakeld naar %@"
           }
         }
       }
@@ -5937,6 +6033,22 @@
         }
       }
     },
+    "Use this language for dictation from now on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use this language for dictation from now on"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebruik deze taal voortaan voor dictaat"
+          }
+        }
+      }
+    },
     "Version %@": {
       "localizations": {
         "en": {
@@ -6045,6 +6157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Als een dictaat niet klinkt als je geregistreerde stem — een tv, een collega, iemand anders in de kamer — wordt het invoegen gepauzeerd zodat je kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Vereist eenmalige stemregistratie hieronder; doet niets totdat je dit hebt geregistreerd. De eerste keer dat je je stem registreert, wordt eenmalig een klein model gedownload (ruim kleiner dan elke spraakengine)."
+          }
+        }
+      }
+    },
+    "When a dictation is clearly in another language, the pill offers a one-click switch after it has been inserted. Only for dictations of five words or more, at most once per language per day, and only for languages the current Speech Engine can transcribe. What was typed stays as it is.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When a dictation is clearly in another language, the pill offers a one-click switch after it has been inserted. Only for dictations of five words or more, at most once per language per day, and only for languages the current Speech Engine can transcribe. What was typed stays as it is."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als een dictaat duidelijk in een andere taal is, biedt de pil na het invoegen een wissel met één klik aan. Alleen bij dictaten van vijf woorden of meer, hooguit één keer per taal per dag, en alleen voor talen die de huidige spraakengine aankan. Wat er is getypt, blijft staan."
           }
         }
       }

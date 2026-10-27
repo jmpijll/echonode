@@ -70,6 +70,7 @@ struct PendingCleanupUndo {
     /// Called after an undo rewrote the field, so what watched it for
     /// corrections stops: that edit was not a correction.
     var onRestored: (() -> Void)?
+    private var afterExpiry: (() -> Void)?
 
     init(
         appState: AppState,
@@ -139,9 +140,14 @@ struct PendingCleanupUndo {
         return PendingCleanupUndo(rawText: capture.rawTranscript, anchor: anchor, entry: entry)
     }
 
-    func offer(_ pending: PendingCleanupUndo) {
+    /// `afterExpiry` runs only when the offer runs its full window on its own.
+    /// Use it for whatever the pill should show *after* the undo button rather
+    /// than instead of it. Acting on the offer, or anything taking the pill
+    /// over, drops it.
+    func offer(_ pending: PendingCleanupUndo, then afterExpiry: (() -> Void)? = nil) {
         clear()
         self.pending = pending
+        self.afterExpiry = afterExpiry
         appState.requestCleanupUndo = { [weak self] in self?.perform() }
         shortcut.onTrigger = { [weak self] in self?.perform() }
         shortcut.arm()
@@ -174,15 +180,18 @@ struct PendingCleanupUndo {
 
     private func expire() {
         guard pending != nil else { return }
+        let afterExpiry = afterExpiry
         clear()
         if appState.phase == .idle {
             dismissPill()
         }
+        afterExpiry?()
     }
 
     private func clear() {
         timer.cancel()
         pending = nil
+        afterExpiry = nil
         appState.requestCleanupUndo = nil
         shortcut.onTrigger = nil
         shortcut.disarm()

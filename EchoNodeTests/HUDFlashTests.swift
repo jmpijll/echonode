@@ -54,11 +54,17 @@ struct HUDFlashTests {
     }
 
     @Test(arguments: [
-        HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone, .undoCopiedToClipboard
+        HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone,
+        .undoCopiedToClipboard, .languageSwitched("German"), .languageSuggestionsOff
     ])
     func everyFlashHasATextAndAGlyph(flash: HUDFlash) {
         #expect(!flash.message.isEmpty)
         #expect(!flash.symbol.isEmpty)
+    }
+
+    @Test func switchingAndOptingOutAreNotProblems() {
+        #expect(!HUDFlash.languageSwitched("German").isProblem)
+        #expect(!HUDFlash.languageSuggestionsOff.isProblem)
     }
 
     // MARK: - Presenter
@@ -134,5 +140,63 @@ struct HUDFlashTests {
             await Task.yield()
         }
         #expect(visibility.dismissed == 1)
+    }
+
+    // MARK: - Handing the pill on
+
+    @Test func aFlashHandsOverOnlyOnceItsMessageHasGone() async {
+        let appState = AppState()
+        let clock = ManualClock()
+        let visibility = Visibility()
+        let presenter = presenter(appState, clock, visibility)
+        var dismissedWhenHandedOver = -1
+        var handedOver = 0
+
+        presenter.flash(.cleanupUndone) {
+            dismissedWhenHandedOver = visibility.dismissed
+            handedOver += 1
+        }
+        await waitForSleeper(clock)
+        #expect(handedOver == 0, "nothing takes the pill over while the message is still up")
+
+        clock.advance(by: HUDFlash.cleanupUndone.duration)
+        while handedOver == 0 {
+            await Task.yield()
+        }
+
+        #expect(handedOver == 1)
+        #expect(dismissedWhenHandedOver == 1, "the message is hidden before the next content appears")
+    }
+
+    @Test func aReplacedFlashNeverHandsOver() async {
+        let appState = AppState()
+        let clock = ManualClock()
+        let visibility = Visibility()
+        let presenter = presenter(appState, clock, visibility)
+        var handedOver = 0
+
+        presenter.flash(.noSpeech) { handedOver += 1 }
+        presenter.flash(.pastedViaClipboard)
+        await waitForSleeper(clock)
+        clock.advance(by: .seconds(60))
+        await Task.yield()
+
+        #expect(handedOver == 0, "the replaced flash's follow-up content is dropped with it")
+    }
+
+    @Test func aCancelledFlashNeverHandsOver() async {
+        let appState = AppState()
+        let clock = ManualClock()
+        let visibility = Visibility()
+        let presenter = presenter(appState, clock, visibility)
+        var handedOver = 0
+
+        presenter.flash(.insertionFailed) { handedOver += 1 }
+        await waitForSleeper(clock)
+        presenter.cancel()
+        clock.advance(by: .seconds(60))
+        await Task.yield()
+
+        #expect(handedOver == 0, "a recording taking the panel over must not get a stale suggestion behind it")
     }
 }

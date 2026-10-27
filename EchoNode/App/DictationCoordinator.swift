@@ -14,7 +14,7 @@ import Observation
     private let modelManager: ModelManager
     let insertion: InsertionService
     let history: HistoryStore
-    private let appOverrides: AppOverrideStore
+    let appOverrides: AppOverrideStore
     /// The "captured samples → outcome" stage (VAD trim, override
     /// resolution, transcription, vocabulary boosting, enhancement) — kept
     /// out of this class; see its own doc comment.
@@ -36,9 +36,11 @@ import Observation
     /// "Undo cleanup" after an insertion; see its own doc comment.
     let cleanupUndo: CleanupUndoOffer
     /// "Learn words from my corrections"; see its own doc comment for what it reads.
-    let correctionLearner: CorrectionLearner
+    let correctionLearner: CorrectionLearner,
     /// Orders the reads around an insertion; see its own doc comment.
     let readback: InsertionReadback
+    /// "Sounded like German — switch?" after an insertion; see its own doc comment.
+    let languageSuggestion: LanguageSuggestionOffer
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     let cancelGate: RecordingCancelGate
@@ -103,7 +105,8 @@ import Observation
         voiceLockModel: VoiceLockModel,
         voiceEnrollment: VoiceEnrollmentStore,
         cleanupUndo: CleanupUndoOffer,
-        correctionLearner: CorrectionLearner
+        correctionLearner: CorrectionLearner,
+        languageSuggestion: LanguageSuggestionOffer
     ) {
         self.appState = appState
         self.settings = settings
@@ -122,6 +125,7 @@ import Observation
         self.cleanupUndo = cleanupUndo
         self.correctionLearner = correctionLearner
         readback = InsertionReadback(undo: cleanupUndo, learner: correctionLearner)
+        self.languageSuggestion = languageSuggestion
         confidenceReviewGate = LowConfidenceReviewGate(appState: appState, hud: hud)
         voiceLockGate = VoiceLockGate(appState: appState, hud: hud, model: voiceLockModel, enrollment: voiceEnrollment)
         hotkeyMonitor = HotkeyMonitorController(hotkeys: hotkeys, permissions: permissions, settings: settings)
@@ -351,6 +355,7 @@ import Observation
         appState.lastInsertionFlaggedLowConfidence = false
         var flash = outcome.hudFlash
         var undo: PendingCleanupUndo?
+        var suggestion: LanguageSuggestion?
         if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
             let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
             // `trimmedSamples` — voice lock verifies against the
@@ -370,6 +375,9 @@ import Observation
                 let report = await insertAndRecord(capture, to: destination, audio: trimmedSamples ?? samples)
                 flash = report.flash
                 undo = report.undo
+                suggestion = await makeLanguageSuggestion(
+                    for: capture, bundleID: bundleID, url: url, delivered: report.delivered
+                )
                 if settings.uncertainWordsMode.flagsAfterInserting, hasLowConfidence {
                     await confidenceReviewGate.showMarkerBriefly()
                 }
@@ -387,10 +395,6 @@ import Observation
         appState.transition(to: .idle)
         appState.lastInsertionFlaggedLowConfidence = false
         isDictating = false
-        if let undo {
-            cleanupUndo.offer(undo)
-        } else if let flash {
-            hud.flash(flash)
-        }
+        presentPostInsertion(undo: undo, flash: flash, suggestion: suggestion)
     }
 }

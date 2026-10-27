@@ -20,6 +20,17 @@ struct DictationSettingsTab: View {
                 Text("Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Toggle("Suggest switching language", isOn: $settings.languageSuggestionEnabled)
+                Text(
+                    """
+                    When a dictation is clearly in another language, the pill offers a one-click switch after it \
+                    has been inserted. Only for dictations of five words or more, at most once per language per \
+                    day, and only for languages the current Speech Engine can transcribe. What was typed stays as \
+                    it is.
+                    """
+                )
+                .font(.callout)
+                .foregroundStyle(.secondary)
             }
 
             Section {

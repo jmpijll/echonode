@@ -81,6 +81,11 @@ import Observation
     /// `requestRecordingCancel`. Owned by `CleanupUndoOffer`.
     var requestCleanupUndo: (() -> Void)?
 
+    /// Set only while the pill offers to switch the dictation language after an
+    /// insertion ("Sounded like German — switch?"); its two buttons call into
+    /// it. Owned by `LanguageSuggestionOffer`.
+    var languageSuggestion: LanguageSuggestionPrompt?
+
     /// Everyone who wants to hear about a phase change: the undo offer and the
     /// word learner end what they are doing as soon as anything else starts.
     @ObservationIgnored private var phaseObservers: [(AppPhase) -> Void] = []

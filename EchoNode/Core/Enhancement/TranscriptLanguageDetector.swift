@@ -14,17 +14,31 @@ nonisolated enum TranscriptLanguageDetector {
     /// (98-100%), not as a strict line right at the observed floor.
     static let minimumConfidence = 0.5
 
-    /// Returns an ISO 639-1 code (matching `Transcript.detectedLanguageCode`
-    /// and `DictationLanguage.isoCode`'s existing format) or `nil` if the
-    /// text is empty or the recognizer isn't confident enough to trust.
-    static func detect(_ text: String) -> String? {
+    /// The recognizer's best guess and how sure it is, before any threshold
+    /// is applied — for callers that need more than `detect`'s yes/no (the
+    /// language suggestion gates on a much higher confidence than general
+    /// detection does).
+    nonisolated struct Hypothesis: Equatable {
+        let languageCode: String
+        let confidence: Double
+    }
+
+    /// The dominant language and its confidence, or `nil` for empty text.
+    static func hypothesis(_ text: String) -> Hypothesis? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(trimmed)
         guard let dominant = recognizer.dominantLanguage else { return nil }
         let confidence = recognizer.languageHypotheses(withMaximum: 1)[dominant] ?? 0
-        guard confidence >= minimumConfidence else { return nil }
-        return dominant.rawValue
+        return Hypothesis(languageCode: dominant.rawValue, confidence: confidence)
+    }
+
+    /// Returns an ISO 639-1 code (matching `Transcript.detectedLanguageCode`
+    /// and `DictationLanguage.isoCode`'s existing format) or `nil` if the
+    /// text is empty or the recognizer isn't confident enough to trust.
+    static func detect(_ text: String) -> String? {
+        guard let hypothesis = hypothesis(text), hypothesis.confidence >= minimumConfidence else { return nil }
+        return hypothesis.languageCode
     }
 }
