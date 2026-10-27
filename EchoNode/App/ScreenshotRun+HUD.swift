@@ -52,7 +52,12 @@
             for (name, device, command) in [
                 ("hud-silent-input", "MacBook Pro Microphone", false),
                 ("hud-silent-input-long-name", "Alex\u{2019}s AirPods Pro with Spatial Audio", false),
-                ("hud-silent-input-command", "MacBook Pro Microphone", true)
+                ("hud-silent-input-command", "MacBook Pro Microphone", true),
+                (
+                    "hud-silent-input-emoji-name",
+                    String(repeating: "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", count: 28),
+                    false
+                )
             ] {
                 try await shooter.shoot(
                     "\(name).png",

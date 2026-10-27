@@ -94,19 +94,39 @@ nonisolated enum HUDFlashAction: Equatable {
 
 /// The wording of the pill's "the microphone hears nothing" warning.
 nonisolated enum SilentInputWarning {
-    /// Longest device name the pill draws; longer ones lose their middle,
-    /// keeping the start ("Alex's AirPods") and the end ("Pro Max") that tell
-    /// two devices apart. The tooltip and VoiceOver read the full name.
-    static let maximumDisplayedNameLength = 28
-
-    static func message(deviceName: String?, shortened: Bool = false) -> String {
+    static func message(deviceName: String?) -> String {
         guard let deviceName, !deviceName.isEmpty else {
             return String(localized: "No sound from your microphone")
         }
-        let name = shortened ? middleTruncated(deviceName, to: maximumDisplayedNameLength) : deviceName
-        return String(localized: "No sound from \(name)")
+        return String(localized: "No sound from \(deviceName)")
     }
 
+    /// The message with the device name shortened in the middle until the whole
+    /// message is no wider than `maxWidth` as `measure` reports it, keeping the
+    /// start ("Alex's AirPods") and the end ("Pro Max") that tell two devices
+    /// apart. Measured, not counted: a name of emoji or wide letters is far wider
+    /// than the same number of narrow ones. The tooltip and VoiceOver read the
+    /// full name through `message(deviceName:)`.
+    static func message(deviceName: String?, fittingWidth maxWidth: CGFloat, measure: (String) -> CGFloat) -> String {
+        guard let deviceName, !deviceName.isEmpty else { return message(deviceName: nil) }
+        let full = message(deviceName: deviceName)
+        guard measure(full) > maxWidth else { return full }
+        // The widest name that fits: `shortened(n)` is never wider than `shortened(n + 1)`.
+        var low = 2, high = deviceName.count - 1, best: String?
+        while low <= high {
+            let middle = (low + high) / 2
+            let candidate = message(deviceName: middleTruncated(deviceName, to: middle))
+            if measure(candidate) <= maxWidth {
+                best = candidate
+                low = middle + 1
+            } else {
+                high = middle - 1
+            }
+        }
+        return best ?? message(deviceName: "…")
+    }
+
+    /// `text` cut to `limit` characters (grapheme clusters), the middle replaced by "…".
     static func middleTruncated(_ text: String, to limit: Int) -> String {
         guard text.count > limit, limit > 1 else { return text }
         let tail = (limit - 1) / 2
