@@ -15,11 +15,19 @@ private actor FakeEngine: TranscriptionEngine {
     private let transcribeDelay: Duration
     private let unloadDelay: Duration
     private let prepareDelay: Duration
+    private let blockRemoval: Bool
+    private var removalWaiter: CheckedContinuation<Void, Never>?
 
-    init(transcribeDelay: Duration = .zero, unloadDelay: Duration = .zero, prepareDelay: Duration = .milliseconds(50)) {
+    init(
+        transcribeDelay: Duration = .zero,
+        unloadDelay: Duration = .zero,
+        prepareDelay: Duration = .milliseconds(50),
+        blockRemoval: Bool = false
+    ) {
         self.transcribeDelay = transcribeDelay
         self.unloadDelay = unloadDelay
         self.prepareDelay = prepareDelay
+        self.blockRemoval = blockRemoval
     }
 
     var isReady: Bool {
@@ -58,7 +66,15 @@ private actor FakeEngine: TranscriptionEngine {
 
     func removeDownload(knownDirectory _: URL?) async throws {
         removeCallCount += 1
+        if blockRemoval {
+            await withCheckedContinuation { removalWaiter = $0 }
+        }
         ready = false
+    }
+
+    func finishRemoval() {
+        removalWaiter?.resume()
+        removalWaiter = nil
     }
 }
 
@@ -104,6 +120,22 @@ struct ModelManagerTests {
             try? await Task.sleep(for: .milliseconds(5))
         }
         return false
+    }
+
+    @Test func meetingCannotStartWhileModelRemovalIsInFlight() async {
+        let engine = FakeEngine(blockRemoval: true)
+        let fixture = makeFixture(parakeet: engine)
+        let removal = Task { await fixture.manager.removeDownload(.parakeet) }
+        let started = await waitUntil { await engine.removeCallCount == 1 }
+        #expect(started)
+        #expect(fixture.manager.isInUse(.parakeet))
+        #expect(await !(fixture.manager.prepare(.parakeet)))
+        #expect(fixture.appState.transition(to: .transcribingFile))
+        #expect(!fixture.manager.beginMeetingProcessing())
+        await engine.finishRemoval()
+        #expect(await removal.value)
+        #expect(fixture.appState.transition(to: .idle))
+        #expect(!fixture.manager.isInUse(.parakeet))
     }
 
     @Test func cancellingMeetingPreparationStopsTheModelAndRestoresStatus() async {
