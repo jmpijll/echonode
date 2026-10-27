@@ -148,12 +148,95 @@ struct KeptRecordingsTests {
         await rig.store.settleRecordingWrites()
         rig.clock.date.addTimeInterval(3 * 24 * 60 * 60)
 
-        await rig.store.purgeExpiredRecordings()
+        await rig.store.reconcileRecordings()
 
         #expect(old.audioFileName == nil)
         let recentName = try #require(recent.audioFileName)
         #expect(try rig.recordingNames() == [recentName])
         #expect(try rig.entries().count == 2)
+    }
+
+    @Test func clearingHistoryWhileAnEncodeIsPendingLeavesNoAudioBehind() async throws {
+        let rig = try makeRig()
+        _ = record(rig)
+
+        rig.store.deleteAll()
+        await rig.store.settleRecordingWrites()
+
+        #expect(try rig.entries().isEmpty)
+        #expect(try rig.recordingNames().isEmpty)
+    }
+
+    @Test func turningKeepingOffAndBackOnDoesNotResurrectAPendingEncode() async throws {
+        let rig = try makeRig()
+        let entry = record(rig)
+
+        rig.keeps.isOn = false
+        await rig.store.deleteAllRecordings()
+        rig.keeps.isOn = true
+        await rig.store.settleRecordingWrites()
+
+        #expect(entry.audioFileName == nil)
+        #expect(try rig.recordingNames().isEmpty)
+    }
+
+    @Test func deletingAllRecordingsWorksEvenWhenNothingHasBeenMeasuredYet() async throws {
+        let rig = try makeRig()
+        let entry = record(rig)
+        await rig.store.settleRecordingWrites()
+        #expect(entry.audioFileName != nil)
+
+        // The Library's "space used" figure can still read 0 here; the cleanup
+        // must not depend on it.
+        await rig.store.deleteAllRecordings()
+
+        #expect(entry.audioFileName == nil)
+        #expect(try rig.recordingNames().isEmpty)
+    }
+
+    @Test func reconcilingWithKeepingOffDeletesEverythingAndClearsTheLinks() async throws {
+        let rig = try makeRig()
+        let entry = record(rig, "recent")
+        await rig.store.settleRecordingWrites()
+        #expect(entry.audioFileName != nil)
+
+        // The setting went off, but the app quit before the cleanup finished.
+        rig.keeps.isOn = false
+        await rig.store.reconcileRecordings()
+
+        #expect(entry.audioFileName == nil)
+        #expect(entry.text == "recent")
+        #expect(try rig.recordingNames().isEmpty)
+    }
+
+    @Test func reconcilingDeletesRecordingsNoEntryLinksToAndKeepsTheLinkedOnes() async throws {
+        let rig = try makeRig()
+        let linked = record(rig)
+        await rig.store.settleRecordingWrites()
+        let linkedName = try #require(linked.audioFileName)
+        // An encode that finished just before a crash, before its link was saved.
+        let orphan = try rig.files.write(audio)
+
+        await rig.store.reconcileRecordings()
+
+        #expect(!rig.files.contains(orphan))
+        #expect(try rig.recordingNames() == [linkedName])
+        #expect(linked.audioFileName == linkedName)
+    }
+
+    @Test func theOrphanSweepLeavesFilesAloneWhileAnEncodeIsInFlight() async throws {
+        let rig = try makeRig()
+        let pending = record(rig)
+        // Stands for a finished-but-not-yet-attached file of the in-flight write.
+        let inFlight = try rig.files.write(audio)
+
+        rig.store.deleteUnlinkedRecordings()
+        #expect(rig.files.contains(inFlight))
+
+        await rig.store.settleRecordingWrites()
+        rig.store.deleteUnlinkedRecordings()
+        #expect(!rig.files.contains(inFlight))
+        #expect(pending.audioFileName != nil)
     }
 
     @Test func replacingTheTextUpdatesTheEntryAndBumpsTheEditCount() throws {
@@ -176,7 +259,7 @@ struct KeptRecordingsTests {
 
         let entry = store.record(text: "a", rawText: "a", targetAppBundleID: nil, duration: 1, engine: "parakeet", audio: audio)
         await store.settleRecordingWrites()
-        await store.purgeExpiredRecordings()
+        await store.reconcileRecordings()
 
         #expect(entry.audioFileName == nil)
         #expect(await store.recordingsByteCount() == 0)

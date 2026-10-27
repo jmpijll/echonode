@@ -234,7 +234,7 @@ private struct Stores {
         let history = history
         Task {
             while !Task.isCancelled {
-                await history.purgeExpiredRecordings()
+                await history.reconcileRecordings()
                 try? await Task.sleep(for: .seconds(6 * 60 * 60))
             }
         }

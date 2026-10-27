@@ -42,14 +42,17 @@ struct KeepRecordingsSection: View {
         if isOn {
             settings.keepRecordings = true
         } else if usedBytes == 0 {
-            settings.keepRecordings = false
+            // Nothing to confirm, but the cleanup still runs: the figure may be
+            // stale, and a recording still being encoded has to be cancelled.
+            turnOffAndDelete()
         } else {
             isConfirmingTurnOff = true
         }
     }
 
-    /// The setting goes off first, so a recording still being encoded is
-    /// discarded when it finishes instead of landing after the delete.
+    /// The only way the setting goes off: never flipped on its own. It changes
+    /// first, then `deleteAllRecordings` deletes the files and invalidates any
+    /// encode still in flight so it can't land afterwards.
     private func turnOffAndDelete() {
         settings.keepRecordings = false
         dependencies.recordingPlayer.stop()
