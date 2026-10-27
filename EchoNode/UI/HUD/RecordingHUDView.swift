@@ -115,17 +115,19 @@ struct RecordingHUDView: View {
     @ViewBuilder
     private func recordingRow(_ content: HUDPillContent) -> some View {
         let isLive = !appState.liveTranscript.isEmpty
+        let silentPlan = silentRowPlan(for: content)
+        let timer = silentPlan.map(\.timer) ?? design.timer
         if !isLive {
             recordingGlyph
         }
         if design.timer == .leadingClock {
-            elapsedLabel
+            elapsedLabel(timer)
         }
         switch content {
         case .cancelConfirmation:
             cancelConfirmationPrompt
         case let .silentInput(deviceName):
-            silentInputWarning(deviceName: deviceName)
+            silentInputWarning(deviceName: deviceName, message: silentPlan?.message ?? "")
         default:
             if isLive {
                 // `.truncationMode(.head)` keeps the *end* of a growing
@@ -142,7 +144,7 @@ struct RecordingHUDView: View {
             }
         }
         if design.timer != .leadingClock {
-            elapsedLabel
+            elapsedLabel(timer)
         }
         cancelButton
     }
@@ -160,11 +162,11 @@ struct RecordingHUDView: View {
     /// will come out of it, and offers the microphone settings. The device
     /// name is shortened in the middle when long; the tooltip and VoiceOver
     /// keep the whole name.
-    private func silentInputWarning(deviceName: String?) -> some View {
+    private func silentInputWarning(deviceName: String?, message: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "mic.slash.fill")
                 .foregroundStyle(.orange)
-            Text(fittedSilentMessage(deviceName: deviceName))
+            Text(message)
                 .font(.callout)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -181,11 +183,13 @@ struct RecordingHUDView: View {
         }
     }
 
-    private func fittedSilentMessage(deviceName: String?) -> String {
-        let screenWidth = NSScreen.main?.visibleFrame.width ?? 1440
-        return SilentInputWarning.message(
-            deviceName: deviceName, fittingWidth: RecordingHUDMetrics.silentMessageWidth(screenWidth: screenWidth),
-            measure: HUDTextMetrics.calloutWidth
+    /// The silent-microphone row, fitted to the screen: what gives way when the name,
+    /// the badge and the buttons together are wider than it allows is `SilentRowLayout`'s call.
+    private func silentRowPlan(for content: HUDPillContent) -> SilentRowLayout.Plan? {
+        guard case let .silentInput(deviceName) = content else { return nil }
+        return SilentRowLayout.plan(
+            deviceName: deviceName, mode: appState.hudMode, elapsed: elapsed, timerStyle: design.timer,
+            screenWidth: NSScreen.main?.visibleFrame.width ?? 1440, measure: HUDTextMetrics.calloutWidth
         )
     }
 
@@ -208,10 +212,10 @@ struct RecordingHUDView: View {
 
     /// Nothing for the first `RecordingElapsed.threshold` seconds.
     @ViewBuilder
-    private var elapsedLabel: some View {
-        if let text = RecordingElapsed.text(elapsed: elapsed, style: design.timer) {
+    private func elapsedLabel(_ style: HUDTimerStyle?) -> some View {
+        if let style, let text = RecordingElapsed.text(elapsed: elapsed, style: style) {
             Group {
-                switch design.timer {
+                switch style {
                 case .trailingClock:
                     Text(text)
                         .font(.callout.monospacedDigit())
@@ -359,16 +363,6 @@ nonisolated enum RecordingHUDMetrics {
     /// The widest a pill may be, and how much of the screen's width it always leaves free.
     static let maximumWidth: CGFloat = 620
     static let screenMargin: CGFloat = 48
-    /// What the silent-microphone row needs besides its message: glyphs, the button,
-    /// the longest timer badge, the cancel slot, spacing and padding.
-    static let silentRowReservedWidth: CGFloat = 300
-
-    /// How wide the silent-microphone message may be on a screen this wide, so the
-    /// whole pill stays on it.
-    static func silentMessageWidth(screenWidth: CGFloat) -> CGFloat {
-        max(120, min(maximumWidth, screenWidth - screenMargin) - silentRowReservedWidth)
-    }
-
     /// The round action button; the system's smallest comfortable pointer target is 24 pt.
     static let actionIconDiameter: CGFloat = 28
     /// Used only while a streaming dictation is showing live text — two lines of
