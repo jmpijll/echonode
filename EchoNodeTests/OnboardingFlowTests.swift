@@ -19,6 +19,11 @@ struct OnboardingFlowTests {
         #expect(OnboardingLanguages.preselected(systemCode: nil) == ["en"])
     }
 
+    @Test func pointerOnlyShowsWhenFinishingFirstOnboarding() {
+        #expect(OnboardingPointerPolicy.shouldShow(hasCompletedOnboarding: false))
+        #expect(!OnboardingPointerPolicy.shouldShow(hasCompletedOnboarding: true))
+    }
+
     @Test func shortcutRequiresAccessibilityForFnOrARecordedCustomShortcut() {
         #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: nil))
         #expect(!OnboardingShortcut.canContinue(fnEnabled: true, accessibilityGranted: false, customShortcut: "⌥Space"))
