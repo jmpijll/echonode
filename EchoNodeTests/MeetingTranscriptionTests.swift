@@ -11,10 +11,18 @@ struct MeetingTranscriptionTests {
         }
     }
 
-    @Test func acceptsPunctuationAndSpacingDifferences() throws {
+    @Test func rejectsMissingSymbols() {
+        let timing = TokenTiming(token: "C", tokenId: 1, startTime: 0, endTime: 1, confidence: 1)
+        let transcript = Transcript(text: "C++", tokenTimings: [timing])
+        #expect(throws: MeetingTranscriptionError.incompleteTimings) {
+            try MeetingTranscription.timedWords(from: transcript, engine: .whisper)
+        }
+    }
+
+    @Test func acceptsSpacingDifferences() throws {
         let timings = [
-            TokenTiming(token: "hello", tokenId: 1, startTime: 0, endTime: 1, confidence: 1),
-            TokenTiming(token: " world", tokenId: 2, startTime: 1, endTime: 2, confidence: 1)
+            TokenTiming(token: "Hello,", tokenId: 1, startTime: 0, endTime: 1, confidence: 1),
+            TokenTiming(token: " world!", tokenId: 2, startTime: 1, endTime: 2, confidence: 1)
         ]
         let transcript = Transcript(text: "Hello, world!", tokenTimings: timings)
         #expect(try MeetingTranscription.timedWords(from: transcript, engine: .whisper).count == 2)

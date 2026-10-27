@@ -51,6 +51,6 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
     }
 
     private static func normalized(_ text: String) -> String {
-        String(text.precomposedStringWithCanonicalMapping.lowercased().filter { $0.isLetter || $0.isNumber })
+        String(text.precomposedStringWithCanonicalMapping.filter { !$0.isWhitespace })
     }
 }
