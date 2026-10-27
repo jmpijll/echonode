@@ -249,6 +249,14 @@
             try await show(.engine, as: "onboarding-4-engine-downloading.png")
             dependencies.modelManager.setStatusForScreenshot(.failed("The Internet connection appears to be offline."), for: engine)
             try await show(.engine, as: "onboarding-4-engine-failed.png")
+            try await show(.languages, as: "onboarding-languages-chips.png")
+            window.contentViewController = NSHostingController(
+                rootView: LanguagesStepView(settings: settings, initiallyExpanded: true)
+                    .frame(width: 492, height: 500)
+            )
+            window.setContentSize(NSSize(width: 540, height: 600))
+            try await pause(1.2)
+            try write(window, as: "onboarding-languages-expanded.png")
             settings.fnKeyEnabled = true
             try await show(.hotkey, as: "onboarding-5-shortcut-fn.png")
             settings.fnKeyEnabled = false
@@ -257,6 +265,11 @@
             try await show(.tryIt, as: "onboarding-6-try-it.png")
             setPermissions(.granted, .granted)
             try await show(.tryIt, as: "onboarding-6-try-it-ready.png")
+            window.orderOut(nil)
+            OnboardingPointer.show(shortcut: "Fn")
+            try await pause(1)
+            guard let popoverWindow = OnboardingPointer.windowForScreenshot else { throw CaptureError.noMenuBarItem }
+            try write(popoverWindow, as: "onboarding-pointer-popover.png")
         }
 
         // MARK: Scratchpad
@@ -302,4 +315,5 @@
             try save(image, as: "icon-states.png")
         }
     }
+
 #endif
