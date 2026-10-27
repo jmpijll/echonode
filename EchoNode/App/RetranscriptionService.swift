@@ -51,7 +51,9 @@ import Observation
 
     func retranscribe(_ entry: DictationHistoryEntry, using engine: TranscriptionEngineKind) async {
         guard canStart(using: engine) else { return }
-        guard let name = entry.audioFileName, let recordings = history.recordings, recordings.contains(name) else {
+        guard let name = entry.audioFileName, let recordings = history.recordings, let url = recordings.url(for: name),
+              recordings.contains(name)
+        else {
             failureMessage = String(localized: "This recording is no longer available.")
             return
         }
@@ -62,7 +64,7 @@ import Observation
             appState.transition(to: .idle)
         }
         do {
-            let decoded = try await AudioFileDecoder.decode(fileURL: recordings.url(for: name))
+            let decoded = try await AudioFileDecoder.decode(fileURL: url)
             let outcome = await transcriber.retranscribedOutcome(
                 from: decoded.samples, engine: engine, bundleID: entry.targetAppBundleID
             )

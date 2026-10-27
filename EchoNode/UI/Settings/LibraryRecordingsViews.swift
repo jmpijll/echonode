@@ -63,11 +63,11 @@ struct RecordingPlayButton: View {
     let entry: DictationHistoryEntry
 
     var body: some View {
-        if let name = entry.audioFileName, let recordings = dependencies.history.recordings {
+        if let name = entry.audioFileName, let recordings = dependencies.history.recordings, let url = recordings.url(for: name) {
             let player = dependencies.recordingPlayer
             let isPlaying = player.playingName == name
             Button {
-                player.toggle(name: name, url: recordings.url(for: name))
+                player.toggle(name: name, url: url)
             } label: {
                 Image(systemName: isPlaying ? "stop.fill" : "play.fill")
             }
