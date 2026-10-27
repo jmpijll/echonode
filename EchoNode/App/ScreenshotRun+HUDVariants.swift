@@ -66,7 +66,8 @@
             let cases = [
                 Case(name: "under-10s", seconds: 6), Case(name: "47s", seconds: 47), Case(name: "1m05", seconds: 65),
                 Case(name: "command", seconds: 47, command: true), Case(name: "live", seconds: 47, live: true),
-                Case(name: "silent", seconds: 47, silent: true)
+                Case(name: "silent", seconds: 47, silent: true),
+                Case(name: "silent-command", seconds: 47, command: true, silent: true)
             ]
             for item in cases {
                 try await shooter.shoot(

@@ -28,20 +28,35 @@ nonisolated enum SilentRowLayout {
     /// The shortest device name worth showing ("Al…ro").
     static let shortestName = 5
 
-    /// Width of the row for `message`, `timerText` (shown as a badge when `timerStyle` is
-    /// `.trailingBadgeWords`) and the recording mode, with `measure` giving text widths.
-    static func width(
-        message: String, timerText: String?, timerStyle: HUDTimerStyle?, mode: HUDMode, measure: (String) -> CGFloat
-    ) -> CGFloat {
+    /// Extra room for font rendering and rounding the measurements do not capture.
+    static let safetyPad: CGFloat = 8
+
+    /// What a row consists of.
+    struct Row {
+        let message: String
+        /// The badge text, if any; drawn in a capsule when `timerStyle` is `.trailingBadgeWords`.
+        let timerText: String?
+        let timerStyle: HUDTimerStyle?
+        let mode: HUDMode
+        /// Command Mode's label next to its glyph, in the language it is drawn in.
+        let commandLabel: String
+    }
+
+    /// Width of `row`, with `measure` giving text widths. Every text width is rounded
+    /// up to whole points and `safetyPad` is added, so this can only over-estimate.
+    static func width(of row: Row, measure: (String) -> CGFloat) -> CGFloat {
+        func text(_ string: String) -> CGFloat {
+            measure(string).rounded(.up)
+        }
         // Children of the pill's HStack: the glyph(s), the row, the badge, the cancel slot.
-        let leading = mode == .command ? commandGlyph + spacing + measure(String(localized: "Command")) : microphoneGlyph
+        let leading = row.mode == .command ? commandGlyph + spacing + text(row.commandLabel) : microphoneGlyph
         var total = padding + leading + spacing
         // The row: warning glyph, message, flexible gap, button.
-        total += warningGlyph + spacing + measure(message) + spacing + spacing + spacing + RecordingHUDMetrics.actionIconDiameter
-        if let timerText {
-            total += spacing + measure(timerText) + (timerStyle == .trailingBadgeWords ? badgePadding : 0)
+        total += warningGlyph + spacing + text(row.message) + spacing + spacing + spacing + RecordingHUDMetrics.actionIconDiameter
+        if let timerText = row.timerText {
+            total += spacing + text(timerText) + (row.timerStyle == .trailingBadgeWords ? badgePadding : 0)
         }
-        return total + spacing + cancelSlot
+        return total + spacing + cancelSlot + safetyPad
     }
 
     /// The width the pill may have on a screen `screenWidth` points wide.
@@ -56,11 +71,15 @@ nonisolated enum SilentRowLayout {
         let timerStyle: HUDTimerStyle
         let screenWidth: CGFloat
         var locale: Locale = .current
+        var commandLabel = String(localized: "Command")
     }
 
     static func plan(deviceName: String?, context: Context, measure: (String) -> CGFloat) -> Plan {
         let (mode, elapsed, timerStyle, locale) = (context.mode, context.elapsed, context.timerStyle, context.locale)
         let available = availableWidth(screenWidth: context.screenWidth)
+        func measured(_ text: String) -> CGFloat {
+            measure(text).rounded(.up)
+        }
         // Badge forms, richest first; a style that is already compact has no shorter form.
         var forms: [(style: HUDTimerStyle?, text: String?)] = []
         if let text = RecordingElapsed.text(elapsed: elapsed, style: timerStyle, locale: locale) {
@@ -72,20 +91,25 @@ nonisolated enum SilentRowLayout {
         forms.append((nil, nil))
 
         for form in forms {
-            let reserved = width(message: "", timerText: form.text, timerStyle: form.style, mode: mode, measure: measure)
-            let message = SilentInputWarning.message(
-                deviceName: deviceName, fittingWidth: available - reserved, measure: measure, shortestName: shortestName
+            let reserved = width(
+                of: Row(message: "", timerText: form.text, timerStyle: form.style, mode: mode, commandLabel: context.commandLabel),
+                measure: measured
             )
-            if measure(message) + reserved <= available {
+            let message = SilentInputWarning.message(
+                deviceName: deviceName, fittingWidth: available - reserved, measure: measured, shortestName: shortestName
+            )
+            if measured(message) + reserved <= available {
                 return Plan(message: message, timer: form.style, timerText: form.text)
             }
         }
         // Nothing but the message itself can give: cut its text.
-        let reserved = width(message: "", timerText: nil, timerStyle: nil, mode: mode, measure: measure)
-        let shortest = SilentInputWarning.message(
-            deviceName: deviceName, fittingWidth: 0, measure: measure, shortestName: 2
+        let reserved = width(
+            of: Row(message: "", timerText: nil, timerStyle: nil, mode: mode, commandLabel: context.commandLabel), measure: measured
         )
-        return Plan(message: tailTruncated(shortest, to: available - reserved, measure: measure), timer: nil, timerText: nil)
+        let shortest = SilentInputWarning.message(
+            deviceName: deviceName, fittingWidth: 0, measure: measured, shortestName: 2
+        )
+        return Plan(message: tailTruncated(shortest, to: available - reserved, measure: measured), timer: nil, timerText: nil)
     }
 
     /// `text` cut at the end, with "…", to the widest that fits `maxWidth`.
