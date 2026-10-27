@@ -202,7 +202,16 @@ private struct Stores {
         wireHUDMenu(hud)
 
         if startsServices {
-            activateAndKickOffLaunchTasks()
+            startServices()
+        }
+    }
+
+    private func startServices() {
+        activateAndKickOffLaunchTasks()
+        if settings.hasCompletedOnboarding, settings.onboardingPointerPending {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [settings] in
+                OnboardingPointer.presentPending(settings: settings, shortcut: OnboardingPointer.shortcut(settings: settings))
+            }
         }
     }
 

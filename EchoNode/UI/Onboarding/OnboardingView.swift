@@ -117,11 +117,14 @@ struct OnboardingView: View {
                         hasCompletedOnboarding: dependencies.settings.hasCompletedOnboarding
                     )
                     let shortcut = dependencies.settings.fnKeyEnabled ? "Fn" : (customShortcut ?? "Fn")
+                    if showPointer {
+                        dependencies.settings.onboardingPointerPending = true
+                    }
                     dependencies.settings.hasCompletedOnboarding = true
                     dismiss()
                     if showPointer {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                            OnboardingPointer.show(shortcut: shortcut)
+                            OnboardingPointer.presentPending(settings: dependencies.settings, shortcut: shortcut)
                         }
                     }
                 }
