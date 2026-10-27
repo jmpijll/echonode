@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dictation no longer reads the text in the focused field unless AI polish is going to use it. Before, the end of that field (up to 2,000 characters) was read on every dictation, whether or not polish ran. Now it is read only when Apple Intelligence is available and Cleanup intensity for that app or site is above Off, never from a password field, and never from one of EchoNode's own windows (so the scratchpad's text no longer informs polish). The text is only used in the on-device polish prompt and is not stored.
+
 ### Added
 
 - Learn words from my corrections (Settings → Text → Vocabulary, off by default). After a dictation, for about a minute, EchoNode re-reads the text of the one field it typed into every few seconds, only while that app is in front and that field is selected, never in password fields and never in an app or site where dictation is turned off. If you replace a word it typed with a name or an uncommon term, that word is added to your Vocabulary, marked ✨; common words are never learned, no replacement rule is created, and an edit is only used once it has stopped changing. The text is held in memory for that minute; the only thing saved is the added word. "Remove all learned words" clears them, and each one can be removed on its own. Learned words are used while vocabulary boosting is on. The README privacy section says exactly what is read and when.

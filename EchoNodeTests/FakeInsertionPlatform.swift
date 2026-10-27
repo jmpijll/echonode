@@ -17,6 +17,11 @@ import Foundation
     /// `fieldSnapshot`/`setSelection` read and move it.
     var field: FieldSnapshot?
     var focusedElementMatches = true
+    /// What `focusedElement()` returns; `nil` models nothing readable focused.
+    var focusedElementValue: AXUIElement? = AXUIElementCreateSystemWide()
+    var isSecure = false
+    /// How many times a field's value was read.
+    private(set) var valueReads = 0
     /// Which process owns every element; `nil` models an unreadable owner.
     var elementProcessID: pid_t? = FakeInsertionPlatform.otherAppProcessID
     static let otherAppProcessID: pid_t = 4242
@@ -57,6 +62,19 @@ import Foundation
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
         snapshotRequests.append(element)
         return field
+    }
+
+    func focusedElement() -> AXUIElement? {
+        focusedElementValue
+    }
+
+    func isSecureField(_: AXUIElement) -> Bool {
+        isSecure
+    }
+
+    func fieldText(of _: AXUIElement) -> String? {
+        valueReads += 1
+        return field?.text
     }
 
     func owningProcessID(of _: AXUIElement) -> pid_t? {

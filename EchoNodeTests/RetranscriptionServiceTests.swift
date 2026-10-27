@@ -55,6 +55,10 @@ private actor OtherEngine: TranscriptionEngine {
 }
 
 private actor PassThroughPolisher: DictationPolishing {
+    nonisolated var isAvailable: Bool {
+        true
+    }
+
     func polish(_ text: String, context _: String?, configuration _: PolishPromptBuilder.Configuration) async -> String {
         text
     }
