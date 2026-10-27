@@ -45,8 +45,15 @@ nonisolated struct RecordingFiles: Sendable {
     /// Where the recording called `name` lives, or `nil` if `name` is not one
     /// this type could have written (including anything with a path component).
     func url(for name: String) -> URL? {
-        guard Self.isRecordingName(name) else { return nil }
+        guard Self.isRecordingName(name), !directoryIsSymbolicLink else { return nil }
         return directory.appending(path: name, directoryHint: .notDirectory)
+    }
+
+    /// A `Recordings` that is itself a symlink is never operated on: resolving
+    /// it would make "inside the folder" mean wherever the link points. Checked
+    /// with `lstat` semantics, so only the folder's own entry is looked at.
+    private var directoryIsSymbolicLink: Bool {
+        (try? FileManager.default.attributesOfItem(atPath: directory.path))?[.type] as? FileAttributeType == .typeSymbolicLink
     }
 
     func contains(_ name: String) -> Bool {
@@ -57,6 +64,7 @@ nonisolated struct RecordingFiles: Sendable {
     /// under a temporary name and moved into place, so a crash mid-write can't
     /// leave a half-written recording that looks playable.
     func write(_ samples: [Float]) throws -> String {
+        guard !directoryIsSymbolicLink else { throw CocoaError(.fileWriteInvalidFileName) }
         let name = "\(Int(now().timeIntervalSince1970))-\(UUID().uuidString).\(Self.fileExtension)"
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let final = directory.appending(path: name, directoryHint: .notDirectory)
@@ -116,9 +124,12 @@ nonisolated struct RecordingFiles: Sendable {
     }
 
     /// Deletes every kept recording (including leftovers of an interrupted
-    /// write), except the ones named in `keeping`.
-    func removeAll(except keeping: Set<String> = []) {
+    /// write), except the ones named in `keeping`. `shouldContinue` is asked
+    /// before each delete, so a caller sweeping in the background can stop the
+    /// moment something else starts writing.
+    func removeAll(except keeping: Set<String> = [], while shouldContinue: () -> Bool = { true }) {
         for name in allNames() where !keeping.contains(name) {
+            guard shouldContinue() else { return }
             remove(name)
         }
     }
@@ -149,7 +160,8 @@ nonisolated struct RecordingFiles: Sendable {
     /// Anything else in there is invisible to this type, so a misconfigured
     /// directory can't cost the user other files.
     func allNames() -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter(Self.isRecordingName)
+        guard !directoryIsSymbolicLink else { return [] }
+        return ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter(Self.isRecordingName)
     }
 
     static func isRecordingName(_ name: String) -> Bool {
@@ -158,9 +170,36 @@ nonisolated struct RecordingFiles: Sendable {
 
     /// The date in a recording's name, or `nil` if `name` isn't exactly
     /// `<epoch seconds>-<uuid>.m4a` (optionally with the `.part` suffix).
+    /// Scanned by hand: it runs once per file in the folder, and a regex built
+    /// per call made a 1,000-file sweep ten times slower.
     static func creationDate(fromName name: String) -> Date? {
-        let pattern = /^(?<seconds>[0-9]{1,12})-[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\.m4a(\.part)?$/
-        guard let match = name.wholeMatch(of: pattern), let seconds = TimeInterval(match.output.seconds) else { return nil }
+        let bytes = Array(name.utf8)
+        var index = 0
+        var seconds: TimeInterval = 0
+        while index < bytes.count, let digit = decimalValue(bytes[index]) {
+            seconds = seconds * 10 + TimeInterval(digit)
+            index += 1
+        }
+        guard (1 ... 12).contains(index), index < bytes.count, bytes[index] == UInt8(ascii: "-") else { return nil }
+        index += 1
+        let uuidLength = 36
+        guard bytes.count >= index + uuidLength else { return nil }
+        for offset in 0 ..< uuidLength {
+            let byte = bytes[index + offset]
+            let isDash = [8, 13, 18, 23].contains(offset)
+            guard isDash ? byte == UInt8(ascii: "-") : isHexDigit(byte) else { return nil }
+        }
+        let suffix = bytes[(index + uuidLength)...]
+        guard suffix.elementsEqual(Array(".m4a".utf8)) || suffix.elementsEqual(Array(".m4a.part".utf8)) else { return nil }
         return Date(timeIntervalSince1970: seconds)
+    }
+
+    private static func decimalValue(_ byte: UInt8) -> Int? {
+        (UInt8(ascii: "0") ... UInt8(ascii: "9")).contains(byte) ? Int(byte - UInt8(ascii: "0")) : nil
+    }
+
+    private static func isHexDigit(_ byte: UInt8) -> Bool {
+        decimalValue(byte) != nil || (UInt8(ascii: "a") ... UInt8(ascii: "f")).contains(byte)
+            || (UInt8(ascii: "A") ... UInt8(ascii: "F")).contains(byte)
     }
 }
