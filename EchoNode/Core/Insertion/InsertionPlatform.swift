@@ -83,12 +83,11 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func secureVerdict(of element: AXUIElement) -> SecureVerdict {
-        func read(_ attribute: String) -> AXStringRead {
+        SecureFieldClassifier.verdict { attribute in
             var ref: CFTypeRef?
             let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &ref)
-            return AXStringRead(error: error, value: ref)
+            return (error, ref)
         }
-        return SecureFieldClassifier.verdict(role: read(kAXRoleAttribute), subrole: read(kAXSubroleAttribute))
     }
 
     func fieldText(of element: AXUIElement) -> String? {

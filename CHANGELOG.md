@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Dictation no longer reads the text in the focused field unless AI polish is going to use it. Before, the end of that field (up to 2,000 characters) was read at the start of every dictation, whether or not polish ran. Now it is read once, just before the polish step, only for text that will really be polished (Apple Intelligence available, Cleanup intensity for that app or site above Off), and only if the field you dictated into is still the focused one in the same app. It is never read from a password field or a field whose type can't be determined, nor from one of EchoNode's own windows (so the scratchpad's text no longer informs polish). Undo cleanup and "Learn words from my corrections" apply the same rule before reading a field. The text is only used in the on-device polish prompt and is not stored.
+- Dictation no longer reads the text in the focused field unless AI polish is going to use it. Before, the end of that field (up to 2,000 characters) was read at the start of every dictation, whether or not polish ran. Now it is read once, just before the polish step, only for text that will really be polished (Apple Intelligence available, Cleanup intensity for that app or site above Off), and only if the field you dictated into is still the focused one in the same app. It is never read from a password or other protected-content field, or a field whose type can't be determined, nor from one of EchoNode's own windows (so the scratchpad's text no longer informs polish). Undo cleanup and "Learn words from my corrections" apply the same rule before reading a field. The text is only used in the on-device polish prompt and is not stored.
 
 ### Added
 

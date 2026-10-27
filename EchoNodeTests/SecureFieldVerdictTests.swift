@@ -75,4 +75,100 @@ struct SecureFieldVerdictTests {
         #expect(!SecureVerdict.secure.allowsReading)
         #expect(!SecureVerdict.unknown.allowsReading)
     }
+
+    // MARK: - Protected content
+
+    @Test func aBooleanIsAValueAndOnlyABoolean() {
+        #expect(AXBoolRead(error: .success, value: kCFBooleanTrue) == .value(true))
+        #expect(AXBoolRead(error: .success, value: kCFBooleanFalse) == .value(false))
+        #expect(AXBoolRead(error: .success, value: NSNumber(value: 1)) == .failed, "a number is not a CFBoolean")
+        #expect(AXBoolRead(error: .success, value: "true" as CFString) == .failed)
+        #expect(AXBoolRead(error: .success, value: nil) == .failed)
+        #expect(AXBoolRead(error: .noValue, value: nil) == .absent)
+        #expect(AXBoolRead(error: .attributeUnsupported, value: nil) == .absent)
+        #expect(AXBoolRead(error: .cannotComplete, value: kCFBooleanFalse) == .failed)
+    }
+
+    @Test func protectedContentMakesAFieldSecureWithOrWithoutTheSubrole() {
+        #expect(SecureFieldClassifier.verdict(role: .value("AXTextField"), subrole: .absent, protectedContent: .value(true)) == .secure)
+        #expect(SecureFieldClassifier.verdict(
+            role: .value("AXTextField"),
+            subrole: .value("AXSearchField"),
+            protectedContent: .value(true)
+        ) == .secure)
+        #expect(SecureFieldClassifier.verdict(role: .failed, subrole: .failed, protectedContent: .value(true)) == .secure)
+    }
+
+    @Test func aFieldThatSaysItIsNotProtectedOrHasNoSuchFlagIsSafe() {
+        #expect(SecureFieldClassifier.verdict(role: .value("AXTextField"), subrole: .absent, protectedContent: .value(false)) == .notSecure)
+        #expect(SecureFieldClassifier.verdict(role: .value("AXTextField"), subrole: .absent, protectedContent: .absent) == .notSecure)
+    }
+
+    @Test func aProtectedFlagThatCannotBeReadIsUnknownNotSafe() {
+        #expect(SecureFieldClassifier.verdict(role: .value("AXTextField"), subrole: .absent, protectedContent: .failed) == .unknown)
+        #expect(SecureFieldClassifier
+            .verdict(role: .value("AXTextField"), subrole: .value("AXSearchField"), protectedContent: .failed) == .unknown)
+    }
+
+    // MARK: - Through synthetic Accessibility answers
+
+    /// Answers `readAttribute` from a table and records which attributes were asked, in order.
+    private func verdict(
+        role: (AXError, CFTypeRef?) = (.success, "AXTextField" as CFString),
+        subrole: (AXError, CFTypeRef?) = (.attributeUnsupported, nil),
+        protected: (AXError, CFTypeRef?) = (.attributeUnsupported, nil)
+    ) -> (SecureVerdict, [String]) {
+        var asked: [String] = []
+        let verdict = SecureFieldClassifier.verdict { attribute in
+            asked.append(attribute)
+            let answer: (AXError, CFTypeRef?) = switch attribute {
+            case kAXRoleAttribute: role
+            case kAXSubroleAttribute: subrole
+            case SecureFieldClassifier.protectedContentAttribute: protected
+            default: (.failure, nil)
+            }
+            return (answer.0, answer.1)
+        }
+        return (verdict, asked)
+    }
+
+    @Test func aPlainTextFieldIsReadable() {
+        #expect(verdict().0 == .notSecure)
+    }
+
+    @Test func aTextFieldWithNoSubroleThatReportsProtectedContentIsNotReadable() {
+        let (result, _) = verdict(protected: (.success, kCFBooleanTrue))
+        #expect(result == .secure)
+        #expect(!result.allowsReading)
+    }
+
+    @Test func aProtectedFlagOfFalseIsReadable() {
+        #expect(verdict(protected: (.success, kCFBooleanFalse)).0 == .notSecure)
+    }
+
+    @Test(arguments: [AXError.cannotComplete, .invalidUIElement, .illegalArgument, .failure])
+    func aFailedProtectedReadIsNotReadable(error: AXError) {
+        #expect(verdict(protected: (error, nil)).0 == .unknown)
+    }
+
+    @Test func aMalformedProtectedValueIsNotReadable() {
+        #expect(verdict(protected: (.success, NSNumber(value: 1))).0 == .unknown)
+        #expect(verdict(protected: (.success, "true" as CFString)).0 == .unknown)
+    }
+
+    @Test func aSecureSubroleStillWinsOverAnUnreadableFlag() {
+        #expect(verdict(subrole: (.success, SecureFieldClassifier.secureValue as CFString), protected: (.failure, nil)).0 == .secure)
+    }
+
+    @Test func theVerdictAsksOnlyForRoleSubroleAndTheProtectedFlagInThatOrder() {
+        let (_, asked) = verdict()
+        #expect(asked == [kAXRoleAttribute, kAXSubroleAttribute, SecureFieldClassifier.protectedContentAttribute])
+        #expect(!asked.contains(kAXValueAttribute))
+        #expect(!asked.contains(kAXSelectedTextRangeAttribute))
+        #expect(!asked.contains(kAXSelectedTextAttribute))
+    }
+
+    @Test func theProtectedAttributeIsTheOneApplePublishes() {
+        #expect(SecureFieldClassifier.protectedContentAttribute == "AXContainsProtectedContent")
+    }
 }
