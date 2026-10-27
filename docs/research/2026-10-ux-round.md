@@ -110,7 +110,7 @@ The pill is a Liquid Glass capsule at the bottom of the screen. Shot over a fake
 
 ![Recording, command, live text, cancel, progress and uncertain states](images/ux-round/hud-states.png)
 
-![Outcome flashes: no speech, pasted, microphone access, insertion failed](images/ux-round/hud-outcomes.png)
+![Outcome flashes: no speech, pasted, microphone access, insertion failed, and the two from the merged undo work (#44)](images/ux-round/hud-outcomes.png)
 
 ![The two review cards](images/ux-round/hud-review-cards.png)
 
