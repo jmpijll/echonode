@@ -29,7 +29,7 @@ extension MeetingNotesChunksTests {
         }
         #expect(chunks.joined() == text)
         #expect(chunks.count > 1)
-        #expect(chunks.allSatisfy { "instructions\nprompt\($0)".utf8.count <= 4096 - 1024 })
+        #expect(chunks.allSatisfy { "instructions\nprompt\($0)".utf8.count <= 4096 - 1024 - 256 })
     }
 
     @Test func rejectsUnsplittableGraphemeEvenWithAnOptimisticCounter() async {
