@@ -49,6 +49,8 @@ extension AudioInputDevice {
     var failing: Set<String> = []
     /// Nothing can start, not even the system default.
     var failsEverywhere = false
+    /// While set, recovery attempts wait on it before they build a session.
+    var recoveryGate: AttemptGate?
     /// What macOS reports as the default input.
     var systemDefault: AudioInputDevice?
     let clock = ManualClock()
@@ -82,6 +84,10 @@ extension AudioInputDevice {
             makeSession: { candidate, onSamples, _ in
                 try box.rig?.build(candidate, onSamples: onSamples) ?? { throw AudioCaptureError.inputUnavailable }()
             },
+            recoverSession: { candidate, onSamples, _ in
+                guard let rig = box.rig else { throw AudioCaptureError.inputUnavailable }
+                return try await rig.recover(candidate, onSamples: onSamples)
+            },
             recovery: recovery,
             clock: clock
         )
@@ -99,10 +105,24 @@ extension AudioInputDevice {
         sessions.last { !$0.isStopped }
     }
 
-    private func build(
+    /// What the service asks for while a recording is under way: it can be held
+    /// up by `recoveryGate`, standing in for a slow engine start.
+    private func recover(
         _ candidate: MicrophoneRanking.Candidate, onSamples: @escaping @Sendable ([Float]) -> Void
-    ) throws -> FakeCaptureSession {
+    ) async throws -> FakeCaptureSession {
         attempts.append(candidate)
+        if let recoveryGate {
+            await recoveryGate.wait()
+        }
+        return try build(candidate, onSamples: onSamples, recordAttempt: false)
+    }
+
+    private func build(
+        _ candidate: MicrophoneRanking.Candidate, onSamples: @escaping @Sendable ([Float]) -> Void, recordAttempt: Bool = true
+    ) throws -> FakeCaptureSession {
+        if recordAttempt {
+            attempts.append(candidate)
+        }
         if failsEverywhere {
             throw AudioCaptureError.inputUnavailable
         }
@@ -119,28 +139,46 @@ extension AudioInputDevice {
         return session
     }
 
-    func unplug(_ device: AudioInputDevice) {
+    func unplug(_ device: AudioInputDevice) async {
         connected.removeAll { $0.uid == device.uid }
         monitor.refresh()
+        await settle()
     }
 
-    func plugIn(_ device: AudioInputDevice) {
+    func plugIn(_ device: AudioInputDevice) async {
         connected.append(device)
         monitor.refresh()
+        await settle()
     }
 
-    func changeSystemDefault(to device: AudioInputDevice?) {
+    /// Delivers the engine's "stopped under me" notification.
+    func interrupt(_ session: FakeCaptureSession) async {
+        session.onInterrupted?()
+        await settle()
+    }
+
+    /// Waits for a recovery in progress to finish.
+    func settle() async {
+        while service.isRecovering {
+            await Task.yield()
+        }
+    }
+
+    func changeSystemDefault(to device: AudioInputDevice?) async {
         systemDefault = device
         monitor.refresh()
+        await settle()
     }
 
-    /// Lets the retry task reach its sleep, then moves the clock past it.
+    /// Lets the retry task reach its sleep, then moves the clock past it and
+    /// waits for the attempt it starts.
     func advanceRetryClock() async {
         while !clock.hasSleepers {
             await Task.yield()
         }
         clock.advance(by: .seconds(1))
         await Task.yield()
+        await settle()
     }
 
     /// The spool is written off the main thread; let it finish before its
@@ -148,5 +186,22 @@ extension AudioInputDevice {
     isolated deinit {
         _ = recovery.waitUntilIdle(timeout: 2)
         try? FileManager.default.removeItem(at: directory)
+    }
+}
+
+/// Holds an attempt until a test lets it go.
+@MainActor final class AttemptGate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private(set) var isWaiting = false
+
+    func wait() async {
+        isWaiting = true
+        await withCheckedContinuation { continuation = $0 }
+        isWaiting = false
+    }
+
+    func release() {
+        continuation?.resume()
+        continuation = nil
     }
 }

@@ -17,17 +17,21 @@ struct MicrophoneRankingTests {
     @Test func theHighestRankedConnectedDeviceComesFirst() {
         let ranking = [entry(Self.usb), entry(Self.builtIn), .systemDefault]
         let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.usb, Self.headset], systemDefault: nil)
-        #expect(candidates == [.device(Self.usb), .device(Self.builtIn), .systemDefault])
+        // The headset isn't ranked, so it only follows as a last resort.
+        #expect(candidates == [.device(Self.usb), .device(Self.builtIn), .systemDefault, .device(Self.headset)])
     }
 
     @Test func aRankedDeviceThatIsNotConnectedIsSkipped() {
         let ranking = [entry(Self.usb), entry(Self.builtIn), .systemDefault]
         let candidates = MicrophoneRanking.candidates(ranking: ranking, devices: [Self.builtIn, Self.headset], systemDefault: nil)
-        #expect(candidates == [.device(Self.builtIn), .systemDefault])
+        #expect(candidates == [.device(Self.builtIn), .systemDefault, .device(Self.headset)])
     }
 
     @Test func theSystemDefaultIsAlwaysTheLastResort() {
-        #expect(MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: nil) == [.systemDefault])
+        #expect(
+            MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: nil)
+                == [.systemDefault, .device(Self.builtIn)]
+        )
         #expect(
             MicrophoneRanking.candidates(ranking: [entry(Self.usb)], devices: [Self.usb], systemDefault: nil)
                 == [.device(Self.usb), .systemDefault]
@@ -59,7 +63,7 @@ struct MicrophoneRankingTests {
         let devices = [Self.krisp, Self.builtIn]
         #expect(
             MicrophoneRanking.candidates(ranking: [.systemDefault], devices: devices, systemDefault: Self.krisp)
-                == [.systemDefault]
+                == [.systemDefault, .device(Self.builtIn)]
         )
         let ranking = [RankedMicrophone.systemDefault, entry(Self.builtIn)]
         #expect(
@@ -94,7 +98,23 @@ struct MicrophoneRankingTests {
         let candidates = MicrophoneRanking.candidates(
             ranking: [entry(Self.usb)], devices: [Self.usb, Self.krisp, Self.builtIn], systemDefault: Self.krisp
         )
-        #expect(candidates == [.device(Self.usb)])
+        #expect(candidates == [.device(Self.usb), .device(Self.builtIn)])
+    }
+
+    @Test func aListedRankedDeviceThatFailsCannotHideTheRealFallbacks() {
+        // The ranked USB microphone is still listed (it may fail to start), the
+        // system default is an unranked virtual device, and a built-in works.
+        let candidates = MicrophoneRanking.candidates(
+            ranking: [entry(Self.usb)], devices: [Self.usb, Self.krisp, Self.builtIn, Self.headset], systemDefault: Self.krisp
+        )
+        #expect(candidates == [.device(Self.usb), .device(Self.builtIn), .device(Self.headset)])
+    }
+
+    @Test func fallbacksAreNotRepeatedWhenTheyAreAlreadyRanked() {
+        let candidates = MicrophoneRanking.candidates(
+            ranking: [entry(Self.builtIn), entry(Self.usb)], devices: [Self.usb, Self.builtIn], systemDefault: nil
+        )
+        #expect(candidates == [.device(Self.builtIn), .device(Self.usb), .systemDefault])
     }
 
     @Test func withNoRealDeviceLeftAndNoRankedSystemDefaultThereIsNothingToRecordFrom() {
@@ -108,7 +128,7 @@ struct MicrophoneRankingTests {
         let candidates = MicrophoneRanking.candidates(
             ranking: [entry(Self.usb)], devices: [Self.builtIn], systemDefault: Self.builtIn
         )
-        #expect(candidates == [.systemDefault])
+        #expect(candidates == [.systemDefault, .device(Self.builtIn)])
     }
 
     @Test func aVirtualSystemDefaultTheUserRankedIsUsed() {
@@ -121,7 +141,8 @@ struct MicrophoneRankingTests {
 
     @Test func aRealSystemDefaultIsAlwaysEligible() {
         #expect(
-            MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: Self.builtIn) == [.systemDefault]
+            MicrophoneRanking.candidates(ranking: [], devices: [Self.builtIn], systemDefault: Self.builtIn)
+                == [.systemDefault, .device(Self.builtIn)]
         )
     }
 

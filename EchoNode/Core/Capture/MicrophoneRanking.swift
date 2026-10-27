@@ -39,13 +39,14 @@ nonisolated enum MicrophoneRanking {
     /// virtual-device rule only limits EchoNode's own choices:
     /// - the system default appended as the last resort when the ranking
     ///   doesn't name it is skipped if it is an unranked virtual device;
-    /// - if that leaves nothing, the last resort is the connected non-virtual
-    ///   devices, built-in first;
     /// - a virtual device is otherwise only used when it is ranked itself.
     ///
-    /// With no real device at all the list is empty and the caller has no
-    /// microphone to record from. `systemDefault` is the device macOS currently
-    /// has selected, if known.
+    /// The connected non-virtual devices (built-in first) always follow the
+    /// ranked candidates as a last resort, so a ranked device that is listed
+    /// but fails to start can't leave the recording with nothing to fall to.
+    /// With no real device at all, and no ranked System Default, the list is
+    /// empty and the caller has no microphone to record from. `systemDefault` is
+    /// the device macOS currently has selected, if known.
     static func candidates(
         ranking: [RankedMicrophone], devices: [AudioInputDevice], systemDefault: AudioInputDevice?
     ) -> [Candidate] {
@@ -69,9 +70,11 @@ nonisolated enum MicrophoneRanking {
         if defaultIsAcceptableLastResort, !result.contains(.systemDefault) {
             result.append(.systemDefault)
         }
-        if result.isEmpty {
-            let real = devices.filter { !$0.isVirtual }
-            result = (real.filter(\.isBuiltIn) + real.filter { !$0.isBuiltIn }).map(Candidate.device)
+        // Always after the ranked candidates, so one that is listed but fails to
+        // start can't hide them.
+        let real = devices.filter { !$0.isVirtual }
+        for device in real.filter(\.isBuiltIn) + real.filter({ !$0.isBuiltIn }) where !result.contains(.device(device)) {
+            result.append(.device(device))
         }
         return result
     }

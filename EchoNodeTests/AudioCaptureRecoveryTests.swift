@@ -1,6 +1,7 @@
 import AVFoundation
 @testable import EchoNode
 import Foundation
+import Synchronization
 import Testing
 
 @MainActor
@@ -15,20 +16,20 @@ struct AudioCaptureRecoveryTests {
 
     // MARK: - One rebuild per event
 
-    @Test func anUnplugRebuildsOnceEvenWhenTheEngineAlsoReportsAnInterruption() throws {
+    @Test func anUnplugRebuildsOnceEvenWhenTheEngineAlsoReportsAnInterruption() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
         try rig.service.start()
         let first = try #require(rig.live)
 
-        rig.unplug(Self.usb)
-        first.onInterrupted?()
+        await rig.unplug(Self.usb)
+        await rig.interrupt(first)
 
         #expect(rig.sessions.count == 2)
         #expect(rig.live?.deviceUID == "built-in")
         _ = rig.service.stop()
     }
 
-    @Test func anInterruptionThatTheDeviceListRefreshAlreadyHandledRebuildsOnce() throws {
+    @Test func anInterruptionThatTheDeviceListRefreshAlreadyHandledRebuildsOnce() async throws {
         let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
         try rig.service.start()
         let first = try #require(rig.live)
@@ -36,20 +37,20 @@ struct AudioCaptureRecoveryTests {
         // The list changes without anyone having refreshed it yet; the
         // interruption's own refresh is what notices.
         rig.connected.removeAll { $0.uid == "usb" }
-        first.onInterrupted?()
+        await rig.interrupt(first)
 
         #expect(rig.sessions.count == 2)
         _ = rig.service.stop()
     }
 
-    @Test func anInterruptionFromAReplacedSessionIsIgnored() throws {
+    @Test func anInterruptionFromAReplacedSessionIsIgnored() async throws {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
         try rig.service.start()
         let first = try #require(rig.live)
-        first.onInterrupted?()
+        await rig.interrupt(first)
         #expect(rig.sessions.count == 2)
 
-        first.onInterrupted?()
+        await rig.interrupt(first)
 
         #expect(rig.sessions.count == 2)
         _ = rig.service.stop()
@@ -57,17 +58,17 @@ struct AudioCaptureRecoveryTests {
 
     // MARK: - Recovery after nothing could start
 
-    @Test func changingTheSystemDefaultAmongConnectedDevicesRetries() throws {
+    @Test func changingTheSystemDefaultAmongConnectedDevicesRetries() async throws {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn, Self.headset])
         rig.systemDefault = Self.headset
         try rig.service.start()
         rig.failsEverywhere = true
-        try #require(rig.live).onInterrupted?()
+        try await rig.interrupt(#require(rig.live))
         #expect(rig.service.inputIsSilent)
         #expect(rig.live == nil)
 
         rig.failsEverywhere = false
-        rig.changeSystemDefault(to: Self.builtIn)
+        await rig.changeSystemDefault(to: Self.builtIn)
 
         #expect(rig.live != nil)
         #expect(!rig.service.inputIsSilent)
@@ -78,7 +79,7 @@ struct AudioCaptureRecoveryTests {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
         try rig.service.start()
         rig.failsEverywhere = true
-        try #require(rig.live).onInterrupted?()
+        try await rig.interrupt(#require(rig.live))
         #expect(rig.live == nil)
 
         rig.failsEverywhere = false
@@ -93,7 +94,7 @@ struct AudioCaptureRecoveryTests {
         let rig = try CaptureRig(ranking: [.systemDefault], connected: [Self.builtIn])
         try rig.service.start()
         rig.failsEverywhere = true
-        try #require(rig.live).onInterrupted?()
+        try await rig.interrupt(#require(rig.live))
 
         for _ in 0 ..< 25 {
             await rig.advanceRetryClock()
@@ -146,6 +147,112 @@ struct AudioCaptureRecoveryTests {
         #expect(throws: AudioCaptureError.self) { try rig.service.start() }
         #expect(rig.attempts.isEmpty)
         #expect(!rig.service.isCapturing)
+    }
+
+    // MARK: - A failing ranked device can't hide the fallbacks
+
+    @Test func aListedRankedDeviceThatFailsFallsToTheBuiltInEvenWithAVirtualSystemDefault() throws {
+        let krisp = AudioInputDevice.testKrisp
+        let rig = try CaptureRig(
+            ranking: [RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name)], connected: [Self.usb, krisp, Self.builtIn]
+        )
+        rig.systemDefault = krisp
+        rig.monitor.refresh()
+        rig.failing = ["usb"]
+
+        try rig.service.start()
+
+        #expect(rig.attempts == [.device(Self.usb), .device(Self.builtIn)])
+        #expect(rig.service.inputDeviceName == "MacBook Microphone")
+        _ = rig.service.stop()
+    }
+
+    @Test func recoveryAlsoReachesTheBuiltInWhenARankedDeviceIsListedButFails() async throws {
+        let krisp = AudioInputDevice.testKrisp
+        let rig = try CaptureRig(
+            ranking: [RankedMicrophone(uid: Self.usb.uid, name: Self.usb.name)],
+            connected: [Self.usb, Self.headset, krisp, Self.builtIn]
+        )
+        rig.systemDefault = krisp
+        rig.monitor.refresh()
+        try rig.service.start()
+        rig.failing = ["usb"]
+
+        try await rig.interrupt(#require(rig.live))
+
+        #expect(rig.live?.deviceUID == "built-in")
+        #expect(!rig.service.inputIsSilent)
+        _ = rig.service.stop()
+    }
+
+    // MARK: - Recovery never holds anything up
+
+    @Test func stopAndTheSafetyDeadlineRunWhileAnAttemptIsStillStartingAndItsSessionIsDiscarded() async throws {
+        let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
+        let streamed = Mutex<[Float]>([])
+        try rig.service.start { chunk in streamed.withLock { $0.append(contentsOf: chunk) } }
+        try #require(rig.live).hear(0.2, count: 3200)
+
+        // The next microphone takes a long time to come up.
+        let gate = AttemptGate()
+        rig.recoveryGate = gate
+        rig.connected.removeAll { $0.uid == "usb" }
+        rig.monitor.refresh()
+        while !gate.isWaiting {
+            await Task.yield()
+        }
+
+        // The recording's safety deadline fires while that attempt is pending;
+        // like the coordinators', it stops the recording.
+        let safetyClock = ManualClock()
+        let safety = AutoStopTimer(clock: safetyClock)
+        var captured: [Float]?
+        safety.schedule(after: .seconds(1.1)) { captured = rig.service.stop() }
+        while !safetyClock.hasSleepers {
+            await Task.yield()
+        }
+        safetyClock.advance(by: .seconds(1.1))
+        while captured == nil {
+            await Task.yield()
+        }
+
+        #expect(captured?.count == 3200)
+        #expect(!rig.service.isCapturing)
+        #expect(!rig.service.isRecovering)
+
+        // The late attempt finally comes up: its session is thrown away and
+        // nothing it hears reaches the recording's consumers.
+        let delivered = streamed.withLock { $0.count }
+        gate.release()
+        while rig.sessions.count < 2 {
+            await Task.yield()
+        }
+        let late = try #require(rig.sessions.last)
+        await Task.yield()
+        #expect(late.isStopped)
+        #expect(rig.live == nil)
+        try late.hear(0.9, count: 1600)
+        #expect(streamed.withLock { $0.count } == delivered)
+        #expect(rig.attempts.count == 2, "no further candidate was tried once the recording was over")
+    }
+
+    @Test func aStopDuringAnAttemptNeverWaitsForIt() async throws {
+        let rig = try CaptureRig(ranking: ranking(Self.usb, Self.builtIn), connected: [Self.builtIn, Self.usb])
+        try rig.service.start()
+        try #require(rig.live).hear(0.2, count: 1600)
+        let gate = AttemptGate()
+        rig.recoveryGate = gate
+        rig.connected.removeAll { $0.uid == "usb" }
+        rig.monitor.refresh()
+        while !gate.isWaiting {
+            await Task.yield()
+        }
+
+        let samples = rig.service.stop()
+
+        #expect(samples.count == 1600)
+        gate.release()
+        await Task.yield()
     }
 
     // MARK: - Test support

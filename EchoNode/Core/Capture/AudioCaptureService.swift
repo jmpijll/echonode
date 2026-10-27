@@ -2,6 +2,7 @@ import AppKit
 import AudioToolbox
 import AVFoundation
 import Observation
+import Synchronization
 
 nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// No usable input device (or its format could not be converted).
@@ -47,6 +48,14 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private var sampleSink: (@Sendable ([Float]) -> Void)?
     private let settings: SettingsStore
     private let makeSession: CaptureSessionFactory
+    private let recoverSession: CaptureSessionRecoverer
+    /// Bumped whenever a recovery begins or the recording ends; an attempt
+    /// that finishes under an older value is discarded.
+    private var recoveryGeneration = 0
+    private var recoveryTask: Task<Void, Never>?
+    /// True from the moment a microphone is lost until a session is running
+    /// again (or the recording ends).
+    private(set) var isRecovering = false
     /// Looks again for a microphone while a recording has none, a bounded
     /// number of times; a device-list or default-input change also retries.
     private let retryTimer: AutoStopTimer
@@ -58,6 +67,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// - Parameters:
     ///   - devices: the connected input devices.
     ///   - makeSession: starts the engine on a candidate; tests substitute a fake.
+    ///   - recoverSession: the same for a recording already under way; defaults
+    ///     to `makeSession`.
     ///   - recovery: the crash-recovery spool, at its fixed app-support path by
     ///     default; tests point it at a temporary directory.
     ///   - clock: paces the retries while no microphone can start.
@@ -65,12 +76,16 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         settings: SettingsStore,
         devices: AudioInputDeviceMonitor = AudioInputDeviceMonitor(),
         makeSession: @escaping CaptureSessionFactory = EngineCaptureSession.make,
+        recoverSession: CaptureSessionRecoverer? = nil,
         recovery: RecordingRecovery = RecordingRecovery(),
         clock: any Clock<Duration> = ContinuousClock()
     ) {
         self.settings = settings
         self.devices = devices
         self.makeSession = makeSession
+        self.recoverSession = recoverSession ?? { candidate, onSamples, onReading in
+            try makeSession(candidate, onSamples, onReading)
+        }
         self.recovery = recovery
         retryTimer = AutoStopTimer(clock: clock)
         // The backup's cleanup after a stop is queued, not awaited; give it a
@@ -121,25 +136,10 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     /// Starts a session on the best candidate that works.
     private func openSession() throws {
         guard let sampleSink else { throw AudioCaptureError.inputUnavailable }
-        let publish: @Sendable (Float, Bool, AudioTapProcessor) -> Void = { [weak self] rms, silent, processor in
-            Task { @MainActor in
-                self?.publishMeter(rms: rms, inputIsSilent: silent, from: processor)
-            }
-        }
         var failure: Error = AudioCaptureError.inputUnavailable
-        let candidates = MicrophoneRanking.candidates(
-            ranking: settings.microphoneRanking, devices: devices.devices, systemDefault: devices.systemDefault
-        )
-        for candidate in candidates {
+        for candidate in currentCandidates() {
             do {
-                let session = try makeSession(candidate, sampleSink, publish)
-                session.onInterrupted = { [weak self, weak session] in
-                    guard let session else { return }
-                    self?.inputInterrupted(session)
-                }
-                self.session = session
-                beginMetering(session.processor)
-                inputDeviceName = session.deviceName
+                try install(makeSession(candidate, sampleSink, meterPublisher()))
                 return
             } catch {
                 Log.audio.error("Could not record from a candidate microphone: \(error.localizedDescription, privacy: .public)")
@@ -149,6 +149,30 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         throw failure
     }
 
+    private func currentCandidates() -> [MicrophoneRanking.Candidate] {
+        MicrophoneRanking.candidates(
+            ranking: settings.microphoneRanking, devices: devices.devices, systemDefault: devices.systemDefault
+        )
+    }
+
+    private func meterPublisher() -> @Sendable (Float, Bool, AudioTapProcessor) -> Void {
+        { [weak self] rms, silent, processor in
+            Task { @MainActor in
+                self?.publishMeter(rms: rms, inputIsSilent: silent, from: processor)
+            }
+        }
+    }
+
+    private func install(_ session: any CaptureEngineSession) {
+        session.onInterrupted = { [weak self, weak session] in
+            guard let session else { return }
+            self?.inputInterrupted(session)
+        }
+        self.session = session
+        beginMetering(session.processor)
+        inputDeviceName = session.deviceName
+    }
+
     /// The device list or the default input changed during a recording: move
     /// off a microphone that is gone, or look again if nothing could be started
     /// earlier. A device that merely arrived, even a higher-ranked one, never
@@ -156,11 +180,11 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private func deviceListChanged() {
         guard isCapturing else { return }
         guard let session else {
-            replaceSession()
+            beginRecovery()
             return
         }
         if let uid = session.deviceUID, !devices.devices.contains(where: { $0.uid == uid }) {
-            replaceSession()
+            beginRecovery()
         }
     }
 
@@ -171,11 +195,18 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         guard isCapturing, session === interrupted else { return }
         devices.refresh()
         guard session === interrupted else { return }
-        replaceSession()
+        beginRecovery()
     }
 
-    private func replaceSession(attempt: Int = 0) {
+    /// Retires the current session, keeping its audio, and looks for another
+    /// microphone in the background. Nothing here waits on an engine: the
+    /// attempts run as separate steps (see `recover`), so stop, cancel and the
+    /// safety deadline are never queued behind them, and ending the recording
+    /// or starting another recovery invalidates whatever is still pending.
+    private func beginRecovery(attempt: Int = 0) {
         retryTimer.cancel()
+        recoveryTask?.cancel()
+        recoveryGeneration += 1
         if let old = session {
             // Stopping hands the resampler's last samples to the sink first.
             old.stop()
@@ -183,18 +214,54 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
             session = nil
             endMetering()
         }
-        do {
-            try openSession()
-            Log.audio.info("Recording moved to another microphone")
-        } catch {
-            // Nothing can record right now. The recording stays open so a
-            // microphone that returns picks it up again, and the HUD says why
-            // nothing is happening.
-            Log.audio.error("No microphone available mid-recording: \(error.localizedDescription, privacy: .public)")
-            inputDeviceName = nil
-            inputIsSilent = true
-            scheduleRetry(after: attempt)
+        isRecovering = true
+        let generation = recoveryGeneration
+        recoveryTask = Task { @MainActor [weak self] in
+            await self?.recover(generation: generation, attempt: attempt)
         }
+    }
+
+    private func recover(generation: Int, attempt: Int) async {
+        guard let sampleSink else { return }
+        // Samples a discarded attempt's tap may still deliver must not reach
+        // the recording's consumers.
+        let gate = SinkGate(sampleSink)
+        var failure: Error = AudioCaptureError.inputUnavailable
+        for candidate in currentCandidates() {
+            // Each attempt is its own step, so whatever else is waiting on the
+            // main actor runs between attempts.
+            await Task.yield()
+            guard isCurrent(generation) else { return }
+            do {
+                let session = try await recoverSession(candidate, gate.sink, meterPublisher())
+                guard isCurrent(generation) else {
+                    gate.close()
+                    session.stop()
+                    Log.audio.info("Discarded a microphone that came up after the recording moved on")
+                    return
+                }
+                install(session)
+                isRecovering = false
+                Log.audio.info("Recording moved to another microphone")
+                return
+            } catch {
+                Log.audio.error("Could not record from a candidate microphone: \(error.localizedDescription, privacy: .public)")
+                failure = error
+            }
+        }
+        guard isCurrent(generation) else { return }
+        // Nothing can record right now. The recording stays open so a
+        // microphone that returns picks it up again, and the HUD says why
+        // nothing is happening.
+        Log.audio.error("No microphone available mid-recording: \(failure.localizedDescription, privacy: .public)")
+        inputDeviceName = nil
+        inputIsSilent = true
+        isRecovering = false
+        scheduleRetry(after: attempt)
+    }
+
+    private func isCurrent(_ generation: Int) -> Bool {
+        isCapturing && generation == recoveryGeneration && !Task.isCancelled
     }
 
     private func scheduleRetry(after attempt: Int) {
@@ -202,8 +269,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         retryTimer.schedule(after: Self.retryInterval) { [weak self] in
             guard let self, isCapturing, session == nil else { return }
             devices.refresh()
-            guard session == nil else { return }
-            replaceSession(attempt: attempt + 1)
+            guard session == nil, !isRecovering else { return }
+            beginRecovery(attempt: attempt + 1)
         }
     }
 
@@ -234,6 +301,10 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     func stop() -> [Float] {
         guard isCapturing else { return [] }
         retryTimer.cancel()
+        recoveryTask?.cancel()
+        recoveryTask = nil
+        recoveryGeneration += 1
+        isRecovering = false
         devices.endObserving()
         let last = session
         last?.stop()
@@ -272,3 +343,26 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         }
     }
 #endif
+
+/// Lets a sink be shut off after it was handed to a session that may still
+/// deliver a few chunks.
+private final class SinkGate: @unchecked Sendable {
+    private let open = Mutex(true)
+    private let target: @Sendable ([Float]) -> Void
+
+    init(_ target: @escaping @Sendable ([Float]) -> Void) {
+        self.target = target
+    }
+
+    var sink: @Sendable ([Float]) -> Void {
+        { [self] chunk in
+            if open.withLock({ $0 }) {
+                target(chunk)
+            }
+        }
+    }
+
+    func close() {
+        open.withLock { $0 = false }
+    }
+}
