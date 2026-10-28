@@ -9,18 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Whisper migration cleanup preserves a symlinked live tokenizer and removes leftover symlinks without deleting their targets.
-
-- Cancelling a Whisper tokenizer request remains cancellation even when the Hub client reports it as a generic download error.
-
-- Whisper recovers complete tokenizer files left by an interrupted migration before fetching anything, and cleans up abandoned migration folders.
-
-- A failed Whisper tokenizer download now asks you to check the connection and retry, rather than remove and re-download cached model weights.
-
-- Interrupted Whisper tokenizer migration cannot leave a mixture of old and new files accepted as complete.
-
-- Whisper now downloads its tokenizer beside its model in Application Support, so EchoNode no longer writes a `huggingface` folder into Documents. An existing Documents folder is left in place; only fully downloaded tokenizer files are copied from it.
-
+- Whisper keeps its tokenizer next to its model in Application Support instead of in a `huggingface` folder in Documents, where iCloud could offload it and leave Whisper waiting on a download when it loaded. The tokenizer now downloads with the model, so the first transcription needs no network. Existing installs copy the old files over once, only when they are fully on this Mac; the Documents folder itself is left alone. If the tokenizer can't be fetched, EchoNode asks you to check the connection and retry instead of re-downloading the model.
 - Onboarding requires Accessibility access for the Fn shortcut before continuing.
 - Onboarding keeps each step's icon and title in a consistent position.
 
