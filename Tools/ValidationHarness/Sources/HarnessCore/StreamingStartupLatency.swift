@@ -10,7 +10,7 @@ func runStreamingStartupLatency(arguments: [String]) async throws {
     }
     switch engine {
     case "nemotron":
-        let (manager, load) = try await timed { try await loadNemotron() }
+        let (manager, load) = try await timed { try await loadCachedLatencyNemotron() }
         print("load_seconds=\(load)")
         for index in 0 ..< 6 {
             let (_, seconds) = try await timed {
@@ -28,8 +28,8 @@ func runStreamingStartupLatency(arguments: [String]) async throws {
                 locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
                 reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: []
             )
-            if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                try await request.downloadAndInstall()
+            guard await AssetInventory.status(forModules: [transcriber]) == .installed else {
+                throw LatencyModelFiles.Failure.missingAsset("Apple Speech assets for " + locale.identifier)
             }
             let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
             let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber], analysisContext: AnalysisContext())

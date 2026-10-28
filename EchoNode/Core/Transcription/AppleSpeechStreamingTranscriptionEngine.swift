@@ -27,6 +27,12 @@ import Speech
 /// `reportingOptions: [.volatileResults, .frequentFinalization]`, which
 /// produces an incremental, growing transcript.
 actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTranscriptionEngine {
+    private let installAssets: Bool
+
+    init(installAssets: Bool = true) {
+        self.installAssets = installAssets
+    }
+
     private var analyzer: SpeechAnalyzer?
     private var feedContinuation: AsyncStream<AnalyzerInput>.Continuation?
     private var resultsTask: Task<Void, Error>?
@@ -66,7 +72,10 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
             attributeOptions: includeWordConfidence ? [.audioTimeRange, .transcriptionConfidence] : []
         )
 
-        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if !installAssets, await AssetInventory.status(forModules: [transcriber]) != .installed {
+            throw TranscriptionError.notReady
+        }
+        if installAssets, let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
 
