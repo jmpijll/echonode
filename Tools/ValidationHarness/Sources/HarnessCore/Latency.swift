@@ -1,21 +1,31 @@
 import FluidAudio
 import Foundation
+import WhisperKit
 
 /// One engine per process. Repeat the process for independent cold loads;
 /// each process also reports its first and subsequent inferences separately.
 func runLatency(arguments: [String]) async throws {
-    guard arguments.count >= 2, arguments.dropFirst(2).allSatisfy({ $0 == "--prepare" }) else {
+    guard arguments.count >= 2, arguments.dropFirst(2).allSatisfy({ $0 == "--prepare" || $0 == "--prewarm" || $0 == "--gpu" || $0 == "--ane" }) else {
         throw NSError(
             domain: "latency",
             code: 1,
             userInfo: [
-                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file> [--prepare]"
+                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file> [--prepare] [--prewarm] [--gpu|--ane]"
             ]
         )
     }
     let engine = arguments[0]
     guard !arguments.contains("--prepare") || engine == "apple-streaming" else {
         throw NSError(domain: "latency", code: 4, userInfo: [NSLocalizedDescriptionKey: "--prepare is for apple-streaming"])
+    }
+    guard !arguments.contains("--prewarm") || engine == "whisper" else {
+        throw NSError(domain: "latency", code: 5, userInfo: [NSLocalizedDescriptionKey: "--prewarm is for whisper"])
+    }
+    guard !(arguments.contains("--gpu") || arguments.contains("--ane")) || engine == "whisper" else {
+        throw NSError(domain: "latency", code: 7, userInfo: [NSLocalizedDescriptionKey: "--gpu and --ane are for whisper"])
+    }
+    guard !(arguments.contains("--gpu") && arguments.contains("--ane")) else {
+        throw NSError(domain: "latency", code: 8, userInfo: [NSLocalizedDescriptionKey: "Choose one compute mode"])
     }
     let samples = try loadSamples(from: URL(fileURLWithPath: arguments[1]))
     print("engine=\(engine) audio_seconds=\(Double(samples.count) / sampleRate)")
@@ -38,7 +48,27 @@ func runLatency(arguments: [String]) async throws {
             try reportLatency(result, index: index)
         }
     case "whisper":
-        let (model, load) = try await timed { try await loadWhisper() }
+        let (model, load) = try await timed {
+            guard let folder = WhisperModelFolder.existing(
+                variant: "large-v3-v20240930_turbo_632MB", downloadBase: whisperModelsRoot
+            ) else {
+                throw NSError(domain: "latency", code: 6, userInfo: [NSLocalizedDescriptionKey: "No complete cached Whisper model"])
+            }
+            try await prepareHarnessWhisperTokenizer(in: whisperModelsRoot)
+            let config = harnessWhisperConfiguration(modelFolder: folder, modelsRoot: whisperModelsRoot)
+            config.prewarm = arguments.contains("--prewarm") ? true : nil
+            if arguments.contains("--gpu") {
+                config.computeOptions = ModelComputeOptions(
+                    melCompute: .cpuAndGPU, audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuAndGPU
+                )
+            } else if arguments.contains("--ane") {
+                config.computeOptions = ModelComputeOptions()
+            }
+            let compute = config.computeOptions ?? ModelComputeOptions()
+            print("encoder_compute_raw=\(compute.audioEncoderCompute.rawValue) decoder_compute_raw=\(compute.textDecoderCompute.rawValue)")
+            print("prewarm=\(config.prewarm == true)")
+            return try await WhisperKit(config)
+        }
         print("load_seconds=\(load)")
         for index in 0 ..< 6 {
             let result = await runWhisper(pipe: model, samples: samples, language: "en", terms: [])
