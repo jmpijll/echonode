@@ -16,7 +16,7 @@ import WhisperKit
 /// compiles (this package links it rather than copying it). Exits 1 when no
 /// complete model is on disk instead of downloading one.
 func runWhisperOfflineCheck() async throws {
-    let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+    let modelsRoot = whisperModelsRoot
     await print("Network probe: \(hubIsReachable() ? "Hub reachable" : "Hub unreachable")")
 
     guard let folder = WhisperModelFolder.existing(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) else {
@@ -28,7 +28,7 @@ func runWhisperOfflineCheck() async throws {
     print("Found complete model folder: \(folder.path)")
 
     let loadStart = Date()
-    let pipe = try await WhisperKit(WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false))
+    let pipe = try await WhisperKit(harnessWhisperConfiguration(modelFolder: folder, modelsRoot: modelsRoot))
     print("Loaded from disk in \(String(format: "%.1f", Date().timeIntervalSince(loadStart)))s; WhisperKit.download calls: 0")
 
     let samples = try synthesize(text: "Testing Whisper without any network connection.", voice: "Samantha", trailingSilenceSeconds: 0.3)
