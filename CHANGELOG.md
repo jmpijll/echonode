@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Whisper now downloads its tokenizer beside its model in Application Support, so EchoNode no longer writes a `huggingface` folder into Documents. An existing Documents folder is left in place; only fully downloaded tokenizer files are copied from it.
+
 - Onboarding requires Accessibility access for the Fn shortcut before continuing.
 - Onboarding keeps each step's icon and title in a consistent position.
 
