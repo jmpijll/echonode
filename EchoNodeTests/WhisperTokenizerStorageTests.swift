@@ -157,7 +157,7 @@ struct WhisperTokenizerStorageTests {
             try storage.recoverInterruptedMigration()
 
             #expect(!storage.isComplete)
-            #expect(FileManager.default.fileExists(atPath: link.path))
+            #expect(!FileManager.default.fileExists(atPath: link.path))
             for name in WhisperTokenizerStorage.requiredFiles {
                 #expect(FileManager.default.fileExists(atPath: outside.appending(path: name).path))
             }
@@ -261,6 +261,45 @@ struct WhisperTokenizerStorageTests {
             try FileManager.default.createSymbolicLink(at: storage.downloadBase, withDestinationURL: home.appending(path: "Documents"))
             try storage.remove()
             #expect(FileManager.default.fileExists(atPath: legacy.appending(path: "tokenizer.json").path))
+        }
+    }
+}
+
+extension WhisperTokenizerStorageTests {
+    @Test(arguments: [false, true])
+    func cleanupPreservesTheSymlinkedLiveTokenizerAndItsAncestors(nested: Bool) throws {
+        try withDirectories { _, _, storage in
+            let parent = storage.repositoryDirectory.deletingLastPathComponent()
+            let leftover = parent.appending(path: ".tokenizer-live")
+            let target = nested ? leftover.appending(path: "current") : leftover
+            try install(in: target, contents: "live")
+            try FileManager.default.createSymbolicLink(at: storage.repositoryDirectory, withDestinationURL: target)
+
+            try storage.recoverInterruptedMigration()
+
+            #expect(storage.isComplete)
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("live".utf8))
+            }
+            #expect(FileManager.default.fileExists(atPath: leftover.path))
+        }
+    }
+
+    @Test func cleanupRemovesASymlinkedLeftoverWithoutRemovingItsTarget() throws {
+        try withDirectories { _, _, storage in
+            try install(in: storage.repositoryDirectory, contents: "live")
+            let target = storage.modelsDirectory.appending(path: "unrelated-tokenizer")
+            try install(in: target, contents: "unrelated")
+            let link = storage.repositoryDirectory.deletingLastPathComponent().appending(path: ".tokenizer-link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+            try storage.recoverInterruptedMigration()
+
+            #expect(storage.isComplete)
+            #expect(!FileManager.default.fileExists(atPath: link.path))
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: target.appending(path: name)) == Data("unrelated".utf8))
+            }
         }
     }
 }
