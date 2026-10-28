@@ -43,16 +43,23 @@ import Foundation
         self.prepare = prepare
     }
 
-    /// Starts a session on `kind`'s engine and returns the tap callback
-    /// `AudioCaptureService.start(onSamples:)` needs to forward audio into
-    /// it. Throws if the engine can't be prepared, the session itself fails to
-    /// start, or `kind` isn't a streaming-capable engine (a caller bug —
-    /// `DictationCoordinator` only calls this for `kind.isStreaming`). A
-    /// failed begin leaves the controller with no active session.
+    /// Returns a live input callback for callers that start capture after setup.
+    func begin(
+        language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind
+    ) async throws -> @Sendable ([Float]) -> Void {
+        let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
+        try await begin(language: language, terms: terms, includeWordConfidence: includeWordConfidence, using: kind, input: stream)
+        feedContinuation = continuation
+        return { samples in continuation.yield(samples) }
+    }
+
+    /// Consumes a caller-owned feed once preparation has completed. The caller
+    /// must close its feed before `finish`; chunks captured during preparation
+    /// are retained by the stream and delivered in arrival order.
     func begin(
         language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind,
-        input: AsyncStream<[Float]>? = nil
-    ) async throws -> @Sendable ([Float]) -> Void {
+        input: AsyncStream<[Float]>
+    ) async throws {
         guard let engine = engines[kind] else { throw TranscriptionError.notReady }
         guard await prepare(kind) else { throw TranscriptionError.notReady }
         appState.liveTranscript = ""
@@ -61,11 +68,10 @@ import Foundation
         await engine.setPartialCallback { [weak appState] text in
             Task { @MainActor in appState?.liveTranscript = text }
         }
-        let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
-        feedContinuation = input == nil ? continuation : nil
-        let samplesToConsume = input ?? stream
+        feedContinuation = nil
         feedTask = Task {
-            for await samples in samplesToConsume {
+            for await samples in input {
+                guard !Task.isCancelled else { break }
                 do {
                     try await engine.appendSamples(samples)
                 } catch {
@@ -73,13 +79,13 @@ import Foundation
                 }
             }
         }
-        return { samples in continuation.yield(samples) }
     }
 
     /// Closes a session whose transcript nobody will use (the microphone
     /// failed to start, or the dictation ended before capture began). Safe to
     /// call with no session.
     func abort() async {
+        feedTask?.cancel()
         _ = try? await finish()
     }
 
