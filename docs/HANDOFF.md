@@ -5,16 +5,19 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-28 (4.1 in progress).
+**Last updated:** 2026-10-28 (4.1.0 release prepared; not tagged).
 
 ## Where things stand
 
-- **Release:** `v4.0.0` is tagged and published (2026-10-27, notarized DMG on GitHub Releases; the release body is
-  the short user-facing notes, the full list is the CHANGELOG's 4.0.0 section). 4.0.0 is the cleanup release planned
-  in the `release:next` issues (#1–#14), all merged: five-pane Settings and a short menu, a first run that ends in a
-  working dictation, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for new installs, exclusive
-  microphone ownership for enrollment and recovery, idle-engine unloading, safer text insertion, offline Whisper, and
-  a release gate that now covers all six engine entries. 727 tests; `make validate` passes 30/30 cells.
+- **Release:** `4.1.0` is prepared with release-note date 2026-10-28, **not tagged or published**.
+  `v4.0.0` remains the latest published release. The 4.1 work includes file-based Meeting Notes, opt-in
+  seven-day recordings and correction learning, undo cleanup, language suggestions, ranked microphones with
+  fallback and a no-sound warning, plus the six-pane Settings, onboarding, menu and accessible HUD improvements.
+  PR #78 is integrated: live-text capture retains opening words during engine startup, and cancelled startup
+  can be retried safely. The [speed-pass findings](research/2026-10-speed-pass.md) record cold/warm variance;
+  the measured alternatives did not justify changing compute, prewarm or session settings.
+  Local release-prep verification passes 1,296 tests in 141 suites; generate, build and strict lint also pass.
+  `make validate` was deliberately not repeated here; #78 carries its engine-gate evidence.
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
@@ -37,23 +40,18 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 ## What is open
 
-- **Speed pass (#47), measurement phase:** streaming capture retains opening audio while the engine prepares; DEBUG file-replay probes and the [latency report](research/2026-10-speed-pass.md) record cold/warm timings and variance. Rebased on #80’s tokenizer fix. Before/after regression gates pass 30/30 cells and 58/58 items; 1,277 app tests and 37 harness tests pass. Compute and prewarm controls are retained as measurements, with original runtime settings unchanged. Physical capture and insertion remain documented owner follow-ups.
-
-- **Meeting notes step 1 (#68):** file-based speaker transcription and draft notes are implemented on its branch. Apple Speech run boundaries and punctuation have offline synthetic fixture coverage; the real meeting pipeline and Dutch UI still need a manual verification. Live capture remains gated on an owner real-call test.
-
-- **Owner smoke test of 4.0.0** on a real microphone: the checklist in [`DEVELOPMENT.md`](DEVELOPMENT.md). The
-  locally running copy was rebuilt and relaunched from the tag (standing rule 6).
-- **4.1, planned** (tracking issue #49, `release:next` #41–#47): a silent-microphone warning, ranked microphones
-  with fallback, a language suggestion, undo cleanup, learning names from corrections (opt-in, local), keeping
-  recordings for 7 days (opt-in), and a latency pass. #48 is research only (a local meeting-notes mode). UI
-  languages stay English + Dutch (owner, 2026-10-27).
-  The UX round's Phase 1 report (#51: audit with screenshots, 11 clear fixes and 8 taste proposals) is
-  [`research/2026-10-ux-round.md`](research/2026-10-ux-round.md); the owner picked, and implementation issues #62–#67 are filed.
-- **#16 — public launch** (needs the owner): secrets/PII scan of the full git history and a decision on shipping
-  `docs/archive/`, a LICENSE/README pass for a public audience, then Sparkle updates (EdDSA-signed appcast hosted
-  on GitHub, signed by `release-local.sh`, "Check for Updates…" restored via `AppInfo.offersUpdateCheck`). The
-  same change updates AGENTS.md and this file, which say the repo must stay private. CI stays paused unless the
-  owner wants it back.
+- **Release approval:** the 4.1 feature plan, including #47 and tracking issue #49's implementation work,
+  is complete. Do not merge the release PR, tag, run `make release-local`, notarize or publish without the
+  owner's explicit go. The owner may change the release date.
+- **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
+  the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
+  Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with
+  keyboard and VoiceOver. Microphone ranking/fallback and no-sound behavior still need real hardware checks.
+- **#16, public launch:** scan the full history for secrets and personal information, including the old
+  owner-name mention in #57's history and a dictionary example string. Decide whether to ship `docs/archive/`,
+  review LICENSE/README for a public audience, then add Sparkle updates and revisit the private-repo rule.
+- **Paused GitHub Actions:** both workflows stay disabled. Re-enable only on the owner's say-so; local
+  verification is the only gate until then. See the paused-workflow instructions below.
 - **Trigger-based, not scheduled** ([`ROADMAP.md`](ROADMAP.md)): M43 per-term vocabulary sensitivity (when a real
   report asks), M59's Whisper vocabulary hints, the standing engine re-audition triggers. The MCP server,
   voice-driven actions and an automatic update check (blocked on #16) are parked or blocked there.
