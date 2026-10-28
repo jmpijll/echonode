@@ -556,7 +556,7 @@ public func runValidationHarness() async throws {
     case "whisper-tokenizer":
         try await prepareHarnessWhisperTokenizer(in: whisperModelsRoot)
     case "whisper-offline":
-        try await runWhisperOfflineCheck()
+        try await runWhisperOfflineCheck(cpuOnly: args.contains("--cpu-only"))
     case "whisper-prompt-matrix":
         try await runWhisperPromptMatrix(wordTimestamps: args.contains("--word-timestamps"))
     case "whisper-prompt-debug":
