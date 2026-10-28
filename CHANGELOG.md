@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] - 2026-10-28
 
+A feature release, still fully on this Mac. EchoNode can learn names from your corrections, keep recordings for a week to replay or transcribe again, undo a cleanup, suggest switching language, fall back between ranked microphones, warn about a silent microphone, and turn an existing meeting recording into speaker-labelled notes. Settings is reorganised into six shorter panes, the pill works with VoiceOver, live-text Speech Engines no longer drop the first words, and Whisper no longer depends on an iCloud-synced Documents folder. Everything new that reads or keeps your text or audio is off by default.
+
 ### Added
 
 - Meeting Notes processes an existing audio or video recording locally with speaker labels and optional draft notes. It saves a Markdown file beside the recording and adds the text to Library. You can rename speakers throughout the transcript and notes. Speaker counts and notes need checking against the recording; words without reliable speaker timings stay in the transcript under an unknown speaker. The speaker models download separately from voice lock, and a transcript is still saved if notes cannot be generated.
