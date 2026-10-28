@@ -16,20 +16,21 @@ struct MicrophoneRankingRows: View {
                 rowView(row, index: index, count: rows.count, in: settings)
             }
             addControls(ranking: ranking, devices: monitor.devices, in: settings)
-            Text(
-                """
-                EchoNode records from the first connected microphone in this list, and carries on with the next if it \
-                disappears. System Default means whatever macOS has selected, even a virtual device such as Krisp, and is \
-                always available, so anything below it is never used. Virtual devices you haven't added are never picked on \
-                their own. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to \
-                call quality.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
         }
         .onAppear { monitor.beginObserving() }
         .onDisappear { monitor.endObserving() }
+    }
+
+    static var note: Text {
+        Text(
+            """
+            EchoNode records from the first connected microphone in this list, and carries on with the next if it \
+            disappears. System Default means whatever macOS has selected, even a virtual device such as Krisp, and is \
+            always available, so anything below it is never used. Virtual devices you haven't added are never picked on \
+            their own. Putting the built-in microphone first keeps a Bluetooth headset from dropping your recording to \
+            call quality.
+            """
+        )
     }
 
     private func rowView(_ row: MicrophoneRanking.Row, index: Int, count: Int, in settings: SettingsStore) -> some View {

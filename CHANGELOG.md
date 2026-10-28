@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Settings has six panes.** The five-screen Text pane is now **Cleanup** (nl "Opschonen": Cleanup & Polish, Standing Instruction, Command Mode, the scratchpad shortcut, Transforms) and **Words** (nl "Woorden": Vocabulary, Personal Dictionary, Voice Snippets). "Translate dictation to another language", "Only transcribe my voice", "Uncertain words" and "Show experimental Speech Engines" moved from General → Advanced to **Dictation** (the Advanced section is gone). Explanations longer than two lines now sit behind an ⓘ button next to the control. Search finds every control in its new pane, a saved "Text" pane reopens on Cleanup, and no setting changed.
 - Settings search waits for loading controls and can reach expanded Library insights; site-rule results lead to one rule.
 
 - Command Mode, Transforms and Casing no longer read the selection from a password or other protected field, or from a field that can't be checked. Instead of a rewrite, the pill says "Protected field — not read" and the status line explains it; a spoken command in such a field also generates and inserts nothing. Polish context, Undo cleanup and word learning already followed this rule.

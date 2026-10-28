@@ -62,7 +62,7 @@ private final nonisolated class WriteSerial: Sendable {
     /// match a real `TranscriptionEngineKind` case, so an unrecognized
     /// marker like that one simply shows no badge, which is the correct,
     /// honest result rather than a fake engine name.
-    /// `tokenTimings` (Settings → General → Advanced) is `nil` for any caller
+    /// `tokenTimings` (Settings → Dictation) is `nil` for any caller
     /// that doesn't have per-word confidence data — most call sites, since
     /// the feature is opt-in — and gets JSON-encoded for storage otherwise.
     /// Encoding failure is treated the same as not having timings at all

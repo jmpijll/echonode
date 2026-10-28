@@ -18,29 +18,40 @@ struct VocabularySections: View {
     var body: some View {
         @Bindable var settings = dependencies.settings
 
+        let boostNote = Text(
+            """
+            Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
+            one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, \
+            no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is \
+            your Speech Engine. Off by default — this adds a small amount of processing time to every \
+            dictation.
+            """
+        )
+        let learnNote = Text(
+            """
+            After each dictation, for about a minute and every few seconds, this feature re-reads the text of the \
+            one field EchoNode just typed into, only while that app is in front and that field is selected. It \
+            reads nothing else, never in password fields, and not in apps or sites where dictation is turned \
+            off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added \
+            below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the \
+            word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
+            """
+        )
+
         Section("Vocabulary") {
-            Toggle("Enable vocabulary boosting", isOn: $settings.vocabularyBoostingEnabled)
-                .settingsAnchor(.text, "Enable vocabulary boosting")
-                .onChange(of: settings.vocabularyBoostingEnabled) { _, enabled in
-                    guard enabled else { return }
-                    Task { await dependencies.vocabularyBoosting.prepare() }
-                }
-            Text(
-                """
-                Corrects commonly-misheard names or jargon using the terms below. Parakeet and Nemotron need a \
-                one-time ~97.5 MB download the first time you turn this on; Apple Speech uses it immediately, \
-                no extra download. Whisper can't use vocabulary terms yet, so they have no effect while it is \
-                your Speech Engine. Off by default — this adds a small amount of processing time to every \
-                dictation.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            Toggle(isOn: $settings.vocabularyBoostingEnabled) {
+                InfoLabel("Enable vocabulary boosting", boostNote)
+            }
+            .settingsAnchor(.words, "Enable vocabulary boosting")
+            .onChange(of: settings.vocabularyBoostingEnabled) { _, enabled in
+                guard enabled else { return }
+                Task { await dependencies.vocabularyBoosting.prepare() }
+            }
             if settings.vocabularyBoostingEnabled {
                 downloadStatusRow
             }
         }
-        .settingsAnchor(.text, "Vocabulary")
+        .settingsAnchor(.words, "Vocabulary")
         // Self-heal: if boosting is enabled but the CTC model isn't loaded
         // (fresh launch before the launch task finished, or a previously
         // failed download), visiting this pane retries — `prepare()` no-ops
@@ -52,29 +63,19 @@ struct VocabularySections: View {
         }
 
         Section {
-            Toggle("Learn words from my corrections", isOn: $settings.learnWordsFromCorrections)
-                .settingsAnchor(.text, "Learn words from my corrections")
-                .settingsAnchor(.text, terms.contains(where: \.isLearned) ? "Learned words fallback" : "Remove all learned words")
-                .onChange(of: settings.learnWordsFromCorrections) { _, enabled in
-                    if !enabled {
-                        dependencies.dictation.correctionLearner.stop()
-                    }
+            Toggle(isOn: $settings.learnWordsFromCorrections) {
+                InfoLabel("Learn words from my corrections", learnNote)
+            }
+            .settingsAnchor(.words, "Learn words from my corrections")
+            .settingsAnchor(.words, terms.contains(where: \.isLearned) ? "Learned words fallback" : "Remove all learned words")
+            .onChange(of: settings.learnWordsFromCorrections) { _, enabled in
+                if !enabled {
+                    dependencies.dictation.correctionLearner.stop()
                 }
-            Text(
-                """
-                After each dictation, for about a minute and every few seconds, this feature re-reads the text of the \
-                one field EchoNode just typed into, only while that app is in front and that field is selected. It \
-                reads nothing else, never in password fields, and not in apps or sites where dictation is turned \
-                off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added \
-                below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the \
-                word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            }
             if terms.contains(where: \.isLearned) {
                 Button("Remove all learned words", role: .destructive) { isConfirmingRemoveLearned = true }
-                    .settingsAnchor(.text, "Remove all learned words")
+                    .settingsAnchor(.words, "Remove all learned words")
                     .confirmationDialog("Remove all learned words?", isPresented: $isConfirmingRemoveLearned, titleVisibility: .visible) {
                         Button("Remove all learned words", role: .destructive) { dependencies.vocabulary.removeAllLearned() }
                         Button("Cancel", role: .cancel) {}
@@ -107,7 +108,7 @@ struct VocabularySections: View {
                 }
             }
         }
-        .settingsAnchor(.text, "Saved Terms")
+        .settingsAnchor(.words, "Saved Terms")
     }
 
     private var downloadStatusRow: some View {

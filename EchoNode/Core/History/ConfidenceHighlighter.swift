@@ -1,7 +1,7 @@
 import FluidAudio
 import SwiftUI
 
-/// Settings → General → Advanced — turns per-word confidence into a visible
+/// Settings → Dictation — turns per-word confidence into a visible
 /// highlight on the raw transcript in History, so real recognition problems
 /// are easy to spot at a glance.
 ///

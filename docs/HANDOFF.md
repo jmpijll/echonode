@@ -19,10 +19,10 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
   speech → VAD-trimmed audio → one of five engines (Parakeet Ultra default for new installs, Parakeet, Whisper,
-  Apple Speech, Nemotron behind Advanced) → language-aware cleanup → optional Foundation Models polish → AX insertion
-  with a paste fallback → searchable SwiftData history. Settings is five panes (General, Dictation, Text, Apps,
-  Library) and the menu is short, with the rarely used actions under More. The wider surface (Command Mode,
-  Transforms, Casing, overrides, file transcription, Insights, the Advanced features) is described in the README.
+  Apple Speech, Nemotron behind "Show experimental Speech Engines") → language-aware cleanup → optional Foundation Models polish → AX insertion
+  with a paste fallback → searchable SwiftData history. Settings is six panes (General, Dictation, Cleanup, Words,
+  Apps, Library) and the menu is short, with the rarely used actions under More. The wider surface (Command Mode,
+  Transforms, Casing, overrides, file transcription, Insights, uncertain words, voice lock, translation) is described in the README.
 - **Repo:** `jmpijll/echonode` — **must stay private** until #16, linear conventional commits on `main`, tags
   through `v4.0.0`.
 - **Environment (the owner's machine):** Apple M4, 16 GB RAM, macOS 27.0.1, Xcode 27.2, `gh` as `jmpijll`.

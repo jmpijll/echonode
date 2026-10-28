@@ -94,7 +94,7 @@ after="$(defaults export "$REAL_ID" - 2>/dev/null | shasum || true)"
 [ "$before" = "$after" ] || { echo "error: the real defaults domain changed during the run" >&2; exit 1; }
 [ -z "$FAILED_SCENES" ] || { echo "error: scenes failed: $FAILED_SCENES" >&2; exit 1; }
 [ -z "$SCENES" ] || { ls "$OUT"; exit 0; }
-for name in settings-{general,dictation,text,apps,library}.png menu-bar.png; do
+for name in settings-{general,dictation,cleanup,words,apps,library}.png menu-bar.png; do
     [ -f "$OUT/$name" ] || { echo "error: $name was not written" >&2; exit 1; }
 done
 

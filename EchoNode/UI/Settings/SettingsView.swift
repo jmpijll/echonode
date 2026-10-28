@@ -1,10 +1,18 @@
 import SwiftData
 import SwiftUI
 
-/// The Settings panes. Persisted by raw value so the window reopens on the
-/// pane last used; menu bar actions like "History…" select one directly.
+/// The Settings panes, in sidebar order. Persisted by raw value so the window
+/// reopens on the pane last used; menu bar actions like "History…" select one
+/// directly.
 nonisolated enum SettingsTab: String, Hashable, CaseIterable {
-    case general, dictation, text, apps, library
+    case general, dictation, cleanup, words, apps, library
+
+    /// The pane saved under `rawValue`, including the one from before Text was
+    /// split into Cleanup and Words (every control that was in it now lives in
+    /// one of the two; Cleanup is the first).
+    init?(savedValue rawValue: String) {
+        self.init(rawValue: rawValue == "text" ? Self.cleanup.rawValue : rawValue)
+    }
 
     /// Raw literal shared by both `title` (wrapped for display) and the
     /// sidebar search index (resolved via `String(localized:)`) — a single
@@ -13,7 +21,8 @@ nonisolated enum SettingsTab: String, Hashable, CaseIterable {
         switch self {
         case .general: "General"
         case .dictation: "Dictation"
-        case .text: "Text"
+        case .cleanup: "Cleanup"
+        case .words: "Words"
         case .apps: "Apps"
         case .library: "Library"
         }
@@ -27,7 +36,8 @@ nonisolated enum SettingsTab: String, Hashable, CaseIterable {
         switch self {
         case .general: "gearshape"
         case .dictation: "mic"
-        case .text: "text.alignleft"
+        case .cleanup: "wand.and.stars"
+        case .words: "character.book.closed"
         case .apps: "app.badge"
         case .library: "clock.arrow.circlepath"
         }
@@ -39,7 +49,8 @@ nonisolated enum SettingsTab: String, Hashable, CaseIterable {
         switch self {
         case .general: .gray
         case .dictation: .red
-        case .text: .purple
+        case .cleanup: .purple
+        case .words: .indigo
         case .apps: .cyan
         case .library: .brown
         }
@@ -79,7 +90,7 @@ struct SearchableSetting: Hashable {
 }
 
 /// Settings window (SwiftUI `Settings` scene): a native, non-collapsible
-/// sidebar with inline search over five panes. Each pane's content lives in
+/// sidebar with inline search over six panes. Each pane's content lives in
 /// its own file alongside this one.
 struct SettingsView: View {
     @Environment(AppDependencies.self) private var dependencies
@@ -98,14 +109,6 @@ struct SettingsView: View {
         SearchableSetting(tab: .general, label: "Microphone"),
         SearchableSetting(tab: .general, label: "Add microphone"),
         SearchableSetting(tab: .general, label: "Show other devices"),
-        SearchableSetting(tab: .general, label: "Advanced"),
-        SearchableSetting(tab: .general, label: "Show experimental Speech Engines"),
-        SearchableSetting(tab: .general, label: "Uncertain words"),
-        SearchableSetting(tab: .general, label: "Only transcribe my voice"),
-        SearchableSetting(tab: .general, label: "Enroll Voice"),
-        SearchableSetting(tab: .general, label: "Re-enroll"),
-        SearchableSetting(tab: .general, label: "Translate dictation to another language"),
-        SearchableSetting(tab: .general, label: "Translate into"),
         SearchableSetting(tab: .general, label: "About"),
         SearchableSetting(tab: .general, label: "GitHub"),
         SearchableSetting(tab: .general, label: "Report an Issue"),
@@ -119,24 +122,31 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Language"),
         SearchableSetting(tab: .dictation, label: "Suggest switching language"),
         SearchableSetting(tab: .dictation, label: "Recognize whispered speech"),
+        SearchableSetting(tab: .dictation, label: "Uncertain words"),
+        SearchableSetting(tab: .dictation, label: "Translate dictation to another language"),
+        SearchableSetting(tab: .dictation, label: "Translate into"),
+        SearchableSetting(tab: .dictation, label: "Only transcribe my voice"),
+        SearchableSetting(tab: .dictation, label: "Enroll Voice"),
+        SearchableSetting(tab: .dictation, label: "Re-enroll"),
         SearchableSetting(tab: .dictation, label: "Speech Engine"),
-        SearchableSetting(tab: .text, label: "Cleanup & Polish"),
-        SearchableSetting(tab: .text, label: "Cleanup intensity"),
-        SearchableSetting(tab: .text, label: "Undo cleanup shortcut"),
-        SearchableSetting(tab: .text, label: "Standing Instruction"),
-        SearchableSetting(tab: .text, label: "Vocabulary"),
-        SearchableSetting(tab: .text, label: "Enable vocabulary boosting"),
-        SearchableSetting(tab: .text, label: "Learn words from my corrections"),
-        SearchableSetting(tab: .text, label: "Remove all learned words"),
-        SearchableSetting(tab: .text, label: "Saved Terms"),
-        SearchableSetting(tab: .text, label: "Personal Dictionary"),
-        SearchableSetting(tab: .text, label: "Voice Snippets"),
-        SearchableSetting(tab: .text, label: "Command Mode"),
-        SearchableSetting(tab: .text, label: "Command Mode shortcut"),
-        SearchableSetting(tab: .text, label: "Scratchpad"),
-        SearchableSetting(tab: .text, label: "Show/hide shortcut"),
-        SearchableSetting(tab: .text, label: "Transforms"),
-        SearchableSetting(tab: .text, label: "Saved Transforms"),
+        SearchableSetting(tab: .dictation, label: "Show experimental Speech Engines"),
+        SearchableSetting(tab: .cleanup, label: "Cleanup & Polish"),
+        SearchableSetting(tab: .cleanup, label: "Cleanup intensity"),
+        SearchableSetting(tab: .cleanup, label: "Undo cleanup shortcut"),
+        SearchableSetting(tab: .cleanup, label: "Standing Instruction"),
+        SearchableSetting(tab: .cleanup, label: "Command Mode"),
+        SearchableSetting(tab: .cleanup, label: "Command Mode shortcut"),
+        SearchableSetting(tab: .cleanup, label: "Scratchpad"),
+        SearchableSetting(tab: .cleanup, label: "Show/hide shortcut"),
+        SearchableSetting(tab: .cleanup, label: "Transforms"),
+        SearchableSetting(tab: .cleanup, label: "Saved Transforms"),
+        SearchableSetting(tab: .words, label: "Vocabulary"),
+        SearchableSetting(tab: .words, label: "Enable vocabulary boosting"),
+        SearchableSetting(tab: .words, label: "Learn words from my corrections"),
+        SearchableSetting(tab: .words, label: "Remove all learned words"),
+        SearchableSetting(tab: .words, label: "Saved Terms"),
+        SearchableSetting(tab: .words, label: "Personal Dictionary"),
+        SearchableSetting(tab: .words, label: "Voice Snippets"),
         SearchableSetting(tab: .apps, label: "Tone by App Category"),
         SearchableSetting(tab: .apps, label: "Add App…"),
         SearchableSetting(tab: .apps, label: "Category"),
@@ -312,11 +322,9 @@ struct SettingsView: View {
     @ViewBuilder
     private func tabContent(for tab: SettingsTab) -> some View {
         switch tab {
-        case .general: GeneralSettingsTab()
-        case .dictation: DictationSettingsTab()
-        case .text: TextSettingsTab()
         case .apps: AppsSettingsTab()
         case .library: LibrarySettingsTab()
+        case .general, .dictation, .cleanup, .words: SettingsPane(tab: tab)
         }
     }
 }

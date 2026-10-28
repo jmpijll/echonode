@@ -40,7 +40,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     }
 
     /// Engines in the experimental tier: shown in the main
-    /// engine pickers only when the user opts in (Settings → General → Advanced)
+    /// engine pickers only when the user opts in (Settings → Dictation)
     /// or already has one selected. Not the same as "unsupported" — an
     /// experimental engine works, it just isn't offered by default.
     var isExperimental: Bool {
@@ -91,7 +91,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .nemotronStreaming:
             String(localized: """
             Streams your words onto the screen as you speak, across 100+ languages including Dutch. An \
-            experimental Speech Engine — enable it in Settings → General → Advanced.
+            experimental Speech Engine — enable it in Settings → Dictation.
             """)
         case .appleSpeech:
             String(localized: """

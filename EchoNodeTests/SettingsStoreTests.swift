@@ -319,6 +319,19 @@ struct SettingsStoreTests {
         #expect(SettingsStore(defaults: defaults, hasCustomShortcut: { false }).selectedSettingsTab == .general)
     }
 
+    @Test func theSavedTextPaneFromBeforeTheSplitOpensCleanup() {
+        let defaults = makeDefaults()
+        defaults.set("text", forKey: SettingsStore.Keys.selectedSettingsPane)
+        #expect(SettingsStore(defaults: defaults, hasCustomShortcut: { false }).selectedSettingsTab == .cleanup)
+    }
+
+    @Test func everyPaneIsRestoredByItsOwnSavedName() {
+        for tab in SettingsTab.allCases {
+            #expect(SettingsTab(savedValue: tab.rawValue) == tab)
+        }
+        #expect(SettingsTab(savedValue: "shortcuts") == nil)
+    }
+
     // MARK: - Primary dictation shortcut
 
     @Test func primaryHotkeySourceIsChosenOnceFromTheExistingSetupThenPersists() {

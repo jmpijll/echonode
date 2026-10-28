@@ -15,38 +15,18 @@ struct CleanupPolishSections: View {
                     Text(level.displayName).tag(level)
                 }
             }
-            .settingsAnchor(.text, "Cleanup intensity")
+            .settingsAnchor(.cleanup, "Cleanup intensity")
             .pickerStyle(.segmented)
             Text(settings.cleanupIntensity.explanation)
                 .font(.callout)
                 .foregroundStyle(.secondary)
             availabilityStatus
-            RecordedShortcutRow(title: "Undo cleanup shortcut", name: .undoCleanup, purpose: .undoCleanup)
-                .settingsAnchor(.text, "Undo cleanup shortcut")
-            Text(
-                """
-                After a dictation whose text was cleaned up, a button appears on the pill for a few seconds. \
-                This shortcut does the same, and is only active while that button shows. The original wording \
-                goes back in only if the field is untouched; otherwise it is copied to the clipboard.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+            RecordedShortcutRow(title: "Undo cleanup shortcut", name: .undoCleanup, purpose: .undoCleanup, note: Self.undoNote)
+                .settingsAnchor(.cleanup, "Undo cleanup shortcut")
         }
-        .settingsAnchor(.text, "Cleanup & Polish")
+        .settingsAnchor(.cleanup, "Cleanup & Polish")
 
-        Section("Standing Instruction") {
-            // A single literal (a multi-line string, not concatenated)
-            // so the String Catalog extracts it as one translatable unit.
-            Text(
-                """
-                An always-on style preference applied to every AI polish, on top of tone and intensity — \
-                e.g. \u{201C}Never use em dashes\u{201D} or \u{201C}Always write numbers as digits.\u{201D} \
-                Leave blank for none.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+        Section {
             TextEditor(text: $settings.standingInstruction)
                 .frame(minHeight: 60, maxHeight: 100)
                 .font(.body)
@@ -54,8 +34,33 @@ struct CleanupPolishSections: View {
                     RoundedRectangle(cornerRadius: 6)
                         .stroke(.separator, lineWidth: 1)
                 )
+        } header: {
+            InfoLabel("Standing Instruction", Self.standingNote)
         }
-        .settingsAnchor(.text, "Standing Instruction")
+        .settingsAnchor(.cleanup, "Standing Instruction")
+    }
+
+    /// After a cleaned-up dictation: the pill button and its shortcut.
+    private static var undoNote: Text {
+        Text(
+            """
+            After a dictation whose text was cleaned up, a button appears on the pill for a few seconds. \
+            This shortcut does the same, and is only active while that button shows. The original wording \
+            goes back in only if the field is untouched; otherwise it is copied to the clipboard.
+            """
+        )
+    }
+
+    /// A single literal (a multi-line string, not concatenated)
+    /// so the String Catalog extracts it as one translatable unit.
+    private static var standingNote: Text {
+        Text(
+            """
+            An always-on style preference applied to every AI polish, on top of tone and intensity — \
+            e.g. \u{201C}Never use em dashes\u{201D} or \u{201C}Always write numbers as digits.\u{201D} \
+            Leave blank for none.
+            """
+        )
     }
 
     @ViewBuilder

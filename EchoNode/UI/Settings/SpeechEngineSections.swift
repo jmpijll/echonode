@@ -7,11 +7,21 @@ struct SpeechEngineSections: View {
     @Environment(AppDependencies.self) private var dependencies
 
     var body: some View {
-        let settings = dependencies.settings
+        @Bindable var settings = dependencies.settings
+        let experimentalNote = Text(
+            """
+            Experimental Speech Engines work but aren't offered by default while they're still being evaluated. \
+            Nemotron (live multilingual streaming) is one.
+            """
+        )
         Section("Speech Engine") {
             Text("EchoNode downloads what it needs the first time, so the very first dictation may take a little longer.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            Toggle(isOn: $settings.showExperimentalEngines) {
+                InfoLabel("Show experimental Speech Engines", experimentalNote)
+            }
+            .settingsAnchor(.dictation, "Show experimental Speech Engines")
         }
         .settingsAnchor(.dictation, "Speech Engine")
         ForEach(settings.groupedSelectableEngines, id: \.isLive) { group in

@@ -116,14 +116,20 @@ struct RecordedShortcutRow: View {
     let title: LocalizedStringKey
     let name: KeyboardShortcuts.Name
     let purpose: ShortcutPurpose
+    var note: Text?
 
     var body: some View {
         // The recorder's own unbound-state placeholder truncates in Dutch:
         // `RecorderCocoa.minimumWidth` is a private 130pt that a wider SwiftUI
         // `.frame()` does not grow. A KeyboardShortcuts limitation, not
         // fixable here short of forking it.
-        KeyboardShortcuts.Recorder(title, name: name) { _ in
-            dependencies.shortcutConflicts.refresh()
+        HStack {
+            KeyboardShortcuts.Recorder(title, name: name) { _ in
+                dependencies.shortcutConflicts.refresh()
+            }
+            if let note {
+                InfoPopoverButton(text: note)
+            }
         }
         let conflicts = dependencies.shortcutConflicts.conflicts(for: purpose)
         if !conflicts.isEmpty {

@@ -43,7 +43,7 @@
             #expect(settings.hasCompletedOnboarding)
             #expect(settings.transcriptionEngine == .parakeetUltra)
             #expect(settings.isModelReady(for: .parakeetUltra))
-            // Turning boosting on would make the Text pane download its model.
+            // Turning boosting on would make the Words pane download its model.
             #expect(!settings.vocabularyBoostingEnabled)
         }
 

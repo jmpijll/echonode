@@ -16,7 +16,7 @@
                 defaults.set("en", forKey: Keys.dictationLanguageCode)
                 defaults.set(true, forKey: Keys.parakeetUltraModelReady)
                 defaults.set(true, forKey: Keys.parakeetModelReady)
-                // Left off: turning boosting on makes the Text pane download its model.
+                // Left off: turning boosting on makes the Words pane download its model.
                 defaults.set("Never use em dashes. Write numbers as digits.", forKey: Keys.standingInstruction)
                 // The Fn key's event tap needs Accessibility, which the run never
                 // starts, so the Dictation pane would show a warning. A recorded
