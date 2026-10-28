@@ -447,7 +447,9 @@ func scaledInt16Samples(_ samples: [Float]) -> [Int16] {
     return vDSP.floatingPointToInteger(clipped, integerType: Int16.self, rounding: .towardNearestInteger)
 }
 
-func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String], chunked: Bool) async -> EngineRun {
+func runAppleSpeechStreaming(
+    samples: [Float], language: String?, terms: [String], chunked: Bool, prepare: Bool = false
+) async -> EngineRun {
     var run = EngineRun(engine: "Apple Speech (Streaming)")
     do {
         let locale = await supportedAppleLocale(for: language)
@@ -479,6 +481,9 @@ func runAppleSpeechStreaming(samples: [Float], language: String?, terms: [String
 
         guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: sampleRate, channels: 1, interleaved: false) else {
             throw NSError(domain: "m44", code: 5)
+        }
+        if prepare {
+            try await analyzer.prepareToAnalyze(in: format)
         }
         func feed(_ chunk: ArraySlice<Float>) {
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(chunk.count)),

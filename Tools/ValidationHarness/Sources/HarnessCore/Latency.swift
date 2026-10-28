@@ -4,16 +4,19 @@ import Foundation
 /// One engine per process. Repeat the process for independent cold loads;
 /// each process also reports its first and subsequent inferences separately.
 func runLatency(arguments: [String]) async throws {
-    guard arguments.count == 2 else {
+    guard arguments.count >= 2, arguments.dropFirst(2).allSatisfy({ $0 == "--prepare" }) else {
         throw NSError(
             domain: "latency",
             code: 1,
             userInfo: [
-                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file>"
+                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file> [--prepare]"
             ]
         )
     }
     let engine = arguments[0]
+    guard !arguments.contains("--prepare") || engine == "apple-streaming" else {
+        throw NSError(domain: "latency", code: 4, userInfo: [NSLocalizedDescriptionKey: "--prepare is for apple-streaming"])
+    }
     let samples = try loadSamples(from: URL(fileURLWithPath: arguments[1]))
     print("engine=\(engine) audio_seconds=\(Double(samples.count) / sampleRate)")
     switch engine {
@@ -54,7 +57,9 @@ func runLatency(arguments: [String]) async throws {
                 if engine == "apple" {
                     return await runAppleSpeech(samples: samples, language: "en", terms: [])
                 }
-                return await runAppleSpeechStreaming(samples: samples, language: "en", terms: [], chunked: true)
+                return await runAppleSpeechStreaming(
+                    samples: samples, language: "en", terms: [], chunked: true, prepare: arguments.contains("--prepare")
+                )
             }
             print("total_\(index == 0 ? "first" : "warm")_seconds=\(wall)")
             try reportLatency(result, index: index)

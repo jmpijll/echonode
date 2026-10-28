@@ -1,8 +1,9 @@
+import AVFoundation
 import Foundation
 import Speech
 
-/// The work that currently completes before the microphone starts. The
-/// process owns one engine; no microphone, captured audio or user state.
+/// Engine/session preparation, independently of capture. The process owns
+/// one engine; no microphone, captured audio or user state.
 func runStreamingStartupLatency(arguments: [String]) async throws {
     guard let engine = arguments.first else {
         throw NSError(domain: "latency", code: 1, userInfo: [NSLocalizedDescriptionKey: "Expected apple or nemotron"])
@@ -32,6 +33,19 @@ func runStreamingStartupLatency(arguments: [String]) async throws {
             }
             let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
             let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber], analysisContext: AnalysisContext())
+            if arguments.contains("--prepare") {
+                guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: sampleRate, channels: 1, interleaved: false)
+                else { throw NSError(domain: "latency", code: 3) }
+                let negotiation = Date()
+                let preferred = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber], considering: format)
+                print("format_negotiation_seconds=\(Date().timeIntervalSince(negotiation))")
+                print(
+                    "preferred_rate=\(preferred?.sampleRate ?? 0) preferred_channels=\(preferred?.channelCount ?? 0) preferred_format=\(preferred?.commonFormat.rawValue ?? 0)"
+                )
+                let preparation = Date()
+                try await analyzer.prepareToAnalyze(in: format)
+                print("analyzer_prepare_seconds=\(Date().timeIntervalSince(preparation))")
+            }
             print("setup_\(index == 0 ? "first" : "warm")_seconds=\(Date().timeIntervalSince(start))")
             continuation.finish()
             await analyzer.cancelAndFinishNow()
