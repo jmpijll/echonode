@@ -175,6 +175,13 @@ and check again. Report both load readings and the median, minimum, maximum and
 range for each cell. Model caches and the OS may remain warm across process
 launches: a first load after launch is not necessarily the first system load.
 
+To repeat the Apple preparation experiment, add `--prepare` to
+`latency apple-streaming /path/to/clip.wav` or
+`streaming-startup-latency apple`. This calls the installed SDK
+`SpeechAnalyzer.prepareToAnalyze(in:)`; the startup probe also reports
+`bestAvailableAudioFormat` negotiation. The default regression gate does not
+use this experiment. The measured totals did not justify adding it to the app.
+
 For the DEBUG app pipeline, use the file-fed, isolated entry point:
 
 ```bash
