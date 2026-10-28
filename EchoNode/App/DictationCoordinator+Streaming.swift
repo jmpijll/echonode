@@ -46,6 +46,7 @@ extension DictationCoordinator {
     func handleBeginCaptureFailure(_ error: Error) {
         #if DEBUG
             LatencySignposts.abandonCapture()
+            LatencySignposts.abandonRelease()
         #endif
         autoStopTimer.cancel()
         cancelGate.end()

@@ -182,7 +182,11 @@ import Observation
                     LatencySignposts.abandonCapture()
                 }
             #endif
-        case .end: Task { await endDictation() }
+        case .end:
+            #if DEBUG
+                LatencySignposts.beginRelease()
+            #endif
+            Task { await endDictation() }
         case nil: break
         }
     }
@@ -269,8 +273,8 @@ import Observation
             }
         }
         #if DEBUG
-            let releaseInterval = LatencySignposts.begin(.releaseToInsertion)
-            defer { LatencySignposts.end(.releaseToInsertion, releaseInterval) }
+            LatencySignposts.beginRelease()
+            defer { LatencySignposts.abandonRelease() }
         #endif
         autoStopTimer.cancel()
         cancelGate.end()

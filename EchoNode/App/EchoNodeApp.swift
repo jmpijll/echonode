@@ -10,9 +10,14 @@ enum EchoNodeLauncher {
     static func main() {
         if AppInfo.isHostedByTests {
             TestHostApp.main()
-        } else {
-            EchoNodeApp.main()
+            return
         }
+        #if DEBUG
+            if CommandLine.arguments.contains(LatencyRun.argument) {
+                LatencyRun.main()
+            }
+        #endif
+        EchoNodeApp.main()
     }
 }
 

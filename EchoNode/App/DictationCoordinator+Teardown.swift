@@ -12,13 +12,14 @@ extension DictationCoordinator {
         guard isDictating else { return }
         #if DEBUG
             LatencySignposts.abandonCapture()
+            LatencySignposts.abandonRelease()
         #endif
         autoStopTimer.cancel()
         cancelGate.end()
         // Synchronous by necessity (called from Quit) — can't await
         // `streamingBeginTask` the way `endDictation` does, so the begin
         // task itself re-checks `isDictating` after its await and backs out
-        // (closing its session, never starting the mic) once this has run.
+        // (closing its session) once this has run.
         streamingBeginTask = nil
         _ = audio.stop()
         finishStreamingInput()
@@ -56,6 +57,7 @@ extension DictationCoordinator {
         guard isDictating, appState.phase == .recording, endingDictationID == nil else { return }
         #if DEBUG
             LatencySignposts.abandonCapture()
+            LatencySignposts.abandonRelease()
         #endif
         autoStopTimer.cancel()
         cancelGate.end()
