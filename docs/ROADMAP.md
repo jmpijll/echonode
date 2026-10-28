@@ -16,7 +16,7 @@ Seeded by the 2026-10-27 Wispr Flow research round (findings, sources and owner 
 - [ ] #44 Undo cleanup right after inserting
 - [ ] #45 Learn names from the user's own corrections (opt-in, local)
 - [ ] #46 Keep recordings for 7 days: replay and transcribe again (opt-in)
-- [ ] #47 Measure and cut dictation latency
+- [x] #47 Measure dictation latency and retain opening streaming audio; owner mic/insertion checks documented
 - [x] #68 Meeting notes step 1: process an existing recording with speakers and optional draft notes
 - Research: #48 a fully local meeting-notes mode
 
