@@ -190,7 +190,7 @@ These are generated from the Debug build with sample data by `scripts/retake-scr
 | **v3.1.0** | **Fourth stable release — the M58–M61 audit-seeded backlog** | ✅ **Released** (2026-07-30) |
 | Cleanup | Planned as GitHub issues #1–#14 rather than milestones: five-pane Settings and a short menu, a guided first run, Esc to cancel, a Liquid Glass HUD, Parakeet Ultra as the default for new installs, safer text insertion, idle-engine unloading, exclusive microphone ownership for enrollment and recovery, offline Whisper start, a fail-closed release gate, and the SDK bumps | ✅ Done — see the CHANGELOG |
 | **v4.0.0** | **Fifth stable release — the cleanup release** | ✅ **Released** (2026-10-27) |
-| 4.1 | Planned from a Wispr Flow research round (issue #49): a silent-microphone warning, ranked microphones with fallback, a language suggestion, undo cleanup, learning names from your corrections (opt-in), keeping recordings for 7 days (opt-in), and a latency pass | Planned — issues #41–#47 |
+| 4.1 | Planned from a Wispr Flow research round (issue #49): a silent-microphone warning, ranked microphones with fallback, a language suggestion, undo cleanup, learning names from your corrections (opt-in), keeping recordings for 7 days (opt-in), and a latency pass | In progress — #47 measured and implemented; owner mic/insertion checks documented |
 
 The rows above name Settings as it was when each shipped. Since v4.0.0 Insights is part of Library; since the 4.1 Settings restructure the Experimental tab's features live in Dictation (next to the Speech Engines, uncertain words, translation and voice lock), and Models and the other former tabs live in Dictation, Cleanup and Words.
 

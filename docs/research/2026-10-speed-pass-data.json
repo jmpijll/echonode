@@ -6930,6 +6930,1840 @@
         }
       },
       "limitation": "Ending load was 3.52; repeated with an eligibility check before every process."
+    },
+    "whisper-before": {
+      "loads": [
+        "12:40  up 12 days, 15:52, 1 user, load averages: 1.52 2.41 4.48",
+        "eligibility_load=(1.5166015625, 2.40869140625, 4.47607421875)",
+        "12:44  up 12 days, 15:57, 1 user, load averages: 2.39 2.58 4.02",
+        "12:44  up 12 days, 15:57, 1 user, load averages: 2.39 2.58 4.02",
+        "eligibility_load=(2.3935546875, 2.58251953125, 4.0166015625)",
+        "12:48  up 12 days, 16:01, 1 user, load averages: 2.14 2.48 3.60",
+        "12:48  up 12 days, 16:01, 1 user, load averages: 2.14 2.48 3.60",
+        "eligibility_load=(2.14453125, 2.47998046875, 3.603515625)",
+        "12:53  up 12 days, 16:05, 1 user, load averages: 1.99 2.26 3.20",
+        "12:53  up 12 days, 16:05, 1 user, load averages: 1.99 2.26 3.20",
+        "eligibility_load=(1.98583984375, 2.25830078125, 3.197265625)",
+        "12:57  up 12 days, 16:10, 1 user, load averages: 1.86 2.11 2.88",
+        "12:57  up 12 days, 16:10, 1 user, load averages: 1.86 2.11 2.88",
+        "eligibility_load=(1.86181640625, 2.1083984375, 2.88330078125)",
+        "13:02  up 12 days, 16:14, 1 user, load averages: 2.40 2.41 2.82"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 1.1108039617538452,
+          "min": 1.0998810529708862,
+          "max": 1.1876680850982666,
+          "spread": 0.08778703212738037,
+          "samples": [
+            1.1876680850982666,
+            1.1108039617538452,
+            1.0998810529708862,
+            1.100085973739624,
+            1.1237139701843262
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 0.9332820177078247,
+          "min": 0.9281591176986694,
+          "max": 0.9419050216674805,
+          "spread": 0.013745903968811035,
+          "samples": [
+            0.9419050216674805,
+            0.9339600801467896,
+            0.9281591176986694,
+            0.9323859214782715,
+            0.9305059909820557,
+            0.9340289831161499,
+            0.9344139099121094,
+            0.9346950054168701,
+            0.9294099807739258,
+            0.932960033416748,
+            0.9317660331726074,
+            0.9335449934005737,
+            0.9288469552993774,
+            0.9341920614242554,
+            0.9306509494781494,
+            0.9312409162521362,
+            0.9417790174484253,
+            0.9314620494842529,
+            0.9315570592880249,
+            0.9302690029144287,
+            0.938560962677002,
+            0.9332820177078247,
+            0.9333759546279907,
+            0.9395830631256104,
+            0.9350008964538574
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 256.68977403640747,
+          "min": 254.69537806510925,
+          "max": 261.77665293216705,
+          "spread": 7.0812748670578,
+          "samples": [
+            256.68977403640747,
+            256.32810401916504,
+            261.77665293216705,
+            254.69537806510925,
+            259.81859588623047
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-before\nnetwork_sandbox=false\n12:40  up 12 days, 15:52, 1 user, load averages: 1.52 2.41 4.48\neligibility_load=(1.5166015625, 2.40869140625, 4.47607421875)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nload_seconds=256.68977403640747\ninference_first_seconds=1.1876680850982666\ninference_warm_seconds=0.9419050216674805\ninference_warm_seconds=0.9339600801467896\ninference_warm_seconds=0.9281591176986694\ninference_warm_seconds=0.9323859214782715\ninference_warm_seconds=0.9305059909820557\nexit_code=0\n12:44  up 12 days, 15:57, 1 user, load averages: 2.39 2.58 4.02\n12:44  up 12 days, 15:57, 1 user, load averages: 2.39 2.58 4.02\neligibility_load=(2.3935546875, 2.58251953125, 4.0166015625)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nload_seconds=256.32810401916504\ninference_first_seconds=1.1108039617538452\ninference_warm_seconds=0.9340289831161499\ninference_warm_seconds=0.9344139099121094\ninference_warm_seconds=0.9346950054168701\ninference_warm_seconds=0.9294099807739258\ninference_warm_seconds=0.932960033416748\nexit_code=0\n12:48  up 12 days, 16:01, 1 user, load averages: 2.14 2.48 3.60\n12:48  up 12 days, 16:01, 1 user, load averages: 2.14 2.48 3.60\neligibility_load=(2.14453125, 2.47998046875, 3.603515625)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nload_seconds=261.77665293216705\ninference_first_seconds=1.0998810529708862\ninference_warm_seconds=0.9317660331726074\ninference_warm_seconds=0.9335449934005737\ninference_warm_seconds=0.9288469552993774\ninference_warm_seconds=0.9341920614242554\ninference_warm_seconds=0.9306509494781494\nexit_code=0\n12:53  up 12 days, 16:05, 1 user, load averages: 1.99 2.26 3.20\n12:53  up 12 days, 16:05, 1 user, load averages: 1.99 2.26 3.20\neligibility_load=(1.98583984375, 2.25830078125, 3.197265625)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nload_seconds=254.69537806510925\ninference_first_seconds=1.100085973739624\ninference_warm_seconds=0.9312409162521362\ninference_warm_seconds=0.9417790174484253\ninference_warm_seconds=0.9314620494842529\ninference_warm_seconds=0.9315570592880249\ninference_warm_seconds=0.9302690029144287\nexit_code=0\n12:57  up 12 days, 16:10, 1 user, load averages: 1.86 2.11 2.88\n12:57  up 12 days, 16:10, 1 user, load averages: 1.86 2.11 2.88\neligibility_load=(1.86181640625, 2.1083984375, 2.88330078125)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nload_seconds=259.81859588623047\ninference_first_seconds=1.1237139701843262\ninference_warm_seconds=0.938560962677002\ninference_warm_seconds=0.9332820177078247\ninference_warm_seconds=0.9333759546279907\ninference_warm_seconds=0.9395830631256104\ninference_warm_seconds=0.9350008964538574\nexit_code=0\n13:02  up 12 days, 16:14, 1 user, load averages: 2.40 2.41 2.82\n",
+      "eligibility_checks": [
+        [
+          1.5166015625,
+          2.40869140625,
+          4.47607421875
+        ],
+        [
+          2.3935546875,
+          2.58251953125,
+          4.0166015625
+        ],
+        [
+          2.14453125,
+          2.47998046875,
+          3.603515625
+        ],
+        [
+          1.98583984375,
+          2.25830078125,
+          3.197265625
+        ],
+        [
+          1.86181640625,
+          2.1083984375,
+          2.88330078125
+        ]
+      ]
+    },
+    "whisper-after": {
+      "loads": [
+        "13:53  up 12 days, 17:06, 1 user, load averages: 1.30 1.53 1.72",
+        "eligibility_load=(1.2978515625, 1.529296875, 1.71923828125)",
+        "13:58  up 12 days, 17:10, 1 user, load averages: 2.62 2.03 1.88",
+        "13:58  up 12 days, 17:10, 1 user, load averages: 2.62 2.03 1.88",
+        "eligibility_load=(2.6171875, 2.0302734375, 1.880859375)",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.33 2.00 1.87",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.33 2.00 1.87",
+        "eligibility_load=(2.32568359375, 1.9951171875, 1.87060546875)",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.27 1.99 1.87",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.27 1.99 1.87",
+        "eligibility_load=(2.2685546875, 1.99462890625, 1.87158203125)",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.07 1.96 1.86",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.07 1.96 1.86",
+        "eligibility_load=(2.07275390625, 1.96142578125, 1.86083984375)",
+        "13:58  up 12 days, 17:11, 1 user, load averages: 2.15 1.98 1.87"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/decoder_load_seconds": {
+          "n": 5,
+          "median": 0.16580498218536377,
+          "min": 0.15783894062042236,
+          "max": 10.936442017555237,
+          "spread": 10.778603076934814,
+          "samples": [
+            10.936442017555237,
+            9.849284052848816,
+            0.16580498218536377,
+            0.15783894062042236,
+            0.16196000576019287
+          ]
+        },
+        "default/encoder_load_seconds": {
+          "n": 5,
+          "median": 1.5888640880584717,
+          "min": 1.5454390048980713,
+          "max": 244.76834094524384,
+          "spread": 243.22290194034576,
+          "samples": [
+            244.76834094524384,
+            1.5659970045089722,
+            1.5888640880584717,
+            1.6058130264282227,
+            1.5454390048980713
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 0.9887969493865967,
+          "min": 0.9848649501800537,
+          "max": 1.2399139404296875,
+          "spread": 0.2550489902496338,
+          "samples": [
+            1.2399139404296875,
+            0.98832106590271,
+            0.9848649501800537,
+            0.9945590496063232,
+            0.9887969493865967
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 0.932076096534729,
+          "min": 0.9246969223022461,
+          "max": 0.9443219900131226,
+          "spread": 0.019625067710876465,
+          "samples": [
+            0.9304969310760498,
+            0.929940938949585,
+            0.9303569793701172,
+            0.9325449466705322,
+            0.9334551095962524,
+            0.9342130422592163,
+            0.9277809858322144,
+            0.9343479871749878,
+            0.9275339841842651,
+            0.9246969223022461,
+            0.932076096534729,
+            0.9322890043258667,
+            0.9293450117111206,
+            0.9354990720748901,
+            0.9251160621643066,
+            0.9383649826049805,
+            0.9316149950027466,
+            0.931333065032959,
+            0.9324239492416382,
+            0.9351400136947632,
+            0.9443219900131226,
+            0.9325369596481323,
+            0.9303879737854004,
+            0.9326310157775879,
+            0.9275881052017212
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 2.3339229822158813,
+          "min": 2.32158100605011,
+          "max": 256.3049570322037,
+          "spread": 253.98337602615356,
+          "samples": [
+            256.3049570322037,
+            12.030650973320007,
+            2.321658968925476,
+            2.3339229822158813,
+            2.32158100605011
+          ]
+        },
+        "default/prewarm_load_seconds": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "spread": 0.0,
+          "samples": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-after\nnetwork_sandbox=false\n13:53  up 12 days, 17:06, 1 user, load averages: 1.30 1.53 1.72\neligibility_load=(1.2978515625, 1.529296875, 1.71923828125)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=256.3049570322037\ndecoder_load_seconds=10.936442017555237\nencoder_load_seconds=244.76834094524384\nprewarm_load_seconds=0.0\ninference_first_seconds=1.2399139404296875\ninference_warm_seconds=0.9304969310760498\ninference_warm_seconds=0.929940938949585\ninference_warm_seconds=0.9303569793701172\ninference_warm_seconds=0.9325449466705322\ninference_warm_seconds=0.9334551095962524\nexit_code=0\n13:58  up 12 days, 17:10, 1 user, load averages: 2.62 2.03 1.88\n13:58  up 12 days, 17:10, 1 user, load averages: 2.62 2.03 1.88\neligibility_load=(2.6171875, 2.0302734375, 1.880859375)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=12.030650973320007\ndecoder_load_seconds=9.849284052848816\nencoder_load_seconds=1.5659970045089722\nprewarm_load_seconds=0.0\ninference_first_seconds=0.98832106590271\ninference_warm_seconds=0.9342130422592163\ninference_warm_seconds=0.9277809858322144\ninference_warm_seconds=0.9343479871749878\ninference_warm_seconds=0.9275339841842651\ninference_warm_seconds=0.9246969223022461\nexit_code=0\n13:58  up 12 days, 17:11, 1 user, load averages: 2.33 2.00 1.87\n13:58  up 12 days, 17:11, 1 user, load averages: 2.33 2.00 1.87\neligibility_load=(2.32568359375, 1.9951171875, 1.87060546875)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.321658968925476\ndecoder_load_seconds=0.16580498218536377\nencoder_load_seconds=1.5888640880584717\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9848649501800537\ninference_warm_seconds=0.932076096534729\ninference_warm_seconds=0.9322890043258667\ninference_warm_seconds=0.9293450117111206\ninference_warm_seconds=0.9354990720748901\ninference_warm_seconds=0.9251160621643066\nexit_code=0\n13:58  up 12 days, 17:11, 1 user, load averages: 2.27 1.99 1.87\n13:58  up 12 days, 17:11, 1 user, load averages: 2.27 1.99 1.87\neligibility_load=(2.2685546875, 1.99462890625, 1.87158203125)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.3339229822158813\ndecoder_load_seconds=0.15783894062042236\nencoder_load_seconds=1.6058130264282227\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9945590496063232\ninference_warm_seconds=0.9383649826049805\ninference_warm_seconds=0.9316149950027466\ninference_warm_seconds=0.931333065032959\ninference_warm_seconds=0.9324239492416382\ninference_warm_seconds=0.9351400136947632\nexit_code=0\n13:58  up 12 days, 17:11, 1 user, load averages: 2.07 1.96 1.86\n13:58  up 12 days, 17:11, 1 user, load averages: 2.07 1.96 1.86\neligibility_load=(2.07275390625, 1.96142578125, 1.86083984375)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.32158100605011\ndecoder_load_seconds=0.16196000576019287\nencoder_load_seconds=1.5454390048980713\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9887969493865967\ninference_warm_seconds=0.9443219900131226\ninference_warm_seconds=0.9325369596481323\ninference_warm_seconds=0.9303879737854004\ninference_warm_seconds=0.9326310157775879\ninference_warm_seconds=0.9275881052017212\nexit_code=0\n13:58  up 12 days, 17:11, 1 user, load averages: 2.15 1.98 1.87\n",
+      "eligibility_checks": [
+        [
+          1.2978515625,
+          1.529296875,
+          1.71923828125
+        ],
+        [
+          2.6171875,
+          2.0302734375,
+          1.880859375
+        ],
+        [
+          2.32568359375,
+          1.9951171875,
+          1.87060546875
+        ],
+        [
+          2.2685546875,
+          1.99462890625,
+          1.87158203125
+        ],
+        [
+          2.07275390625,
+          1.96142578125,
+          1.86083984375
+        ]
+      ]
+    },
+    "whisper-prewarm": {
+      "loads": [
+        "13:33  up 12 days, 16:45, 1 user, load averages: 1.70 1.81 1.89",
+        "eligibility_load=(1.7041015625, 1.81005859375, 1.888671875)",
+        "13:37  up 12 days, 16:50, 1 user, load averages: 2.00 1.96 1.93",
+        "13:37  up 12 days, 16:50, 1 user, load averages: 2.00 1.96 1.93",
+        "eligibility_load=(1.99560546875, 1.955078125, 1.927734375)",
+        "13:41  up 12 days, 16:54, 1 user, load averages: 2.37 2.11 2.00",
+        "13:41  up 12 days, 16:54, 1 user, load averages: 2.37 2.11 2.00",
+        "eligibility_load=(2.3662109375, 2.1142578125, 1.9970703125)",
+        "13:42  up 12 days, 16:54, 1 user, load averages: 2.40 2.13 2.00",
+        "13:42  up 12 days, 16:54, 1 user, load averages: 2.40 2.13 2.00",
+        "eligibility_load=(2.3955078125, 2.126953125, 2.0029296875)",
+        "13:42  up 12 days, 16:54, 1 user, load averages: 2.32 2.12 2.00",
+        "13:42  up 12 days, 16:54, 1 user, load averages: 2.32 2.12 2.00",
+        "eligibility_load=(2.32177734375, 2.12158203125, 2.001953125)",
+        "13:42  up 12 days, 16:54, 1 user, load averages: 2.19 2.10 2.00"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/decoder_load_seconds": {
+          "n": 5,
+          "median": 0.16694796085357666,
+          "min": 0.16140103340148926,
+          "max": 9.826974034309387,
+          "spread": 9.665573000907898,
+          "samples": [
+            0.19912803173065186,
+            9.826974034309387,
+            0.16140103340148926,
+            0.16299903392791748,
+            0.16694796085357666
+          ]
+        },
+        "default/encoder_load_seconds": {
+          "n": 5,
+          "median": 1.5481109619140625,
+          "min": 1.525961995124817,
+          "max": 1.617210030555725,
+          "spread": 0.0912480354309082,
+          "samples": [
+            1.5535340309143066,
+            1.617210030555725,
+            1.5481109619140625,
+            1.534409999847412,
+            1.525961995124817
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 0.9869300127029419,
+          "min": 0.9850039482116699,
+          "max": 1.0082039833068848,
+          "spread": 0.023200035095214844,
+          "samples": [
+            1.0082039833068848,
+            0.9869300127029419,
+            0.9850039482116699,
+            0.987436056137085,
+            0.9850749969482422
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 0.9312410354614258,
+          "min": 0.9229189157485962,
+          "max": 0.9551069736480713,
+          "spread": 0.0321880578994751,
+          "samples": [
+            0.9319798946380615,
+            0.9319709539413452,
+            0.9275609254837036,
+            0.9299269914627075,
+            0.931130051612854,
+            0.9289289712905884,
+            0.9315990209579468,
+            0.9267990589141846,
+            0.92930006980896,
+            0.9293220043182373,
+            0.9461370706558228,
+            0.9315859079360962,
+            0.9299800395965576,
+            0.9320809841156006,
+            0.9349000453948975,
+            0.9323680400848389,
+            0.93333899974823,
+            0.9292700290679932,
+            0.9551069736480713,
+            0.9377709627151489,
+            0.9312410354614258,
+            0.9286140203475952,
+            0.9316489696502686,
+            0.9229189157485962,
+            0.9280860424041748
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 4.0410109758377075,
+          "min": 3.98432993888855,
+          "max": 254.14414405822754,
+          "spread": 250.159814119339,
+          "samples": [
+            254.14414405822754,
+            252.4500550031662,
+            4.009227991104126,
+            3.98432993888855,
+            4.0410109758377075
+          ]
+        },
+        "default/prewarm_load_seconds": {
+          "n": 5,
+          "median": 1.8143390417099,
+          "min": 1.7670179605484009,
+          "max": 251.85208702087402,
+          "spread": 250.08506906032562,
+          "samples": [
+            251.85208702087402,
+            240.44937694072723,
+            1.7728049755096436,
+            1.7670179605484009,
+            1.8143390417099
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-prewarm\nnetwork_sandbox=false\n13:33  up 12 days, 16:45, 1 user, load averages: 1.70 1.81 1.89\neligibility_load=(1.7041015625, 1.81005859375, 1.888671875)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=true\nload_seconds=254.14414405822754\ndecoder_load_seconds=0.19912803173065186\nencoder_load_seconds=1.5535340309143066\nprewarm_load_seconds=251.85208702087402\ninference_first_seconds=1.0082039833068848\ninference_warm_seconds=0.9319798946380615\ninference_warm_seconds=0.9319709539413452\ninference_warm_seconds=0.9275609254837036\ninference_warm_seconds=0.9299269914627075\ninference_warm_seconds=0.931130051612854\nexit_code=0\n13:37  up 12 days, 16:50, 1 user, load averages: 2.00 1.96 1.93\n13:37  up 12 days, 16:50, 1 user, load averages: 2.00 1.96 1.93\neligibility_load=(1.99560546875, 1.955078125, 1.927734375)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=true\nload_seconds=252.4500550031662\ndecoder_load_seconds=9.826974034309387\nencoder_load_seconds=1.617210030555725\nprewarm_load_seconds=240.44937694072723\ninference_first_seconds=0.9869300127029419\ninference_warm_seconds=0.9289289712905884\ninference_warm_seconds=0.9315990209579468\ninference_warm_seconds=0.9267990589141846\ninference_warm_seconds=0.92930006980896\ninference_warm_seconds=0.9293220043182373\nexit_code=0\n13:41  up 12 days, 16:54, 1 user, load averages: 2.37 2.11 2.00\n13:41  up 12 days, 16:54, 1 user, load averages: 2.37 2.11 2.00\neligibility_load=(2.3662109375, 2.1142578125, 1.9970703125)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=true\nload_seconds=4.009227991104126\ndecoder_load_seconds=0.16140103340148926\nencoder_load_seconds=1.5481109619140625\nprewarm_load_seconds=1.7728049755096436\ninference_first_seconds=0.9850039482116699\ninference_warm_seconds=0.9461370706558228\ninference_warm_seconds=0.9315859079360962\ninference_warm_seconds=0.9299800395965576\ninference_warm_seconds=0.9320809841156006\ninference_warm_seconds=0.9349000453948975\nexit_code=0\n13:42  up 12 days, 16:54, 1 user, load averages: 2.40 2.13 2.00\n13:42  up 12 days, 16:54, 1 user, load averages: 2.40 2.13 2.00\neligibility_load=(2.3955078125, 2.126953125, 2.0029296875)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=true\nload_seconds=3.98432993888855\ndecoder_load_seconds=0.16299903392791748\nencoder_load_seconds=1.534409999847412\nprewarm_load_seconds=1.7670179605484009\ninference_first_seconds=0.987436056137085\ninference_warm_seconds=0.9323680400848389\ninference_warm_seconds=0.93333899974823\ninference_warm_seconds=0.9292700290679932\ninference_warm_seconds=0.9551069736480713\ninference_warm_seconds=0.9377709627151489\nexit_code=0\n13:42  up 12 days, 16:54, 1 user, load averages: 2.32 2.12 2.00\n13:42  up 12 days, 16:54, 1 user, load averages: 2.32 2.12 2.00\neligibility_load=(2.32177734375, 2.12158203125, 2.001953125)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=true\nload_seconds=4.0410109758377075\ndecoder_load_seconds=0.16694796085357666\nencoder_load_seconds=1.525961995124817\nprewarm_load_seconds=1.8143390417099\ninference_first_seconds=0.9850749969482422\ninference_warm_seconds=0.9312410354614258\ninference_warm_seconds=0.9286140203475952\ninference_warm_seconds=0.9316489696502686\ninference_warm_seconds=0.9229189157485962\ninference_warm_seconds=0.9280860424041748\nexit_code=0\n13:42  up 12 days, 16:54, 1 user, load averages: 2.19 2.10 2.00\n",
+      "eligibility_checks": [
+        [
+          1.7041015625,
+          1.81005859375,
+          1.888671875
+        ],
+        [
+          1.99560546875,
+          1.955078125,
+          1.927734375
+        ],
+        [
+          2.3662109375,
+          2.1142578125,
+          1.9970703125
+        ],
+        [
+          2.3955078125,
+          2.126953125,
+          2.0029296875
+        ],
+        [
+          2.32177734375,
+          2.12158203125,
+          2.001953125
+        ]
+      ]
+    },
+    "whisper-gpu": {
+      "loads": [
+        "13:04  up 12 days, 16:16, 1 user, load averages: 1.93 2.15 2.65",
+        "eligibility_load=(1.9326171875, 2.14697265625, 2.654296875)",
+        "13:06  up 12 days, 16:18, 1 user, load averages: 1.88 2.16 2.60",
+        "13:06  up 12 days, 16:18, 1 user, load averages: 1.88 2.16 2.60",
+        "eligibility_load=(1.87841796875, 2.1591796875, 2.5966796875)",
+        "13:07  up 12 days, 16:19, 1 user, load averages: 1.77 2.12 2.55",
+        "13:07  up 12 days, 16:19, 1 user, load averages: 1.77 2.12 2.55",
+        "eligibility_load=(1.765625, 2.1162109375, 2.55078125)",
+        "13:08  up 12 days, 16:20, 1 user, load averages: 1.64 2.02 2.49",
+        "13:08  up 12 days, 16:20, 1 user, load averages: 1.64 2.02 2.49",
+        "eligibility_load=(1.64013671875, 2.0185546875, 2.4853515625)",
+        "13:09  up 12 days, 16:21, 1 user, load averages: 1.71 1.98 2.44",
+        "13:09  up 12 days, 16:21, 1 user, load averages: 1.71 1.98 2.44",
+        "eligibility_load=(1.7080078125, 1.9794921875, 2.4384765625)",
+        "13:10  up 12 days, 16:22, 1 user, load averages: 1.75 1.95 2.40"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 13.119536995887756,
+          "min": 12.98911201953888,
+          "max": 18.659571051597595,
+          "spread": 5.670459032058716,
+          "samples": [
+            18.659571051597595,
+            13.03761100769043,
+            14.27521002292633,
+            12.98911201953888,
+            13.119536995887756
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 6.172132968902588,
+          "min": 6.109742999076843,
+          "max": 8.15879201889038,
+          "spread": 2.0490490198135376,
+          "samples": [
+            6.2052799463272095,
+            6.14441704750061,
+            6.263478994369507,
+            6.431849002838135,
+            6.153966903686523,
+            6.129021048545837,
+            6.8833969831466675,
+            6.202123045921326,
+            6.109742999076843,
+            6.120321035385132,
+            8.15879201889038,
+            6.823292016983032,
+            6.138577938079834,
+            6.456552028656006,
+            6.1516300439834595,
+            6.231121063232422,
+            6.124150991439819,
+            6.118783950805664,
+            6.110361933708191,
+            6.130114912986755,
+            6.866541028022766,
+            6.328979015350342,
+            6.145910978317261,
+            6.172132968902588,
+            6.2192100286483765
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 16.502124071121216,
+          "min": 4.893298029899597,
+          "max": 67.90714907646179,
+          "spread": 63.013851046562195,
+          "samples": [
+            67.90714907646179,
+            17.79783010482788,
+            6.124685049057007,
+            16.502124071121216,
+            4.893298029899597
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-gpu\nnetwork_sandbox=false\n13:04  up 12 days, 16:16, 1 user, load averages: 1.93 2.15 2.65\neligibility_load=(1.9326171875, 2.14697265625, 2.654296875)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=1\nprewarm=false\nload_seconds=67.90714907646179\ninference_first_seconds=18.659571051597595\ninference_warm_seconds=6.2052799463272095\ninference_warm_seconds=6.14441704750061\ninference_warm_seconds=6.263478994369507\ninference_warm_seconds=6.431849002838135\ninference_warm_seconds=6.153966903686523\nexit_code=0\n13:06  up 12 days, 16:18, 1 user, load averages: 1.88 2.16 2.60\n13:06  up 12 days, 16:18, 1 user, load averages: 1.88 2.16 2.60\neligibility_load=(1.87841796875, 2.1591796875, 2.5966796875)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=1\nprewarm=false\nload_seconds=17.79783010482788\ninference_first_seconds=13.03761100769043\ninference_warm_seconds=6.129021048545837\ninference_warm_seconds=6.8833969831466675\ninference_warm_seconds=6.202123045921326\ninference_warm_seconds=6.109742999076843\ninference_warm_seconds=6.120321035385132\nexit_code=0\n13:07  up 12 days, 16:19, 1 user, load averages: 1.77 2.12 2.55\n13:07  up 12 days, 16:19, 1 user, load averages: 1.77 2.12 2.55\neligibility_load=(1.765625, 2.1162109375, 2.55078125)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=1\nprewarm=false\nload_seconds=6.124685049057007\ninference_first_seconds=14.27521002292633\ninference_warm_seconds=8.15879201889038\ninference_warm_seconds=6.823292016983032\ninference_warm_seconds=6.138577938079834\ninference_warm_seconds=6.456552028656006\ninference_warm_seconds=6.1516300439834595\nexit_code=0\n13:08  up 12 days, 16:20, 1 user, load averages: 1.64 2.02 2.49\n13:08  up 12 days, 16:20, 1 user, load averages: 1.64 2.02 2.49\neligibility_load=(1.64013671875, 2.0185546875, 2.4853515625)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=1\nprewarm=false\nload_seconds=16.502124071121216\ninference_first_seconds=12.98911201953888\ninference_warm_seconds=6.231121063232422\ninference_warm_seconds=6.124150991439819\ninference_warm_seconds=6.118783950805664\ninference_warm_seconds=6.110361933708191\ninference_warm_seconds=6.130114912986755\nexit_code=0\n13:09  up 12 days, 16:21, 1 user, load averages: 1.71 1.98 2.44\n13:09  up 12 days, 16:21, 1 user, load averages: 1.71 1.98 2.44\neligibility_load=(1.7080078125, 1.9794921875, 2.4384765625)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=1\nprewarm=false\nload_seconds=4.893298029899597\ninference_first_seconds=13.119536995887756\ninference_warm_seconds=6.866541028022766\ninference_warm_seconds=6.328979015350342\ninference_warm_seconds=6.145910978317261\ninference_warm_seconds=6.172132968902588\ninference_warm_seconds=6.2192100286483765\nexit_code=0\n13:10  up 12 days, 16:22, 1 user, load averages: 1.75 1.95 2.40\n",
+      "eligibility_checks": [
+        [
+          1.9326171875,
+          2.14697265625,
+          2.654296875
+        ],
+        [
+          1.87841796875,
+          2.1591796875,
+          2.5966796875
+        ],
+        [
+          1.765625,
+          2.1162109375,
+          2.55078125
+        ],
+        [
+          1.64013671875,
+          2.0185546875,
+          2.4853515625
+        ],
+        [
+          1.7080078125,
+          1.9794921875,
+          2.4384765625
+        ]
+      ]
+    },
+    "whisper-gpu-cpu": {
+      "loads": [
+        "13:14  up 12 days, 16:26, 1 user, load averages: 1.71 1.79 2.21",
+        "eligibility_load=(1.70947265625, 1.79296875, 2.20751953125)",
+        "13:15  up 12 days, 16:28, 1 user, load averages: 1.70 1.81 2.18",
+        "13:15  up 12 days, 16:28, 1 user, load averages: 1.70 1.81 2.18",
+        "eligibility_load=(1.69921875, 1.8134765625, 2.1767578125)",
+        "13:16  up 12 days, 16:29, 1 user, load averages: 1.70 1.79 2.15",
+        "13:16  up 12 days, 16:29, 1 user, load averages: 1.70 1.79 2.15",
+        "eligibility_load=(1.697265625, 1.79150390625, 2.14892578125)",
+        "13:17  up 12 days, 16:30, 1 user, load averages: 1.97 1.88 2.15",
+        "13:17  up 12 days, 16:30, 1 user, load averages: 1.97 1.88 2.15",
+        "eligibility_load=(1.97021484375, 1.87744140625, 2.14892578125)",
+        "13:18  up 12 days, 16:31, 1 user, load averages: 1.81 1.83 2.12",
+        "13:18  up 12 days, 16:31, 1 user, load averages: 1.81 1.83 2.12",
+        "eligibility_load=(1.81494140625, 1.83349609375, 2.11669921875)",
+        "13:19  up 12 days, 16:31, 1 user, load averages: 1.56 1.77 2.08"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/decoder_load_seconds": {
+          "n": 5,
+          "median": 0.004065036773681641,
+          "min": 0.0016570091247558594,
+          "max": 2.4434980154037476,
+          "spread": 2.4418410062789917,
+          "samples": [
+            2.4408069849014282,
+            0.0016570091247558594,
+            2.4434980154037476,
+            0.004065036773681641,
+            0.0018409490585327148
+          ]
+        },
+        "default/encoder_load_seconds": {
+          "n": 5,
+          "median": 3.0923149585723877,
+          "min": 1.2021409273147583,
+          "max": 40.813873052597046,
+          "spread": 39.61173212528229,
+          "samples": [
+            40.813873052597046,
+            1.2021409273147583,
+            40.670331954956055,
+            3.0923149585723877,
+            2.069420099258423
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 12.770051956176758,
+          "min": 12.651144981384277,
+          "max": 13.618154048919678,
+          "spread": 0.9670090675354004,
+          "samples": [
+            13.412416100502014,
+            12.757972955703735,
+            13.618154048919678,
+            12.651144981384277,
+            12.770051956176758
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 5.620874047279358,
+          "min": 5.476364970207214,
+          "max": 6.145161032676697,
+          "spread": 0.6687960624694824,
+          "samples": [
+            5.824535012245178,
+            5.754239082336426,
+            5.553393006324768,
+            5.511498928070068,
+            5.733479976654053,
+            5.479977011680603,
+            5.719299912452698,
+            6.145161032676697,
+            6.049568057060242,
+            5.880448937416077,
+            5.803637981414795,
+            5.5812530517578125,
+            6.059481978416443,
+            5.773055911064148,
+            5.620874047279358,
+            5.680287003517151,
+            5.543264985084534,
+            5.63996696472168,
+            5.499778985977173,
+            5.496315002441406,
+            5.520808935165405,
+            5.490731954574585,
+            5.5308449268341064,
+            5.476364970207214,
+            5.550437092781067
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 3.746856927871704,
+          "min": 1.8090200424194336,
+          "max": 43.86368405818939,
+          "spread": 42.05466401576996,
+          "samples": [
+            43.86368405818939,
+            1.8090200424194336,
+            43.72141897678375,
+            3.746856927871704,
+            2.640339970588684
+          ]
+        },
+        "default/prewarm_load_seconds": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "spread": 0.0,
+          "samples": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-gpu-cpu\nnetwork_sandbox=false\n13:14  up 12 days, 16:26, 1 user, load averages: 1.71 1.79 2.21\neligibility_load=(1.70947265625, 1.79296875, 2.20751953125)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=0\nprewarm=false\nload_seconds=43.86368405818939\ndecoder_load_seconds=2.4408069849014282\nencoder_load_seconds=40.813873052597046\nprewarm_load_seconds=0.0\ninference_first_seconds=13.412416100502014\ninference_warm_seconds=5.824535012245178\ninference_warm_seconds=5.754239082336426\ninference_warm_seconds=5.553393006324768\ninference_warm_seconds=5.511498928070068\ninference_warm_seconds=5.733479976654053\nexit_code=0\n13:15  up 12 days, 16:28, 1 user, load averages: 1.70 1.81 2.18\n13:15  up 12 days, 16:28, 1 user, load averages: 1.70 1.81 2.18\neligibility_load=(1.69921875, 1.8134765625, 2.1767578125)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=0\nprewarm=false\nload_seconds=1.8090200424194336\ndecoder_load_seconds=0.0016570091247558594\nencoder_load_seconds=1.2021409273147583\nprewarm_load_seconds=0.0\ninference_first_seconds=12.757972955703735\ninference_warm_seconds=5.479977011680603\ninference_warm_seconds=5.719299912452698\ninference_warm_seconds=6.145161032676697\ninference_warm_seconds=6.049568057060242\ninference_warm_seconds=5.880448937416077\nexit_code=0\n13:16  up 12 days, 16:29, 1 user, load averages: 1.70 1.79 2.15\n13:16  up 12 days, 16:29, 1 user, load averages: 1.70 1.79 2.15\neligibility_load=(1.697265625, 1.79150390625, 2.14892578125)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=0\nprewarm=false\nload_seconds=43.72141897678375\ndecoder_load_seconds=2.4434980154037476\nencoder_load_seconds=40.670331954956055\nprewarm_load_seconds=0.0\ninference_first_seconds=13.618154048919678\ninference_warm_seconds=5.803637981414795\ninference_warm_seconds=5.5812530517578125\ninference_warm_seconds=6.059481978416443\ninference_warm_seconds=5.773055911064148\ninference_warm_seconds=5.620874047279358\nexit_code=0\n13:17  up 12 days, 16:30, 1 user, load averages: 1.97 1.88 2.15\n13:17  up 12 days, 16:30, 1 user, load averages: 1.97 1.88 2.15\neligibility_load=(1.97021484375, 1.87744140625, 2.14892578125)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=0\nprewarm=false\nload_seconds=3.746856927871704\ndecoder_load_seconds=0.004065036773681641\nencoder_load_seconds=3.0923149585723877\nprewarm_load_seconds=0.0\ninference_first_seconds=12.651144981384277\ninference_warm_seconds=5.680287003517151\ninference_warm_seconds=5.543264985084534\ninference_warm_seconds=5.63996696472168\ninference_warm_seconds=5.499778985977173\ninference_warm_seconds=5.496315002441406\nexit_code=0\n13:18  up 12 days, 16:31, 1 user, load averages: 1.81 1.83 2.12\n13:18  up 12 days, 16:31, 1 user, load averages: 1.81 1.83 2.12\neligibility_load=(1.81494140625, 1.83349609375, 2.11669921875)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=1 decoder_compute_raw=0\nprewarm=false\nload_seconds=2.640339970588684\ndecoder_load_seconds=0.0018409490585327148\nencoder_load_seconds=2.069420099258423\nprewarm_load_seconds=0.0\ninference_first_seconds=12.770051956176758\ninference_warm_seconds=5.520808935165405\ninference_warm_seconds=5.490731954574585\ninference_warm_seconds=5.5308449268341064\ninference_warm_seconds=5.476364970207214\ninference_warm_seconds=5.550437092781067\nexit_code=0\n13:19  up 12 days, 16:31, 1 user, load averages: 1.56 1.77 2.08\n",
+      "eligibility_checks": [
+        [
+          1.70947265625,
+          1.79296875,
+          2.20751953125
+        ],
+        [
+          1.69921875,
+          1.8134765625,
+          2.1767578125
+        ],
+        [
+          1.697265625,
+          1.79150390625,
+          2.14892578125
+        ],
+        [
+          1.97021484375,
+          1.87744140625,
+          2.14892578125
+        ],
+        [
+          1.81494140625,
+          1.83349609375,
+          2.11669921875
+        ]
+      ]
+    },
+    "whisper-cpu-decoder": {
+      "loads": [
+        "13:24  up 12 days, 16:37, 1 user, load averages: 1.72 1.68 1.92",
+        "eligibility_load=(1.724609375, 1.67822265625, 1.9169921875)",
+        "13:29  up 12 days, 16:41, 1 user, load averages: 2.15 1.91 1.95",
+        "13:29  up 12 days, 16:41, 1 user, load averages: 2.15 1.91 1.95",
+        "eligibility_load=(2.15185546875, 1.91357421875, 1.9453125)",
+        "13:29  up 12 days, 16:41, 1 user, load averages: 2.28 1.95 1.96",
+        "13:29  up 12 days, 16:41, 1 user, load averages: 2.28 1.95 1.96",
+        "eligibility_load=(2.28369140625, 1.9501953125, 1.95703125)",
+        "13:29  up 12 days, 16:42, 1 user, load averages: 2.08 1.92 1.95",
+        "13:29  up 12 days, 16:42, 1 user, load averages: 2.08 1.92 1.95",
+        "eligibility_load=(2.07861328125, 1.91943359375, 1.9453125)",
+        "13:29  up 12 days, 16:42, 1 user, load averages: 1.99 1.91 1.94",
+        "13:29  up 12 days, 16:42, 1 user, load averages: 1.99 1.91 1.94",
+        "eligibility_load=(1.9931640625, 1.90673828125, 1.939453125)",
+        "13:30  up 12 days, 16:42, 1 user, load averages: 2.22 1.96 1.96"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/decoder_load_seconds": {
+          "n": 5,
+          "median": 0.0012469291687011719,
+          "min": 0.0011210441589355469,
+          "max": 2.459620952606201,
+          "spread": 2.4584999084472656,
+          "samples": [
+            2.3738189935684204,
+            2.459620952606201,
+            0.0012469291687011719,
+            0.0011990070343017578,
+            0.0011210441589355469
+          ]
+        },
+        "default/encoder_load_seconds": {
+          "n": 5,
+          "median": 1.5538270473480225,
+          "min": 1.5138540267944336,
+          "max": 242.39187002182007,
+          "spread": 240.87801599502563,
+          "samples": [
+            242.39187002182007,
+            1.5538270473480225,
+            1.5477100610733032,
+            1.5138540267944336,
+            1.5628119707107544
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 2.1954630613327026,
+          "min": 2.190328001976013,
+          "max": 2.423869013786316,
+          "spread": 0.23354101181030273,
+          "samples": [
+            2.220099925994873,
+            2.191243052482605,
+            2.190328001976013,
+            2.423869013786316,
+            2.1954630613327026
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 2.13339102268219,
+          "min": 2.123663902282715,
+          "max": 2.1732990741729736,
+          "spread": 0.04963517189025879,
+          "samples": [
+            2.135514974594116,
+            2.132490038871765,
+            2.133331060409546,
+            2.160944938659668,
+            2.134179949760437,
+            2.1338590383529663,
+            2.1369649171829224,
+            2.1324830055236816,
+            2.130146026611328,
+            2.135990023612976,
+            2.1254770755767822,
+            2.1350209712982178,
+            2.123663902282715,
+            2.1262729167938232,
+            2.13339102268219,
+            2.1732990741729736,
+            2.133183002471924,
+            2.1247040033340454,
+            2.12548291683197,
+            2.130174994468689,
+            2.1305840015411377,
+            2.1353530883789062,
+            2.133620023727417,
+            2.1337050199508667,
+            2.1339269876480103
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 2.1286929845809937,
+          "min": 2.0805859565734863,
+          "max": 245.36721003055573,
+          "spread": 243.28662407398224,
+          "samples": [
+            245.36721003055573,
+            4.6053160429000854,
+            2.113453984260559,
+            2.0805859565734863,
+            2.1286929845809937
+          ]
+        },
+        "default/prewarm_load_seconds": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "spread": 0.0,
+          "samples": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-cpu-decoder\nnetwork_sandbox=false\n13:24  up 12 days, 16:37, 1 user, load averages: 1.72 1.68 1.92\neligibility_load=(1.724609375, 1.67822265625, 1.9169921875)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=0\nprewarm=false\nload_seconds=245.36721003055573\ndecoder_load_seconds=2.3738189935684204\nencoder_load_seconds=242.39187002182007\nprewarm_load_seconds=0.0\ninference_first_seconds=2.220099925994873\ninference_warm_seconds=2.135514974594116\ninference_warm_seconds=2.132490038871765\ninference_warm_seconds=2.133331060409546\ninference_warm_seconds=2.160944938659668\ninference_warm_seconds=2.134179949760437\nexit_code=0\n13:29  up 12 days, 16:41, 1 user, load averages: 2.15 1.91 1.95\n13:29  up 12 days, 16:41, 1 user, load averages: 2.15 1.91 1.95\neligibility_load=(2.15185546875, 1.91357421875, 1.9453125)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=0\nprewarm=false\nload_seconds=4.6053160429000854\ndecoder_load_seconds=2.459620952606201\nencoder_load_seconds=1.5538270473480225\nprewarm_load_seconds=0.0\ninference_first_seconds=2.191243052482605\ninference_warm_seconds=2.1338590383529663\ninference_warm_seconds=2.1369649171829224\ninference_warm_seconds=2.1324830055236816\ninference_warm_seconds=2.130146026611328\ninference_warm_seconds=2.135990023612976\nexit_code=0\n13:29  up 12 days, 16:41, 1 user, load averages: 2.28 1.95 1.96\n13:29  up 12 days, 16:41, 1 user, load averages: 2.28 1.95 1.96\neligibility_load=(2.28369140625, 1.9501953125, 1.95703125)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=0\nprewarm=false\nload_seconds=2.113453984260559\ndecoder_load_seconds=0.0012469291687011719\nencoder_load_seconds=1.5477100610733032\nprewarm_load_seconds=0.0\ninference_first_seconds=2.190328001976013\ninference_warm_seconds=2.1254770755767822\ninference_warm_seconds=2.1350209712982178\ninference_warm_seconds=2.123663902282715\ninference_warm_seconds=2.1262729167938232\ninference_warm_seconds=2.13339102268219\nexit_code=0\n13:29  up 12 days, 16:42, 1 user, load averages: 2.08 1.92 1.95\n13:29  up 12 days, 16:42, 1 user, load averages: 2.08 1.92 1.95\neligibility_load=(2.07861328125, 1.91943359375, 1.9453125)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=0\nprewarm=false\nload_seconds=2.0805859565734863\ndecoder_load_seconds=0.0011990070343017578\nencoder_load_seconds=1.5138540267944336\nprewarm_load_seconds=0.0\ninference_first_seconds=2.423869013786316\ninference_warm_seconds=2.1732990741729736\ninference_warm_seconds=2.133183002471924\ninference_warm_seconds=2.1247040033340454\ninference_warm_seconds=2.12548291683197\ninference_warm_seconds=2.130174994468689\nexit_code=0\n13:29  up 12 days, 16:42, 1 user, load averages: 1.99 1.91 1.94\n13:29  up 12 days, 16:42, 1 user, load averages: 1.99 1.91 1.94\neligibility_load=(1.9931640625, 1.90673828125, 1.939453125)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=0\nprewarm=false\nload_seconds=2.1286929845809937\ndecoder_load_seconds=0.0011210441589355469\nencoder_load_seconds=1.5628119707107544\nprewarm_load_seconds=0.0\ninference_first_seconds=2.1954630613327026\ninference_warm_seconds=2.1305840015411377\ninference_warm_seconds=2.1353530883789062\ninference_warm_seconds=2.133620023727417\ninference_warm_seconds=2.1337050199508667\ninference_warm_seconds=2.1339269876480103\nexit_code=0\n13:30  up 12 days, 16:42, 1 user, load averages: 2.22 1.96 1.96\n",
+      "eligibility_checks": [
+        [
+          1.724609375,
+          1.67822265625,
+          1.9169921875
+        ],
+        [
+          2.15185546875,
+          1.91357421875,
+          1.9453125
+        ],
+        [
+          2.28369140625,
+          1.9501953125,
+          1.95703125
+        ],
+        [
+          2.07861328125,
+          1.91943359375,
+          1.9453125
+        ],
+        [
+          1.9931640625,
+          1.90673828125,
+          1.939453125
+        ]
+      ]
+    },
+    "whisper-exclusive-repeat": {
+      "loads": [
+        "14:17  up 12 days, 17:29, 1 user, load averages: 3.63 5.90 3.94",
+        "eligibility_load=(3.62890625, 5.8974609375, 3.9423828125)",
+        "14:19  up 12 days, 17:31, 1 user, load averages: 1.71 4.46 3.62",
+        "eligibility_load=(1.7119140625, 4.4638671875, 3.61962890625)",
+        "14:23  up 12 days, 17:35, 1 user, load averages: 2.04 3.10 3.22",
+        "14:23  up 12 days, 17:35, 1 user, load averages: 2.04 3.10 3.22",
+        "eligibility_load=(2.03955078125, 3.10400390625, 3.22119140625)",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.87 3.00 3.18",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.87 3.00 3.18",
+        "eligibility_load=(1.8740234375, 2.99853515625, 3.18017578125)",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.80 2.97 3.17",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.80 2.97 3.17",
+        "eligibility_load=(1.8037109375, 2.96533203125, 3.1669921875)",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.68 2.90 3.14",
+        "14:23  up 12 days, 17:36, 1 user, load averages: 1.68 2.90 3.14",
+        "eligibility_load=(1.6796875, 2.900390625, 3.14111328125)",
+        "14:24  up 12 days, 17:36, 1 user, load averages: 1.62 2.87 3.13"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/decoder_load_seconds": {
+          "n": 5,
+          "median": 0.1652519702911377,
+          "min": 0.1575099229812622,
+          "max": 10.15129292011261,
+          "spread": 9.993782997131348,
+          "samples": [
+            10.15129292011261,
+            9.94003701210022,
+            0.1652519702911377,
+            0.16464197635650635,
+            0.1575099229812622
+          ]
+        },
+        "default/encoder_load_seconds": {
+          "n": 5,
+          "median": 1.5609890222549438,
+          "min": 1.533627986907959,
+          "max": 243.1452980041504,
+          "spread": 241.61167001724243,
+          "samples": [
+            243.1452980041504,
+            1.7898340225219727,
+            1.546481966972351,
+            1.533627986907959,
+            1.5609890222549438
+          ]
+        },
+        "default/inference_first_seconds": {
+          "n": 5,
+          "median": 0.9840410947799683,
+          "min": 0.978011965751648,
+          "max": 1.1725939512252808,
+          "spread": 0.1945819854736328,
+          "samples": [
+            1.1725939512252808,
+            0.9831130504608154,
+            0.9855690002441406,
+            0.9840410947799683,
+            0.978011965751648
+          ]
+        },
+        "default/inference_warm_seconds": {
+          "n": 25,
+          "median": 0.9312740564346313,
+          "min": 0.9248459339141846,
+          "max": 0.9578789472579956,
+          "spread": 0.033033013343811035,
+          "samples": [
+            0.9298930168151855,
+            0.9484719038009644,
+            0.9403090476989746,
+            0.9322220087051392,
+            0.933440089225769,
+            0.937021017074585,
+            0.9248459339141846,
+            0.9339439868927002,
+            0.9578789472579956,
+            0.9307069778442383,
+            0.9276450872421265,
+            0.927386999130249,
+            0.9312740564346313,
+            0.9394279718399048,
+            0.9301539659500122,
+            0.9318029880523682,
+            0.9306409358978271,
+            0.9306319952011108,
+            0.92848801612854,
+            0.9329079389572144,
+            0.9307969808578491,
+            0.9284579753875732,
+            0.92821204662323,
+            0.9326409101486206,
+            0.9421060085296631
+          ]
+        },
+        "default/load_seconds": {
+          "n": 5,
+          "median": 2.2824090719223022,
+          "min": 2.26590895652771,
+          "max": 253.90586698055267,
+          "spread": 251.63995802402496,
+          "samples": [
+            253.90586698055267,
+            12.37385106086731,
+            2.2824090719223022,
+            2.26590895652771,
+            2.28226900100708
+          ]
+        },
+        "default/prewarm_load_seconds": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "spread": 0.0,
+          "samples": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "raw_log": "scenario=whisper-exclusive-repeat\nnetwork_sandbox=false\n14:17  up 12 days, 17:29, 1 user, load averages: 3.63 5.90 3.94\neligibility_load=(3.62890625, 5.8974609375, 3.9423828125)\nWaiting 120 seconds\n14:19  up 12 days, 17:31, 1 user, load averages: 1.71 4.46 3.62\neligibility_load=(1.7119140625, 4.4638671875, 3.61962890625)\nprocess=1\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=253.90586698055267\ndecoder_load_seconds=10.15129292011261\nencoder_load_seconds=243.1452980041504\nprewarm_load_seconds=0.0\ninference_first_seconds=1.1725939512252808\ninference_warm_seconds=0.9298930168151855\ninference_warm_seconds=0.9484719038009644\ninference_warm_seconds=0.9403090476989746\ninference_warm_seconds=0.9322220087051392\ninference_warm_seconds=0.933440089225769\nexit_code=0\n14:23  up 12 days, 17:35, 1 user, load averages: 2.04 3.10 3.22\n14:23  up 12 days, 17:35, 1 user, load averages: 2.04 3.10 3.22\neligibility_load=(2.03955078125, 3.10400390625, 3.22119140625)\nprocess=2\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=12.37385106086731\ndecoder_load_seconds=9.94003701210022\nencoder_load_seconds=1.7898340225219727\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9831130504608154\ninference_warm_seconds=0.937021017074585\ninference_warm_seconds=0.9248459339141846\ninference_warm_seconds=0.9339439868927002\ninference_warm_seconds=0.9578789472579956\ninference_warm_seconds=0.9307069778442383\nexit_code=0\n14:23  up 12 days, 17:36, 1 user, load averages: 1.87 3.00 3.18\n14:23  up 12 days, 17:36, 1 user, load averages: 1.87 3.00 3.18\neligibility_load=(1.8740234375, 2.99853515625, 3.18017578125)\nprocess=3\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.2824090719223022\ndecoder_load_seconds=0.1652519702911377\nencoder_load_seconds=1.546481966972351\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9855690002441406\ninference_warm_seconds=0.9276450872421265\ninference_warm_seconds=0.927386999130249\ninference_warm_seconds=0.9312740564346313\ninference_warm_seconds=0.9394279718399048\ninference_warm_seconds=0.9301539659500122\nexit_code=0\n14:23  up 12 days, 17:36, 1 user, load averages: 1.80 2.97 3.17\n14:23  up 12 days, 17:36, 1 user, load averages: 1.80 2.97 3.17\neligibility_load=(1.8037109375, 2.96533203125, 3.1669921875)\nprocess=4\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.26590895652771\ndecoder_load_seconds=0.16464197635650635\nencoder_load_seconds=1.533627986907959\nprewarm_load_seconds=0.0\ninference_first_seconds=0.9840410947799683\ninference_warm_seconds=0.9318029880523682\ninference_warm_seconds=0.9306409358978271\ninference_warm_seconds=0.9306319952011108\ninference_warm_seconds=0.92848801612854\ninference_warm_seconds=0.9329079389572144\nexit_code=0\n14:23  up 12 days, 17:36, 1 user, load averages: 1.68 2.90 3.14\n14:23  up 12 days, 17:36, 1 user, load averages: 1.68 2.90 3.14\neligibility_load=(1.6796875, 2.900390625, 3.14111328125)\nprocess=5\nengine=whisper audio_seconds=10.56\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\nencoder_compute_raw=3 decoder_compute_raw=3\nprewarm=false\nload_seconds=2.28226900100708\ndecoder_load_seconds=0.1575099229812622\nencoder_load_seconds=1.5609890222549438\nprewarm_load_seconds=0.0\ninference_first_seconds=0.978011965751648\ninference_warm_seconds=0.9307969808578491\ninference_warm_seconds=0.9284579753875732\ninference_warm_seconds=0.92821204662323\ninference_warm_seconds=0.9326409101486206\ninference_warm_seconds=0.9421060085296631\nexit_code=0\n14:24  up 12 days, 17:36, 1 user, load averages: 1.62 2.87 3.13\n",
+      "eligibility_checks": [
+        [
+          3.62890625,
+          5.8974609375,
+          3.9423828125
+        ],
+        [
+          1.7119140625,
+          4.4638671875,
+          3.61962890625
+        ],
+        [
+          2.03955078125,
+          3.10400390625,
+          3.22119140625
+        ],
+        [
+          1.8740234375,
+          2.99853515625,
+          3.18017578125
+        ],
+        [
+          1.8037109375,
+          2.96533203125,
+          3.1669921875
+        ],
+        [
+          1.6796875,
+          2.900390625,
+          3.14111328125
+        ]
+      ]
+    },
+    "pipeline-whisper-polish": {
+      "loads": [
+        "14:29  up 12 days, 17:41, 1 user, load averages: 1.78 2.10 2.68",
+        "eligible_loads= (1.7802734375, 2.09521484375, 2.6787109375)",
+        "14:34  up 12 days, 17:46, 1 user, load averages: 2.20 2.15 2.53",
+        "eligible_loads= (2.20361328125, 2.15283203125, 2.53173828125)",
+        "14:34  up 12 days, 17:47, 1 user, load averages: 2.02 2.11 2.51",
+        "eligible_loads= (2.01611328125, 2.10986328125, 2.50634765625)",
+        "14:35  up 12 days, 17:47, 1 user, load averages: 1.86 2.07 2.48",
+        "eligible_loads= (1.86279296875, 2.0673828125, 2.478515625)",
+        "14:39  up 12 days, 17:52, 1 user, load averages: 2.28 2.62 2.69",
+        "eligible_loads= (2.2783203125, 2.62158203125, 2.68994140625)",
+        "14:40  up 12 days, 17:52, 1 user, load averages: 1.85 2.48 2.64"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/pipeline_first_seconds": {
+          "n": 5,
+          "median": 4.042769709,
+          "min": 3.732560958,
+          "max": 11.922599542,
+          "spread": 8.190038584,
+          "samples": [
+            11.922599542,
+            4.042769709,
+            3.732560958,
+            3.7354378329999998,
+            10.668897916
+          ]
+        },
+        "default/pipeline_warm_seconds": {
+          "n": 25,
+          "median": 2.604395708,
+          "min": 2.537201875,
+          "max": 2.7780135,
+          "spread": 0.24081162500000008,
+          "samples": [
+            2.633235792,
+            2.609949709,
+            2.582257875,
+            2.7780135,
+            2.624454792,
+            2.5987215,
+            2.604395708,
+            2.631834333,
+            2.593705,
+            2.582628416,
+            2.58001725,
+            2.571064459,
+            2.571556,
+            2.730255542,
+            2.581934834,
+            2.7434225420000002,
+            2.644314208,
+            2.6276249590000003,
+            2.593494041,
+            2.537201875,
+            2.607831625,
+            2.63741775,
+            2.630683917,
+            2.572976625,
+            2.582678125
+          ]
+        },
+        "default/prepare_seconds": {
+          "n": 5,
+          "median": 2.8004163330000003,
+          "min": 2.741856041,
+          "max": 252.516529834,
+          "spread": 249.774673793,
+          "samples": [
+            252.516529834,
+            2.741856041,
+            2.7729237920000003,
+            2.8004163330000003,
+            2.9302799999999998
+          ]
+        },
+        "default/probe_start_to_ready_seconds": {
+          "n": 5,
+          "median": 2.8324454169999997,
+          "min": 2.778656625,
+          "max": 252.558786916,
+          "spread": 249.780130291,
+          "samples": [
+            252.558786916,
+            2.778656625,
+            2.805813917,
+            2.8324454169999997,
+            2.965266042
+          ]
+        },
+        "default/reload_after_switch_seconds": {
+          "n": 5,
+          "median": 2.965341167,
+          "min": 2.6660596659999998,
+          "max": 254.111153459,
+          "spread": 251.445093793,
+          "samples": [
+            12.956062291,
+            2.6660596659999998,
+            2.737140042,
+            254.111153459,
+            2.965341167
+          ]
+        },
+        "default/stage.cleanup.first": {
+          "n": 5,
+          "median": 0.001034916,
+          "min": 0.001012208,
+          "max": 0.001299709,
+          "spread": 0.0002875010000000001,
+          "samples": [
+            0.001299709,
+            0.001027833,
+            0.001012208,
+            0.001034916,
+            0.00103675
+          ]
+        },
+        "default/stage.cleanup.warm": {
+          "n": 25,
+          "median": 0.000443375,
+          "min": 0.000294791,
+          "max": 0.000568416,
+          "spread": 0.000273625,
+          "samples": [
+            0.000475334,
+            0.000432083,
+            0.0004445,
+            0.0004475,
+            0.000459917,
+            0.000520708,
+            0.000443916,
+            0.000391875,
+            0.000456084,
+            0.000423166,
+            0.000435958,
+            0.0004195,
+            0.000441,
+            0.000443625,
+            0.000463375,
+            0.00045625,
+            0.000383916,
+            0.000415417,
+            0.000425667,
+            0.000294791,
+            0.000568416,
+            0.000448542,
+            0.000443375,
+            0.000440375,
+            0.000373125
+          ]
+        },
+        "default/stage.engine.first": {
+          "n": 5,
+          "median": 0.999302666,
+          "min": 0.99418525,
+          "max": 2.16553875,
+          "spread": 1.1713535,
+          "samples": [
+            2.16553875,
+            0.994730792,
+            0.999302666,
+            0.99418525,
+            1.009494041
+          ]
+        },
+        "default/stage.engine.warm": {
+          "n": 25,
+          "median": 0.954300291,
+          "min": 0.944059458,
+          "max": 0.978489208,
+          "spread": 0.03442975000000004,
+          "samples": [
+            0.972976583,
+            0.954300291,
+            0.953671541,
+            0.948618917,
+            0.978489208,
+            0.955812833,
+            0.954710292,
+            0.957726,
+            0.95865225,
+            0.951825875,
+            0.958079375,
+            0.949546375,
+            0.947591458,
+            0.944059458,
+            0.950192125,
+            0.951452458,
+            0.955356166,
+            0.958682375,
+            0.954057291,
+            0.970603917,
+            0.963086583,
+            0.954492583,
+            0.949002875,
+            0.948393792,
+            0.952324041
+          ]
+        },
+        "default/stage.insertion.first": {
+          "n": 5,
+          "median": 3.9417e-05,
+          "min": 3.525e-05,
+          "max": 5.2875e-05,
+          "spread": 1.7624999999999995e-05,
+          "samples": [
+            5.2875e-05,
+            3.9292e-05,
+            4.525e-05,
+            3.525e-05,
+            3.9417e-05
+          ]
+        },
+        "default/stage.insertion.warm": {
+          "n": 25,
+          "median": 1.0875e-05,
+          "min": 9.125e-06,
+          "max": 1.8792e-05,
+          "spread": 9.666999999999999e-06,
+          "samples": [
+            9.291e-06,
+            1.8792e-05,
+            9.625e-06,
+            1.0375e-05,
+            9.125e-06,
+            1.1208e-05,
+            9.25e-06,
+            1e-05,
+            9.625e-06,
+            9.667e-06,
+            1.0375e-05,
+            1.6084e-05,
+            1.0125e-05,
+            1.0875e-05,
+            1.1667e-05,
+            1.4333e-05,
+            1.1375e-05,
+            1.2709e-05,
+            1.2542e-05,
+            1.0917e-05,
+            1.25e-05,
+            1.0292e-05,
+            1.1417e-05,
+            1.0125e-05,
+            1.2584e-05
+          ]
+        },
+        "default/stage.polish.first": {
+          "n": 5,
+          "median": 2.9888023329999998,
+          "min": 2.677152584,
+          "max": 9.305661375,
+          "spread": 6.628508791,
+          "samples": [
+            9.305661375,
+            2.9888023329999998,
+            2.677152584,
+            2.6849039169999998,
+            9.2281985
+          ]
+        },
+        "default/stage.polish.warm": {
+          "n": 25,
+          "median": 1.62745425,
+          "min": 1.5504974580000002,
+          "max": 1.812347791,
+          "spread": 0.26185033299999994,
+          "samples": [
+            1.64300975,
+            1.639078958,
+            1.611857334,
+            1.812347791,
+            1.629022083,
+            1.625150792,
+            1.633195917,
+            1.657525625,
+            1.618144875,
+            1.614018834,
+            1.604969375,
+            1.60482875,
+            1.606772667,
+            1.7696475839999999,
+            1.614733,
+            1.774981084,
+            1.672492584,
+            1.6524388330000002,
+            1.6229538749999999,
+            1.5504974580000002,
+            1.62745425,
+            1.666143333,
+            1.6647669999999999,
+            1.607430125,
+            1.613655875
+          ]
+        },
+        "default/stage.vad.first": {
+          "n": 5,
+          "median": 0.051410084,
+          "min": 0.049499917,
+          "max": 0.437818417,
+          "spread": 0.3883185,
+          "samples": [
+            0.437818417,
+            0.051410084,
+            0.049499917,
+            0.049569625,
+            0.423019459
+          ]
+        },
+        "default/stage.vad.warm": {
+          "n": 25,
+          "median": 0.012647125,
+          "min": 0.012333916,
+          "max": 0.013239792,
+          "spread": 0.0009058759999999999,
+          "samples": [
+            0.012804125,
+            0.0123615,
+            0.012486375,
+            0.0128245,
+            0.012922042,
+            0.013239792,
+            0.012534625,
+            0.01250725,
+            0.01259325,
+            0.012563875,
+            0.012774458,
+            0.012751833,
+            0.012872458,
+            0.012333916,
+            0.012659375,
+            0.012534417,
+            0.012563083,
+            0.01242875,
+            0.012446041,
+            0.012647125,
+            0.012878875,
+            0.012514209,
+            0.012745791,
+            0.012952959,
+            0.01276075
+          ]
+        }
+      },
+      "raw_log": "14:29  up 12 days, 17:41, 1 user, load averages: 1.78 2.10 2.68\neligible_loads= (1.7802734375, 2.09521484375, 2.6787109375)\nschema=1\nengine=whisper audio_seconds=10.56 polish=true\nprepare_seconds=252.516529834\nprobe_start_to_ready_seconds=252.558786916\npipeline_first_seconds=11.922599542\nstage=vad seconds=0.437818417\nstage=engine seconds=2.16553875\nstage=cleanup seconds=0.001299709\nstage=polish seconds=9.305661375\nstage=insertion seconds=5.2875e-05\npipeline_warm_seconds=2.633235792\nstage=vad seconds=0.012804125\nstage=engine seconds=0.972976583\nstage=cleanup seconds=0.000475334\nstage=polish seconds=1.64300975\nstage=insertion seconds=9.291e-06\npipeline_warm_seconds=2.609949709\nstage=vad seconds=0.0123615\nstage=engine seconds=0.954300291\nstage=cleanup seconds=0.000432083\nstage=polish seconds=1.639078958\nstage=insertion seconds=1.8792e-05\npipeline_warm_seconds=2.582257875\nstage=vad seconds=0.012486375\nstage=engine seconds=0.953671541\nstage=cleanup seconds=0.0004445\nstage=polish seconds=1.611857334\nstage=insertion seconds=9.625e-06\npipeline_warm_seconds=2.7780135\nstage=vad seconds=0.0128245\nstage=engine seconds=0.948618917\nstage=cleanup seconds=0.0004475\nstage=polish seconds=1.812347791\nstage=insertion seconds=1.0375e-05\npipeline_warm_seconds=2.624454792\nstage=vad seconds=0.012922042\nstage=engine seconds=0.978489208\nstage=cleanup seconds=0.000459917\nstage=polish seconds=1.629022083\nstage=insertion seconds=9.125e-06\nreload_after_switch_seconds=12.956062291\n14:34  up 12 days, 17:46, 1 user, load averages: 2.20 2.15 2.53\neligible_loads= (2.20361328125, 2.15283203125, 2.53173828125)\nschema=1\nengine=whisper audio_seconds=10.56 polish=true\nprepare_seconds=2.741856041\nprobe_start_to_ready_seconds=2.778656625\npipeline_first_seconds=4.042769709\nstage=vad seconds=0.051410084\nstage=engine seconds=0.994730792\nstage=cleanup seconds=0.001027833\nstage=polish seconds=2.9888023329999998\nstage=insertion seconds=3.9292e-05\npipeline_warm_seconds=2.5987215\nstage=vad seconds=0.013239792\nstage=engine seconds=0.955812833\nstage=cleanup seconds=0.000520708\nstage=polish seconds=1.625150792\nstage=insertion seconds=1.1208e-05\npipeline_warm_seconds=2.604395708\nstage=vad seconds=0.012534625\nstage=engine seconds=0.954710292\nstage=cleanup seconds=0.000443916\nstage=polish seconds=1.633195917\nstage=insertion seconds=9.25e-06\npipeline_warm_seconds=2.631834333\nstage=vad seconds=0.01250725\nstage=engine seconds=0.957726\nstage=cleanup seconds=0.000391875\nstage=polish seconds=1.657525625\nstage=insertion seconds=1e-05\npipeline_warm_seconds=2.593705\nstage=vad seconds=0.01259325\nstage=engine seconds=0.95865225\nstage=cleanup seconds=0.000456084\nstage=polish seconds=1.618144875\nstage=insertion seconds=9.625e-06\npipeline_warm_seconds=2.582628416\nstage=vad seconds=0.012563875\nstage=engine seconds=0.951825875\nstage=cleanup seconds=0.000423166\nstage=polish seconds=1.614018834\nstage=insertion seconds=9.667e-06\nreload_after_switch_seconds=2.6660596659999998\n14:34  up 12 days, 17:47, 1 user, load averages: 2.02 2.11 2.51\neligible_loads= (2.01611328125, 2.10986328125, 2.50634765625)\nschema=1\nengine=whisper audio_seconds=10.56 polish=true\nprepare_seconds=2.7729237920000003\nprobe_start_to_ready_seconds=2.805813917\npipeline_first_seconds=3.732560958\nstage=vad seconds=0.049499917\nstage=engine seconds=0.999302666\nstage=cleanup seconds=0.001012208\nstage=polish seconds=2.677152584\nstage=insertion seconds=4.525e-05\npipeline_warm_seconds=2.58001725\nstage=vad seconds=0.012774458\nstage=engine seconds=0.958079375\nstage=cleanup seconds=0.000435958\nstage=polish seconds=1.604969375\nstage=insertion seconds=1.0375e-05\npipeline_warm_seconds=2.571064459\nstage=vad seconds=0.012751833\nstage=engine seconds=0.949546375\nstage=cleanup seconds=0.0004195\nstage=polish seconds=1.60482875\nstage=insertion seconds=1.6084e-05\npipeline_warm_seconds=2.571556\nstage=vad seconds=0.012872458\nstage=engine seconds=0.947591458\nstage=cleanup seconds=0.000441\nstage=polish seconds=1.606772667\nstage=insertion seconds=1.0125e-05\npipeline_warm_seconds=2.730255542\nstage=vad seconds=0.012333916\nstage=engine seconds=0.944059458\nstage=cleanup seconds=0.000443625\nstage=polish seconds=1.7696475839999999\nstage=insertion seconds=1.0875e-05\npipeline_warm_seconds=2.581934834\nstage=vad seconds=0.012659375\nstage=engine seconds=0.950192125\nstage=cleanup seconds=0.000463375\nstage=polish seconds=1.614733\nstage=insertion seconds=1.1667e-05\nreload_after_switch_seconds=2.737140042\n14:35  up 12 days, 17:47, 1 user, load averages: 1.86 2.07 2.48\neligible_loads= (1.86279296875, 2.0673828125, 2.478515625)\nschema=1\nengine=whisper audio_seconds=10.56 polish=true\nprepare_seconds=2.8004163330000003\nprobe_start_to_ready_seconds=2.8324454169999997\npipeline_first_seconds=3.7354378329999998\nstage=vad seconds=0.049569625\nstage=engine seconds=0.99418525\nstage=cleanup seconds=0.001034916\nstage=polish seconds=2.6849039169999998\nstage=insertion seconds=3.525e-05\npipeline_warm_seconds=2.7434225420000002\nstage=vad seconds=0.012534417\nstage=engine seconds=0.951452458\nstage=cleanup seconds=0.00045625\nstage=polish seconds=1.774981084\nstage=insertion seconds=1.4333e-05\npipeline_warm_seconds=2.644314208\nstage=vad seconds=0.012563083\nstage=engine seconds=0.955356166\nstage=cleanup seconds=0.000383916\nstage=polish seconds=1.672492584\nstage=insertion seconds=1.1375e-05\npipeline_warm_seconds=2.6276249590000003\nstage=vad seconds=0.01242875\nstage=engine seconds=0.958682375\nstage=cleanup seconds=0.000415417\nstage=polish seconds=1.6524388330000002\nstage=insertion seconds=1.2709e-05\npipeline_warm_seconds=2.593494041\nstage=vad seconds=0.012446041\nstage=engine seconds=0.954057291\nstage=cleanup seconds=0.000425667\nstage=polish seconds=1.6229538749999999\nstage=insertion seconds=1.2542e-05\npipeline_warm_seconds=2.537201875\nstage=vad seconds=0.012647125\nstage=engine seconds=0.970603917\nstage=cleanup seconds=0.000294791\nstage=polish seconds=1.5504974580000002\nstage=insertion seconds=1.0917e-05\nreload_after_switch_seconds=254.111153459\n14:39  up 12 days, 17:52, 1 user, load averages: 2.28 2.62 2.69\neligible_loads= (2.2783203125, 2.62158203125, 2.68994140625)\nschema=1\nengine=whisper audio_seconds=10.56 polish=true\nprepare_seconds=2.9302799999999998\nprobe_start_to_ready_seconds=2.965266042\npipeline_first_seconds=10.668897916\nstage=vad seconds=0.423019459\nstage=engine seconds=1.009494041\nstage=cleanup seconds=0.00103675\nstage=polish seconds=9.2281985\nstage=insertion seconds=3.9417e-05\npipeline_warm_seconds=2.607831625\nstage=vad seconds=0.012878875\nstage=engine seconds=0.963086583\nstage=cleanup seconds=0.000568416\nstage=polish seconds=1.62745425\nstage=insertion seconds=1.25e-05\npipeline_warm_seconds=2.63741775\nstage=vad seconds=0.012514209\nstage=engine seconds=0.954492583\nstage=cleanup seconds=0.000448542\nstage=polish seconds=1.666143333\nstage=insertion seconds=1.0292e-05\npipeline_warm_seconds=2.630683917\nstage=vad seconds=0.012745791\nstage=engine seconds=0.949002875\nstage=cleanup seconds=0.000443375\nstage=polish seconds=1.6647669999999999\nstage=insertion seconds=1.1417e-05\npipeline_warm_seconds=2.572976625\nstage=vad seconds=0.012952959\nstage=engine seconds=0.948393792\nstage=cleanup seconds=0.000440375\nstage=polish seconds=1.607430125\nstage=insertion seconds=1.0125e-05\npipeline_warm_seconds=2.582678125\nstage=vad seconds=0.01276075\nstage=engine seconds=0.952324041\nstage=cleanup seconds=0.000373125\nstage=polish seconds=1.613655875\nstage=insertion seconds=1.2584e-05\nreload_after_switch_seconds=2.965341167\n14:40  up 12 days, 17:52, 1 user, load averages: 1.85 2.48 2.64\n"
+    },
+    "pipeline-whisper-rules": {
+      "loads": [
+        "14:43  up 12 days, 17:55, 1 user, load averages: 2.03 2.28 2.51",
+        "eligible_loads= (2.02783203125, 2.28173828125, 2.5126953125)",
+        "14:48  up 12 days, 18 hrs, 1 user, load averages: 2.26 2.35 2.46",
+        "eligible_loads= (2.26318359375, 2.3515625, 2.46435546875)",
+        "14:48  up 12 days, 18 hrs, 1 user, load averages: 2.06 2.30 2.44",
+        "eligible_loads= (2.056640625, 2.30126953125, 2.44384765625)",
+        "14:48  up 12 days, 18 hrs, 1 user, load averages: 2.28 2.34 2.46",
+        "eligible_loads= (2.28125, 2.34033203125, 2.45556640625)",
+        "14:48  up 12 days, 18:01, 1 user, load averages: 2.08 2.30 2.44",
+        "eligible_loads= (2.08349609375, 2.2958984375, 2.43798828125)",
+        "14:48  up 12 days, 18:01, 1 user, load averages: 2.00 2.27 2.43"
+      ],
+      "tokens": [],
+      "history_entries_before": [],
+      "metrics": {
+        "default/audio_seconds": {
+          "n": 5,
+          "median": 10.56,
+          "min": 10.56,
+          "max": 10.56,
+          "spread": 0.0,
+          "samples": [
+            10.56,
+            10.56,
+            10.56,
+            10.56,
+            10.56
+          ]
+        },
+        "default/pipeline_first_seconds": {
+          "n": 5,
+          "median": 1.054263084,
+          "min": 1.0528275,
+          "max": 1.589347333,
+          "spread": 0.5365198330000001,
+          "samples": [
+            1.589347333,
+            1.0561634579999999,
+            1.053938333,
+            1.054263084,
+            1.0528275
+          ]
+        },
+        "default/pipeline_warm_seconds": {
+          "n": 25,
+          "median": 0.964459583,
+          "min": 0.959301667,
+          "max": 0.972017666,
+          "spread": 0.012715998999999978,
+          "samples": [
+            0.96659775,
+            0.964334208,
+            0.9641725,
+            0.961406917,
+            0.964937083,
+            0.963046292,
+            0.962656458,
+            0.964819709,
+            0.965801833,
+            0.970061625,
+            0.968501458,
+            0.972017666,
+            0.964569708,
+            0.970255292,
+            0.962989083,
+            0.966360417,
+            0.971006084,
+            0.961442875,
+            0.961013666,
+            0.959301667,
+            0.964459583,
+            0.961084667,
+            0.960754167,
+            0.965834583,
+            0.964030958
+          ]
+        },
+        "default/prepare_seconds": {
+          "n": 5,
+          "median": 2.781911417,
+          "min": 2.764497959,
+          "max": 258.179454625,
+          "spread": 255.414956666,
+          "samples": [
+            258.179454625,
+            2.779245875,
+            2.764497959,
+            2.781911417,
+            2.798621959
+          ]
+        },
+        "default/probe_start_to_ready_seconds": {
+          "n": 5,
+          "median": 2.810258541,
+          "min": 2.792866333,
+          "max": 258.206350583,
+          "spread": 255.41348425,
+          "samples": [
+            258.206350583,
+            2.810258541,
+            2.792866333,
+            2.810017375,
+            2.82728725
+          ]
+        },
+        "default/reload_after_switch_seconds": {
+          "n": 5,
+          "median": 2.716101208,
+          "min": 2.699848958,
+          "max": 14.53150125,
+          "spread": 11.831652292,
+          "samples": [
+            14.53150125,
+            2.7256497079999997,
+            2.716101208,
+            2.714841625,
+            2.699848958
+          ]
+        },
+        "default/stage.cleanup.first": {
+          "n": 5,
+          "median": 0.000995042,
+          "min": 0.000963417,
+          "max": 0.001292958,
+          "spread": 0.00032954100000000004,
+          "samples": [
+            0.001292958,
+            0.000995042,
+            0.000993209,
+            0.001018416,
+            0.000963417
+          ]
+        },
+        "default/stage.cleanup.warm": {
+          "n": 25,
+          "median": 0.000425333,
+          "min": 0.000331042,
+          "max": 0.000475791,
+          "spread": 0.000144749,
+          "samples": [
+            0.000342917,
+            0.000475791,
+            0.000438917,
+            0.000452542,
+            0.000375208,
+            0.0004225,
+            0.000450958,
+            0.000424542,
+            0.000331042,
+            0.000436125,
+            0.000409709,
+            0.000344334,
+            0.00044275,
+            0.000427375,
+            0.000445625,
+            0.000422917,
+            0.000458708,
+            0.000383708,
+            0.000462541,
+            0.000425333,
+            0.000438542,
+            0.00043575,
+            0.000419083,
+            0.000352292,
+            0.000415958
+          ]
+        },
+        "default/stage.engine.first": {
+          "n": 5,
+          "median": 0.995514375,
+          "min": 0.994865625,
+          "max": 1.146385542,
+          "spread": 0.151519917,
+          "samples": [
+            1.146385542,
+            0.998416583,
+            0.995072,
+            0.995514375,
+            0.994865625
+          ]
+        },
+        "default/stage.engine.warm": {
+          "n": 25,
+          "median": 0.947505667,
+          "min": 0.942296041,
+          "max": 0.955496458,
+          "spread": 0.013200417000000075,
+          "samples": [
+            0.950057625,
+            0.947505667,
+            0.947057084,
+            0.944639125,
+            0.948137208,
+            0.946293125,
+            0.945668292,
+            0.947868959,
+            0.949341958,
+            0.95337275,
+            0.951843417,
+            0.955496458,
+            0.947807958,
+            0.953521958,
+            0.946145083,
+            0.949366625,
+            0.954178,
+            0.944766334,
+            0.944205583,
+            0.942296041,
+            0.947483167,
+            0.944711375,
+            0.944056,
+            0.949693583,
+            0.947349167
+          ]
+        },
+        "default/stage.insertion.first": {
+          "n": 5,
+          "median": 2.3375e-05,
+          "min": 2.1e-05,
+          "max": 3.8292e-05,
+          "spread": 1.7292e-05,
+          "samples": [
+            3.8292e-05,
+            2.1041e-05,
+            2.475e-05,
+            2.3375e-05,
+            2.1e-05
+          ]
+        },
+        "default/stage.insertion.warm": {
+          "n": 25,
+          "median": 8.584e-06,
+          "min": 6.333e-06,
+          "max": 9.833e-06,
+          "spread": 3.5000000000000004e-06,
+          "samples": [
+            7.166e-06,
+            8.084e-06,
+            9.208e-06,
+            7.917e-06,
+            9.75e-06,
+            9.125e-06,
+            9.292e-06,
+            9.25e-06,
+            9.833e-06,
+            8.875e-06,
+            8.167e-06,
+            6.333e-06,
+            6.916e-06,
+            7.875e-06,
+            7.833e-06,
+            8.667e-06,
+            9.708e-06,
+            9.583e-06,
+            9.208e-06,
+            7.875e-06,
+            7.75e-06,
+            7.375e-06,
+            8.792e-06,
+            7.541e-06,
+            8.584e-06
+          ]
+        },
+        "default/stage.polish.first": {
+          "n": 5,
+          "median": 0.0005245,
+          "min": 0.00051125,
+          "max": 0.000534209,
+          "spread": 2.2959000000000022e-05,
+          "samples": [
+            0.000534209,
+            0.00051125,
+            0.0005245,
+            0.000515375,
+            0.000530458
+          ]
+        },
+        "default/stage.polish.warm": {
+          "n": 25,
+          "median": 0.000451208,
+          "min": 0.000438375,
+          "max": 0.000548291,
+          "spread": 0.000109916,
+          "samples": [
+            0.000548291,
+            0.000472,
+            0.000453208,
+            0.000451208,
+            0.000443333,
+            0.000448542,
+            0.000455167,
+            0.000458625,
+            0.0004665,
+            0.000473625,
+            0.000442542,
+            0.00053175,
+            0.000448459,
+            0.000455166,
+            0.000451208,
+            0.000438375,
+            0.000450292,
+            0.000446459,
+            0.000456125,
+            0.000454416,
+            0.000439958,
+            0.000463875,
+            0.000450541,
+            0.000448125,
+            0.000443042
+          ]
+        },
+        "default/stage.vad.first": {
+          "n": 5,
+          "median": 0.049805917,
+          "min": 0.048828125,
+          "max": 0.430336125,
+          "spread": 0.381508,
+          "samples": [
+            0.430336125,
+            0.048828125,
+            0.049805917,
+            0.049851834,
+            0.0494065
+          ]
+        },
+        "default/stage.vad.warm": {
+          "n": 25,
+          "median": 0.012236125,
+          "min": 0.011852333,
+          "max": 0.01253525,
+          "spread": 0.0006829169999999999,
+          "samples": [
+            0.012293125,
+            0.012040792,
+            0.01234,
+            0.012154084,
+            0.012318625,
+            0.012224833,
+            0.012434666,
+            0.012361333,
+            0.01231575,
+            0.012094875,
+            0.012214083,
+            0.01253525,
+            0.012204125,
+            0.012236125,
+            0.012286875,
+            0.012509625,
+            0.0122195,
+            0.012385291,
+            0.012163334,
+            0.012329042,
+            0.012460416,
+            0.011852333,
+            0.012138542,
+            0.01217575,
+            0.012134459
+          ]
+        }
+      },
+      "raw_log": "14:43  up 12 days, 17:55, 1 user, load averages: 2.03 2.28 2.51\neligible_loads= (2.02783203125, 2.28173828125, 2.5126953125)\nschema=1\nengine=whisper audio_seconds=10.56 polish=false\nprepare_seconds=258.179454625\nprobe_start_to_ready_seconds=258.206350583\npipeline_first_seconds=1.589347333\nstage=vad seconds=0.430336125\nstage=engine seconds=1.146385542\nstage=cleanup seconds=0.001292958\nstage=polish seconds=0.000534209\nstage=insertion seconds=3.8292e-05\npipeline_warm_seconds=0.96659775\nstage=vad seconds=0.012293125\nstage=engine seconds=0.950057625\nstage=cleanup seconds=0.000342917\nstage=polish seconds=0.000548291\nstage=insertion seconds=7.166e-06\npipeline_warm_seconds=0.964334208\nstage=vad seconds=0.012040792\nstage=engine seconds=0.947505667\nstage=cleanup seconds=0.000475791\nstage=polish seconds=0.000472\nstage=insertion seconds=8.084e-06\npipeline_warm_seconds=0.9641725\nstage=vad seconds=0.01234\nstage=engine seconds=0.947057084\nstage=cleanup seconds=0.000438917\nstage=polish seconds=0.000453208\nstage=insertion seconds=9.208e-06\npipeline_warm_seconds=0.961406917\nstage=vad seconds=0.012154084\nstage=engine seconds=0.944639125\nstage=cleanup seconds=0.000452542\nstage=polish seconds=0.000451208\nstage=insertion seconds=7.917e-06\npipeline_warm_seconds=0.964937083\nstage=vad seconds=0.012318625\nstage=engine seconds=0.948137208\nstage=cleanup seconds=0.000375208\nstage=polish seconds=0.000443333\nstage=insertion seconds=9.75e-06\nreload_after_switch_seconds=14.53150125\n14:48  up 12 days, 18 hrs, 1 user, load averages: 2.26 2.35 2.46\neligible_loads= (2.26318359375, 2.3515625, 2.46435546875)\nschema=1\nengine=whisper audio_seconds=10.56 polish=false\nprepare_seconds=2.779245875\nprobe_start_to_ready_seconds=2.810258541\npipeline_first_seconds=1.0561634579999999\nstage=vad seconds=0.048828125\nstage=engine seconds=0.998416583\nstage=cleanup seconds=0.000995042\nstage=polish seconds=0.00051125\nstage=insertion seconds=2.1041e-05\npipeline_warm_seconds=0.963046292\nstage=vad seconds=0.012224833\nstage=engine seconds=0.946293125\nstage=cleanup seconds=0.0004225\nstage=polish seconds=0.000448542\nstage=insertion seconds=9.125e-06\npipeline_warm_seconds=0.962656458\nstage=vad seconds=0.012434666\nstage=engine seconds=0.945668292\nstage=cleanup seconds=0.000450958\nstage=polish seconds=0.000455167\nstage=insertion seconds=9.292e-06\npipeline_warm_seconds=0.964819709\nstage=vad seconds=0.012361333\nstage=engine seconds=0.947868959\nstage=cleanup seconds=0.000424542\nstage=polish seconds=0.000458625\nstage=insertion seconds=9.25e-06\npipeline_warm_seconds=0.965801833\nstage=vad seconds=0.01231575\nstage=engine seconds=0.949341958\nstage=cleanup seconds=0.000331042\nstage=polish seconds=0.0004665\nstage=insertion seconds=9.833e-06\npipeline_warm_seconds=0.970061625\nstage=vad seconds=0.012094875\nstage=engine seconds=0.95337275\nstage=cleanup seconds=0.000436125\nstage=polish seconds=0.000473625\nstage=insertion seconds=8.875e-06\nreload_after_switch_seconds=2.7256497079999997\n14:48  up 12 days, 18 hrs, 1 user, load averages: 2.06 2.30 2.44\neligible_loads= (2.056640625, 2.30126953125, 2.44384765625)\nschema=1\nengine=whisper audio_seconds=10.56 polish=false\nprepare_seconds=2.764497959\nprobe_start_to_ready_seconds=2.792866333\npipeline_first_seconds=1.053938333\nstage=vad seconds=0.049805917\nstage=engine seconds=0.995072\nstage=cleanup seconds=0.000993209\nstage=polish seconds=0.0005245\nstage=insertion seconds=2.475e-05\npipeline_warm_seconds=0.968501458\nstage=vad seconds=0.012214083\nstage=engine seconds=0.951843417\nstage=cleanup seconds=0.000409709\nstage=polish seconds=0.000442542\nstage=insertion seconds=8.167e-06\npipeline_warm_seconds=0.972017666\nstage=vad seconds=0.01253525\nstage=engine seconds=0.955496458\nstage=cleanup seconds=0.000344334\nstage=polish seconds=0.00053175\nstage=insertion seconds=6.333e-06\npipeline_warm_seconds=0.964569708\nstage=vad seconds=0.012204125\nstage=engine seconds=0.947807958\nstage=cleanup seconds=0.00044275\nstage=polish seconds=0.000448459\nstage=insertion seconds=6.916e-06\npipeline_warm_seconds=0.970255292\nstage=vad seconds=0.012236125\nstage=engine seconds=0.953521958\nstage=cleanup seconds=0.000427375\nstage=polish seconds=0.000455166\nstage=insertion seconds=7.875e-06\npipeline_warm_seconds=0.962989083\nstage=vad seconds=0.012286875\nstage=engine seconds=0.946145083\nstage=cleanup seconds=0.000445625\nstage=polish seconds=0.000451208\nstage=insertion seconds=7.833e-06\nreload_after_switch_seconds=2.716101208\n14:48  up 12 days, 18 hrs, 1 user, load averages: 2.28 2.34 2.46\neligible_loads= (2.28125, 2.34033203125, 2.45556640625)\nschema=1\nengine=whisper audio_seconds=10.56 polish=false\nprepare_seconds=2.781911417\nprobe_start_to_ready_seconds=2.810017375\npipeline_first_seconds=1.054263084\nstage=vad seconds=0.049851834\nstage=engine seconds=0.995514375\nstage=cleanup seconds=0.001018416\nstage=polish seconds=0.000515375\nstage=insertion seconds=2.3375e-05\npipeline_warm_seconds=0.966360417\nstage=vad seconds=0.012509625\nstage=engine seconds=0.949366625\nstage=cleanup seconds=0.000422917\nstage=polish seconds=0.000438375\nstage=insertion seconds=8.667e-06\npipeline_warm_seconds=0.971006084\nstage=vad seconds=0.0122195\nstage=engine seconds=0.954178\nstage=cleanup seconds=0.000458708\nstage=polish seconds=0.000450292\nstage=insertion seconds=9.708e-06\npipeline_warm_seconds=0.961442875\nstage=vad seconds=0.012385291\nstage=engine seconds=0.944766334\nstage=cleanup seconds=0.000383708\nstage=polish seconds=0.000446459\nstage=insertion seconds=9.583e-06\npipeline_warm_seconds=0.961013666\nstage=vad seconds=0.012163334\nstage=engine seconds=0.944205583\nstage=cleanup seconds=0.000462541\nstage=polish seconds=0.000456125\nstage=insertion seconds=9.208e-06\npipeline_warm_seconds=0.959301667\nstage=vad seconds=0.012329042\nstage=engine seconds=0.942296041\nstage=cleanup seconds=0.000425333\nstage=polish seconds=0.000454416\nstage=insertion seconds=7.875e-06\nreload_after_switch_seconds=2.714841625\n14:48  up 12 days, 18:01, 1 user, load averages: 2.08 2.30 2.44\neligible_loads= (2.08349609375, 2.2958984375, 2.43798828125)\nschema=1\nengine=whisper audio_seconds=10.56 polish=false\nprepare_seconds=2.798621959\nprobe_start_to_ready_seconds=2.82728725\npipeline_first_seconds=1.0528275\nstage=vad seconds=0.0494065\nstage=engine seconds=0.994865625\nstage=cleanup seconds=0.000963417\nstage=polish seconds=0.000530458\nstage=insertion seconds=2.1e-05\npipeline_warm_seconds=0.964459583\nstage=vad seconds=0.012460416\nstage=engine seconds=0.947483167\nstage=cleanup seconds=0.000438542\nstage=polish seconds=0.000439958\nstage=insertion seconds=7.75e-06\npipeline_warm_seconds=0.961084667\nstage=vad seconds=0.011852333\nstage=engine seconds=0.944711375\nstage=cleanup seconds=0.00043575\nstage=polish seconds=0.000463875\nstage=insertion seconds=7.375e-06\npipeline_warm_seconds=0.960754167\nstage=vad seconds=0.012138542\nstage=engine seconds=0.944056\nstage=cleanup seconds=0.000419083\nstage=polish seconds=0.000450541\nstage=insertion seconds=8.792e-06\npipeline_warm_seconds=0.965834583\nstage=vad seconds=0.01217575\nstage=engine seconds=0.949693583\nstage=cleanup seconds=0.000352292\nstage=polish seconds=0.000448125\nstage=insertion seconds=7.541e-06\npipeline_warm_seconds=0.964030958\nstage=vad seconds=0.012134459\nstage=engine seconds=0.947349167\nstage=cleanup seconds=0.000415958\nstage=polish seconds=0.000443042\nstage=insertion seconds=8.584e-06\nreload_after_switch_seconds=2.699848958\n14:48  up 12 days, 18:01, 1 user, load averages: 2.00 2.27 2.43\n"
     }
   },
   "update_experiment": {
@@ -6948,11 +8782,117 @@
   },
   "clip_sha256": "7835bd6ffb54ce38a2a9bcde3905ba424faed94d50a474f21a9cbe9209b869df",
   "validation": {
-    "before_capture_fix": "Interrupted during Whisper preparation; no completed regression result.",
-    "after_capture_fix": "Repeated attempts also blocked. A process sample after more than 17 minutes showed a synchronous read of Documents/huggingface/models/openai/whisper-large-v3/config.json; config.json and tokenizer.json have dataless file flags.",
-    "local_gate": "make generate, make build, make test, make lint passed; 1258 tests.",
-    "pending": "Approval to retrieve the existing tokenizer files into an isolated temporary directory; no tokenizer or model-weight downloads performed.",
-    "harness_offline_tests": 36,
-    "final_local_gate": "make generate && make build && make test && make lint passed; 1258 tests in 136 suites; zero lint violations"
+    "before_capture_fix": {
+      "result": "PASS",
+      "cells": 30,
+      "items": 58,
+      "results": 348,
+      "aggregates": {
+        "Apple Speech (Streaming)|de|clean": 0.23210821524966263,
+        "Apple Speech (Streaming)|en|clean": 0.15035307716381532,
+        "Apple Speech (Streaming)|es|clean": 0.458910558610636,
+        "Apple Speech (Streaming)|fr|clean": 0.11597222222222223,
+        "Apple Speech (Streaming)|nl|clean": 0.18348566480994324,
+        "Apple Speech|de|clean": 0.22429571524966263,
+        "Apple Speech|en|clean": 0.15035307716381532,
+        "Apple Speech|es|clean": 0.46459237679245424,
+        "Apple Speech|fr|clean": 0.11597222222222223,
+        "Apple Speech|nl|clean": 0.18348566480994324,
+        "Nemotron|de|clean": 0.3187099358974359,
+        "Nemotron|en|clean": 0.29018228073955626,
+        "Nemotron|es|clean": 0.7898057099634112,
+        "Nemotron|fr|clean": 0.3807291666666667,
+        "Nemotron|nl|clean": 0.30992690576731324,
+        "Parakeet Ultra|de|clean": 0.21875843454790822,
+        "Parakeet Ultra|en|clean": 0.052196857150417525,
+        "Parakeet Ultra|es|clean": 0.5548110300432282,
+        "Parakeet Ultra|fr|clean": 0.0763888888888889,
+        "Parakeet Ultra|nl|clean": 0.22927911866791326,
+        "Parakeet|de|clean": 0.21875843454790822,
+        "Parakeet|en|clean": 0.06857112615626547,
+        "Parakeet|es|clean": 0.4593957706380307,
+        "Parakeet|fr|clean": 0.08472222222222223,
+        "Parakeet|nl|clean": 0.24737028675908132,
+        "Whisper|de|clean": 0.3624536099865047,
+        "Whisper|en|clean": 0.26452254316031404,
+        "Whisper|es|clean": 0.6655412521559967,
+        "Whisper|fr|clean": 0.35815972222222225,
+        "Whisper|nl|clean": 0.26324330263209716
+      },
+      "raw_log": "12:31  up 12 days, 15:44, 1 user, load averages: 2.16 4.25 6.48\neligibility_load=(2.16259765625, 4.251953125, 6.48095703125)\nphase=before source=43cfd3df9c97924fbe7f669fc24ca02cd98200fb\npid=73607\ncd Tools/ValidationHarness && swift run -c release ValidationHarness regression\nBuilding for production...\n[Computing dependencies]\n[Pre-planning 1\u2009/\u2009272]\n[Planning deferred tasks]\nBuild complete! (0,78 sec)\nHarness 2.0 bench \u2014 58 audio items\nLoading engines...\n  Parakeet ready\n  Parakeet Ultra ready\n  Nemotron ready\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\n  Whisper ready\n[1/58] en-clean-1 (en/clean)\n[26/58] nl-numbers-1 (nl/clean)\n[51/58] es-disfluent-1 (es/clean)\n[58/58] en-vad-floor-2 (en/clean)\n\nReport written to regression-report.json\n\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |\n| Apple Speech | de | clean | 22.4% |\n| Apple Speech | en | clean | 15.0% |\n| Apple Speech | es | clean | 46.5% |\n| Apple Speech | fr | clean | 11.6% |\n| Apple Speech | nl | clean | 18.3% |\n| Apple Speech (Streaming) | de | clean | 23.2% |\n| Apple Speech (Streaming) | en | clean | 15.0% |\n| Apple Speech (Streaming) | es | clean | 45.9% |\n| Apple Speech (Streaming) | fr | clean | 11.6% |\n| Apple Speech (Streaming) | nl | clean | 18.3% |\n| Nemotron | de | clean | 31.9% |\n| Nemotron | en | clean | 29.0% |\n| Nemotron | es | clean | 79.0% |\n| Nemotron | fr | clean | 38.1% |\n| Nemotron | nl | clean | 31.0% |\n| Parakeet | de | clean | 21.9% |\n| Parakeet | en | clean | 6.9% |\n| Parakeet | es | clean | 45.9% |\n| Parakeet | fr | clean | 8.5% |\n| Parakeet | nl | clean | 24.7% |\n| Parakeet Ultra | de | clean | 21.9% |\n| Parakeet Ultra | en | clean | 5.2% |\n| Parakeet Ultra | es | clean | 55.5% |\n| Parakeet Ultra | fr | clean | 7.6% |\n| Parakeet Ultra | nl | clean | 22.9% |\n| Whisper | de | clean | 36.2% |\n| Whisper | en | clean | 26.5% |\n| Whisper | es | clean | 66.6% |\n| Whisper | fr | clean | 35.8% |\n| Whisper | nl | clean | 26.3% |\n\nPer-category (clean synthetic + FLEURS, all languages pooled):\n| Engine | clean | disfluent | edgeCase | jargon | multiSentence | numbersAndDates | veryShort |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Apple Speech | 4% | 8% | 0% | 37% | 14% | 20% | 39% |\n| Apple Speech (Streaming) | 4% | 8% | 0% | 38% | 13% | 20% | 39% |\n| Nemotron | 12% | 17% | 4% | 35% | 13% | 37% | 89% |\n| Parakeet | 6% | 9% | 0% | 30% | 12% | 25% | 32% |\n| Parakeet Ultra | 5% | 9% | 0% | 25% | 10% | 21% | 39% |\n| Whisper | 2% | 8% | 8% | 30% | 10% | 19% | 104% |\n\nREGRESSION GATE: PASS \u2014 30/30 cells compared (Apple Speech, Apple Speech (Streaming), Nemotron, Parakeet, Parakeet Ultra, Whisper), 58/58 items succeeded\nexit_code=0\n12:39  up 12 days, 15:51, 1 user, load averages: 2.64 2.80 4.79\n",
+      "source": "all branch app changes reverse-applied; app tree matches main 836ad21"
+    },
+    "after_capture_fix": {
+      "result": "PASS",
+      "cells": 30,
+      "items": 58,
+      "results": 348,
+      "aggregates": {
+        "Apple Speech (Streaming)|de|clean": 0.23210821524966263,
+        "Apple Speech (Streaming)|en|clean": 0.15035307716381532,
+        "Apple Speech (Streaming)|es|clean": 0.458910558610636,
+        "Apple Speech (Streaming)|fr|clean": 0.11597222222222223,
+        "Apple Speech (Streaming)|nl|clean": 0.18348566480994324,
+        "Apple Speech|de|clean": 0.22429571524966263,
+        "Apple Speech|en|clean": 0.15035307716381532,
+        "Apple Speech|es|clean": 0.46459237679245424,
+        "Apple Speech|fr|clean": 0.11597222222222223,
+        "Apple Speech|nl|clean": 0.18348566480994324,
+        "Nemotron|de|clean": 0.3187099358974359,
+        "Nemotron|en|clean": 0.29018228073955626,
+        "Nemotron|es|clean": 0.7898057099634112,
+        "Nemotron|fr|clean": 0.3807291666666667,
+        "Nemotron|nl|clean": 0.30992690576731324,
+        "Parakeet Ultra|de|clean": 0.21875843454790822,
+        "Parakeet Ultra|en|clean": 0.052196857150417525,
+        "Parakeet Ultra|es|clean": 0.5548110300432282,
+        "Parakeet Ultra|fr|clean": 0.0763888888888889,
+        "Parakeet Ultra|nl|clean": 0.22927911866791326,
+        "Parakeet|de|clean": 0.21875843454790822,
+        "Parakeet|en|clean": 0.06857112615626547,
+        "Parakeet|es|clean": 0.4593957706380307,
+        "Parakeet|fr|clean": 0.08472222222222223,
+        "Parakeet|nl|clean": 0.24737028675908132,
+        "Whisper|de|clean": 0.3624536099865047,
+        "Whisper|en|clean": 0.26452254316031404,
+        "Whisper|es|clean": 0.6655412521559967,
+        "Whisper|fr|clean": 0.35815972222222225,
+        "Whisper|nl|clean": 0.26324330263209716
+      },
+      "raw_log": "14:03  up 12 days, 17:16, 1 user, load averages: 1.41 1.61 1.72\neligibility_load=(1.40673828125, 1.61328125, 1.724609375)\nphase=after source=22c230e0c846af28cc634f1a004d26067a89e90d\npid=81123\ncd Tools/ValidationHarness && swift run -c release ValidationHarness regression\nBuilding for production...\n[Computing dependencies]\n[1\u2009/\u20091]\n[3\u2009/\u20097] HarnessCore\n[5\u2009/\u20098] HarnessCore\n[9\u2009/\u200910] ValidationHarness-product\n[10\u2009/\u200910] ValidationHarness-product\nBuild complete! (22,93 sec)\nHarness 2.0 bench \u2014 58 audio items\nLoading engines...\n  Parakeet ready\n  Parakeet Ultra ready\n  Nemotron ready\nTokenizer: /tmp/echonode-speed-whisper.dxbzf2mc/Models/whisper-tokenizer/models/openai/whisper-large-v3\n  Whisper ready\n[1/58] en-clean-1 (en/clean)\n[26/58] nl-numbers-1 (nl/clean)\n[51/58] es-disfluent-1 (es/clean)\n[58/58] en-vad-floor-2 (en/clean)\n\nReport written to regression-report.json\n\n| Engine | Language | Profile | Mean WER |\n| --- | --- | --- | --- |\n| Apple Speech | de | clean | 22.4% |\n| Apple Speech | en | clean | 15.0% |\n| Apple Speech | es | clean | 46.5% |\n| Apple Speech | fr | clean | 11.6% |\n| Apple Speech | nl | clean | 18.3% |\n| Apple Speech (Streaming) | de | clean | 23.2% |\n| Apple Speech (Streaming) | en | clean | 15.0% |\n| Apple Speech (Streaming) | es | clean | 45.9% |\n| Apple Speech (Streaming) | fr | clean | 11.6% |\n| Apple Speech (Streaming) | nl | clean | 18.3% |\n| Nemotron | de | clean | 31.9% |\n| Nemotron | en | clean | 29.0% |\n| Nemotron | es | clean | 79.0% |\n| Nemotron | fr | clean | 38.1% |\n| Nemotron | nl | clean | 31.0% |\n| Parakeet | de | clean | 21.9% |\n| Parakeet | en | clean | 6.9% |\n| Parakeet | es | clean | 45.9% |\n| Parakeet | fr | clean | 8.5% |\n| Parakeet | nl | clean | 24.7% |\n| Parakeet Ultra | de | clean | 21.9% |\n| Parakeet Ultra | en | clean | 5.2% |\n| Parakeet Ultra | es | clean | 55.5% |\n| Parakeet Ultra | fr | clean | 7.6% |\n| Parakeet Ultra | nl | clean | 22.9% |\n| Whisper | de | clean | 36.2% |\n| Whisper | en | clean | 26.5% |\n| Whisper | es | clean | 66.6% |\n| Whisper | fr | clean | 35.8% |\n| Whisper | nl | clean | 26.3% |\n\nPer-category (clean synthetic + FLEURS, all languages pooled):\n| Engine | clean | disfluent | edgeCase | jargon | multiSentence | numbersAndDates | veryShort |\n| --- | --- | --- | --- | --- | --- | --- | --- |\n| Apple Speech | 4% | 8% | 0% | 37% | 14% | 20% | 39% |\n| Apple Speech (Streaming) | 4% | 8% | 0% | 38% | 13% | 20% | 39% |\n| Nemotron | 12% | 17% | 4% | 35% | 13% | 37% | 89% |\n| Parakeet | 6% | 9% | 0% | 30% | 12% | 25% | 32% |\n| Parakeet Ultra | 5% | 9% | 0% | 25% | 10% | 21% | 39% |\n| Whisper | 2% | 8% | 8% | 30% | 10% | 19% | 104% |\n\nREGRESSION GATE: PASS \u2014 30/30 cells compared (Apple Speech, Apple Speech (Streaming), Nemotron, Parakeet, Parakeet Ultra, Whisper), 58/58 items succeeded\nexit_code=0\n14:11  up 12 days, 17:24, 1 user, load averages: 2.46 2.13 1.92\n",
+      "source": "rebased branch with capture changes restored; original compute and prewarm retained"
+    },
+    "local_gate": "make generate && make build && make test && make lint passed; 1277 tests in 137 suites; zero lint violations",
+    "harness_offline_tests": 37,
+    "final_local_gate": "make generate && make build && make test && make lint passed; 1277 tests in 137 suites; zero lint violations",
+    "tokenizer_fetch": [
+      {
+        "file": "config.json",
+        "bytes": 1272,
+        "sha256": "ad0e8d1e46f4d01f7861a21509e5d0f977d6cc1f367a370603c92541d819807b",
+        "source": "https://huggingface.co/openai/whisper-large-v3/resolve/main/config.json"
+      },
+      {
+        "file": "tokenizer.json",
+        "bytes": 2480617,
+        "sha256": "6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca",
+        "source": "https://huggingface.co/openai/whisper-large-v3/resolve/main/tokenizer.json"
+      },
+      {
+        "file": "tokenizer_config.json",
+        "bytes": 282843,
+        "sha256": "844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389",
+        "source": "https://huggingface.co/openai/whisper-large-v3/resolve/main/tokenizer_config.json"
+      }
+    ],
+    "isolation": "Uses #80 ECHONODE_VALIDATION_MODELS_DIRECTORY with APFS-cloned cached weights and reused authorized JSON in Models/whisper-tokenizer. No temporary tokenizer-specific override remains. No original model/tokenizer files changed, no model weights downloaded."
+  },
+  "diagnostics": {
+    "whisper_contended_pilot": {
+      "excluded_from_benchmarks": true,
+      "reason": "First 312.46-second load began at 2.38 but ending load rose above20. Interrupted third run; two completed processes do not constitute a reported benchmark cell. Repeated as a fresh quiet five-process series.",
+      "raw_log": "scenario=whisper-before\n11:59  up 12 days, 15:11, 1 user, load averages: 4.97 5.98 6.08\neligibility_load=(4.96875, 5.97802734375, 6.0830078125)\nWaiting 120 seconds\n12:01  up 12 days, 15:13, 1 user, load averages: 11.22 8.98 7.32\neligibility_load=(11.21875, 8.98095703125, 7.318359375)\nWaiting 120 seconds\n12:03  up 12 days, 15:15, 1 user, load averages: 3.40 6.76 6.65\neligibility_load=(3.4013671875, 6.75830078125, 6.6455078125)\nWaiting 120 seconds\n12:05  up 12 days, 15:17, 1 user, load averages: 2.38 5.24 6.05\neligibility_load=(2.3837890625, 5.24072265625, 6.0517578125)\nprocess=1\nengine=whisper audio_seconds=10.56\nload_seconds=312.4614579677582\ninference_first_seconds=1.912371039390564\ninference_warm_seconds=1.3834689855575562\ninference_warm_seconds=1.3693230152130127\ninference_warm_seconds=1.3774150609970093\ninference_warm_seconds=1.3715360164642334\ninference_warm_seconds=1.368474006652832\nexit_code=0\n12:10  up 12 days, 15:22, 1 user, load averages: 20.43 9.48 7.42\n12:10  up 12 days, 15:22, 1 user, load averages: 20.43 9.48 7.42\neligibility_load=(20.4306640625, 9.4755859375, 7.4208984375)\nWaiting 120 seconds\n12:12  up 12 days, 15:24, 1 user, load averages: 8.83 10.03 8.01\neligibility_load=(8.82763671875, 10.025390625, 8.01318359375)\nWaiting 120 seconds\n12:14  up 12 days, 15:26, 1 user, load averages: 2.89 7.33 7.20\neligibility_load=(2.88525390625, 7.32861328125, 7.20068359375)\nprocess=2\nengine=whisper audio_seconds=10.56\nload_seconds=292.88093304634094\ninference_first_seconds=1.3868860006332397\ninference_warm_seconds=0.944767951965332\ninference_warm_seconds=0.9453139305114746\ninference_warm_seconds=0.9757839441299438\ninference_warm_seconds=0.9473559856414795\ninference_warm_seconds=0.9342399835586548\nexit_code=0\n12:19  up 12 days, 15:31, 1 user, load averages: 2.96 5.56 6.46\n12:19  up 12 days, 15:31, 1 user, load averages: 2.96 5.56 6.46\neligibility_load=(2.958984375, 5.5615234375, 6.45654296875)\nprocess=3\nengine=whisper audio_seconds=10.56\nexit_code=-2\n"
+    },
+    "early_sandbox_failure": "A nested SwiftPM/network sandbox was rejected before loading. Final before/after gates use ordinary make validate with the #80 isolated Models directory."
   }
 }

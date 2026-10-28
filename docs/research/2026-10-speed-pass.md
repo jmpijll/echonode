@@ -1,12 +1,12 @@
 # 4.1 latency measurements
 
-Streaming capture now starts before engine preparation and retains the opening audio. The file-fed measurements locate most warm release-processing time in Foundation Models. No engine warm-up or session-reuse optimization is shipped without a clear measured benefit.
+Streaming capture starts before session preparation and retains opening audio. File-fed measurements put most warm processing time in Foundation Models. The tested prewarm, compute and session-reuse alternatives did not justify changing runtime settings.
 
-**The regression gate is blocked, not passed.** Whisper reaches its tokenizer loader and waits on cloud-placeholder files in `~/Documents/huggingface`. This report supports a measurement and first-word-fix PR with `Refs #47`; it does not close the release gate.
+**Both regression gates pass: 30/30 cells, 58/58 items, all 348 engine/item results.** The branch is rebased on the tokenizer fix in #80, main `836ad21`. Original compute, session and prewarm settings are retained: the measured alternatives did not establish a safe user-facing latency improvement.
 
 ## Method
 
-Apple M4, 16 GB RAM, macOS 27.0.1 build 26A434, Xcode 27.2 build 27B5038j. FluidAudio 0.17.7 and argmax-oss-swift 1.1.1 are unchanged. Speech model weights were reused from disk. With owner approval, five FLEURS English clips and their manifest were fetched again because the corpus had been deleted, about 1.3 MB total. No new model weights or tokenizer files were downloaded.
+Apple M4, 16 GB RAM, macOS 27.0.1 build 26A434, Xcode 27.2 build 27B5038j. FluidAudio 0.17.7 and argmax-oss-swift 1.1.1 are unchanged. Speech model weights were reused from disk. With owner approval, five FLEURS English clips and their manifest were fetched again because the corpus had been deleted, about 1.3 MB total. No new model weights were downloaded. The owner later authorized fetching the three existing Whisper tokenizer JSON files (2,764,732 bytes); their hashes and URLs are in the data file. After #80 merged, those JSON files were reused in its shared `Models/whisper-tokenizer` layout inside an isolated Models directory containing APFS clones of cached weights. The temporary tokenizer-specific override was dropped. Neither the original tokenizer files nor the original model files were changed.
 
 The short workload is FLEURS `en_us_0000.wav`, 10.56 seconds, 16 kHz mono. Its SHA-256 is `7835bd6ffb54ce38a2a9bcde3905ba424faed94d50a474f21a9cbe9209b869df`. Each completed series has five fresh processes. Each process reports its first inference and five following inferences, so first-call cells have n=5 and warm cells n=25. Cold means first after process launch. Core ML and Foundation Models system caches are not purged, and a fresh process can hit a system cache.
 
@@ -16,7 +16,7 @@ Raw samples, token counts, complete load traces and update-probe hashes are in [
 
 ## Engine timings before and after the capture fix
 
-The standing release harness ran one speech engine per process. The capture fix does not change the engine implementations. Apple rows report the full file/feed wrapper including setup; the other first/warm columns report inference separately from loading. Whisper has no completed cell because its local tokenizer read blocks.
+The standing release harness ran one speech engine per process. The capture fix does not change the engine implementations. Apple rows report the full file/feed wrapper including setup; the other first/warm columns report inference separately from loading. Whisper was rerun after integrating #80. The timing probe guards cached weights and uses the shared tokenizer configuration. Its before and return-to-default series expose substantial cache-state dependence, not a code speedup.
 
 | Engine | Phase | Load averages before to after | Prepare/load, n=5 | First call, n=5 | Warm call, n=25 |
 |---|---|---|---|---|---|
@@ -30,7 +30,10 @@ The standing release harness ran one speech engine per process. The capture fix 
 | Apple batch | After | 2.76/2.87/2.80 to 2.36/2.77/2.77 | n/a | 0.4678 [0.4621, 0.7185]; 0.2564 | 0.3513 [0.3434, 0.3569]; 0.0135 |
 | Apple streaming | Before | 2.04/2.58/2.81 to 2.12/2.58/2.81 | n/a | 0.4504 [0.4488, 0.4869]; 0.0382 | 0.3466 [0.3406, 0.3552]; 0.0146 |
 | Apple streaming | After | 2.36/2.77/2.77 to 2.14/2.70/2.74 | n/a | 0.4466 [0.4461, 0.4664]; 0.0203 | 0.3443 [0.3395, 0.3494]; 0.0099 |
-| Whisper | Both | See blocked validation below | blocked | blocked | blocked |
+| Whisper | Before / quiet repeat | 1.52/2.41/4.48 to 2.40/2.41/2.82 | 256.6898 [254.6954, 261.7767]; 7.0813 | 1.1108 [1.0999, 1.1877]; 0.0878 | 0.9333 [0.9282, 0.9419]; 0.0137 |
+| Whisper | After / return to default | 1.30/1.53/1.72 to 2.15/1.98/1.87 | 2.3339 [2.3216, 256.3050]; 253.9834 | 0.9888 [0.9849, 1.2399]; 0.2550 | 0.9321 [0.9247, 0.9443]; 0.0196 |
+
+Whisper's initial quiet series took about 255–262 seconds to load in every process. Samples show Core ML/ANE compilation, with tokenizer files materialized under #80's isolated path. A later return-to-default series, after the prewarm experiment, became fast after a further slow compilation. No app ASR configuration changed between those series. Their difference must not be presented as a product speedup. The excluded 312-second pilot is labelled contended in the data; it is not part of either five-process benchmark.
 
 The large load spreads matter: the first load in a series can take 21 to 26 seconds, while following launches load in about 0.15 to 0.21 seconds. The median alone would hide that first-load cost. These numbers do not establish a user-facing ASR speedup.
 
@@ -52,6 +55,8 @@ All values in the next table are **milliseconds**. Each first row has n=5, each 
 | Nemotron | warm | 1.89/1.84/1.96 to 2.34/2.08/2.04 | 1923.8194 [1908.6970, 2456.9076]; 548.2106 | n/a | 427.7891 [417.9268, 725.7404]; 307.8136 | 0.3556 [0.3173, 0.6522]; 0.3350 | 1492.2576 [1483.2299, 1724.9846]; 241.7548 | 0.0111 [0.0085, 0.0296]; 0.0210 |
 | Apple streaming | first | 2.31/2.08/2.04 to 2.21/2.08/2.04 | 2050.1730 [1912.7007, 3655.0733]; 1742.3726 | n/a | 350.3829 [346.1819, 627.8484]; 281.6665 | 0.8929 [0.8807, 1.0494]; 0.1687 | 1697.1448 [1560.4040, 3020.6640]; 1460.2600 | 0.0583 [0.0412, 0.0683]; 0.0272 |
 | Apple streaming | warm | 2.31/2.08/2.04 to 2.21/2.08/2.04 | 2025.5445 [1885.8109, 2242.6272]; 356.8163 | n/a | 341.4572 [336.7374, 381.2142]; 44.4768 | 0.3425 [0.3191, 0.3819]; 0.0628 | 1681.6984 [1545.4598, 1891.9386]; 346.4788 | 0.0111 [0.0090, 0.0170]; 0.0079 |
+| Whisper | first | 1.78/2.10/2.68 to 1.85/2.48/2.64 | 4042.7697 [3732.5610, 11922.5995]; 8190.0386 | 51.4101 [49.4999, 437.8184]; 388.3185 | 999.3027 [994.1852, 2165.5388]; 1171.3535 | 1.0349 [1.0122, 1.2997]; 0.2875 | 2988.8023 [2677.1526, 9305.6614]; 6628.5088 | 0.0394 [0.0353, 0.0529]; 0.0176 |
+| Whisper | warm | 1.78/2.10/2.68 to 1.85/2.48/2.64 | 2604.3957 [2537.2019, 2778.0135]; 240.8116 | 12.6471 [12.3339, 13.2398]; 0.9059 | 954.3003 [944.0595, 978.4892]; 34.4298 | 0.4434 [0.2948, 0.5684]; 0.2736 | 1627.4543 [1550.4975, 1812.3478]; 261.8503 | 0.0109 [0.0091, 0.0188]; 0.0097 |
 
 ## Rules-only replay and engine reload
 
@@ -63,6 +68,7 @@ These are separate configuration measurements, not a claimed speedup from changi
 | Parakeet | 1.53/2.01/2.03 to 1.92/2.05/2.05 | 0.1843 [0.1823, 0.5564]; 0.3740 | 0.1215 [0.1204, 0.1263]; 0.0060 | 0.1540 [0.1495, 0.1933]; 0.0438 |
 | Nemotron | 1.92/2.05/2.05 to 2.35/2.13/2.07 | 0.4475 [0.4384, 0.4730]; 0.0345 | 0.4208 [0.4136, 0.4489]; 0.0353 | 0.2260 [0.2220, 0.2320]; 0.0100 |
 | Apple streaming | 2.48/2.16/2.08 to 2.51/2.18/2.09 | 0.3585 [0.3546, 0.6474]; 0.2927 | 0.3457 [0.3380, 0.4353]; 0.0973 | n/a |
+| Whisper | 2.03/2.28/2.51 to 2.00/2.27/2.43 | 1.0543 [1.0528, 1.5893]; 0.5365 | 0.9645 [0.9593, 0.9720]; 0.0127 | 2.7161 [2.6998, 14.5315]; 11.8317 |
 
 With polish on, Nemotron's reload median was 0.2302 [0.2269, 21.8503]; 21.6235 seconds. One 21.85-second tail remains. No extra speech models are kept resident to hide that tail.
 
@@ -113,6 +119,29 @@ Prefix prewarming cached 527 of 547 tokens but did not lower warm median respons
 
 The context trial adds about 1,000 fixed field characters, 1,198 prompt characters including framing, and 239 input tokens. Its warm median is about 0.17 seconds higher. The app's existing lazy, protected-field-safe context policy is retained.
 
+## Whisper compute and prewarm controls
+
+All trials use the same 10.56-second English clip and cached quantized weights. One engine is resident per process, with five fresh processes and five subsequent calls in each. Defaults are the pinned SDK's CPU/ANE encoder and decoder. GPU and CPU variants change only `ModelComputeOptions`; they do not change model weights or tokenizers. Prewarm uses the real `WhisperKitConfig.prewarm` load/discard/load pass.
+
+| Trial, in run order | Load averages before to after | Load, n=5 | First inference, n=5 | Warm inference, n=25 |
+|---|---|---|---|---|
+| Original defaults | 1.52/2.41/4.48 to 2.40/2.41/2.82 | 256.6898 [254.6954, 261.7767]; 7.0813 | 1.1108 [1.0999, 1.1877]; 0.0878 | 0.9333 [0.9282, 0.9419]; 0.0137 |
+| GPU encoder + GPU decoder | 1.93/2.15/2.65 to 1.75/1.95/2.40 | 16.5021 [4.8933, 67.9071]; 63.0139 | 13.1195 [12.9891, 18.6596]; 5.6705 | 6.1721 [6.1097, 8.1588]; 2.0490 |
+| GPU encoder + CPU decoder | 1.71/1.79/2.21 to 1.56/1.77/2.08 | 3.7469 [1.8090, 43.8637]; 42.0547 | 12.7701 [12.6511, 13.6182]; 0.9670 | 5.6209 [5.4764, 6.1452]; 0.6688 |
+| ANE encoder + CPU decoder | 1.72/1.68/1.92 to 2.22/1.96/1.96 | 2.1287 [2.0806, 245.3672]; 243.2866 | 2.1955 [2.1903, 2.4239]; 0.2335 | 2.1334 [2.1237, 2.1733]; 0.0496 |
+| Original defaults + prewarm | 1.70/1.81/1.89 to 2.19/2.10/2.00 | 4.0410 [3.9843, 254.1441]; 250.1598 | 0.9869 [0.9850, 1.0082]; 0.0232 | 0.9312 [0.9229, 0.9551]; 0.0322 |
+| Return to original defaults | 1.30/1.53/1.72 to 2.15/1.98/1.87 | 2.3339 [2.3216, 256.3050]; 253.9834 | 0.9888 [0.9849, 1.2399]; 0.2550 | 0.9321 [0.9247, 0.9443]; 0.0196 |
+| Fresh exclusive-window repeat | 1.71/4.46/3.62 to 1.62/2.87/3.13 | 2.2824 [2.2659, 253.9059]; 251.6400 | 0.9840 [0.9780, 1.1726]; 0.1946 | 0.9313 [0.9248, 0.9579]; 0.0330 |
+
+All three compute alternatives slowed warm inference substantially, so none is shipped. Prewarm's first two loads still took about 253 seconds, followed by three loads around four seconds. Returning to defaults then produced one further slow load followed by faster cached loads. A fresh five-process repeat after the orchestrator confirmed exclusive machine access is reported separately, with its own eligibility and ending-load trace. The cache was never purged, and the order is preserved in the data. These results do not isolate a prewarm benefit; enabling it by default would add an extra load/discard pass when caches are warm. The original configuration is retained.
+
+For the isolated DEBUG app, preparation is measured separately from pipeline processing. `probe_start_to_ready_seconds` additionally includes diagnostic graph setup and file decoding; it does not include the live app composition root or keyboard hooks. The Whisper probe requires a temporary Models directory and checks the tokenizer read-only, with legacy migration and network access disabled.
+
+| Configuration | Load averages before to after | Probe start to ready, n=5 | Prepare, n=5 | Reload after switch, n=5 |
+|---|---|---|---|---|
+| Polish on | 1.78/2.10/2.68 to 1.85/2.48/2.64 | 2.8324 [2.7787, 252.5588]; 249.7801 | 2.8004 [2.7419, 252.5165]; 249.7747 | 2.9653 [2.6661, 254.1112]; 251.4451 |
+| Rules only | 2.03/2.28/2.51 to 2.00/2.27/2.43 | 2.8103 [2.7929, 258.2064]; 255.4135 | 2.7819 [2.7645, 258.1795]; 255.4150 | 2.7161 [2.6998, 14.5315]; 11.8317 |
+
 ## Apple Speech preparation
 
 The installed Speech interface exposes `prepareToAnalyze(in:)` and `bestAvailableAudioFormat(compatibleWith:considering:)`. The preferred format in all 30 setup probes was 16 kHz, mono, Int16, matching the app's format. Explicit preparation moves work before feed/finalization but gives no clear full-replay total improvement.
@@ -134,13 +163,28 @@ Tests inject real PCM buffers through `AudioTapProcessor`: 3,200 samples before 
 
 DEBUG intervals cover VAD, engine, cleanup, polish and insertion. The total interval begins at the physical hotkey-release handler and ends when successful delivery returns, before history writes. Menu/timer stops begin it when end-processing starts. The hotkey-to-first-sample interval ends at the first nonempty input buffer before resampling. Physical microphone start and actual external insertion remain owner-run checks in [DEVELOPMENT.md](../DEVELOPMENT.md). No absolute microphone-start speedup is claimed, and no unmeasured speed claim was added to the CHANGELOG.
 
-## Verification and remaining work
+## Verification and owner follow-ups
 
-- `make generate`, `make build`, `make test`, `make lint`: passed, 1,258 tests in 136 suites. The harness offline tests also pass (22 gate tests and 14 core tests), as do the latency-analysis offline checks.
-- `make validate` before the capture fix: interrupted during Whisper load, no completed regression result.
-- `make validate` after the fixes: repeated attempts also did not complete. The latest process sample after more than 17 minutes shows `LanguageModelConfigurationFromHub.loadConfig` blocked in `Data(contentsOf:)` reading the tokenizer config. The config and tokenizer JSON files are `dataless` cloud placeholders. Earlier samples caught Core ML compilation first; compilation is not the remaining blocker.
-- No tokenizer files or new model weights were fetched. A request to retrieve the same tokenizer files, about 2.8 MB, into an isolated temporary directory is pending. The real cache is not deleted or rebuilt. Until Whisper can load, its timing cells and the 30-cell regression gate remain unverified.
-- Real microphone timing, actual AX/paste delivery, auxiliary-model first-inference contention and the original 56-minute meeting workload remain unverified. The controlled bundle update covers a short-interval update only.
+- `make generate`, `make build`, `make test`, `make lint`: passed, **1,277 tests in 137 suites**, zero lint violations. Harness offline tests pass: **37**. Latency-analysis offline checks pass. The documented replay command produces exactly 180 seconds; the script rejects an older Whisper probe before execution.
+- Before `make validate`: **PASS, 30/30 cells, 58/58 items, 348/348 results**. All branch app changes were reverse-applied; `git diff --quiet origin/main -- EchoNode` verified that the app tree matched main **836ad21f445bbe4277b90df1e341839af34fc4a6**. The harness retained its measurement commands and the upstream #80 loader/configuration.
+- After `make validate`: **PASS with the same coverage** after restoring the capture changes on the rebased branch. Both compare against the unchanged checked-in baseline. These are quality-gate runs, not repeated latency cells; their elapsed fields are not used for performance claims.
+- Earlier runs blocked on dataless tokenizer JSON in Documents. Those attempts did not pass. Owner-approved JSON retrieval, then #80's shared location, resolved that blocker. The successful final gates use #80's official Models-directory isolation support, with cloned cached weights and reused tokenizer JSON. No new model weights were downloaded, no real app state or enrollment was touched, and no cache was purged to create a cold result.
+- An early nested SwiftPM/network sandbox was rejected before model loading. The final gates use ordinary `make validate`; the DEBUG app replay runs deny network access.
+- Owner follow-ups: physical hotkey-to-first-sample timing and real AX/paste delivery, using [DEVELOPMENT.md](../DEVELOPMENT.md). Automated insertion uses an in-memory platform.
+- Limits: the controlled bundle update covers a short-interval update, not reboot/OS-update eviction. The 180-second repeated FLEURS workload is not the original meeting. Launch code sequences the selected engine before auxiliary preparation; overlap between auxiliary work and a user-started dictation was not benchmarked.
+
+### Regression WER, before → after
+
+Mean WER percentages on the canonical synthetic corpus, one complete quality-gate run per phase. Each row contains five gate cells.
+
+| Engine | de | en | es | fr | nl |
+|---|---|---|---|---|---|
+| Apple Speech | 22.43 → 22.43 | 15.04 → 15.04 | 46.46 → 46.46 | 11.60 → 11.60 | 18.35 → 18.35 |
+| Apple Speech (Streaming) | 23.21 → 23.21 | 15.04 → 15.04 | 45.89 → 45.89 | 11.60 → 11.60 | 18.35 → 18.35 |
+| Nemotron | 31.87 → 31.87 | 29.02 → 29.02 | 78.98 → 78.98 | 38.07 → 38.07 | 30.99 → 30.99 |
+| Parakeet | 21.88 → 21.88 | 6.86 → 6.86 | 45.94 → 45.94 | 8.47 → 8.47 | 24.74 → 24.74 |
+| Parakeet Ultra | 21.88 → 21.88 | 5.22 → 5.22 | 55.48 → 55.48 | 7.64 → 7.64 | 22.93 → 22.93 |
+| Whisper | 36.25 → 36.25 | 26.45 → 26.45 | 66.55 → 66.55 | 35.82 → 35.82 | 26.32 → 26.32 |
 
 ## Rerun
 

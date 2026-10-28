@@ -192,7 +192,7 @@ To repeat the Apple preparation experiment, add `--prepare` to
 `bestAvailableAudioFormat` negotiation. The default regression gate does not
 use this experiment. The measured totals did not justify adding it to the app.
 
-For the DEBUG app pipeline, use the file-fed, isolated entry point:
+From the repository root, use the file-fed, isolated DEBUG app entry point:
 
 ```bash
 scripts/measure-pipeline.sh parakeetUltra /path/to/fleurs.wav --polish > pipeline.log
@@ -248,3 +248,36 @@ Apple Speech has no engine-wide resident model, so this step is not applicable
 to it. `LATENCY_APP=/path/to/Debug.app SKIP_BUILD=1` permits a previously built
 DEBUG copy to be used for controlled version-update comparisons; Release apps
 without the latency entry point are refused before launch.
+
+### Reproduce the 180-second latency replay
+
+This repeats the same five cached English clips, in numeric order, without
+gaps, then truncates to exactly 180 seconds. It is a throughput workload,
+not an additional WER corpus. From the repository root:
+
+```bash
+python3 - <<'PYTHON'
+from pathlib import Path
+import wave
+base = Path("Tools/ValidationHarness/.corpus/fleurs/en_us")
+chunks = []
+for number in range(5):
+    with wave.open(str(base / f"en_us_{number:04d}.wav"), "rb") as audio:
+        assert (audio.getnchannels(), audio.getsampwidth(), audio.getframerate()) == (1, 2, 16000)
+        chunks.append(audio.readframes(audio.getnframes()))
+block = b"".join(chunks)
+size = 180 * 16000 * 2
+pcm = (block * ((size + len(block) - 1) // len(block)))[:size]
+output = base.parent.parent / "latency-fleurs-180s.wav"
+with wave.open(str(output), "wb") as audio:
+    audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+    audio.writeframes(pcm)
+print(output)
+PYTHON
+```
+
+Build the harness as above, check `uptime`, then run five fresh processes of
+`latency ultra .corpus/latency-fleurs-180s.wav` from its directory. Each
+process reports first inference and five warm calls. Preserve all samples
+and both load readings; do not compare it directly with a different meeting
+recording. Remove the generated replay file when finished to save space.

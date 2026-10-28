@@ -37,7 +37,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 ## What is open
 
-- **Speed pass (#47), measurement phase:** streaming capture retains opening audio while the engine prepares; DEBUG file-replay probes and the [latency report](research/2026-10-speed-pass.md) record cold/warm timings and variance. Local verification passes, but Whisper tokenizer cloud placeholders block the before/after regression gate. No release-gate pass or absolute microphone-start speedup is claimed; physical capture and insertion remain owner-run checks.
+- **Speed pass (#47), measurement phase:** streaming capture retains opening audio while the engine prepares; DEBUG file-replay probes and the [latency report](research/2026-10-speed-pass.md) record cold/warm timings and variance. Rebased on #80’s tokenizer fix. Before/after regression gates pass 30/30 cells and 58/58 items; 1,277 app tests and 37 harness tests pass. Compute and prewarm controls are retained as measurements, with original runtime settings unchanged. Physical capture and insertion remain documented owner follow-ups.
 
 - **Meeting notes step 1 (#68):** file-based speaker transcription and draft notes are implemented on its branch. Apple Speech run boundaries and punctuation have offline synthetic fixture coverage; the real meeting pipeline and Dutch UI still need a manual verification. Live capture remains gated on an owner real-call test.
 
