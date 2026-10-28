@@ -62,7 +62,8 @@ Harness modes never inspect or migrate the old Documents cache. For an isolated 
 set `ECHONODE_VALIDATION_MODELS_DIRECTORY` to a temporary Models directory containing
 a copy of the Whisper weights in their existing Hub layout. Run `whisper-tokenizer`
 first, then `whisper-offline` with networking and Documents access denied. The offline
-mode never fetches weights or tokenizers.
+mode never fetches weights or tokenizers. Add `--cpu-only` to `whisper-offline`
+to avoid ANE compilation when checking tokenizer storage.
 
 Parked M50/M52 experiments live in a separate executable so the standing
 validation binary stays focused:
