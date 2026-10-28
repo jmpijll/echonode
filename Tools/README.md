@@ -181,7 +181,9 @@ matching the app. Timing uses cached weights and the shared tokenizer layout;
 the opt-in experiment does not change the regression gate. `--gpu` uses CPU/GPU
 for all Whisper components; `--ane` restores the pinned SDK’s CPU/ANE
 defaults for an explicit comparison. Combine either with `--prewarm`. These
-flags affect only the selected timing process.
+flags affect only the selected timing process. `--gpu-cpu` pairs a GPU encoder
+with a CPU decoder. `--cpu-decoder` keeps the SDK’s ANE encoder and
+uses a CPU decoder.
 
 To repeat the Apple preparation experiment, add `--prepare` to
 `latency apple-streaming /path/to/clip.wav` or
