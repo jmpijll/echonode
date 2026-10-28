@@ -30,7 +30,7 @@ truncated baseline, task list or result set all fail instead of shrinking the
 check. Results are matched to the manifest on the whole item identity (id,
 language, profile), so a relabelled result cannot cover a different item, and
 one outside the canonical set is reported as an unexpected identity. The pass
-line reports the cells actually compared (25 clean cells) and the items
+line reports the cells actually compared (30 clean cells) and the items
 actually measured — never the baseline's total cell count. Re-record
 the baseline only deliberately, with `bench --write-baseline`; the gate never
 writes it.
