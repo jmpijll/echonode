@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Cancelling a Whisper tokenizer request remains cancellation even when the Hub client reports it as a generic download error.
+
 - Whisper recovers complete tokenizer files left by an interrupted migration before fetching anything, and cleans up abandoned migration folders.
 
 - A failed Whisper tokenizer download now asks you to check the connection and retry, rather than remove and re-download cached model weights.

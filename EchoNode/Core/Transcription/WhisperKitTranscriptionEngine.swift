@@ -85,6 +85,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            try Task.checkCancellation()
             throw ModelDownloadFailed(underlying: error)
         }
         resolvedModelFolder = modelFolder
@@ -98,6 +99,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
+            try Task.checkCancellation()
             throw ModelDownloadFailed(underlying: error)
         }
     }
