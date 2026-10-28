@@ -27,12 +27,12 @@ extension DictationCoordinator {
                     language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence,
                     using: engine, input: input
                 )
-                guard dictationID == id, isDictating, appState.phase == .recording else {
+                guard dictationID == id, isDictating, appState.phase == .recording || appState.phase == .transcribing else {
                     await streamingController.abort()
                     return
                 }
             } catch {
-                guard dictationID == id, isDictating, appState.phase == .recording else { return }
+                guard dictationID == id, isDictating, appState.phase == .recording || appState.phase == .transcribing else { return }
                 handleBeginCaptureFailure(error)
             }
         }

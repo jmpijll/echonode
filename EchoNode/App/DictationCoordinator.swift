@@ -298,12 +298,12 @@ import Observation
         let destination = InsertionDestination(bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination)
 
         // Preparation may still be running, but capture is already stopped.
+        appState.transition(to: .transcribing)
         if let beginTask = streamingBeginTask {
             await beginTask.value
-            guard dictationID == id, isDictating, appState.phase == .recording else { return }
+            guard dictationID == id, isDictating, appState.phase == .transcribing else { return }
             streamingBeginTask = nil
         }
-        appState.transition(to: .transcribing)
         let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
             if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
                 await transcriber.streamingOutcome(samples: samples, language: language, engine: engine, destination: destination)
