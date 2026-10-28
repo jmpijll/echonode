@@ -48,26 +48,39 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
     @discardableResult
     func migrate(
         from legacy: URL,
+        moveItem: (URL, URL) throws -> Void = FileManager.default.moveItem(at:to:),
         isMaterialized: (URL) -> Bool = Self.isMaterialized
     ) throws -> Bool {
         guard !isComplete,
               WhisperModelFolder.deletable(repositoryDirectory, under: modelsDirectory) != nil else { return false }
         let files = Self.requiredFiles.map { legacy.appending(path: $0) }
         guard files.allSatisfy(isMaterialized) else { return false }
-        let staging = downloadBase.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        let parent = repositoryDirectory.deletingLastPathComponent()
+        let staging = parent.appending(path: ".tokenizer-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: staging) }
         for file in files {
             guard isMaterialized(file) else { return false }
             try FileManager.default.copyItem(at: file, to: staging.appending(path: file.lastPathComponent))
         }
-        try FileManager.default.createDirectory(at: repositoryDirectory, withIntermediateDirectories: true)
-        for name in Self.requiredFiles {
-            let target = repositoryDirectory.appending(path: name)
-            if FileManager.default.fileExists(atPath: target.path) {
-                try FileManager.default.removeItem(at: target)
+        guard Self.requiredFiles.allSatisfy({ Self.isMaterialized(staging.appending(path: $0)) }) else { return false }
+        let backup = parent.appending(path: ".previous-tokenizer-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let hadRepository = FileManager.default.fileExists(atPath: repositoryDirectory.path)
+        if hadRepository {
+            try moveItem(repositoryDirectory, backup)
+        }
+        do {
+            // Publish only a verified, complete directory. No individual file in
+            // the live repository is changed, even if either rename fails.
+            try moveItem(staging, repositoryDirectory)
+        } catch {
+            if hadRepository {
+                try? FileManager.default.moveItem(at: backup, to: repositoryDirectory)
             }
-            try FileManager.default.moveItem(at: staging.appending(path: name), to: target)
+            throw error
+        }
+        if hadRepository {
+            try? FileManager.default.removeItem(at: backup)
         }
         return true
     }

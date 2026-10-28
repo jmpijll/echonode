@@ -43,11 +43,44 @@ struct WhisperTokenizerStorageTests {
         }
     }
 
+    @Test(arguments: [1, 2])
+    func interruptedMigrationNeverPublishesMixedFiles(failingMove: Int) throws {
+        try withDirectories { _, legacy, storage in
+            try install(in: legacy, contents: "new")
+            try install(in: storage.repositoryDirectory, contents: "old")
+            try FileManager.default.removeItem(at: storage.repositoryDirectory.appending(path: "tokenizer.json"))
+            var moves = 0
+
+            #expect(throws: CocoaError.self) {
+                try storage.migrate(from: legacy, moveItem: { source, destination in
+                    moves += 1
+                    #expect(!storage.isComplete)
+                    if moves == failingMove {
+                        throw CocoaError(.fileWriteNoPermission)
+                    }
+                    try FileManager.default.moveItem(at: source, to: destination)
+                })
+            }
+
+            #expect(!storage.isComplete)
+            #expect(!FileManager.default.fileExists(atPath: storage.repositoryDirectory.appending(path: "tokenizer.json").path))
+            for name in ["tokenizer_config.json", "config.json"] {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("old".utf8))
+            }
+            #expect(try storage.migrate(from: legacy))
+            #expect(storage.isComplete)
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("new".utf8))
+                #expect(try Data(contentsOf: legacy.appending(path: name)) == Data("new".utf8))
+            }
+        }
+    }
+
     @Test(arguments: WhisperTokenizerStorage.requiredFiles)
     func migrationSkipsEntireTokenizerWhenAnyFileIsNotMaterialized(placeholder: String) throws {
         try withDirectories { _, legacy, storage in
             try install(in: legacy)
-            #expect(try !storage.migrate(from: legacy) { $0.lastPathComponent != placeholder })
+            #expect(try !storage.migrate(from: legacy, isMaterialized: { $0.lastPathComponent != placeholder }))
             #expect(!FileManager.default.fileExists(atPath: storage.downloadBase.path))
             #expect(FileManager.default.fileExists(atPath: legacy.appending(path: placeholder).path))
         }
