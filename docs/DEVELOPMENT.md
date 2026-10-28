@@ -96,3 +96,34 @@ Local builds sign with the owner's Developer ID certificate (ADR 0008), so Micro
 ## Testing
 
 Unit tests use **Swift Testing** (`import Testing`, `@Test`/`#expect`) and live in `EchoNodeTests/`. Keep logic that doesn't need UI (state machines, rule pipelines, mappers) in plain types so it stays testable without the app running. No test may depend on network access, TCC permission grants, or downloaded models — CI has none of those.
+
+## Owner-only hotkey-to-first-buffer timing
+
+This check needs a physical microphone and a physical hotkey press; automation
+must not run it or respond to permission prompts. Use a separate macOS user
+account so the run has its own defaults, history and recovery spool. Use Apple
+Speech with assets already installed; do not download models for this check.
+
+1. Build a DEBUG app with `make generate build`. Copy the built `EchoNode.app`
+   to a location accessible from the separate account. In that account, launch
+   the DEBUG copy, choose Apple Speech and configure a hotkey. The owner may
+   grant microphone and Accessibility access manually if macOS requests them.
+2. Open Instruments, select the **Points of Interest** template, attach it to
+   that DEBUG EchoNode process, and start recording. Bring a text field in
+   another app to the front.
+3. Press the configured hotkey physically, speak, and release it. Repeat at
+   least five times; for a first-after-launch series, quit and relaunch the
+   DEBUG copy for each repetition. Record `uptime` immediately before and
+   after each series, and start only below a 1-minute load of 3.0.
+4. Stop the trace. In the `com.jmpijll.EchoNode` / `latency` signposts, read
+   **Hotkey to first sample** and report median, minimum, maximum and range.
+   It ends at the first nonempty hardware buffer, before resampling. The
+   DEBUG-only `LatencySignposts.recordedIntervals(since:)` hook can read
+   completed intervals from the current process in a hosted test; Instruments
+   is the owner-facing method for a real hotkey and microphone.
+
+The stage intervals measure VAD trim, engine, cleanup, polish and insertion.
+**Release to completion** includes work after insertion as well; it is not an
+exact release-to-insertion measurement. A missing interval means no first
+buffer was observed, not zero latency. These intervals contain no dictated
+text or field contents.

@@ -54,6 +54,11 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// Converts one tap buffer and appends it; returns the buffer's RMS level
     /// so the caller can publish it for metering. Tap thread only.
     func process(_ buffer: AVAudioPCMBuffer) -> Float {
+        #if DEBUG
+            if buffer.frameLength > 0 {
+                LatencySignposts.firstSample()
+            }
+        #endif
         noteSilence(of: buffer)
         let headroom: AVAudioFrameCount = 16
         let ratio = Self.targetSampleRate / buffer.format.sampleRate

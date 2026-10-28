@@ -50,7 +50,8 @@ import Foundation
     /// `DictationCoordinator` only calls this for `kind.isStreaming`). A
     /// failed begin leaves the controller with no active session.
     func begin(
-        language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind
+        language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind,
+        input: AsyncStream<[Float]>? = nil
     ) async throws -> @Sendable ([Float]) -> Void {
         guard let engine = engines[kind] else { throw TranscriptionError.notReady }
         guard await prepare(kind) else { throw TranscriptionError.notReady }
@@ -61,9 +62,10 @@ import Foundation
             Task { @MainActor in appState?.liveTranscript = text }
         }
         let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
-        feedContinuation = continuation
+        feedContinuation = input == nil ? continuation : nil
+        let samplesToConsume = input ?? stream
         feedTask = Task {
-            for await samples in stream {
+            for await samples in samplesToConsume {
                 do {
                     try await engine.appendSamples(samples)
                 } catch {

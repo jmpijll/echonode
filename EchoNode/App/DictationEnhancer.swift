@@ -37,6 +37,9 @@ final class DictationEnhancer {
         let language = resolution.language
         let category = appCategories.category(forBundleID: resolution.bundleID)
         let enhancementLanguage = EnhancementLanguage.resolve(selected: language, detectedCode: transcript.detectedLanguageCode)
+        #if DEBUG
+            let cleanupInterval = LatencySignposts.begin(.cleanup)
+        #endif
         let enhanced = EnhancementPipeline.process(
             transcript.text,
             dictionary: dictionary.allReplacements(),
@@ -44,6 +47,9 @@ final class DictationEnhancer {
             language: enhancementLanguage,
             isCodeContext: category == .code
         )
+        #if DEBUG
+            LatencySignposts.end(.cleanup, cleanupInterval)
+        #endif
         // Translation runs on the *cleaned* text (filler words/self-
         // corrections already handled) but *before* AI polish — polish
         // needs to see, and preserve, the language the text will actually
@@ -79,7 +85,13 @@ final class DictationEnhancer {
             isAvailable: polisher.isAvailable, intensity: resolution.intensity, text: textToPolish
         )
         let context = attemptsPolish ? resolution.fieldContext?() : nil
+        #if DEBUG
+            let polishInterval = LatencySignposts.begin(.polish)
+        #endif
         let polished = await polisher.polish(textToPolish, context: context, configuration: configuration)
+        #if DEBUG
+            LatencySignposts.end(.polish, polishInterval)
+        #endif
         return .transcribed(
             CapturedDictation(
                 transcript: polished,
