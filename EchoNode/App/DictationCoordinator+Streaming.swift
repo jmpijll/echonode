@@ -18,6 +18,10 @@ extension DictationCoordinator {
         systemAudioMuter.mute()
         scheduleAutoStop()
         armCancel()
+        prepareStreamingSession(language: language, engine: engine, input: input)
+    }
+
+    func prepareStreamingSession(language: DictationLanguage, engine: TranscriptionEngineKind, input: AsyncStream<[Float]>) {
         let id = dictationID
         streamingBeginTask = Task { [weak self] in
             guard let self else { return }
@@ -27,10 +31,6 @@ extension DictationCoordinator {
                     language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence,
                     using: engine, input: input
                 )
-                guard dictationID == id, isDictating, appState.phase == .recording || appState.phase == .transcribing else {
-                    await streamingController.abort()
-                    return
-                }
             } catch {
                 guard dictationID == id, isDictating, appState.phase == .recording || appState.phase == .transcribing else { return }
                 handleBeginCaptureFailure(error)
@@ -60,7 +60,9 @@ extension DictationCoordinator {
         appState.transition(to: .idle)
         isDictating = false
         clearActiveStreamingSession()
+        streamingBeginTask?.cancel()
         streamingBeginTask = nil
+        streamingController.cancel()
         // A model that couldn't be prepared is a different problem from a
         // microphone that wouldn't start; say which.
         let message = (error as? TranscriptionError)?.errorDescription ?? CaptureFailureStatus.couldNotStartRecording

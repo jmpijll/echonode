@@ -1,107 +1,191 @@
 import Foundation
 
-/// Owns a streaming dictation's live session lifecycle: starting it,
-/// wiring live text into `AppState`, and closing it into a final
-/// `Transcript`. Deliberately separate from `DictationCoordinator`, which
-/// still owns everything downstream (cleanup pipeline, AI polish,
-/// insertion, history) — session management and the rest of the dictation
-/// pipeline are genuinely different concerns.
+/// Owns each streaming attempt independently. Cancellation releases the caller
+/// without waiting for an SDK load; only session creation/cleanup is serialized
+/// per engine, so a late session can never close its successor.
 @MainActor final class StreamingDictationController {
-    /// One entry per streaming-capable `TranscriptionEngineKind` (Nemotron,
-    /// Apple Speech) — `begin(...)` picks which to
-    /// drive per session; only one is ever active at a time, so there's no
-    /// need for more than one live session's worth of feed/task state below.
+    private final class Attempt {
+        let id = UUID()
+        let kind: TranscriptionEngineKind
+        let deadline: AutoStopTimer
+        var waiter: CheckedContinuation<Void, Error>?
+        var preparation: Task<Void, Never>?
+        var start: Task<Void, Never>?
+        var engine: (any StreamingTranscriptionEngine)?
+        var continuation: AsyncStream<[Float]>.Continuation?
+        var feed: Task<Void, Never>?
+
+        init(kind: TranscriptionEngineKind, clock: any Clock<Duration>) {
+            self.kind = kind
+            deadline = AutoStopTimer(clock: clock)
+        }
+    }
+
     private let engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine]
     private let appState: AppState
-    /// Loads a restored engine's model before its first session in this
-    /// process (`ModelManager.prepare`: a no-op once loaded, joins an
-    /// in-flight load) — a persisted "downloaded" status says nothing about
-    /// whether this process has loaded it yet. `false` means it could not be.
     private let prepare: (TranscriptionEngineKind) async -> Bool
-    /// The active session's engine, set by `begin` and cleared by `finish` —
-    /// `finish()` needs to know which engine to close without the caller
-    /// having to repeat the kind it already passed to `begin`.
-    private var activeEngine: (any StreamingTranscriptionEngine)?
-    /// The live session's chunk feed: captured chunks are
-    /// yielded into this stream by the tap callback and consumed by exactly
-    /// one task, so they reach `appendSamples` strictly in arrival order.
-    /// The previous shape — an unstructured `Task { appendSamples(...) }`
-    /// per chunk — had no ordering guarantee at all (unstructured tasks
-    /// aren't FIFO by contract, only usually in practice), and a chunk task
-    /// still queued when `finish()` ran could silently miss the session
-    /// entirely; `finish()` now drains this stream deterministically first.
-    private var feedContinuation: AsyncStream<[Float]>.Continuation?
-    private var feedTask: Task<Void, Never>?
+    private let clock: any Clock<Duration>
+    private let preparationTimeout: Duration
+    private var current: Attempt?
+    private var sessionTails: [TranscriptionEngineKind: Task<Void, Never>] = [:]
 
     init(
-        engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine],
-        appState: AppState,
+        engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine], appState: AppState,
+        clock: any Clock<Duration> = ContinuousClock(), preparationTimeout: Duration = .seconds(60),
         prepare: @escaping (TranscriptionEngineKind) async -> Bool
     ) {
         self.engines = engines
         self.appState = appState
+        self.clock = clock
+        self.preparationTimeout = preparationTimeout
         self.prepare = prepare
     }
 
-    /// Returns a live input callback for callers that start capture after setup.
     func begin(
         language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind
     ) async throws -> @Sendable ([Float]) -> Void {
         let (stream, continuation) = AsyncStream.makeStream(of: [Float].self)
-        try await begin(language: language, terms: terms, includeWordConfidence: includeWordConfidence, using: kind, input: stream)
-        feedContinuation = continuation
+        try await begin(
+            language: language,
+            terms: terms,
+            includeWordConfidence: includeWordConfidence,
+            using: kind,
+            input: stream,
+            ownedContinuation: continuation
+        )
         return { samples in continuation.yield(samples) }
     }
 
-    /// Consumes a caller-owned feed once preparation has completed. The caller
-    /// must close its feed before `finish`; chunks captured during preparation
-    /// are retained by the stream and delivered in arrival order.
     func begin(
         language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool, using kind: TranscriptionEngineKind,
-        input: AsyncStream<[Float]>
+        input: AsyncStream<[Float]>, ownedContinuation: AsyncStream<[Float]>.Continuation? = nil
     ) async throws {
+        try Task.checkCancellation()
         guard let engine = engines[kind] else { throw TranscriptionError.notReady }
-        guard await prepare(kind) else { throw TranscriptionError.notReady }
-        appState.liveTranscript = ""
-        try await engine.beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
-        activeEngine = engine
-        await engine.setPartialCallback { [weak appState] text in
-            Task { @MainActor in appState?.liveTranscript = text }
-        }
-        feedContinuation = nil
-        feedTask = Task {
-            for await samples in input {
-                guard !Task.isCancelled else { break }
-                do {
-                    try await engine.appendSamples(samples)
-                } catch {
-                    Log.asr.error("Streaming chunk failed: \(error.localizedDescription, privacy: .public)")
+        cancel()
+        let attempt = Attempt(kind: kind, clock: clock)
+        attempt.continuation = ownedContinuation
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (waiter: CheckedContinuation<Void, Error>) in
+                guard !Task.isCancelled else { waiter.resume(throwing: CancellationError())
+                    return
                 }
+                attempt.waiter = waiter
+                current = attempt
+                attempt.deadline.schedule(after: preparationTimeout) { [weak self] in
+                    guard self?.current?.id == attempt.id else { return }
+                    _ = self?.discard(error: TranscriptionError.notReady)
+                }
+                attempt.preparation = Task { [weak self] in
+                    guard let self else { return }
+                    let ready = await prepare(kind)
+                    guard current?.id == attempt.id, !Task.isCancelled else { return }
+                    guard ready else { discard(error: TranscriptionError.notReady)
+                        return
+                    }
+                    enqueueSession(attempt, engine: engine, input: input) {
+                        try await engine.beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard self?.current?.id == attempt.id else { return }
+                self?.cancel()
             }
         }
     }
 
-    /// Closes a session whose transcript nobody will use (the microphone
-    /// failed to start, or the dictation ended before capture began). Safe to
-    /// call with no session.
-    func abort() async {
-        feedTask?.cancel()
-        _ = try? await finish()
+    private func enqueueSession(
+        _ attempt: Attempt, engine: any StreamingTranscriptionEngine, input: AsyncStream<[Float]>,
+        beginSession: @escaping () async throws -> Void
+    ) {
+        let previous = sessionTails[attempt.kind]
+        let start = Task {
+            await previous?.value
+            guard current?.id == attempt.id, !Task.isCancelled else { return }
+            do {
+                try await beginSession()
+                guard current?.id == attempt.id, !Task.isCancelled else {
+                    _ = try? await engine.finishSession()
+                    return
+                }
+                await engine.setPartialCallback { [weak controller = self] text in
+                    Task { @MainActor in
+                        guard controller?.current?.id == attempt.id else { return }
+                        controller?.appState.liveTranscript = text
+                    }
+                }
+                guard current?.id == attempt.id, !Task.isCancelled else {
+                    _ = try? await engine.finishSession()
+                    return
+                }
+                appState.liveTranscript = ""
+                attempt.engine = engine
+                attempt.feed = Task {
+                    for await samples in input {
+                        guard !Task.isCancelled else { break }
+                        do {
+                            try await engine.appendSamples(samples)
+                        } catch {
+                            Log.asr.error("Streaming chunk failed: \(error.localizedDescription, privacy: .public)")
+                        }
+                    }
+                }
+                attempt.deadline.cancel()
+                attempt.waiter?.resume()
+                attempt.waiter = nil
+            } catch {
+                guard current?.id == attempt.id else { return }
+                discard(error: error)
+            }
+        }
+        attempt.start = start
+        sessionTails[attempt.kind] = start
     }
 
-    /// Closes the session and returns the final transcript. Always clears
-    /// the live-text HUD line, even on failure. Ends the chunk feed and
-    /// waits for every already-captured chunk to reach the engine *before*
-    /// finishing the session — audio the tap delivered can no longer be
-    /// lost to a still-queued append racing the finish.
+    /// Synchronously invalidates the generation and resumes preparation's
+    /// waiter, even when the SDK ignores cancellation. Cleanup owns only the
+    /// discarded session and never changes a later attempt's state or text.
+    func cancel() {
+        discard(error: CancellationError())
+    }
+
+    @discardableResult
+    private func discard(error: Error) -> Task<Void, Never>? {
+        guard let attempt = current else { return nil }
+        current = nil
+        appState.liveTranscript = ""
+        attempt.deadline.cancel()
+        attempt.preparation?.cancel()
+        attempt.start?.cancel()
+        attempt.continuation?.finish()
+        attempt.feed?.cancel()
+        attempt.waiter?.resume(throwing: error)
+        attempt.waiter = nil
+        guard let engine = attempt.engine else { return attempt.start }
+        let cleanup = Task {
+            await attempt.feed?.value
+            _ = try? await engine.finishSession()
+        }
+        sessionTails[attempt.kind] = cleanup
+        return cleanup
+    }
+
+    func abort() async {
+        await discard(error: CancellationError())?.value
+    }
+
     func finish() async throws -> Transcript {
-        defer { appState.liveTranscript = "" }
-        feedContinuation?.finish()
-        feedContinuation = nil
-        await feedTask?.value
-        feedTask = nil
-        guard let engine = activeEngine else { throw TranscriptionError.notReady }
-        activeEngine = nil
-        return try await engine.finishSession()
+        guard let attempt = current, let engine = attempt.engine else { throw TranscriptionError.notReady }
+        current = nil
+        appState.liveTranscript = ""
+        attempt.continuation?.finish()
+        let finish = Task {
+            await attempt.feed?.value
+            return try await engine.finishSession()
+        }
+        sessionTails[attempt.kind] = Task { _ = try? await finish.value }
+        return try await finish.value
     }
 }
