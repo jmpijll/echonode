@@ -20,15 +20,18 @@ APP_SOURCE="${LATENCY_APP:-$PRODUCTS/EchoNode.app}"
 ENTRY="$APP_SOURCE/Contents/MacOS/EchoNode"
 [ ! -f "$APP_SOURCE/Contents/MacOS/EchoNode.debug.dylib" ] || ENTRY="$APP_SOURCE/Contents/MacOS/EchoNode.debug.dylib"
 rg -a -q -- '-EchoNodeLatency' "$ENTRY" || { echo "A DEBUG latency build is required" >&2; exit 2; }
+if [ "$ENGINE" = whisper ]; then
+    rg -a -q -- 'ECHONODE_VALIDATION_MODELS_DIRECTORY' "$ENTRY" || { echo "A Whisper isolation-aware DEBUG build is required" >&2; exit 2; }
+fi
 cp -R "$APP_SOURCE" "$WORK/EchoNode.app"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.jmpijll.EchoNode.latency' "$WORK/EchoNode.app/Contents/Info.plist"
 codesign --force --deep --sign - "$WORK/EchoNode.app" >/dev/null 2>&1
-uptime
-while ! python3 -c 'import os; loads=os.getloadavg(); print("eligible_loads=", loads, flush=True); raise SystemExit(0 if loads[0] < 3 else 1)'; do
-    sleep 120
-    uptime
-done
 for ((RUN=1; RUN<=REPEATS; RUN++)); do
+    uptime
+    while ! python3 -c 'import os; loads=os.getloadavg(); print("eligible_loads=", loads, flush=True); raise SystemExit(0 if loads[0] < 3 else 1)'; do
+        sleep 120
+        uptime
+    done
     sandbox-exec -p '(version 1)(allow default)(deny network*)' "$WORK/EchoNode.app/Contents/MacOS/EchoNode" -EchoNodeLatency "$ENGINE" "$AUDIO" "$@"
 done
 uptime

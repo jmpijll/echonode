@@ -199,6 +199,15 @@ scripts/measure-pipeline.sh parakeetUltra /path/to/fleurs.wav --polish > pipelin
 python3 Tools/LatencyAnalysis/summarize.py pipeline.log
 ```
 
+For Whisper, set the existing `ECHONODE_VALIDATION_MODELS_DIRECTORY` to a
+Models directory under `/tmp` or the current user's temporary directory,
+with cloned cached weights and a complete tokenizer in the shared layout
+above. The DEBUG app probe refuses other locations and uses a read-only
+tokenizer preflight, so it cannot migrate or fetch through the app's real
+cache. `probe_start_to_ready_seconds` includes isolated graph setup and file
+decoding; `prepare_seconds` isolates selected-engine preparation. This is a
+diagnostic startup, not the live app composition root or its keyboard hooks.
+
 The script builds a DEBUG copy, assigns a throwaway bundle ID and signs it
 ad hoc. The entry point runs before the app composition root: no capture,
 permission service, real defaults, history, recovery spool or voice enrollment
