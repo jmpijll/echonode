@@ -151,3 +151,26 @@ calls the framework directly with the app's instructions and prompt; it does
 not measure the app's scheduling or field context. This probe uses a short
 English question, standard cleanup, casual tone, and no field context or
 standing instruction; model output and latency can vary.
+
+For isolated engine timings, build the release harness and run one engine in
+each process. Use a local, already-fetched 16 kHz FLEURS clip; the timing mode
+never fetches the corpus. Run five fresh processes for first-load and
+first-inference samples. Each process also reports five subsequent inferences:
+
+```bash
+cd Tools/ValidationHarness
+swift build -c release --product ValidationHarness
+uptime
+for n in 1 2 3 4 5; do .build/release/ValidationHarness latency ultra /path/to/clip.wav; done
+uptime
+```
+
+Other engine arguments are `parakeet`, `whisper`, `nemotron`, `apple`, and
+`apple-streaming`. For Apple Speech, `total_*` includes session setup while
+`inference_*` is the feed/finalization portion. To time streaming session setup
+without a microphone or an audio file, use `streaming-startup-latency apple` or
+`streaming-startup-latency nemotron` in the same five-process loop. Check the
+1-minute load is under 3.0 before each series; if it is not, wait two minutes
+and check again. Report both load readings and the median, minimum, maximum and
+range for each cell. Model caches and the OS may remain warm across process
+launches: a first load after launch is not necessarily the first system load.

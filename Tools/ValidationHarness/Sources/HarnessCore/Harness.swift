@@ -868,6 +868,10 @@ public func runValidationHarness() async throws {
         try await LongForm.run(arguments: Array(args.dropFirst()))
     case "longform-report":
         try LongForm.report(arguments: Array(args.dropFirst()))
+    case "streaming-startup-latency":
+        try await runStreamingStartupLatency(arguments: Array(args.dropFirst()))
+    case "latency":
+        try await runLatency(arguments: Array(args.dropFirst()))
     case "regression":
         var options = BenchOptions()
         options.regressionOnly = true
@@ -889,6 +893,8 @@ public func runValidationHarness() async throws {
             --fleurs-sample N    FLEURS clips per language (default 60)
             --exhaustive-fleurs  Use every downloaded FLEURS clip
             --no-fleurs / --no-sensevoice
+          latency <engine> <audio>  One engine per process; one first and five warm inferences
+          streaming-startup-latency <apple|nemotron>  Session setup without a microphone
           regression             Pre-tag gate: clean subset vs baseline.json; exits 2 on missing baseline,
                                  missing cells, skipped/errored items, or any WER regression
           parakeet-audition <v3|ultra>   Candidate audition: WER, latency and memory for one Parakeet
