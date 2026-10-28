@@ -31,9 +31,11 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     }
 
     private let model: Model
+    private let cachedModelsDirectory: URL?
     private var manager: AsrManager?
 
-    init(model: Model = .v3) {
+    init(model: Model = .v3, cachedModelsDirectory: URL? = nil) {
+        self.cachedModelsDirectory = cachedModelsDirectory
         self.model = model
     }
 
@@ -44,11 +46,15 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         guard manager == nil else { return }
         Log.asr.info("Loading Parakeet model \(self.model.repo.folderName, privacy: .public)")
-        let models = try await AsrModels.downloadAndLoad(
-            to: Self.downloadDirectoryPlaceholder,
-            version: model.version
-        ) { downloadProgress in
-            progress(downloadProgress.fractionCompleted)
+        let models: AsrModels = if let cachedModelsDirectory {
+            try AsrModels.loadLocal(from: cachedModelsDirectory, version: model.version)
+        } else {
+            try await AsrModels.downloadAndLoad(
+                to: Self.downloadDirectoryPlaceholder,
+                version: model.version
+            ) { downloadProgress in
+                progress(downloadProgress.fractionCompleted)
+            }
         }
         manager = AsrManager(config: .default, models: models)
     }
@@ -141,7 +147,7 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// *parent* plus the model's HuggingFace repo folder name
     /// (`Repo.parakeetV3.folderName`), e.g. `Models/parakeet-tdt-0.6b-v3`.
     private nonisolated var actualModelDirectory: URL {
-        Self.downloadDirectoryPlaceholder.deletingLastPathComponent()
+        cachedModelsDirectory ?? Self.downloadDirectoryPlaceholder.deletingLastPathComponent()
             .appendingPathComponent(model.repo.folderName)
     }
 }

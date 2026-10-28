@@ -1,3 +1,4 @@
+import CoreML
 import FluidAudio
 import Foundation
 
@@ -9,6 +10,12 @@ import Foundation
 /// launch never blocks, and never in unit tests or CI (which construct fakes
 /// behind `VoiceActivityDetecting` instead).
 actor SileroVoiceActivityDetector: VoiceActivityDetecting {
+    private let cachedModelURL: URL?
+
+    init(cachedModelURL: URL? = nil) {
+        self.cachedModelURL = cachedModelURL
+    }
+
     private var manager: VadManager?
     /// A second instance, loaded separately — `VadManager`'s speech
     /// threshold is fixed at construction (`VadConfig`, not adjustable per
@@ -45,7 +52,7 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
         }
         Log.audio.info("Loading Silero VAD model")
         // VadManager appends "Models" itself, so the app-support root is passed as-is.
-        let manager = try await VadManager(modelDirectory: ModelStorage.appSupportDirectory)
+        let manager = try await load(config: .default)
         self.manager = manager
         return manager
     }
@@ -55,11 +62,18 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
             return whisperManager
         }
         Log.audio.info("Loading Silero VAD model (whisper-sensitivity instance)")
-        let manager = try await VadManager(
-            config: VadConfig(defaultThreshold: Self.whisperModeThreshold),
-            modelDirectory: ModelStorage.appSupportDirectory
-        )
+        let manager = try await load(config: VadConfig(defaultThreshold: Self.whisperModeThreshold))
         whisperManager = manager
         return manager
+    }
+
+    private func load(config: VadConfig) async throws -> VadManager {
+        guard let cachedModelURL else {
+            return try await VadManager(config: config, modelDirectory: ModelStorage.appSupportDirectory)
+        }
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = config.computeUnits
+        let model = try await MLModel.load(contentsOf: cachedModelURL, configuration: configuration)
+        return VadManager(config: config, vadModel: model)
     }
 }

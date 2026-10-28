@@ -20,9 +20,12 @@ APP_SOURCE="${LATENCY_APP:-$PRODUCTS/EchoNode.app}"
 ENTRY="$APP_SOURCE/Contents/MacOS/EchoNode"
 [ ! -f "$APP_SOURCE/Contents/MacOS/EchoNode.debug.dylib" ] || ENTRY="$APP_SOURCE/Contents/MacOS/EchoNode.debug.dylib"
 rg -a -q -- '-EchoNodeLatency' "$ENTRY" || { echo "A DEBUG latency build is required" >&2; exit 2; }
-if [ "$ENGINE" = whisper ]; then
-    rg -a -q -- 'ECHONODE_VALIDATION_MODELS_DIRECTORY' "$ENTRY" || { echo "A Whisper isolation-aware DEBUG build is required" >&2; exit 2; }
-fi
+rg -a -q -- 'Timing requires ECHONODE_VALIDATION_MODELS_DIRECTORY' "$ENTRY" || { echo "An isolation-aware DEBUG build is required" >&2; exit 2; }
+MODEL_SOURCE="${ECHONODE_VALIDATION_MODELS_DIRECTORY:-$HOME/Library/Application Support/EchoNode/Models}"
+[ -d "$MODEL_SOURCE" ] || { echo "Cached Models source is missing" >&2; exit 2; }
+# APFS clones: the SDK may only modify this disposable copy, never its source.
+cp -cR "$MODEL_SOURCE" "$WORK/Models"
+export ECHONODE_VALIDATION_MODELS_DIRECTORY="$WORK/Models"
 cp -R "$APP_SOURCE" "$WORK/EchoNode.app"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.jmpijll.EchoNode.latency' "$WORK/EchoNode.app/Contents/Info.plist"
 codesign --force --deep --sign - "$WORK/EchoNode.app" >/dev/null 2>&1

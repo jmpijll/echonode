@@ -36,6 +36,12 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// unconditional.
     private nonisolated static let leadingSilenceMs = 350
 
+    private let cachedModelsDirectory: URL?
+
+    init(cachedModelsDirectory: URL? = nil) {
+        self.cachedModelsDirectory = cachedModelsDirectory
+    }
+
     private var manager: StreamingNemotronMultilingualAsrManager?
 
     /// Real samples appended this session, *not* counting `beginSession`'s own
@@ -62,12 +68,16 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         // language this app offers rather than routing English to the
         // smaller "latin" ship); the actual per-dictation language is set
         // later via `beginSession(language:)`.
-        let shared = try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
-            languageCode: "auto",
-            chunkMs: Self.chunkMs,
-            to: Self.modelsRoot
-        ) { downloadProgress in
-            progress(downloadProgress.fractionCompleted)
+        let shared: SharedNemotronMultilingualModels = if let cachedModelsDirectory {
+            try await StreamingNemotronMultilingualAsrManager.preloadShared(from: cachedModelsDirectory)
+        } else {
+            try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
+                languageCode: "auto",
+                chunkMs: Self.chunkMs,
+                to: Self.modelsRoot
+            ) { downloadProgress in
+                progress(downloadProgress.fractionCompleted)
+            }
         }
         let manager = StreamingNemotronMultilingualAsrManager()
         try await manager.loadFromShared(shared)
@@ -178,11 +188,11 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// .actualModelDirectory`'s pattern. Ignores `knownDirectory` (the
     /// persisted fallback engines that *can't* self-derive their path need).
     var modelDirectory: URL? {
-        Self.actualModelDirectory
+        actualModelDirectory
     }
 
     var hasModelFilesOnDisk: Bool {
-        FileManager.default.fileExists(atPath: Self.actualModelDirectory.path)
+        FileManager.default.fileExists(atPath: actualModelDirectory.path)
     }
 
     func unload() async {
@@ -194,7 +204,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// `isReady` becomes false again.
     func removeDownload(knownDirectory _: URL?) async throws {
         manager = nil
-        let directory = Self.actualModelDirectory
+        let directory = actualModelDirectory
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try FileManager.default.removeItem(at: directory)
     }
@@ -216,10 +226,10 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// those are internal, not public API). "multilingual" because `prepare()` always
     /// requests `languageCode: "auto"`, which `languageDirectory(for:)`
     /// routes to the full-vocab ship (see `prepare()`'s comment).
-    private nonisolated static var actualModelDirectory: URL {
-        modelsRoot
+    private nonisolated var actualModelDirectory: URL {
+        cachedModelsDirectory ?? Self.modelsRoot
             .appendingPathComponent(Repo.nemotronMultilingual.folderName)
             .appendingPathComponent("multilingual")
-            .appendingPathComponent("\(chunkMs)ms")
+            .appendingPathComponent("\(Self.chunkMs)ms")
     }
 }

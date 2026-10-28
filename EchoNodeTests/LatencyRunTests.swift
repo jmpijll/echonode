@@ -1,5 +1,6 @@
 #if DEBUG
     @testable import EchoNode
+    import Foundation
     import Testing
 
     @MainActor struct LatencyRunTests {
@@ -20,6 +21,24 @@
             #expect(throws: LatencyRun.Failure.self) {
                 try LatencyRun.Configuration.parse([LatencyRun.argument, "unknown", "/tmp/clip.wav"], bundleID: "EchoNodeLatency.Tests")
             }
+        }
+
+        @Test func modelsMustBeAnExistingTemporaryCopyOutsideTheRealCache() throws {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let real = root.appendingPathComponent("real/Models")
+            let copy = root.appendingPathComponent("copy/Models")
+            try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: copy, withIntermediateDirectories: true)
+            #expect(throws: (any Error).self) { try LatencyRun.modelFiles(path: nil, realModelsDirectory: real) }
+            #expect(throws: (any Error).self) { try LatencyRun.modelFiles(path: real.path, realModelsDirectory: real) }
+            #expect(throws: (any Error).self) {
+                try LatencyRun.modelFiles(path: real.appendingPathComponent("nested").path, realModelsDirectory: real)
+            }
+            let files = try LatencyRun.modelFiles(path: copy.path, realModelsDirectory: real)
+            #expect(!files.directory.path.hasPrefix(real.resolvingSymlinksInPath().path))
+            try FileManager.default.createSymbolicLink(at: copy.appendingPathComponent("escape"), withDestinationURL: real)
+            #expect(throws: (any Error).self) { try LatencyRun.modelFiles(path: copy.path, realModelsDirectory: real) }
         }
 
         @Test func releaseIntervalEndsOnlyOnDeliveryAndIgnoresDuplicateStops() {

@@ -25,6 +25,12 @@ import Speech
 /// specific locale is requested — the same "first dictation may take a
 /// little longer" trade-off the Models tab's footer text tells users about.
 actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
+    private let installAssets: Bool
+
+    init(installAssets: Bool = true) {
+        self.installAssets = installAssets
+    }
+
     /// No engine-wide load state — see the type's doc comment.
     var isReady: Bool {
         true
@@ -94,7 +100,10 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
             DictationTranscriber(locale: locale, preset: .shortDictation)
         }
 
-        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if !installAssets, await AssetInventory.status(forModules: [transcriber]) != .installed {
+            throw TranscriptionError.notReady
+        }
+        if installAssets, let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
 

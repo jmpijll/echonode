@@ -135,26 +135,31 @@
         private static func makeGraph(_ configuration: Configuration, settings: SettingsStore) async throws -> Graph {
             let container = AppDependencies.makeModelContainer(inMemory: true)
             let context = container.mainContext
-            let parakeet = ParakeetTranscriptionEngine()
-            let ultra = ParakeetTranscriptionEngine(model: .ultra)
+            let files = try modelFiles()
+            let parakeet = ParakeetTranscriptionEngine(cachedModelsDirectory: files.directory
+                .appendingPathComponent(Repo.parakeetV3.folderName))
+            let ultra = ParakeetTranscriptionEngine(
+                model: .ultra,
+                cachedModelsDirectory: files.directory.appendingPathComponent(Repo.parakeetUltra.folderName)
+            )
             let whisper = try makeWhisperEngine(configuration)
-            let nemotron = NemotronStreamingEngine()
-            let apple = AppleSpeechTranscriptionEngine()
+            let nemotron = NemotronStreamingEngine(cachedModelsDirectory: files.directory
+                .appending(path: Repo.nemotronMultilingual.folderName + "/multilingual/1120ms"))
+            let apple = AppleSpeechTranscriptionEngine(installAssets: false)
             let engines: [TranscriptionEngineKind: any TranscriptionEngine] = [
                 .parakeet: parakeet, .parakeetUltra: ultra, .whisper: whisper, .nemotronStreaming: nemotron, .appleSpeech: apple
             ]
             if configuration.engine != .appleSpeech {
                 guard await engines[configuration.engine]?.hasModelFilesOnDisk == true else { throw Failure.modelMissing }
             }
-            let vadPath = ModelStorage.appSupportDirectory.appending(path: "Models/silero-vad/" + ModelNames.VAD.sileroVadFile)
-            guard FileManager.default.fileExists(atPath: vadPath.path) else { throw Failure.modelMissing }
+            let vadPath = try files.require("silero-vad/" + ModelNames.VAD.sileroVadFile)
             let manager = ModelManager(
                 settings: settings, parakeet: parakeet, parakeetUltra: ultra, whisper: whisper,
                 nemotronStreaming: nemotron, appleSpeech: apple, isIdle: { true }
             )
             let appState = AppState()
             let streaming = StreamingDictationController(
-                engines: [.appleSpeech: AppleSpeechStreamingTranscriptionEngine(), .nemotronStreaming: nemotron],
+                engines: [.appleSpeech: AppleSpeechStreamingTranscriptionEngine(installAssets: false), .nemotronStreaming: nemotron],
                 appState: appState, prepare: { await manager.prepare($0) }
             )
             let enhancer = DictationEnhancer(
@@ -163,7 +168,7 @@
                 polisher: FoundationModelsPolisher(), translator: DictationTranslator()
             )
             let builder = DictationOutcomeBuilder(
-                settings: settings, vad: SileroVoiceActivityDetector(), modelManager: manager,
+                settings: settings, vad: SileroVoiceActivityDetector(cachedModelURL: vadPath), modelManager: manager,
                 appOverrides: AppOverrideStore(context: context), enhancer: enhancer, streamingController: streaming,
                 vocabulary: VocabularyStore(context: context), vocabularyBoosting: VocabularyBoostingModel()
             )
@@ -174,18 +179,19 @@
             )
         }
 
+        static func modelFiles(
+            path: String? = ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"],
+            realModelsDirectory: URL = ModelStorage.appSupportDirectory.appending(path: "Models")
+        ) throws -> LatencyModelFiles {
+            try LatencyModelFiles(path: path, realModelsDirectory: realModelsDirectory)
+        }
+
         private static func makeWhisperEngine(_ configuration: Configuration) throws -> WhisperKitTranscriptionEngine {
-            guard configuration.engine == .whisper else { return WhisperKitTranscriptionEngine() }
-            guard let path = ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] else {
+            let directory = try modelFiles().directory
+            let tokenizer = WhisperTokenizerStorage(modelsDirectory: directory)
+            if configuration.engine == .whisper, !tokenizer.isComplete {
                 throw Failure.modelMissing
             }
-            let directory = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
-            let temporaryRoots = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/tmp", isDirectory: true)]
-            guard temporaryRoots.contains(where: {
-                directory.path.hasPrefix($0.resolvingSymlinksInPath().path + "/")
-            }) else { throw Failure.modelMissing }
-            let tokenizer = WhisperTokenizerStorage(modelsDirectory: directory)
-            guard tokenizer.isComplete else { throw Failure.modelMissing }
             return WhisperKitTranscriptionEngine(
                 modelsDirectory: directory,
                 prepareTokenizer: { _ in

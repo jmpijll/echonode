@@ -37,13 +37,15 @@ func runLatency(arguments: [String]) async throws {
     switch engine {
     case "parakeet", "ultra":
         let variant: AuditionVariant = engine == "ultra" ? .ultra : .v3
-        let (downloaded, lookup) = try await timed {
-            try await AsrModels.download(to: variant.downloadDirectory, version: variant.version)
+        let (directory, lookup) = try await timed {
+            let files = try latencyModelFiles()
+            let directory = try files.require(engine == "ultra" ? Repo.parakeetUltra.folderName : Repo.parakeetV3.folderName)
+            guard AsrModels.modelsExist(at: directory, version: variant.version) else {
+                throw LatencyModelFiles.Failure.missingAsset(directory.lastPathComponent)
+            }
+            return directory
         }
-        let directory = variant.downloadDirectory.map {
-            $0.deletingLastPathComponent().appendingPathComponent(Repo.parakeetV3.folderName)
-        } ?? downloaded
-        let (models, coreML) = try await timed { try await AsrModels.load(from: directory, version: variant.version) }
+        let (models, coreML) = try await timed { try AsrModels.loadLocal(from: directory, version: variant.version) }
         let manager = AsrManager(config: .default, models: models)
         print("cached_file_check_seconds=\(lookup)")
         print("coreml_load_seconds=\(coreML)")
@@ -54,12 +56,15 @@ func runLatency(arguments: [String]) async throws {
         }
     case "whisper":
         let (model, load) = try await timed {
+            let whisperModelsRoot = try latencyModelFiles().directory
             guard let folder = WhisperModelFolder.existing(
                 variant: "large-v3-v20240930_turbo_632MB", downloadBase: whisperModelsRoot
             ) else {
                 throw NSError(domain: "latency", code: 6, userInfo: [NSLocalizedDescriptionKey: "No complete cached Whisper model"])
             }
-            try await prepareHarnessWhisperTokenizer(in: whisperModelsRoot)
+            guard WhisperTokenizerStorage(modelsDirectory: whisperModelsRoot).isComplete else {
+                throw LatencyModelFiles.Failure.missingAsset("Whisper tokenizer")
+            }
             let config = harnessWhisperConfiguration(modelFolder: folder, modelsRoot: whisperModelsRoot)
             config.prewarm = arguments.contains("--prewarm") ? true : nil
             if arguments.contains("--gpu") {
@@ -87,7 +92,7 @@ func runLatency(arguments: [String]) async throws {
             try reportLatency(result, index: index)
         }
     case "nemotron":
-        let (manager, load) = try await timed { try await loadNemotron() }
+        let (manager, load) = try await timed { try await loadCachedLatencyNemotron() }
         print("load_seconds=\(load)")
         for index in 0 ..< 6 {
             let result = await runNemotron(manager: manager, samples: samples, language: "en", chunked: true)
@@ -97,10 +102,11 @@ func runLatency(arguments: [String]) async throws {
         for index in 0 ..< 6 {
             let (result, wall) = await timed {
                 if engine == "apple" {
-                    return await runAppleSpeech(samples: samples, language: "en", terms: [])
+                    return await runAppleSpeech(samples: samples, language: "en", terms: [], installAssets: false)
                 }
                 return await runAppleSpeechStreaming(
-                    samples: samples, language: "en", terms: [], chunked: true, prepare: arguments.contains("--prepare")
+                    samples: samples, language: "en", terms: [], chunked: true, prepare: arguments.contains("--prepare"),
+                    installAssets: false
                 )
             }
             print("total_\(index == 0 ? "first" : "warm")_seconds=\(wall)")

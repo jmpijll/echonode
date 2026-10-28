@@ -160,6 +160,11 @@ first-inference samples. Each process also reports five subsequent inferences:
 ```bash
 cd Tools/ValidationHarness
 swift build -c release --product ValidationHarness
+# Clone cached assets first. Timing refuses a missing copy, missing assets,
+# symlinks, or the real app Models path, and never downloads or repairs files.
+TIMING_COPY="$(mktemp -d /tmp/echonode-engine-timing.XXXXXX)"
+cp -cR "$HOME/Library/Application Support/EchoNode/Models" "$TIMING_COPY/Models"
+export ECHONODE_VALIDATION_MODELS_DIRECTORY="$TIMING_COPY/Models"
 uptime
 for n in 1 2 3 4 5; do .build/release/ValidationHarness latency ultra /path/to/clip.wav; done
 uptime
@@ -199,12 +204,15 @@ scripts/measure-pipeline.sh parakeetUltra /path/to/fleurs.wav --polish > pipelin
 python3 Tools/LatencyAnalysis/summarize.py pipeline.log
 ```
 
-For Whisper, set the existing `ECHONODE_VALIDATION_MODELS_DIRECTORY` to a
-Models directory under `/tmp` or the current user's temporary directory,
-with cloned cached weights and a complete tokenizer in the shared layout
-above. The DEBUG app probe refuses other locations and uses a read-only
-tokenizer preflight, so it cannot migrate or fetch through the app's real
-cache. `probe_start_to_ready_seconds` includes isolated graph setup and file
+The script APFS-clones the cached Models tree into its disposable temporary
+folder before any engine is constructed. An optional
+`ECHONODE_VALIDATION_MODELS_DIRECTORY` selects the cached **source** to clone;
+the probe receives only the resulting copy. All engines, including VAD, use
+local-only loaders with no SDK download/recovery. Whisper also requires a
+complete tokenizer in the Models-relative layout above. Direct DEBUG probe
+invocations must supply an existing temporary copy explicitly; no real-cache
+fallback is allowed. Symlinks in the copy are refused.
+`probe_start_to_ready_seconds` includes isolated graph setup and file
 decoding; `prepare_seconds` isolates selected-engine preparation. This is a
 diagnostic startup, not the live app composition root or its keyboard hooks.
 

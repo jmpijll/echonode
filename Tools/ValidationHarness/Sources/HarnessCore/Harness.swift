@@ -359,7 +359,7 @@ func wordConfidences(in result: DictationTranscriber.Result) -> [WordConfidence]
     }
 }
 
-func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async -> EngineRun {
+func runAppleSpeech(samples: [Float], language: String?, terms: [String], installAssets: Bool = true) async -> EngineRun {
     var run = EngineRun(engine: "Apple Speech")
     do {
         let locale = await supportedAppleLocale(for: language)
@@ -367,7 +367,10 @@ func runAppleSpeech(samples: [Float], language: String?, terms: [String]) async 
             locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
             reportingOptions: [], attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         )
-        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if !installAssets, await AssetInventory.status(forModules: [transcriber]) != .installed {
+            throw LatencyModelFiles.Failure.missingAsset("Apple Speech assets for " + locale.identifier)
+        }
+        if installAssets, let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
         let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
@@ -448,7 +451,7 @@ func scaledInt16Samples(_ samples: [Float]) -> [Int16] {
 }
 
 func runAppleSpeechStreaming(
-    samples: [Float], language: String?, terms: [String], chunked: Bool, prepare: Bool = false
+    samples: [Float], language: String?, terms: [String], chunked: Bool, prepare: Bool = false, installAssets: Bool = true
 ) async -> EngineRun {
     var run = EngineRun(engine: "Apple Speech (Streaming)")
     do {
@@ -458,7 +461,10 @@ func runAppleSpeechStreaming(
             reportingOptions: [.volatileResults, .frequentFinalization],
             attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         )
-        if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+        if !installAssets, await AssetInventory.status(forModules: [transcriber]) != .installed {
+            throw LatencyModelFiles.Failure.missingAsset("Apple Speech assets for " + locale.identifier)
+        }
+        if installAssets, let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
         let context = AnalysisContext()
