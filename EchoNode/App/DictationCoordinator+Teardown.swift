@@ -16,11 +16,9 @@ extension DictationCoordinator {
         #endif
         autoStopTimer.cancel()
         cancelGate.end()
-        // Synchronous by necessity (called from Quit) — can't await
-        // `streamingBeginTask` the way `endDictation` does, so the begin
-        // task itself re-checks `isDictating` after its await and backs out
-        // (closing its session) once this has run.
+        streamingBeginTask?.cancel()
         streamingBeginTask = nil
+        streamingController.cancel()
         _ = audio.stop()
         finishStreamingInput()
         systemAudioMuter.unmute()
@@ -50,9 +48,7 @@ extension DictationCoordinator {
     /// Everything that decides who owns the recording happens synchronously:
     /// `isDictating` flips and capture stops before this returns, so a stop
     /// racing the cancel (hotkey release, auto-stop) finds nothing to end.
-    /// Only closing a streaming session is deferred; the phase stays
-    /// `.recording` until it finishes so a new dictation can't start
-    /// underneath the closing session.
+    /// Session cleanup is generation-owned and never holds the reservation.
     func cancelRecording() {
         guard isDictating, appState.phase == .recording, endingDictationID == nil else { return }
         #if DEBUG
@@ -61,26 +57,17 @@ extension DictationCoordinator {
         #endif
         autoStopTimer.cancel()
         cancelGate.end()
-        let beginTask = streamingBeginTask
+        streamingBeginTask?.cancel()
         streamingBeginTask = nil
         _ = audio.stop()
         finishStreamingInput()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
-        let wasStreaming = activeStreamingEngine != nil
+        streamingController.cancel()
         clearActiveStreamingSession()
         isDictating = false
         dictationID = nil
         hud.hide()
-        guard wasStreaming else {
-            appState.transition(to: .idle)
-            return
-        }
-        Task {
-            await beginTask?.value
-            await streamingController.abort()
-            appState.liveTranscript = ""
-            appState.transition(to: .idle)
-        }
+        appState.transition(to: .idle)
     }
 }

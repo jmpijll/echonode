@@ -97,6 +97,15 @@ Local builds sign with the owner's Developer ID certificate (ADR 0008), so Micro
 
 Unit tests use **Swift Testing** (`import Testing`, `@Test`/`#expect`) and live in `EchoNodeTests/`. Keep logic that doesn't need UI (state machines, rule pipelines, mappers) in plain types so it stays testable without the app running. No test may depend on network access, TCC permission grants, or downloaded models — CI has none of those.
 
+Streaming preparation has a 60-second deadline, covering both model preparation
+and session setup. A stuck SDK operation reports the existing preparation error
+and releases the recording reservation, including after key release. Cancel and
+Quit release it synchronously and cancel preparation. Each generation owns its
+session cleanup; late completion cannot update live text, insert, or close a
+newer session. `StreamingPreparationTests` holds continuations and advances a
+manual clock to verify these paths without microphone access or wall-clock
+thresholds.
+
 ## Owner-only hotkey-to-first-buffer timing
 
 This check needs a physical microphone and a physical hotkey press; automation

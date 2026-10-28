@@ -314,6 +314,7 @@ import Observation
             } else {
                 await transcriber.transcribeOutcome(from: samples, to: destination)
             }
+        guard dictationID == id, isDictating, appState.phase == .transcribing else { return }
         let (outcome, trimmedSamples) = outcomeResult
         clearActiveStreamingSession()
         setOutcome(outcome)

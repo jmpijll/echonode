@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- With live-text Speech Engines, words spoken right after pressing the key, while the engine is still starting, are no longer lost.
+- Cancel no longer leaves dictation stuck while a live-text Speech Engine is starting. Preparation that never finishes now reports an error instead of blocking later dictation.
+
 - Whisper keeps its tokenizer next to its model in Application Support instead of in a `huggingface` folder in Documents, where iCloud could offload it and leave Whisper waiting on a download when it loaded. The tokenizer now downloads with the model, so the first transcription needs no network. Existing installs copy the old files over once, only when they are fully on this Mac; the Documents folder itself is left alone. If the tokenizer can't be fetched, EchoNode asks you to check the connection and retry instead of re-downloading the model.
 - Onboarding requires Accessibility access for the Fn shortcut before continuing.
 - Onboarding keeps each step's icon and title in a consistent position.
