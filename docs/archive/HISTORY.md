@@ -1457,3 +1457,23 @@ Audit §2.4: `InsightsSettingsTab`'s `insights`/`coach` computed properties re-r
 `make generate build test lint` green throughout — 437 tests (up from 431).
 
 **M58, M60, and M61 — every scheduled item of this backlog — were tagged and released as `v3.1.0` on the owner's explicit go-ahead, 2026-07-30.** M59 stays open, trigger-based, not scheduled.
+
+## Built in 4.1
+
+Prepared 2026-10-28, not tagged or published. The issue-based plan is tracked in #49.
+
+- File-based Meeting Notes adds speaker-labelled transcripts, renameable speakers and optional local draft
+  notes, saved beside the recording and in Library. Live meeting capture remains outside this step.
+- Opt-in seven-day dictation audio supports replay and comparison with another Speech Engine. Opt-in
+  correction learning saves eligible words locally. Undo cleanup and language-switch suggestions follow insertion.
+- Ranked microphones recover from a lost input while keeping captured audio; the HUD warns about digital silence.
+- Settings becomes General, Dictation, Cleanup, Words, Apps and Library, with search jumps and explanatory
+  popovers. The Apps list, menu copy action, setup language choices and menu-bar pointer complete the UX round.
+- The HUD gains content sizing, action buttons, a timer and VoiceOver announcements. Protected-field checks
+  gate selection reads, polish context is read only when used, and Whisper's tokenizer moves to Application Support.
+
+PR #78's live-text startup/cancellation fixes and [measurement findings](../research/2026-10-speed-pass.md)
+are integrated. Compute, prewarm and session settings remain unchanged. Real microphone
+and external-app timing, a complete real meeting, HUD VoiceOver and keyboard/VoiceOver popover checks remain
+owner-run. See [`../HANDOFF.md`](../HANDOFF.md) for current release blockers and [`../../CHANGELOG.md`](../../CHANGELOG.md)
+for the user-facing notes. Existing historical entries above are unchanged.
