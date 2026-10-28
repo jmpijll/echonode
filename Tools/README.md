@@ -175,6 +175,14 @@ and check again. Report both load readings and the median, minimum, maximum and
 range for each cell. Model caches and the OS may remain warm across process
 launches: a first load after launch is not necessarily the first system load.
 
+To compare WhisperKit’s load/unload/load specialization pass, add `--prewarm`
+to `latency whisper /path/to/clip.wav`. The default leaves `prewarm` unset,
+matching the app. Timing uses cached weights and the shared tokenizer layout;
+the opt-in experiment does not change the regression gate. `--gpu` uses CPU/GPU
+for all Whisper components; `--ane` restores the pinned SDK’s CPU/ANE
+defaults for an explicit comparison. Combine either with `--prewarm`. These
+flags affect only the selected timing process.
+
 To repeat the Apple preparation experiment, add `--prepare` to
 `latency apple-streaming /path/to/clip.wav` or
 `streaming-startup-latency apple`. This calls the installed SDK

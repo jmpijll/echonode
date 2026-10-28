@@ -17,7 +17,7 @@ def summarize(text):
     scenario = "default"
     phase = None
     for line in text.splitlines():
-        if "load averages:" in line or line.startswith("eligible_loads="):
+        if "load averages:" in line or line.startswith(("eligible_loads=", "eligibility_load=")):
             loads.append(line.strip())
         token = re.fullmatch(r"input_tokens=(\d+) cached_tokens=(\d+)", line.strip())
         if token:
