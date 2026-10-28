@@ -105,11 +105,14 @@ shared load when its last waiter withdraws, restores the previous model state,
 and allows retry even if the cancelled SDK call has not returned. A shared load
 with no progress for ten minutes is also abandoned, so an unattended launch or
 Settings waiter cannot hold the engine forever. Download progress refreshes
-that deadline. Late progress
-and results cannot change a newer preparation generation. Each generation owns its
-session cleanup; late completion cannot update live text, insert, or close a
-newer session. `StreamingPreparationTests` holds continuations and advances a
-manual clock to verify these paths without microphone access or wall-clock
+that deadline. Late progress and results cannot change a newer preparation
+generation. Each live session holds an engine-wide lease through feed drain and
+cleanup; ModelManager's command and file transcriptions acquire the same lease.
+A batch caller queues until abandoned session creation/cleanup returns and may
+withdraw while queued. Removal and idle unloading also respect the lease.
+Late completion cannot update live text, insert, or close a newer session.
+`StreamingPreparationTests` and `ReviewRound2Tests` hold continuations and advance
+a manual clock to verify these paths without microphone access or wall-clock
 thresholds.
 
 ## Owner-only hotkey-to-first-buffer timing
