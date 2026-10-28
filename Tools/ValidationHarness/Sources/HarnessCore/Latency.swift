@@ -1,0 +1,66 @@
+import Foundation
+
+/// One engine per process. Repeat the process for independent cold loads;
+/// each process also reports its first and subsequent inferences separately.
+func runLatency(arguments: [String]) async throws {
+    guard arguments.count == 2 else {
+        throw NSError(
+            domain: "latency",
+            code: 1,
+            userInfo: [
+                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file>"
+            ]
+        )
+    }
+    let engine = arguments[0]
+    let samples = try loadSamples(from: URL(fileURLWithPath: arguments[1]))
+    print("engine=\(engine) audio_seconds=\(Double(samples.count) / sampleRate)")
+    switch engine {
+    case "parakeet", "ultra":
+        let (manager, load) = try await timed {
+            if engine == "ultra" {
+                return try await loadParakeetUltra()
+            }
+            return try await loadParakeet()
+        }
+        print("load_seconds=\(load)")
+        for index in 0 ..< 6 {
+            let result = await runParakeet(manager: manager, samples: samples, language: "en")
+            try reportLatency(result, index: index)
+        }
+    case "whisper":
+        let (model, load) = try await timed { try await loadWhisper() }
+        print("load_seconds=\(load)")
+        for index in 0 ..< 6 {
+            let result = await runWhisper(pipe: model, samples: samples, language: "en", terms: [])
+            try reportLatency(result, index: index)
+        }
+    case "nemotron":
+        let (manager, load) = try await timed { try await loadNemotron() }
+        print("load_seconds=\(load)")
+        for index in 0 ..< 6 {
+            let result = await runNemotron(manager: manager, samples: samples, language: "en", chunked: true)
+            try reportLatency(result, index: index)
+        }
+    case "apple", "apple-streaming":
+        for index in 0 ..< 6 {
+            let (result, wall) = await timed {
+                if engine == "apple" {
+                    return await runAppleSpeech(samples: samples, language: "en", terms: [])
+                }
+                return await runAppleSpeechStreaming(samples: samples, language: "en", terms: [], chunked: true)
+            }
+            print("total_\(index == 0 ? "first" : "warm")_seconds=\(wall)")
+            try reportLatency(result, index: index)
+        }
+    default:
+        throw NSError(domain: "latency", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unknown engine: \(engine)"])
+    }
+}
+
+private func reportLatency(_ result: EngineRun, index: Int) throws {
+    if let error = result.error {
+        throw NSError(domain: "latency", code: 3, userInfo: [NSLocalizedDescriptionKey: error])
+    }
+    print("inference_\(index == 0 ? "first" : "warm")_seconds=\(result.elapsedSeconds)")
+}

@@ -1,0 +1,42 @@
+import Foundation
+import Speech
+
+/// The work that currently completes before the microphone starts. The
+/// process owns one engine; no microphone, captured audio or user state.
+func runStreamingStartupLatency(arguments: [String]) async throws {
+    guard let engine = arguments.first else {
+        throw NSError(domain: "latency", code: 1, userInfo: [NSLocalizedDescriptionKey: "Expected apple or nemotron"])
+    }
+    switch engine {
+    case "nemotron":
+        let (manager, load) = try await timed { try await loadNemotron() }
+        print("load_seconds=\(load)")
+        for index in 0 ..< 6 {
+            let (_, seconds) = try await timed {
+                await manager.setLanguage("en")
+                await manager.reset()
+                _ = try await manager.process(samples: [Float](repeating: 0, count: 5600))
+            }
+            print("setup_\(index == 0 ? "first" : "warm")_seconds=\(seconds)")
+        }
+    case "apple":
+        for index in 0 ..< 6 {
+            let start = Date()
+            let locale = await supportedAppleLocale(for: "en")
+            let transcriber = DictationTranscriber(
+                locale: locale, contentHints: [.shortForm], transcriptionOptions: [.punctuation],
+                reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: []
+            )
+            if let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                try await request.downloadAndInstall()
+            }
+            let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
+            let analyzer = SpeechAnalyzer(inputSequence: stream, modules: [transcriber], analysisContext: AnalysisContext())
+            print("setup_\(index == 0 ? "first" : "warm")_seconds=\(Date().timeIntervalSince(start))")
+            continuation.finish()
+            await analyzer.cancelAndFinishNow()
+        }
+    default:
+        throw NSError(domain: "latency", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unknown engine: \(engine)"])
+    }
+}
