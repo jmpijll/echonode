@@ -340,3 +340,39 @@ struct WhisperKitReloadTests {
         await #expect(throws: CancellationError.self) { try await engine.prepare { _ in } }
     }
 }
+
+extension WhisperKitReloadTests {
+    @Test(arguments: [true, false])
+    func anOpaqueHubErrorFromACancelledTaskRemainsCancellation(duringDownload: Bool) async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        if !duringDownload {
+            try models.installModel()
+        }
+        let log = CallLog()
+        let engine = WhisperKitTranscriptionEngine(
+            modelsDirectory: models.url,
+            download: { _ in
+                if duringDownload {
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    throw OfflineError()
+                }
+                return models.variantFolder
+            },
+            load: { folder in
+                await log.recordLoad(folder)
+                throw LoadFailure()
+            },
+            prepareTokenizer: { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                throw OfflineError()
+            }
+        )
+        let task = Task { try await engine.prepare { _ in } }
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+
+        #expect(await log.loadedFolders.isEmpty)
+        #expect(await !engine.isReady)
+    }
+}
