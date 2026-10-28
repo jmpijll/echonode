@@ -111,7 +111,7 @@ cleanup; ModelManager's command and file transcriptions acquire the same lease.
 A batch caller queues until abandoned session creation/cleanup returns and may
 withdraw while queued. Removal and idle unloading also respect the lease.
 Late completion cannot update live text, insert, or close a newer session.
-`StreamingPreparationTests` and `ReviewRound2Tests` hold continuations and advance
+`StreamingPreparationTests` and `SharedModelPreparationTests` hold continuations and advance
 a manual clock to verify these paths without microphone access or wall-clock
 thresholds.
 
@@ -140,7 +140,7 @@ The publication audit covers these paths:
 the real engines: cancellation, supersession and unload are deterministic, with
 no assets, microphone, network or wall-clock thresholds. The Whisper cases cover
 both disk-cache and download branches using temporary placeholder files and a
-fake downloader. `ReviewRound3Tests` retains the review's held-loader scenario
+fake downloader. `LateBackendPublicationTests` covers the held-loader scenario
 through the real ModelManager and streaming controller, using the same fence in
 its fake backend publisher.
 

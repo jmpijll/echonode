@@ -4,7 +4,7 @@ import Testing
 
 /// The review's uncooperative loader, now using the same publication fence as
 /// the real engines (whose injected factories are covered separately).
-private actor PublishingReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
+private actor LatePublishingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     let firstLoad: AttemptGate
     init(firstLoad: AttemptGate) {
         self.firstLoad = firstLoad
@@ -62,13 +62,13 @@ private actor PublishingReviewEngine: TranscriptionEngine, StreamingTranscriptio
     }
 }
 
-@MainActor struct ReviewRound3Tests {
+@MainActor struct LateBackendPublicationTests {
     @Test func lateCancelledLoadMustNotReplaceTheActiveSessionBackend() async throws {
-        let suite = "ReviewRound3.\(UUID().uuidString)"
+        let suite = "LateBackendPublication.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let gate = AttemptGate()
-        let engine = PublishingReviewEngine(firstLoad: gate)
+        let engine = LatePublishingEngine(firstLoad: gate)
         let models = ModelManager(
             settings: SettingsStore(defaults: defaults),
             parakeet: engine,

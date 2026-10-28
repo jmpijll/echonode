@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
+private actor SharedPreparationEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     let prepareGate: AttemptGate?
     let beginGate: AttemptGate?
     let batchGate: AttemptGate?
@@ -68,8 +68,8 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 }
 
-@MainActor struct ReviewRound2Tests {
-    private func manager(_ engine: ReviewEngine, _ settings: SettingsStore) -> ModelManager {
+@MainActor struct SharedModelPreparationTests {
+    private func manager(_ engine: SharedPreparationEngine, _ settings: SettingsStore) -> ModelManager {
         ModelManager(
             settings: settings,
             parakeet: engine,
@@ -81,11 +81,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func cancellationMustReachTheRealModelPreparationTask() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let gate = AttemptGate()
-        let engine = ReviewEngine(prepareGate: gate)
+        let engine = SharedPreparationEngine(prepareGate: gate)
         let manager = manager(engine, SettingsStore(defaults: defaults))
         let controller = StreamingDictationController(engines: [.nemotronStreaming: engine], appState: AppState()) {
             await manager.prepare($0)
@@ -109,11 +109,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func aNewPrepareCanRetryBeforeTheAbandonedSDKCallReturns() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let gate = AttemptGate()
-        let engine = ReviewEngine(prepareGate: gate)
+        let engine = SharedPreparationEngine(prepareGate: gate)
         let manager = manager(engine, SettingsStore(defaults: defaults))
         let first = Task { await manager.prepare(.nemotronStreaming) }
         while !gate.isWaiting {
@@ -135,11 +135,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func deadlineWithdrawsTheRealManagerWaiterAndAllowsRetry() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let gate = AttemptGate(), clock = ManualClock()
-        let engine = ReviewEngine(prepareGate: gate)
+        let engine = SharedPreparationEngine(prepareGate: gate)
         let settings = SettingsStore(defaults: defaults)
         settings.setModelReady(true, for: .nemotronStreaming)
         let manager = manager(engine, settings)
@@ -184,11 +184,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func anUnattendedSharedLoadHasAnInactivityDeadlineAndCanRetry() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let gate = AttemptGate(), clock = ManualClock()
-        let engine = ReviewEngine(prepareGate: gate)
+        let engine = SharedPreparationEngine(prepareGate: gate)
         let manager = ModelManager(
             settings: SettingsStore(defaults: defaults), parakeet: engine, parakeetUltra: engine, whisper: engine,
             nemotronStreaming: engine, appleSpeech: engine, preparationPolicy: .init(clock: clock, inactivityTimeout: .seconds(10))
@@ -239,11 +239,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func aQueuedBatchCanWithdrawWithoutEnteringTheAbandonedSession() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let beginGate = AttemptGate()
-        let engine = ReviewEngine(beginGate: beginGate)
+        let engine = SharedPreparationEngine(beginGate: beginGate)
         let manager = manager(engine, SettingsStore(defaults: defaults))
         let controller = StreamingDictationController(engines: [.nemotronStreaming: engine], appState: AppState()) {
             await manager.prepare($0)
@@ -271,11 +271,11 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     }
 
     @Test func lateStreamingCleanupMustNotCloseANewBatchSession() async throws {
-        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let suite = "SharedModelPreparation.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let beginGate = AttemptGate(), batchGate = AttemptGate()
-        let engine = ReviewEngine(beginGate: beginGate, batchGate: batchGate)
+        let engine = SharedPreparationEngine(beginGate: beginGate, batchGate: batchGate)
         let manager = manager(engine, SettingsStore(defaults: defaults))
         let controller = StreamingDictationController(engines: [.nemotronStreaming: engine], appState: AppState()) {
             await manager.prepare($0)
