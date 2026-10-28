@@ -62,7 +62,8 @@ struct WhisperKitReloadTests {
         downloadedFolder: URL? = nil,
         offline: Bool = false,
         downloadError: (any Error)? = nil,
-        loadError: (any Error)? = nil
+        loadError: (any Error)? = nil,
+        tokenizerError: (any Error)? = nil
     ) -> WhisperKitTranscriptionEngine {
         WhisperKitTranscriptionEngine(
             modelsDirectory: models.url,
@@ -85,7 +86,11 @@ struct WhisperKitReloadTests {
                     modelFolder: folder.path, verbose: false, logLevel: .none, load: false, download: false
                 ))
             },
-            prepareTokenizer: { _ in }
+            prepareTokenizer: { _ in
+                if let tokenizerError {
+                    throw tokenizerError
+                }
+            }
         )
     }
 
@@ -284,6 +289,47 @@ struct WhisperKitReloadTests {
             #expect(hadModelOnDisk)
             #expect(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk) == .download)
         }
+    }
+
+    @Test(arguments: [true, false])
+    func aTokenizerFetchFailureIsClassifiedAsADownloadFailure(cachedWeights: Bool) async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        if cachedWeights {
+            try models.installModel()
+        }
+        let log = CallLog()
+        let engine = makeEngine(models: models, log: log, tokenizerError: OfflineError())
+        let hadModelOnDisk = await engine.hasModelFilesOnDisk
+
+        do {
+            try await engine.prepare { _ in }
+            Issue.record("expected tokenizer preparation to throw")
+        } catch {
+            #expect(error is ModelDownloadFailed)
+            #expect((error as? ModelDownloadFailed)?.underlying is OfflineError)
+            #expect(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk) == .download)
+        }
+        #expect(hadModelOnDisk == cachedWeights)
+        #expect(await log.downloads == (cachedWeights ? 0 : 1))
+        #expect(await log.loadedFolders.isEmpty)
+        #expect(await !engine.isReady)
+    }
+
+    @Test(arguments: [true, false])
+    func aCancellationFromTokenizerPreparationPropagatesUnwrapped(cachedWeights: Bool) async throws {
+        let models = ModelsDirectory()
+        defer { models.remove() }
+        if cachedWeights {
+            try models.installModel()
+        }
+        let log = CallLog()
+        let engine = makeEngine(models: models, log: log, tokenizerError: CancellationError())
+
+        await #expect(throws: CancellationError.self) { try await engine.prepare { _ in } }
+
+        #expect(await log.loadedFolders.isEmpty)
+        #expect(await !engine.isReady)
     }
 
     @Test func aCancellationFromTheDownloaderPropagatesUnwrapped() async throws {

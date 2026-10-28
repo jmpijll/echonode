@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A failed Whisper tokenizer download now asks you to check the connection and retry, rather than remove and re-download cached model weights.
+
 - Interrupted Whisper tokenizer migration cannot leave a mixture of old and new files accepted as complete.
 
 - Whisper now downloads its tokenizer beside its model in Application Support, so EchoNode no longer writes a `huggingface` folder into Documents. An existing Documents folder is left in place; only fully downloaded tokenizer files are copied from it.
