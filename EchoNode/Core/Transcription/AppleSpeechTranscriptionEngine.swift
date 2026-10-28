@@ -106,6 +106,7 @@ actor AppleSpeechTranscriptionEngine: TranscriptionEngine {
         if installAssets, let request = try? await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await request.downloadAndInstall()
         }
+        try Task.checkCancellation()
 
         let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).caf")
         defer { try? FileManager.default.removeItem(at: fileURL) }

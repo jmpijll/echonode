@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retrying a cancelled Speech Engine startup no longer risks losing the next dictation when the old startup finishes late.
+
 - With live-text Speech Engines, words spoken right after pressing the key, while the engine is still starting, are no longer lost.
 - Finishing a cancelled live-text startup no longer interrupts a later Command Mode or file transcription.
 - Cancel no longer leaves dictation stuck while a live-text Speech Engine is starting. Cancelled model preparation can be retried without relaunching. Preparation that never finishes now reports an error instead of blocking later dictation.

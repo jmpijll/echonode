@@ -36,9 +36,13 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// unconditional.
     private nonisolated static let leadingSilenceMs = 350
 
+    typealias BackendLoader = @Sendable (@escaping @Sendable (Double) -> Void) async throws -> StreamingNemotronMultilingualAsrManager
+    private let loadBackend: BackendLoader?
+    private var loadGeneration = LoadGeneration()
     private let cachedModelsDirectory: URL?
 
-    init(cachedModelsDirectory: URL? = nil) {
+    init(cachedModelsDirectory: URL? = nil, loadBackend: BackendLoader? = nil) {
+        self.loadBackend = loadBackend
         self.cachedModelsDirectory = cachedModelsDirectory
     }
 
@@ -56,12 +60,36 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     /// genuine silence is implausible.
     private nonisolated static let plausibleSpeechSampleCount = Int(1.0 * AudioTapProcessor.targetSampleRate)
 
+    #if DEBUG
+        var backendIdentity: ObjectIdentifier? {
+            manager.map(ObjectIdentifier.init)
+        }
+    #endif
+
     var isReady: Bool {
         manager != nil
     }
 
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        try Task.checkCancellation()
         guard manager == nil else { return }
+        let token = try loadGeneration.begin()
+        let candidate = if let loadBackend {
+            try await loadBackend(progress)
+        } else {
+            try await loadDefaultBackend(progress: progress)
+        }
+        do {
+            try loadGeneration.check(token)
+        } catch {
+            await candidate.cleanup()
+            throw error
+        }
+        manager = candidate
+    }
+
+    private func loadDefaultBackend(progress: @escaping @Sendable (Double) -> Void) async throws
+        -> StreamingNemotronMultilingualAsrManager {
         Log.asr.info("Loading Nemotron 3.5 Streaming Multilingual model")
         // "auto" at prepare-time only decides which model *ship* downloads
         // (routes to the full-vocab "multilingual" ship, used for every
@@ -81,7 +109,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         }
         let manager = StreamingNemotronMultilingualAsrManager()
         try await manager.loadFromShared(shared)
-        self.manager = manager
+        return manager
     }
 
     /// Begins a fresh streaming session for one dictation. Must be called
@@ -196,13 +224,16 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     }
 
     func unload() async {
-        await manager?.cleanup()
+        loadGeneration.invalidate()
+        let abandoned = manager
         manager = nil
+        await abandoned?.cleanup()
     }
 
     /// Deletes the downloaded model files and resets in-memory state so
     /// `isReady` becomes false again.
     func removeDownload(knownDirectory _: URL?) async throws {
+        loadGeneration.invalidate()
         manager = nil
         let directory = actualModelDirectory
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
