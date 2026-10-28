@@ -217,7 +217,7 @@ import Observation
         didSet { defaults.set(whisperModeEnabled, forKey: Keys.whisperModeEnabled) }
     }
 
-    /// When on, vocabulary terms (Settings → Text) are used to correct
+    /// When on, vocabulary terms (Settings → Words) are used to correct
     /// commonly-misheard names/jargon: acoustic CTC rescoring for
     /// Parakeet/Nemotron (a second ~97.5 MB model, downloaded on first
     /// enable) and contextual strings for Apple Speech (no extra download).
@@ -249,7 +249,7 @@ import Observation
     }
 
     /// What to do about words the Speech Engine was unsure of (Settings →
-    /// General → Advanced). Off by default: Whisper and Apple Speech only
+    /// Dictation). Off by default: Whisper and Apple Speech only
     /// compute per-word confidence when this is on (a small extra decode
     /// cost); Parakeet already computes it for vocabulary boosting, so this
     /// only gates whether it is stored and acted on. Nemotron reports no
@@ -351,7 +351,7 @@ import Observation
             )
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
-        selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsPane).flatMap(SettingsTab.init(rawValue:)) ?? .general
+        selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsPane).flatMap(SettingsTab.init(savedValue:)) ?? .general
         UncertainWordsMode.migrateLegacyToggles(in: defaults, key: Keys.uncertainWordsMode)
         uncertainWordsMode = defaults.string(forKey: Keys.uncertainWordsMode).flatMap(UncertainWordsMode.init) ?? .off
         voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)

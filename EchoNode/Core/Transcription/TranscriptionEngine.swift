@@ -82,7 +82,7 @@ nonisolated protocol TranscriptionEngine: Sendable {
     /// convenience overload below (protocol requirements can't carry default
     /// argument values).
     ///
-    /// `includeWordConfidence` (Settings → General → Advanced) asks the
+    /// `includeWordConfidence` (Settings → Dictation) asks the
     /// backend to populate `Transcript.tokenTimings`' `confidence` field when
     /// that isn't already free: Whisper sets `DecodingOptions.wordTimestamps`
     /// only when this is `true` (a small extra decode cost, measured as

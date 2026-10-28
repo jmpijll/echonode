@@ -6,16 +6,16 @@ nonisolated enum AppPhase: String, CaseIterable {
     case idle
     case recording
     case transcribing
-    /// A pause between transcription and insertion (Settings → General →
-    /// Advanced) — only entered when "Uncertain words" is set to review before
+    /// A pause between transcription and insertion (Settings →
+    /// Dictation) — only entered when "Uncertain words" is set to review before
     /// inserting and the transcript actually has a word below the
     /// confidence threshold. The floating HUD shows the raw transcript with
     /// uncertain words highlighted and waits for an explicit Insert/Discard
     /// choice; every other dictation skips this phase entirely (`.transcribing`
     /// → `.inserting` directly, unchanged from before this milestone).
     case reviewingLowConfidence
-    /// A pause between transcription and insertion (Settings → General →
-    /// Advanced) — only entered when voice lock is on, a speaker is
+    /// A pause between transcription and insertion (Settings →
+    /// Dictation) — only entered when voice lock is on, a speaker is
     /// enrolled, and this dictation's voice doesn't match closely enough
     /// (`VoiceLock.isMatch`). Its own dedicated phase rather than reusing
     /// `.reviewingLowConfidence`, matching this file's existing precedent
@@ -38,7 +38,7 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// captured). A file transcription never records or inserts anywhere —
     /// it goes straight back to `.idle` once done.
     case transcribingFile
-    /// The voice-enrollment recording (Settings → General → Advanced) holds the
+    /// The voice-enrollment recording (Settings → Dictation) holds the
     /// shared microphone from first sample to saved embedding, so a hotkey
     /// press can never start a dictation against — or stop — its capture.
     /// Like `.transcribingFile` it never inserts anywhere.

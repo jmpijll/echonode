@@ -18,7 +18,7 @@ final nonisolated class DictationHistoryEntry {
     var duration: TimeInterval
     /// `TranscriptionEngineKind.rawValue` of the engine that produced `text`.
     var engine: String
-    /// JSON-encoded `[TokenTiming]` (Settings → General → Advanced), for
+    /// JSON-encoded `[TokenTiming]` (Settings → Dictation), for
     /// `rawText` specifically — `nil` for rows written before this field
     /// existed (additive SwiftData migration, matching `rawText`'s own
     /// precedent) and whenever the experimental confidence toggle was off

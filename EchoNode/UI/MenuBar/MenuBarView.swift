@@ -228,7 +228,7 @@ struct MenuBarView: View {
                 Divider()
             }
             Button("Manage Transforms…") {
-                dependencies.selectedSettingsTab = .text
+                dependencies.selectedSettingsTab = .cleanup
                 openSettings()
                 WindowActivation.activateNewestWindow()
             }

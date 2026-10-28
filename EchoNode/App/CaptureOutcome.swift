@@ -25,7 +25,7 @@ nonisolated struct CapturedDictation {
     /// The engine actually used — may differ from `SettingsStore.transcriptionEngine`
     /// if the frontmost app has a per-app engine override.
     let engine: TranscriptionEngineKind
-    /// Per-word confidence (Settings → General → Advanced) for `rawTranscript`
+    /// Per-word confidence (Settings → Dictation) for `rawTranscript`
     /// specifically — not `transcript`, since cleanup/polish can reword text
     /// enough that positions wouldn't line up. `nil` unless the experimental
     /// toggle was on for this dictation. Note: if vocabulary boosting

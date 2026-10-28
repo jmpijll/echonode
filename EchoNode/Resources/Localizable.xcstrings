@@ -305,22 +305,6 @@
         }
       }
     },
-    "Advanced": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Advanced"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geavanceerd"
-          }
-        }
-      }
-    },
     "After a dictation whose text was cleaned up, a button appears on the pill for a few seconds. This shortcut does the same, and is only active while that button shows. The original wording goes back in only if the field is untouched; otherwise it is copied to the clipboard.": {
       "localizations": {
         "en": {
@@ -1085,6 +1069,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kies een audio- of videobestand"
+          }
+        }
+      }
+    },
+    "Cleanup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cleanup"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opschonen"
           }
         }
       }
@@ -3457,6 +3457,22 @@
         }
       }
     },
+    "More information": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More information"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer informatie"
+          }
+        }
+      }
+    },
     "More thorough rewriting for clarity and tone.": {
       "localizations": {
         "en": {
@@ -3581,22 +3597,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nieuwe tekst"
-          }
-        }
-      }
-    },
-    "Newer features that are less tested than the rest of EchoNode — expect rough edges.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Newer features that are less tested than the rest of EchoNode — expect rough edges."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nieuwere functies die minder getest zijn dan de rest van EchoNode — verwacht nog wat oneffenheden."
           }
         }
       }
@@ -5537,18 +5537,18 @@
         }
       }
     },
-    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → General → Advanced.": {
+    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → General → Advanced."
+            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Algemeen → Geavanceerd."
+            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Dictaat."
           }
         }
       }
@@ -5645,22 +5645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Term (bijv. “NVIDIA”)"
-          }
-        }
-      }
-    },
-    "Text": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Text"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tekst"
           }
         }
       }
@@ -6653,6 +6637,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Whisper"
+          }
+        }
+      }
+    },
+    "Words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Words"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woorden"
           }
         }
       }

@@ -4,7 +4,7 @@ import SwiftUI
 /// Saved, named rewrite instructions ("Transforms") — run from the
 /// menu bar's Transforms submenu against the current selection, without
 /// speaking the instruction each time the way Command Mode's own hotkey
-/// requires. An inline add row plus a plain list (Settings → Text).
+/// requires. An inline add row plus a plain list (Settings → Cleanup).
 struct TransformsSections: View {
     @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \TransformPreset.sortOrder) private var presets: [TransformPreset]
@@ -13,23 +13,17 @@ struct TransformsSections: View {
     @State private var newInstruction = ""
 
     var body: some View {
-        Section("Transforms") {
-            Text(
-                """
-                Save a rewrite instruction once, then apply it to any selected text from the menu bar's \
-                More › Transforms menu — no need to speak it every time.
-                """
-            )
-            .font(.callout)
-            .foregroundStyle(.secondary)
+        Section {
             TextField("Name (e.g. \u{201C}Summarize\u{201D})", text: $newName)
                 .textFieldStyle(.roundedBorder)
             TextField("Instruction (e.g. \u{201C}Summarize this in one sentence\u{201D})", text: $newInstruction)
                 .textFieldStyle(.roundedBorder)
             Button("Add Transform", action: addPreset)
                 .disabled(trimmed(newName).isEmpty || trimmed(newInstruction).isEmpty)
+        } header: {
+            InfoLabel("Transforms", Self.note)
         }
-        .settingsAnchor(.text, "Transforms")
+        .settingsAnchor(.cleanup, "Transforms")
 
         Section("Saved Transforms") {
             if presets.isEmpty {
@@ -44,7 +38,16 @@ struct TransformsSections: View {
                 }
             }
         }
-        .settingsAnchor(.text, "Saved Transforms")
+        .settingsAnchor(.cleanup, "Saved Transforms")
+    }
+
+    private static var note: Text {
+        Text(
+            """
+            Save a rewrite instruction once, then apply it to any selected text from the menu bar's \
+            More › Transforms menu — no need to speak it every time.
+            """
+        )
     }
 
     private func addPreset() {
