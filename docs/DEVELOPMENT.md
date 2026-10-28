@@ -115,6 +115,35 @@ Late completion cannot update live text, insert, or close a newer session.
 a manual clock to verify these paths without microphone access or wall-clock
 thresholds.
 
+## Backend publication after cancellation
+
+An ASR engine checks its actor-local `LoadGeneration` immediately before
+publishing a backend, with no intervening suspension. A cancelled task or an
+obsolete generation throws `CancellationError` and cleans up its own candidate.
+Unload/removal invalidates the generation and detaches the old backend before
+awaiting cleanup. It cannot clear a backend published by a later load.
+
+The publication audit covers these paths:
+
+| Path | Ownership and publication |
+| --- | --- |
+| Nemotron | Guard after the shared models and manager finish loading; rejected candidates call `cleanup`. |
+| Parakeet v3 / Ultra | Both use the same guarded engine type; rejected ASR managers call `cleanup`. Neither streams in this app. |
+| Whisper | Guard both cached and downloaded loads, including tokenizer preparation and resolved-folder publication; rejected pipes unload their models. |
+| Apple streaming | Guard session factory completion. Each analyzer, feed and results task belongs to a separate session object; rejected candidates cancel that object. Late finalization cannot clear a newer session. |
+| Apple batch | Analyzer, transcriber and results are call-local, with no shared backend assignment. Cancellation is checked after asset preparation. |
+| Vocabulary boosting / voice lock | Their private single-flight tasks are never detached or superseded. Vocabulary removal refuses an in-flight load; voice-lock initialization publishes synchronously on its actor. No replacement load can overlap. |
+| Vocabulary rescorer | `LatestValueCache` already checks its invalidation generation before caching an async result. |
+| Silero VAD / meeting diarization | VAD returns a call-local manager for processing (separate fixed normal/whisper caches); meeting diarization owns its manager per file. Neither rereads a replaceable backend during a live session. |
+
+`BackendPublicationTests` injects empty SDK holders or fake Apple sessions into
+the real engines: cancellation, supersession and unload are deterministic, with
+no assets, microphone, network or wall-clock thresholds. The Whisper cases cover
+both disk-cache and download branches using temporary placeholder files and a
+fake downloader. `ReviewRound3Tests` retains the review's held-loader scenario
+through the real ModelManager and streaming controller, using the same fence in
+its fake backend publisher.
+
 ## Owner-only hotkey-to-first-buffer timing
 
 This check needs a physical microphone and a physical hotkey press; automation

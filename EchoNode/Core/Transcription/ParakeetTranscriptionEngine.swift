@@ -31,20 +31,47 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     }
 
     private let model: Model
+    typealias BackendLoader = @Sendable (@escaping @Sendable (Double) -> Void) async throws -> AsrManager
+    private let loadBackend: BackendLoader?
+    private var loadGeneration = LoadGeneration()
     private let cachedModelsDirectory: URL?
     private var manager: AsrManager?
 
-    init(model: Model = .v3, cachedModelsDirectory: URL? = nil) {
+    init(model: Model = .v3, cachedModelsDirectory: URL? = nil, loadBackend: BackendLoader? = nil) {
+        self.loadBackend = loadBackend
         self.cachedModelsDirectory = cachedModelsDirectory
         self.model = model
     }
+
+    #if DEBUG
+        var backendIdentity: ObjectIdentifier? {
+            manager.map(ObjectIdentifier.init)
+        }
+    #endif
 
     var isReady: Bool {
         manager != nil
     }
 
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        try Task.checkCancellation()
         guard manager == nil else { return }
+        let token = try loadGeneration.begin()
+        let candidate = if let loadBackend {
+            try await loadBackend(progress)
+        } else {
+            try await loadDefaultBackend(progress: progress)
+        }
+        do {
+            try loadGeneration.check(token)
+        } catch {
+            await candidate.cleanup()
+            throw error
+        }
+        manager = candidate
+    }
+
+    private func loadDefaultBackend(progress: @escaping @Sendable (Double) -> Void) async throws -> AsrManager {
         Log.asr.info("Loading Parakeet model \(self.model.repo.folderName, privacy: .public)")
         let models: AsrModels = if let cachedModelsDirectory {
             try AsrModels.loadLocal(from: cachedModelsDirectory, version: model.version)
@@ -56,7 +83,7 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
                 progress(downloadProgress.fractionCompleted)
             }
         }
-        manager = AsrManager(config: .default, models: models)
+        return AsrManager(config: .default, models: models)
     }
 
     /// `terms` is ignored here — Parakeet's own vocabulary boosting runs
@@ -113,8 +140,10 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     }
 
     func unload() async {
-        await manager?.cleanup()
+        loadGeneration.invalidate()
+        let abandoned = manager
         manager = nil
+        await abandoned?.cleanup()
     }
 
     /// Deletes the actual downloaded model files (see `actualModelDirectory`)
@@ -123,6 +152,7 @@ actor ParakeetTranscriptionEngine: TranscriptionEngine {
     /// only ever touches the one directory `AsrModels` itself would use —
     /// never `downloadDirectoryPlaceholder` or `knownDirectory`.
     func removeDownload(knownDirectory _: URL?) async throws {
+        loadGeneration.invalidate()
         manager = nil
         let directory = actualModelDirectory
         guard FileManager.default.fileExists(atPath: directory.path) else { return }

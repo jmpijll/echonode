@@ -26,10 +26,136 @@ import Speech
 /// the very end — real streaming needs the explicit initializer with
 /// `reportingOptions: [.volatileResults, .frequentFinalization]`, which
 /// produces an incremental, growing transcript.
-actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTranscriptionEngine {
-    private let installAssets: Bool
+protocol AppleSpeechStreamingSession: Actor {
+    func appendSamples(_ samples: [Float]) async throws
+    func finishSession() async throws -> Transcript
+    func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async
+    func cancel() async
+}
 
-    init(installAssets: Bool = true) {
+actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTranscriptionEngine {
+    typealias SessionLoader = @Sendable (DictationLanguage, [VocabularyBoostTerm], Bool) async throws -> any AppleSpeechStreamingSession
+    private let loadSession: SessionLoader
+    private var session: (any AppleSpeechStreamingSession)?
+    private var loadGeneration = LoadGeneration()
+
+    init(installAssets: Bool = true, loadSession: SessionLoader? = nil) {
+        self.loadSession = loadSession ?? { language, terms, confidence in
+            let session = SpeechAnalyzerStreamingSession(installAssets: installAssets)
+            try await session.beginSession(language: language, terms: terms, includeWordConfidence: confidence)
+            return session
+        }
+    }
+
+    #if DEBUG
+        var backendIdentity: ObjectIdentifier? {
+            session.map(ObjectIdentifier.init)
+        }
+    #endif
+
+    var isReady: Bool {
+        true
+    }
+
+    func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        progress(1)
+    }
+
+    func beginSession(language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool) async throws {
+        let token = try loadGeneration.begin()
+        let abandoned = session
+        session = nil
+        await abandoned?.cancel()
+        try loadGeneration.check(token)
+        let candidate = try await loadSession(language, terms, includeWordConfidence)
+        do {
+            try loadGeneration.check(token)
+        } catch {
+            await candidate.cancel()
+            throw error
+        }
+        session = candidate
+    }
+
+    func appendSamples(_ samples: [Float]) async throws {
+        guard let session else { throw TranscriptionError.notReady }
+        try await session.appendSamples(samples)
+    }
+
+    func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {
+        await session?.setPartialCallback(callback)
+    }
+
+    func finishSession() async throws -> Transcript {
+        guard let session else { throw TranscriptionError.notReady }
+        let token = loadGeneration.current
+        do {
+            let transcript = try await session.finishSession()
+            try loadGeneration.check(token)
+            self.session = nil
+            return transcript
+        } catch {
+            if loadGeneration.isCurrent(token) {
+                self.session = nil
+            }
+            await session.cancel()
+            throw error
+        }
+    }
+
+    func transcribe(
+        _ samples: [Float],
+        language: DictationLanguage,
+        terms: [VocabularyBoostTerm],
+        includeWordConfidence: Bool
+    ) async throws -> Transcript {
+        try await beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+        try await appendSamples(samples)
+        return try await finishSession()
+    }
+
+    var modelDirectory: URL? {
+        nil
+    }
+
+    func removeDownload(knownDirectory _: URL?) async throws {}
+
+    /// One `TokenTiming` per `AttributedString` run — identical to
+    /// `AppleSpeechTranscriptionEngine.tokenTimings(from:)`, duplicated
+    /// rather than shared: small logic owned by two siblings, not worth a
+    /// shared abstraction.
+    fileprivate nonisolated static func tokenTimings(from result: DictationTranscriber.Result) -> [TokenTiming] {
+        result.text.runs.map { run in
+            let substring = String(result.text[run.range].characters)
+            let range = run.audioTimeRange ?? CMTimeRange(start: .zero, duration: .zero)
+            return TokenTiming(
+                token: substring, tokenId: 0,
+                startTime: range.start.seconds, endTime: range.end.seconds,
+                confidence: Float(run.transcriptionConfidence ?? 1.0)
+            )
+        }
+    }
+
+    fileprivate nonisolated static let int16Format = AVAudioFormat(
+        commonFormat: .pcmFormatInt16, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
+    )
+
+    /// Bulk Float32→Int16 conversion with round-then-clamp semantics.
+    /// `vDSP.floatingPointToInteger` does not itself saturate on values that
+    /// overflow the scaled range: without the explicit `vDSP.clip` below,
+    /// ±infinity wraps to nonsense Int16 bit patterns instead of clamping.
+    /// Non-finite input (never expected from a live mic tap) is clipped
+    /// rather than trapping.
+    nonisolated static func int16Samples(from samples: [Float]) -> [Int16] {
+        let scaled = vDSP.multiply(Float(Int16.max), samples)
+        let clipped = vDSP.clip(scaled, to: Float(Int16.min) ... Float(Int16.max))
+        return vDSP.floatingPointToInteger(clipped, integerType: Int16.self, rounding: .towardNearestInteger)
+    }
+}
+
+private actor SpeechAnalyzerStreamingSession: AppleSpeechStreamingSession {
+    private let installAssets: Bool
+    init(installAssets: Bool) {
         self.installAssets = installAssets
     }
 
@@ -38,16 +164,6 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
     private var resultsTask: Task<Void, Error>?
     private var partialCallback: (@Sendable (String) -> Void)?
     private var assembler = PhraseAssembler()
-
-    /// No engine-wide load state, same reasoning as the batch engine — see
-    /// `AppleSpeechTranscriptionEngine`'s doc comment.
-    var isReady: Bool {
-        true
-    }
-
-    func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
-        progress(1.0)
-    }
 
     func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {
         partialCallback = callback
@@ -79,13 +195,12 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
             try await request.downloadAndInstall()
         }
 
+        try Task.checkCancellation()
         let context = AnalysisContext()
         if !terms.isEmpty {
             context.contextualStrings = [.general: terms.map(\.text)]
         }
 
-        // A previous session that was never finished must not leak into this one.
-        await discardSession()
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         feedContinuation = continuation
 
@@ -95,9 +210,10 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
         resultsTask = Task {
             do {
                 for try await result in transcriber.results {
+                    guard !Task.isCancelled else { return }
                     assembler.apply(
                         range: result.range, isFinal: result.isFinal, text: String(result.text.characters),
-                        timings: includeWordConfidence ? Self.tokenTimings(from: result) : nil
+                        timings: includeWordConfidence ? AppleSpeechStreamingTranscriptionEngine.tokenTimings(from: result) : nil
                     )
                     partialCallback?(assembler.text)
                 }
@@ -115,12 +231,12 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
     /// audio arrives live.
     func appendSamples(_ samples: [Float]) async throws {
         guard let feedContinuation else { throw TranscriptionError.notReady }
-        guard let format = Self.int16Format,
+        guard let format = AppleSpeechStreamingTranscriptionEngine.int16Format,
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
               let channel = buffer.int16ChannelData?[0]
         else { return }
         buffer.frameLength = AVAudioFrameCount(samples.count)
-        let converted = Self.int16Samples(from: samples)
+        let converted = AppleSpeechStreamingTranscriptionEngine.int16Samples(from: samples)
         converted.withUnsafeBufferPointer { source in
             guard let base = source.baseAddress else { return }
             channel.update(from: base, count: source.count)
@@ -168,58 +284,7 @@ actor AppleSpeechStreamingTranscriptionEngine: TranscriptionEngine, StreamingTra
         assembler = PhraseAssembler()
     }
 
-    /// Convenience, feed-then-finish fallback satisfying `TranscriptionEngine`
-    /// — exists only so `ModelManager`'s generic engine dictionary works
-    /// uniformly; the real (live) dictation path never calls this, it drives
-    /// `beginSession`/`appendSamples`/`finishSession` directly instead,
-    /// matching `NemotronStreamingEngine`'s identical fallback.
-    func transcribe(
-        _ samples: [Float], language: DictationLanguage, terms: [VocabularyBoostTerm], includeWordConfidence: Bool
-    ) async throws -> Transcript {
-        try await beginSession(language: language, terms: terms, includeWordConfidence: includeWordConfidence)
-        try await appendSamples(samples)
-        return try await finishSession()
-    }
-
-    /// Always `nil` — same reasoning as the batch engine: there is no
-    /// EchoNode-owned directory, the model is an OS-level shared asset.
-    var modelDirectory: URL? {
-        nil
-    }
-
-    /// A documented no-op — same reasoning as the batch engine's
-    /// `removeDownload`: nothing here for EchoNode to delete.
-    func removeDownload(knownDirectory: URL?) async throws {}
-
-    /// One `TokenTiming` per `AttributedString` run — identical to
-    /// `AppleSpeechTranscriptionEngine.tokenTimings(from:)`, duplicated
-    /// rather than shared: small logic owned by two siblings, not worth a
-    /// shared abstraction.
-    private nonisolated static func tokenTimings(from result: DictationTranscriber.Result) -> [TokenTiming] {
-        result.text.runs.map { run in
-            let substring = String(result.text[run.range].characters)
-            let range = run.audioTimeRange ?? CMTimeRange(start: .zero, duration: .zero)
-            return TokenTiming(
-                token: substring, tokenId: 0,
-                startTime: range.start.seconds, endTime: range.end.seconds,
-                confidence: Float(run.transcriptionConfidence ?? 1.0)
-            )
-        }
-    }
-
-    private nonisolated static let int16Format = AVAudioFormat(
-        commonFormat: .pcmFormatInt16, sampleRate: AudioTapProcessor.targetSampleRate, channels: 1, interleaved: false
-    )
-
-    /// Bulk Float32→Int16 conversion with round-then-clamp semantics.
-    /// `vDSP.floatingPointToInteger` does not itself saturate on values that
-    /// overflow the scaled range: without the explicit `vDSP.clip` below,
-    /// ±infinity wraps to nonsense Int16 bit patterns instead of clamping.
-    /// Non-finite input (never expected from a live mic tap) is clipped
-    /// rather than trapping.
-    nonisolated static func int16Samples(from samples: [Float]) -> [Int16] {
-        let scaled = vDSP.multiply(Float(Int16.max), samples)
-        let clipped = vDSP.clip(scaled, to: Float(Int16.min) ... Float(Int16.max))
-        return vDSP.floatingPointToInteger(clipped, integerType: Int16.self, rounding: .towardNearestInteger)
+    func cancel() async {
+        await discardSession()
     }
 }

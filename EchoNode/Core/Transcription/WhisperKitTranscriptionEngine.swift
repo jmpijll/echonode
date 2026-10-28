@@ -15,6 +15,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// tokenizer-level vocabulary prompt tokens.
     static let modelVariant = "large-v3-v20240930_turbo_632MB"
 
+    private var loadGeneration = LoadGeneration()
     private var pipe: WhisperKit?
     /// The real folder `WhisperKit.download` resolved and downloaded into —
     /// captured the moment it's known, since WhisperKit derives this
@@ -25,6 +26,12 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// `modelDirectory` so `removeDownload` still has it after a relaunch
     /// that never calls `prepare()` again.
     private var resolvedModelFolder: URL?
+
+    #if DEBUG
+        var backendIdentity: ObjectIdentifier? {
+            pipe.map(ObjectIdentifier.init)
+        }
+    #endif
 
     var isReady: Bool {
         pipe != nil
@@ -70,12 +77,22 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// rethrown as is: downloading would not replace files the Hub client
     /// considers current. Downloads only when no complete copy exists.
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
+        try Task.checkCancellation()
         guard pipe == nil else { return }
+        let token = try loadGeneration.begin()
         Log.asr.info("Loading Whisper large-v3-turbo model")
         if let localFolder = localModelFolder() {
             resolvedModelFolder = localFolder
             try await prepareTokenizerDownload(progress: progress)
-            pipe = try await load(localFolder)
+            try loadGeneration.check(token)
+            let candidate = try await load(localFolder)
+            do {
+                try loadGeneration.check(token)
+            } catch {
+                await candidate.unloadModels()
+                throw error
+            }
+            pipe = candidate
             return
         }
         try Task.checkCancellation()
@@ -88,9 +105,18 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             try Task.checkCancellation()
             throw ModelDownloadFailed(underlying: error)
         }
+        try loadGeneration.check(token)
         resolvedModelFolder = modelFolder
         try await prepareTokenizerDownload(progress: { _ in })
-        pipe = try await load(modelFolder)
+        try loadGeneration.check(token)
+        let candidate = try await load(modelFolder)
+        do {
+            try loadGeneration.check(token)
+        } catch {
+            await candidate.unloadModels()
+            throw error
+        }
+        pipe = candidate
     }
 
     private func prepareTokenizerDownload(progress: @escaping @Sendable (Double) -> Void) async throws {
@@ -220,8 +246,10 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// Keeps `resolvedModelFolder`: the files are untouched, and
     /// `modelDirectory` should keep reporting where they are.
     func unload() async {
-        await pipe?.unloadModels()
+        loadGeneration.invalidate()
+        let abandoned = pipe
         pipe = nil
+        await abandoned?.unloadModels()
     }
 
     /// Deletes the downloaded model's files and resets in-memory state so
@@ -231,6 +259,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// repo layout under the Models directory. No-ops if none exists, so it
     /// never deletes a path that isn't this model's.
     func removeDownload(knownDirectory: URL?) async throws {
+        loadGeneration.invalidate()
         pipe = nil
         try WhisperTokenizerStorage(modelsDirectory: modelsDirectory).remove()
         guard let directory = modelFolderToRemove(knownDirectory: knownDirectory) else { return }
