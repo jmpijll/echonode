@@ -124,3 +124,30 @@ window), `selftest` (DER scoring-order check on synthetic cases), `asr` (Parakee
 RTTM), `merge` (words + speaker turns), `summarize` (chunked Foundation Models notes).
 Takes its audio from paths you pass; the report says which AMI files it used. Run
 `swift package clean` in the directory afterwards.
+
+## PolishLatency/ — Foundation Models timing probe
+
+This standalone probe compiles the app's `FoundationModelsPolisher` and prompt
+builder directly, with minimal stand-ins for their logging and language types.
+It does not start the app or access a microphone. Run from the repository root:
+
+```bash
+swiftc -O -parse-as-library -o /tmp/echonode-polish-latency \
+  Tools/PolishLatency/main.swift EchoNode/Core/Enhancement/PolishPromptBuilder.swift \
+  EchoNode/Core/Enhancement/FoundationModelsPolisher.swift \
+  EchoNode/Core/Enhancement/ToneStyle.swift EchoNode/Core/Enhancement/CleanupIntensity.swift
+uptime
+for n in 1 2 3 4 5; do /tmp/echonode-polish-latency; done
+uptime
+```
+
+Start only when the 1-minute load is below 3.0. Each process makes six calls:
+the first after launch and five following calls, each with a new session. The
+operating system may keep its model warm across processes, so a first call is
+not necessarily a system-cold model load. Report the median, minimum, maximum
+and range, along with the loads and input length. Pass `prewarm` to compare a
+fresh session prewarmed three seconds before each response. That comparison
+calls the framework directly with the app's instructions and prompt; it does
+not measure the app's scheduling or field context. This probe uses a short
+English question, standard cleanup, casual tone, and no field context or
+standing instruction; model output and latency can vary.
