@@ -47,6 +47,11 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
         requiredFiles.allSatisfy { isMaterialized(directory.appending(path: $0)) }
     }
 
+    private static func isSymbolicLink(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & mode_t(S_IFMT) == mode_t(S_IFLNK)
+    }
+
     /// A process can stop between directory renames. Reuse a complete local
     /// set before consulting the legacy cache or fetching anything from Hub.
     func recoverInterruptedMigration() throws {
@@ -54,21 +59,34 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
             throw CocoaError(.fileWriteNoPermission)
         }
         let parent = repositoryDirectory.deletingLastPathComponent()
+        guard WhisperModelFolder.deletable(parent, under: modelsDirectory) != nil else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
         guard FileManager.default.fileExists(atPath: parent.path) else { return }
         let names = try FileManager.default.contentsOfDirectory(atPath: parent.path)
         let backups = names.filter { $0.hasPrefix(".previous-tokenizer-") }.sorted()
         let staged = names.filter { $0.hasPrefix(".tokenizer-") }.sorted()
-        let leftovers = (backups + staged).map { parent.appending(path: $0, directoryHint: .isDirectory) }
-            .filter { WhisperModelFolder.deletable($0, under: modelsDirectory) != nil }
-        if !isComplete, let complete = leftovers.first(where: Self.isComplete(in:)) {
+        let leftovers = (backups + staged).map { parent.appending(path: $0, directoryHint: .notDirectory) }
+        let recoverable = leftovers.filter {
+            !Self.isSymbolicLink($0) && WhisperModelFolder.deletable($0, under: modelsDirectory) != nil
+        }
+        if !isComplete, let complete = recoverable.first(where: Self.isComplete(in:)) {
             if FileManager.default.fileExists(atPath: repositoryDirectory.path) {
                 try FileManager.default.removeItem(at: repositoryDirectory)
             }
             try FileManager.default.moveItem(at: complete, to: repositoryDirectory)
         }
+        let livePath = repositoryDirectory.resolvingSymlinksInPath().standardizedFileURL.path
         // Retry failed cleanup on the next prepare without rejecting a usable tokenizer.
-        for leftover in leftovers where FileManager.default.fileExists(atPath: leftover.path) {
-            try? FileManager.default.removeItem(at: leftover)
+        for leftover in leftovers {
+            let resolvedPath = leftover.resolvingSymlinksInPath().standardizedFileURL.path
+            guard resolvedPath != livePath, !livePath.hasPrefix(resolvedPath + "/") else { continue }
+            if Self.isSymbolicLink(leftover) {
+                // The parent is contained. Unlink this entry without following its target.
+                _ = unlink(leftover.path)
+            } else if WhisperModelFolder.deletable(leftover, under: modelsDirectory) != nil {
+                try? FileManager.default.removeItem(at: leftover)
+            }
         }
     }
 
