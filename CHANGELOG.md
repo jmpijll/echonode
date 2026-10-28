@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Whisper recovers complete tokenizer files left by an interrupted migration before fetching anything, and cleans up abandoned migration folders.
+
 - A failed Whisper tokenizer download now asks you to check the connection and retry, rather than remove and re-download cached model weights.
 
 - Interrupted Whisper tokenizer migration cannot leave a mixture of old and new files accepted as complete.

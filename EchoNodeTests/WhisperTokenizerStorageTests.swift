@@ -76,6 +76,94 @@ struct WhisperTokenizerStorageTests {
         }
     }
 
+    @Test(arguments: [".previous-tokenizer-crash", ".tokenizer-crash"])
+    func recoveryPublishesACompleteLeftoverWhenLiveIsMissing(name: String) throws {
+        try withDirectories { _, _, storage in
+            let leftover = storage.repositoryDirectory.deletingLastPathComponent().appending(path: name)
+            try install(in: leftover, contents: "recovered")
+
+            try storage.recoverInterruptedMigration()
+
+            #expect(storage.isComplete)
+            #expect(!FileManager.default.fileExists(atPath: leftover.path))
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("recovered".utf8))
+            }
+        }
+    }
+
+    @Test func recoveryPrefersBackupOverStagingAndReplacesIncompleteLive() throws {
+        try withDirectories { _, _, storage in
+            let parent = storage.repositoryDirectory.deletingLastPathComponent()
+            let backup = parent.appending(path: ".previous-tokenizer-crash")
+            let staged = parent.appending(path: ".tokenizer-crash")
+            try install(in: backup, contents: "backup")
+            try install(in: staged, contents: "staged")
+            try install(in: storage.repositoryDirectory, contents: "partial")
+            try FileManager.default.removeItem(at: storage.repositoryDirectory.appending(path: "config.json"))
+
+            try storage.recoverInterruptedMigration()
+
+            #expect(storage.isComplete)
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("backup".utf8))
+            }
+            #expect(!FileManager.default.fileExists(atPath: backup.path))
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+        }
+    }
+
+    @Test func migrationCleansLeftoversAndKeepsCompleteLive() throws {
+        try withDirectories { _, legacy, storage in
+            let parent = storage.repositoryDirectory.deletingLastPathComponent()
+            let backup = parent.appending(path: ".previous-tokenizer-crash")
+            let staged = parent.appending(path: ".tokenizer-crash")
+            try install(in: backup, contents: "backup")
+            try install(in: staged, contents: "staged")
+            try install(in: storage.repositoryDirectory, contents: "live")
+
+            #expect(try !storage.migrate(from: legacy))
+
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(try Data(contentsOf: storage.repositoryDirectory.appending(path: name)) == Data("live".utf8))
+            }
+            #expect(!FileManager.default.fileExists(atPath: backup.path))
+            #expect(!FileManager.default.fileExists(atPath: staged.path))
+        }
+    }
+
+    @Test func prepareRecoversACompleteLocalTokenizerWithoutLegacyOrFetch() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let storage = WhisperTokenizerStorage(modelsDirectory: home.appending(path: "Models"))
+        let staged = storage.repositoryDirectory.deletingLastPathComponent().appending(path: ".tokenizer-crash")
+        try install(in: staged, contents: "staged")
+
+        try await storage.prepare(legacyDirectory: nil) { _ in }
+
+        #expect(storage.isComplete)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+    }
+
+    @Test func recoveryAndCleanupNeverFollowLeftoversOutsideModels() throws {
+        try withDirectories { home, _, storage in
+            let outside = home.appending(path: ".tokenizer-outside")
+            try install(in: outside)
+            let parent = storage.repositoryDirectory.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+            let link = parent.appending(path: ".tokenizer-link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+
+            try storage.recoverInterruptedMigration()
+
+            #expect(!storage.isComplete)
+            #expect(FileManager.default.fileExists(atPath: link.path))
+            for name in WhisperTokenizerStorage.requiredFiles {
+                #expect(FileManager.default.fileExists(atPath: outside.appending(path: name).path))
+            }
+        }
+    }
+
     @Test(arguments: WhisperTokenizerStorage.requiredFiles)
     func migrationSkipsEntireTokenizerWhenAnyFileIsNotMaterialized(placeholder: String) throws {
         try withDirectories { _, legacy, storage in

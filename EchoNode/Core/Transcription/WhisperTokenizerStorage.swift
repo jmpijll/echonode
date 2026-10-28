@@ -40,7 +40,36 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
     }
 
     var isComplete: Bool {
-        Self.requiredFiles.allSatisfy { Self.isMaterialized(repositoryDirectory.appending(path: $0)) }
+        Self.isComplete(in: repositoryDirectory)
+    }
+
+    private static func isComplete(in directory: URL) -> Bool {
+        requiredFiles.allSatisfy { isMaterialized(directory.appending(path: $0)) }
+    }
+
+    /// A process can stop between directory renames. Reuse a complete local
+    /// set before consulting the legacy cache or fetching anything from Hub.
+    func recoverInterruptedMigration() throws {
+        guard WhisperModelFolder.deletable(repositoryDirectory, under: modelsDirectory) != nil else {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        let parent = repositoryDirectory.deletingLastPathComponent()
+        guard FileManager.default.fileExists(atPath: parent.path) else { return }
+        let names = try FileManager.default.contentsOfDirectory(atPath: parent.path)
+        let backups = names.filter { $0.hasPrefix(".previous-tokenizer-") }.sorted()
+        let staged = names.filter { $0.hasPrefix(".tokenizer-") }.sorted()
+        let leftovers = (backups + staged).map { parent.appending(path: $0, directoryHint: .isDirectory) }
+            .filter { WhisperModelFolder.deletable($0, under: modelsDirectory) != nil }
+        if !isComplete, let complete = leftovers.first(where: Self.isComplete(in:)) {
+            if FileManager.default.fileExists(atPath: repositoryDirectory.path) {
+                try FileManager.default.removeItem(at: repositoryDirectory)
+            }
+            try FileManager.default.moveItem(at: complete, to: repositoryDirectory)
+        }
+        // Retry failed cleanup on the next prepare without rejecting a usable tokenizer.
+        for leftover in leftovers where FileManager.default.fileExists(atPath: leftover.path) {
+            try? FileManager.default.removeItem(at: leftover)
+        }
     }
 
     /// Copy the whole tokenizer or nothing. Never open a placeholder's contents,
@@ -51,6 +80,7 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
         moveItem: (URL, URL) throws -> Void = FileManager.default.moveItem(at:to:),
         isMaterialized: (URL) -> Bool = Self.isMaterialized
     ) throws -> Bool {
+        try recoverInterruptedMigration()
         guard !isComplete,
               WhisperModelFolder.deletable(repositoryDirectory, under: modelsDirectory) != nil else { return false }
         let files = Self.requiredFiles.map { legacy.appending(path: $0) }
@@ -90,6 +120,7 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
         guard WhisperModelFolder.deletable(repositoryDirectory, under: modelsDirectory) != nil else {
             throw CocoaError(.fileWriteNoPermission)
         }
+        try recoverInterruptedMigration()
         if !isComplete, let legacyDirectory {
             // A missing or unreadable legacy cache should not prevent a fresh download.
             _ = try? migrate(from: legacyDirectory)
