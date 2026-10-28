@@ -87,6 +87,7 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
                 progress($0.fractionCompleted)
             }
         }
+        guard isComplete else { throw CocoaError(.fileReadNoSuchFile) }
         progress(1)
     }
 

@@ -2,6 +2,7 @@ import Darwin
 @testable import EchoNode
 import Foundation
 import Testing
+import WhisperKit
 
 struct WhisperTokenizerStorageTests {
     private func withDirectories(_ body: (URL, URL, WhisperTokenizerStorage) throws -> Void) throws {
@@ -73,6 +74,47 @@ struct WhisperTokenizerStorageTests {
             #expect(try !storage.migrate(from: legacy))
             #expect(!storage.isComplete)
         }
+    }
+
+    @Test func preparingCachedWeightsMigratesTokenizerBeforeLoading() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let models = home.appending(path: "Models")
+        let storage = WhisperTokenizerStorage(modelsDirectory: models)
+        let legacy = WhisperTokenizerStorage.legacyDirectory(home: home)
+        try install(in: legacy)
+        let weights = models.appending(
+            path: "models/argmaxinc/whisperkit-coreml/openai_whisper-\(WhisperKitTranscriptionEngine.modelVariant)"
+        )
+        for model in ["MelSpectrogram", "AudioEncoder", "TextDecoder"] {
+            for name in ["coremldata.bin", "model.mil", "weights/weight.bin"] {
+                let file = weights.appending(path: "\(model).mlmodelc/\(name)")
+                try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data().write(to: file)
+            }
+        }
+        let engine = WhisperKitTranscriptionEngine(
+            modelsDirectory: models,
+            download: { _ in
+                Issue.record("Cached weights must not download")
+                throw CancellationError()
+            },
+            load: { folder in
+                #expect(folder.path == weights.path)
+                #expect(storage.isComplete)
+                return try await WhisperKit(WhisperKitConfig(
+                    modelFolder: folder.path, tokenizerFolder: storage.downloadBase,
+                    verbose: false, logLevel: .none, load: false, download: false
+                ))
+            },
+            legacyTokenizerDirectory: legacy
+        )
+
+        try await engine.prepare { _ in }
+        #expect(await engine.isReady)
+        // Once migrated, a later prepare must not inspect the legacy cache.
+        try await storage.prepare(legacyDirectory: nil) { _ in }
+        #expect(FileManager.default.fileExists(atPath: legacy.appending(path: "tokenizer.json").path))
     }
 
     @Test func removeDownloadClearsTokenizerEvenWithoutModelWeights() async throws {
