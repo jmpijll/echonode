@@ -23,7 +23,7 @@ extension DictationCoordinator {
             guard let self else { return }
             do {
                 let terms = transcriber.currentVocabularyTerms
-                _ = try await streamingController.begin(
+                try await streamingController.begin(
                     language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence,
                     using: engine, input: input
                 )

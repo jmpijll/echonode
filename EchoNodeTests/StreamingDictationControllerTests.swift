@@ -10,10 +10,12 @@ private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEn
     private var loaded = false
     private let failPrepare: Bool
     private let failBegin: Bool
+    private let appendGate: AttemptGate?
 
-    init(failPrepare: Bool = false, failBegin: Bool = false) {
+    init(failPrepare: Bool = false, failBegin: Bool = false, appendGate: AttemptGate? = nil) {
         self.failPrepare = failPrepare
         self.failBegin = failBegin
+        self.appendGate = appendGate
     }
 
     var isReady: Bool {
@@ -38,6 +40,7 @@ private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEn
     func appendSamples(_ samples: [Float]) async throws {
         events.append("append")
         capturedSamples.append(samples)
+        await appendGate?.wait()
     }
 
     func finishSession() async throws -> Transcript {
@@ -164,7 +167,7 @@ struct StreamingDictationControllerTests {
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
         continuation.yield([1, 2])
         continuation.yield([3])
-        _ = try await controller.begin(
+        try await controller.begin(
             language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
         )
         continuation.yield([4, 5])
@@ -179,7 +182,7 @@ struct StreamingDictationControllerTests {
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
         continuation.yield([0.1, 0.2])
         continuation.finish()
-        _ = try await controller.begin(
+        try await controller.begin(
             language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
         )
         _ = try await controller.finish()
@@ -195,7 +198,7 @@ struct StreamingDictationControllerTests {
         let tap = try #require(rig.live)
         try tap.hear(0.2, count: 1600)
         try tap.hear(0.3, count: 1600)
-        _ = try await controller.begin(
+        try await controller.begin(
             language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
         )
         try tap.hear(0.4, count: 1600)
@@ -203,6 +206,34 @@ struct StreamingDictationControllerTests {
         continuation.finish()
         _ = try await controller.finish()
         #expect(await engine.capturedSamples.flatMap(\.self) == recording)
+    }
+
+    @Test func abortDiscardsQueuedAudioInsteadOfTranscribingIt() async throws {
+        let gate = AttemptGate()
+        let engine = FakeStreamingEngine(appendGate: gate)
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        continuation.yield([1])
+        continuation.yield([2])
+        continuation.yield([3])
+        continuation.finish()
+        try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        while !gate.isWaiting {
+            await Task.yield()
+        }
+        var abortTask: Task<Void, Never>?
+        await withCheckedContinuation { started in
+            abortTask = Task { @MainActor in
+                started.resume()
+                await controller.abort()
+            }
+        }
+        gate.release()
+        await abortTask?.value
+        #expect(await engine.capturedSamples == [[1]])
+        #expect(await engine.events.last == "finish")
     }
 
     @Test func abortClosesTheActiveSessionOnce() async throws {
