@@ -100,7 +100,13 @@ Unit tests use **Swift Testing** (`import Testing`, `@Test`/`#expect`) and live 
 Streaming preparation has a 60-second deadline, covering both model preparation
 and session setup. A stuck SDK operation reports the existing preparation error
 and releases the recording reservation, including after key release. Cancel and
-Quit release it synchronously and cancel preparation. Each generation owns its
+Quit release it synchronously and cancel preparation. ModelManager cancels its
+shared load when its last waiter withdraws, restores the previous model state,
+and allows retry even if the cancelled SDK call has not returned. A shared load
+with no progress for ten minutes is also abandoned, so an unattended launch or
+Settings waiter cannot hold the engine forever. Download progress refreshes
+that deadline. Late progress
+and results cannot change a newer preparation generation. Each generation owns its
 session cleanup; late completion cannot update live text, insert, or close a
 newer session. `StreamingPreparationTests` holds continuations and advances a
 manual clock to verify these paths without microphone access or wall-clock
