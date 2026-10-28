@@ -74,7 +74,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         Log.asr.info("Loading Whisper large-v3-turbo model")
         if let localFolder = localModelFolder() {
             resolvedModelFolder = localFolder
-            try await prepareTokenizer(progress)
+            try await prepareTokenizerDownload(progress: progress)
             pipe = try await load(localFolder)
             return
         }
@@ -88,8 +88,18 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             throw ModelDownloadFailed(underlying: error)
         }
         resolvedModelFolder = modelFolder
-        try await prepareTokenizer { _ in }
+        try await prepareTokenizerDownload(progress: { _ in })
         pipe = try await load(modelFolder)
+    }
+
+    private func prepareTokenizerDownload(progress: @escaping @Sendable (Double) -> Void) async throws {
+        do {
+            try await prepareTokenizer(progress)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ModelDownloadFailed(underlying: error)
+        }
     }
 
     private func localModelFolder() -> URL? {
