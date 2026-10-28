@@ -59,6 +59,7 @@
         }
 
         private static func run(_ configuration: Configuration) async throws {
+            let startupStart = ContinuousClock.now
             emit("schema=1")
             let suite = "EchoNodeLatency.\(UUID().uuidString)"
             guard let defaults = UserDefaults(suiteName: suite) else { throw Failure.isolation }
@@ -79,6 +80,7 @@
             let loadStart = ContinuousClock.now
             guard await manager.prepare(configuration.engine) else { throw Failure.preparation }
             emit("prepare_seconds=\(seconds(since: loadStart))")
+            emit("probe_start_to_ready_seconds=\(seconds(since: startupStart))")
             for index in 0 ..< 6 {
                 try await measurePipeline(configuration, graph: graph, samples: samples, index: index)
             }
@@ -135,7 +137,7 @@
             let context = container.mainContext
             let parakeet = ParakeetTranscriptionEngine()
             let ultra = ParakeetTranscriptionEngine(model: .ultra)
-            let whisper = WhisperKitTranscriptionEngine()
+            let whisper = try makeWhisperEngine(configuration)
             let nemotron = NemotronStreamingEngine()
             let apple = AppleSpeechTranscriptionEngine()
             let engines: [TranscriptionEngineKind: any TranscriptionEngine] = [
@@ -169,6 +171,27 @@
             return Graph(
                 settings: settings, manager: manager, streaming: streaming, builder: builder, container: container,
                 platform: platform, insertion: InsertionService(platform: platform)
+            )
+        }
+
+        private static func makeWhisperEngine(_ configuration: Configuration) throws -> WhisperKitTranscriptionEngine {
+            guard configuration.engine == .whisper else { return WhisperKitTranscriptionEngine() }
+            guard let path = ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] else {
+                throw Failure.modelMissing
+            }
+            let directory = URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
+            let temporaryRoots = [FileManager.default.temporaryDirectory, URL(fileURLWithPath: "/tmp", isDirectory: true)]
+            guard temporaryRoots.contains(where: {
+                directory.path.hasPrefix($0.resolvingSymlinksInPath().path + "/")
+            }) else { throw Failure.modelMissing }
+            let tokenizer = WhisperTokenizerStorage(modelsDirectory: directory)
+            guard tokenizer.isComplete else { throw Failure.modelMissing }
+            return WhisperKitTranscriptionEngine(
+                modelsDirectory: directory,
+                prepareTokenizer: { _ in
+                    guard tokenizer.isComplete else { throw Failure.modelMissing }
+                },
+                legacyTokenizerDirectory: nil
             )
         }
 
