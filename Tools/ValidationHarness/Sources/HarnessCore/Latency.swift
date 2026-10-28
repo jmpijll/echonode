@@ -5,12 +5,16 @@ import WhisperKit
 /// One engine per process. Repeat the process for independent cold loads;
 /// each process also reports its first and subsequent inferences separately.
 func runLatency(arguments: [String]) async throws {
-    guard arguments.count >= 2, arguments.dropFirst(2).allSatisfy({ $0 == "--prepare" || $0 == "--prewarm" || $0 == "--gpu" || $0 == "--ane" }) else {
+    guard arguments.count >= 2,
+          arguments.dropFirst(2)
+          .allSatisfy({
+              $0 == "--prepare" || $0 == "--prewarm" || $0 == "--gpu" || $0 == "--ane" || $0 == "--gpu-cpu" || $0 == "--cpu-decoder" })
+    else {
         throw NSError(
             domain: "latency",
             code: 1,
             userInfo: [
-                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file> [--prepare] [--prewarm] [--gpu|--ane]"
+                NSLocalizedDescriptionKey: "Usage: latency <parakeet|ultra|whisper|nemotron|apple|apple-streaming> <16kHz audio file> [--prepare] [--prewarm] [--gpu|--ane|--gpu-cpu|--cpu-decoder]"
             ]
         )
     }
@@ -21,10 +25,11 @@ func runLatency(arguments: [String]) async throws {
     guard !arguments.contains("--prewarm") || engine == "whisper" else {
         throw NSError(domain: "latency", code: 5, userInfo: [NSLocalizedDescriptionKey: "--prewarm is for whisper"])
     }
-    guard !(arguments.contains("--gpu") || arguments.contains("--ane")) || engine == "whisper" else {
-        throw NSError(domain: "latency", code: 7, userInfo: [NSLocalizedDescriptionKey: "--gpu and --ane are for whisper"])
+    guard !(arguments.contains("--gpu") || arguments.contains("--ane") || arguments.contains("--gpu-cpu") || arguments
+        .contains("--cpu-decoder")) || engine == "whisper" else {
+        throw NSError(domain: "latency", code: 7, userInfo: [NSLocalizedDescriptionKey: "Compute modes are for whisper"])
     }
-    guard !(arguments.contains("--gpu") && arguments.contains("--ane")) else {
+    guard arguments.filter({ ["--gpu", "--ane", "--gpu-cpu", "--cpu-decoder"].contains($0) }).count <= 1 else {
         throw NSError(domain: "latency", code: 8, userInfo: [NSLocalizedDescriptionKey: "Choose one compute mode"])
     }
     let samples = try loadSamples(from: URL(fileURLWithPath: arguments[1]))
@@ -61,6 +66,10 @@ func runLatency(arguments: [String]) async throws {
                 config.computeOptions = ModelComputeOptions(
                     melCompute: .cpuAndGPU, audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuAndGPU
                 )
+            } else if arguments.contains("--gpu-cpu") {
+                config.computeOptions = ModelComputeOptions(audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuOnly)
+            } else if arguments.contains("--cpu-decoder") {
+                config.computeOptions = ModelComputeOptions(textDecoderCompute: .cpuOnly)
             } else if arguments.contains("--ane") {
                 config.computeOptions = ModelComputeOptions()
             }
@@ -70,6 +79,9 @@ func runLatency(arguments: [String]) async throws {
             return try await WhisperKit(config)
         }
         print("load_seconds=\(load)")
+        print("decoder_load_seconds=\(model.currentTimings.decoderLoadTime)")
+        print("encoder_load_seconds=\(model.currentTimings.encoderLoadTime)")
+        print("prewarm_load_seconds=\(model.currentTimings.prewarmLoadTime)")
         for index in 0 ..< 6 {
             let result = await runWhisper(pipe: model, samples: samples, language: "en", terms: [])
             try reportLatency(result, index: index)
