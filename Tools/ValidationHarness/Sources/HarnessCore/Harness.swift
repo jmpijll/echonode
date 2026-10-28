@@ -177,14 +177,15 @@ public func loadParakeetUltra() async throws -> AsrManager {
 }
 
 public func loadWhisper() async throws -> WhisperKit {
-    let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
+    let modelsRoot = whisperModelsRoot
     // Matches WhisperKitTranscriptionEngine.modelVariant exactly (M47-3's
     // quant switch) — stale here until now (M50), harmlessly: M47-3 already
     // verified byte-identical transcripts between the two variants, so no
     // prior WER number is affected, but this was downloading/keeping the
     // superseded ~1.5GB model instead of the ~650MB one the app actually ships.
     let modelFolder = try await WhisperKit.download(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) { _ in }
-    return try await WhisperKit(WhisperKitConfig(modelFolder: modelFolder.path, verbose: false, logLevel: .none, download: false))
+    try await prepareHarnessWhisperTokenizer(in: modelsRoot)
+    return try await WhisperKit(harnessWhisperConfiguration(modelFolder: modelFolder, modelsRoot: modelsRoot))
 }
 
 func loadNemotron() async throws -> StreamingNemotronMultilingualAsrManager {
@@ -552,6 +553,8 @@ public func runValidationHarness() async throws {
                 + "run `swift run -c release ValidationHarnessResearch \(args[0])`."
         )
         exit(64)
+    case "whisper-tokenizer":
+        try await prepareHarnessWhisperTokenizer(in: whisperModelsRoot)
     case "whisper-offline":
         try await runWhisperOfflineCheck()
     case "whisper-prompt-matrix":
@@ -738,9 +741,8 @@ public func runValidationHarness() async throws {
         print("Whisper variant column [\(variant)] — \(items2.count) items")
         let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
         let folder = try await WhisperKit.download(variant: variant, downloadBase: modelsRoot) { _ in }
-        let pipe = try await WhisperKit(
-            WhisperKitConfig(modelFolder: folder.path, verbose: false, logLevel: .none, download: false)
-        )
+        try await prepareHarnessWhisperTokenizer(in: modelsRoot)
+        let pipe = try await WhisperKit(harnessWhisperConfiguration(modelFolder: folder, modelsRoot: modelsRoot))
         print("Model ready.")
         var variantRecords: [BenchRecord] = []
         for (index, item) in items2.enumerated() {
@@ -905,6 +907,7 @@ public func runValidationHarness() async throws {
           whisper-prompt-debug   Repro for the M52-found Whisper promptTokens bug (empty transcript whenever terms is non-empty)
           whisper-prompt-matrix  Whisper vocabulary-prompt shapes × audio: flags empty and corrupted transcripts (M59 check)
             --word-timestamps    decode with word timestamps on, as confidence highlighting does
+          whisper-tokenizer      Fetches only the tokenizer into Models, never model weights
           whisper-offline        Loads the downloaded Whisper model from disk without WhisperKit.download and transcribes
                                  (run under `sandbox-exec -p '(version 1)(allow default)(deny network*)'` to prove it offline)
 

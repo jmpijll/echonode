@@ -50,11 +50,19 @@ clips through the app's long-form path, with the single-clip control, window dam
 follow-ups), `voicelock`, `voicelock-fleurs`, `voicelock-silence`,
 `whisper-prompt-debug`, `whisper-prompt-matrix` (Whisper vocabulary-prompt shapes ×
 audio; add `--word-timestamps` for the confidence-highlighting decode path),
+`whisper-tokenizer` (fetches only the tokenizer, never model weights),
 `whisper-offline` (loads the downloaded Whisper model from disk and transcribes without
 `WhisperKit.download`; run it under
 `sandbox-exec -p '(version 1)(allow default)(deny network*)'` to prove it offline). Run `swift run -c release ValidationHarness` with no
 arguments for the full list. Report files land in this directory
 (`bench-report.json`, `regression-report.json`, etc.).
+
+Whisper tokenizers use `<Models>/whisper-tokenizer`, with the same path helper as the app.
+Harness modes never inspect or migrate the old Documents cache. For an isolated check,
+set `ECHONODE_VALIDATION_MODELS_DIRECTORY` to a temporary Models directory containing
+a copy of the Whisper weights in their existing Hub layout. Run `whisper-tokenizer`
+first, then `whisper-offline` with networking and Documents access denied. The offline
+mode never fetches weights or tokenizers.
 
 Parked M50/M52 experiments live in a separate executable so the standing
 validation binary stays focused:
