@@ -84,7 +84,8 @@ struct WhisperKitReloadTests {
                 return try await WhisperKit(WhisperKitConfig(
                     modelFolder: folder.path, verbose: false, logLevel: .none, load: false, download: false
                 ))
-            }
+            },
+            prepareTokenizer: { _ in }
         )
     }
 

@@ -37,16 +37,31 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     private let download: Downloader
     private let load: Loader
+    typealias TokenizerPreparer = @Sendable (_ progress: @escaping @Sendable (Double) -> Void) async throws -> Void
+
+    private let prepareTokenizer: TokenizerPreparer
     private let modelsDirectory: URL
 
     init(
         modelsDirectory: URL = WhisperKitTranscriptionEngine.modelDirectory,
-        download: @escaping Downloader = WhisperKitTranscriptionEngine.downloadModel,
-        load: @escaping Loader = WhisperKitTranscriptionEngine.loadModel
+        download: Downloader? = nil,
+        load: Loader? = nil,
+        prepareTokenizer: TokenizerPreparer? = nil,
+        legacyTokenizerDirectory: URL? = WhisperTokenizerStorage.legacyDirectory(home: FileManager.default.homeDirectoryForCurrentUser)
     ) {
         self.modelsDirectory = modelsDirectory
-        self.download = download
-        self.load = load
+        let tokenizer = WhisperTokenizerStorage(modelsDirectory: modelsDirectory)
+        self.prepareTokenizer = prepareTokenizer ?? { progress in
+            try await tokenizer.prepare(legacyDirectory: legacyTokenizerDirectory, progress: progress)
+        }
+        self.download = download ?? { progress in
+            try await Self.downloadModel(
+                modelsDirectory: modelsDirectory, legacyTokenizerDirectory: legacyTokenizerDirectory, progress: progress
+            )
+        }
+        self.load = load ?? { folder in
+            try await Self.loadModel(from: folder, tokenizerFolder: tokenizer.downloadBase)
+        }
     }
 
     /// Loads the model from disk whenever a complete copy is there — the folder
@@ -59,6 +74,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         Log.asr.info("Loading Whisper large-v3-turbo model")
         if let localFolder = localModelFolder() {
             resolvedModelFolder = localFolder
+            try await prepareTokenizer(progress)
             pipe = try await load(localFolder)
             return
         }
@@ -72,6 +88,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             throw ModelDownloadFailed(underlying: error)
         }
         resolvedModelFolder = modelFolder
+        try await prepareTokenizer { _ in }
         pipe = try await load(modelFolder)
     }
 
@@ -82,15 +99,24 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return WhisperModelFolder.existing(variant: Self.modelVariant, downloadBase: modelsDirectory)
     }
 
-    nonisolated static func downloadModel(progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
-        try await WhisperKit.download(variant: modelVariant, downloadBase: modelDirectory) { downloadProgress in
-            progress(downloadProgress.fractionCompleted)
+    nonisolated static func downloadModel(
+        modelsDirectory: URL,
+        legacyTokenizerDirectory: URL?,
+        progress: @escaping @Sendable (Double) -> Void
+    ) async throws -> URL {
+        let folder = try await WhisperKit.download(variant: modelVariant, downloadBase: modelsDirectory) { downloadProgress in
+            progress(downloadProgress.fractionCompleted * 0.95)
         }
+        try await WhisperTokenizerStorage(modelsDirectory: modelsDirectory).prepare(legacyDirectory: legacyTokenizerDirectory) {
+            progress(0.95 + $0 * 0.05)
+        }
+        return folder
     }
 
-    nonisolated static func loadModel(from modelFolder: URL) async throws -> WhisperKit {
+    nonisolated static func loadModel(from modelFolder: URL, tokenizerFolder: URL) async throws -> WhisperKit {
         try await WhisperKit(WhisperKitConfig(
             modelFolder: modelFolder.path,
+            tokenizerFolder: tokenizerFolder,
             verbose: false,
             logLevel: .none,
             download: false
@@ -194,6 +220,7 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// never deletes a path that isn't this model's.
     func removeDownload(knownDirectory: URL?) async throws {
         pipe = nil
+        try WhisperTokenizerStorage(modelsDirectory: modelsDirectory).remove()
         guard let directory = modelFolderToRemove(knownDirectory: knownDirectory) else { return }
         resolvedModelFolder = nil
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
