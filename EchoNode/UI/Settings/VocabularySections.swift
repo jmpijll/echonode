@@ -73,6 +73,14 @@ struct VocabularySections: View {
                     dependencies.dictation.correctionLearner.stop()
                 }
             }
+            Text(
+                """
+                After each dictation, rereads the field you dictated into for about a minute to pick up your \
+                corrections. Only the word you add is saved, and nothing leaves your Mac.
+                """
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
             if terms.contains(where: \.isLearned) {
                 Button("Remove all learned words", role: .destructive) { isConfirmingRemoveLearned = true }
                     .settingsAnchor(.words, "Remove all learned words")
