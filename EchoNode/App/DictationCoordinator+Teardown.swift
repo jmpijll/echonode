@@ -10,6 +10,9 @@ extension DictationCoordinator {
     /// idempotent (already-stopped/already-unmuted states just no-op).
     func abortIfActive() {
         guard isDictating else { return }
+        #if DEBUG
+            LatencySignposts.abandonCapture()
+        #endif
         autoStopTimer.cancel()
         cancelGate.end()
         // Synchronous by necessity (called from Quit) — can't await
@@ -18,6 +21,7 @@ extension DictationCoordinator {
         // (closing its session, never starting the mic) once this has run.
         streamingBeginTask = nil
         _ = audio.stop()
+        finishStreamingInput()
         systemAudioMuter.unmute()
         clearActiveStreamingSession()
         appState.liveTranscript = ""
@@ -27,6 +31,8 @@ extension DictationCoordinator {
         hud.hide()
         appState.transition(to: .idle)
         isDictating = false
+        dictationID = nil
+        endingDictationID = nil
     }
 
     /// Starts listening for Esc and the pill's ✕ once the microphone is live.
@@ -47,22 +53,29 @@ extension DictationCoordinator {
     /// `.recording` until it finishes so a new dictation can't start
     /// underneath the closing session.
     func cancelRecording() {
-        guard isDictating, appState.phase == .recording else { return }
+        guard isDictating, appState.phase == .recording, endingDictationID == nil else { return }
+        #if DEBUG
+            LatencySignposts.abandonCapture()
+        #endif
         autoStopTimer.cancel()
         cancelGate.end()
+        let beginTask = streamingBeginTask
         streamingBeginTask = nil
         _ = audio.stop()
+        finishStreamingInput()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
         let wasStreaming = activeStreamingEngine != nil
         clearActiveStreamingSession()
         isDictating = false
+        dictationID = nil
         hud.hide()
         guard wasStreaming else {
             appState.transition(to: .idle)
             return
         }
         Task {
+            await beginTask?.value
             await streamingController.abort()
             appState.liveTranscript = ""
             appState.transition(to: .idle)

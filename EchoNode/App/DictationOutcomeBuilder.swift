@@ -62,8 +62,14 @@ final class DictationOutcomeBuilder {
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         let (bundleID, url) = (destination.bundleID, destination.url)
         let field = contextReader.pin(destination)
-        guard let trimmed = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled),
-              trimmed.count >= SpeechTrimming.minimumTranscribableSamples
+        #if DEBUG
+            let vadInterval = LatencySignposts.begin(.vad)
+        #endif
+        let speech = await SpeechTrimming.trimmedSpeech(in: samples, using: vad, whisperMode: settings.whisperModeEnabled)
+        #if DEBUG
+            LatencySignposts.end(.vad, vadInterval)
+        #endif
+        guard let trimmed = speech, trimmed.count >= SpeechTrimming.minimumTranscribableSamples
         else {
             return (.silence, nil)
         }
@@ -73,10 +79,17 @@ final class DictationOutcomeBuilder {
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
             let terms = currentVocabularyTerms
-            var transcript = try await modelManager.transcribe(
-                trimmed, language: language, using: engine, terms: terms,
-                includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence
-            )
+            var transcript: Transcript
+            do {
+                #if DEBUG
+                    let engineInterval = LatencySignposts.begin(.engine)
+                    defer { LatencySignposts.end(.engine, engineInterval) }
+                #endif
+                transcript = try await modelManager.transcribe(
+                    trimmed, language: language, using: engine, terms: terms,
+                    includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence
+                )
+            }
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(
@@ -140,7 +153,14 @@ final class DictationOutcomeBuilder {
         let duration = Double(samples.count) / AudioTapProcessor.targetSampleRate
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         do {
-            var transcript = try await streamingController.finish()
+            var transcript: Transcript
+            do {
+                #if DEBUG
+                    let engineInterval = LatencySignposts.begin(.engine)
+                    defer { LatencySignposts.end(.engine, engineInterval) }
+                #endif
+                transcript = try await streamingController.finish()
+            }
             transcript = await boosted(transcript, terms: currentVocabularyTerms, audioSamples: samples)
             transcript = withDetectedLanguage(transcript)
             let resolution = DictationResolution(

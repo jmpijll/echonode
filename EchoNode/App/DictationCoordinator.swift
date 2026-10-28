@@ -77,15 +77,11 @@ import Observation
     /// `activeStreamingEngine` — a session's language/engine can't change once audio is flowing.
     var activeStreamingLanguage: DictationLanguage?
     var activeStreamingEngine: TranscriptionEngineKind?
-    /// The in-flight streaming begin work: starting a
-    /// streaming dictation awaits `streamingController.begin` in its own
-    /// task, and `endDictation()` must wait for that task before tearing
-    /// anything down — a sub-second press-and-release could otherwise run
-    /// the entire end path *during* the begin await, after which the begin
-    /// task's `audio.start(...)` would light up the microphone (plus HUD,
-    /// start chime, and system-audio mute) for a dictation that had already
-    /// ended, with nothing left to ever stop it.
+    /// Session setup can run while captured chunks wait in the input stream.
     var streamingBeginTask: Task<Void, Never>?
+    var streamingInput: AsyncStream<[Float]>.Continuation?
+    var dictationID: UUID?
+    var endingDictationID: UUID?
 
     init(
         appState: AppState,
@@ -176,7 +172,16 @@ import Observation
         let mode = settings.hotkeyMode(for: source)
         let heldDuration = pressTracker.heldDuration(for: source, edge: edge)
         switch HotkeyIntentMapper.intent(for: edge, mode: mode, isDictating: isDictating, heldDuration: heldDuration) {
-        case .begin: beginDictation()
+        case .begin:
+            #if DEBUG
+                LatencySignposts.beginCapture()
+            #endif
+            beginDictation()
+            #if DEBUG
+                if !isDictating {
+                    LatencySignposts.abandonCapture()
+                }
+            #endif
         case .end: Task { await endDictation() }
         case nil: break
         }
@@ -215,6 +220,7 @@ import Observation
         }
         guard appState.transition(to: .recording) else { return }
         isDictating = true
+        dictationID = UUID()
         cleanupUndo.withdraw()
         ownAppDestination = insertion.ownAppDestination(frontmostBundleID: bundleID)
         // Locked in now — re-resolving from a possibly-different
@@ -239,57 +245,6 @@ import Observation
         }
     }
 
-    /// `streamingController.begin` must complete before the tap installs — its
-    /// session setup establishes state a stray early chunk could otherwise land
-    /// against. It first prepares the engine (the first live dictation after a
-    /// launch loads the model), so the microphone starts only once the engine
-    /// is ready, and a preparation failure surfaces before any audio is captured.
-    private func beginStreamingCapture(language: DictationLanguage, engine: TranscriptionEngineKind) {
-        streamingBeginTask = Task { [weak self] in
-            guard let self else { return }
-            do {
-                let terms = transcriber.currentVocabularyTerms
-                let onSamples = try await streamingController.begin(
-                    language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence, using: engine
-                )
-                // Re-check after the await: `endDictation`
-                // itself waits for this task, but `abortIfActive` (the Quit
-                // path) is synchronous and can't — if the dictation is no
-                // longer live, close the just-begun session instead of
-                // starting a microphone nothing will ever stop.
-                guard isDictating, appState.phase == .recording else {
-                    await streamingController.abort()
-                    return
-                }
-                do {
-                    try audio.start(onSamples: onSamples)
-                } catch {
-                    await streamingController.abort()
-                    throw error
-                }
-                hud.show()
-                soundFeedback.playStart()
-                systemAudioMuter.mute()
-                scheduleAutoStop()
-                armCancel()
-            } catch {
-                handleBeginCaptureFailure(error)
-            }
-        }
-    }
-
-    private func handleBeginCaptureFailure(_ error: Error) {
-        Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
-        appState.transition(to: .idle)
-        isDictating = false
-        clearActiveStreamingSession()
-        streamingBeginTask = nil
-        // A model that couldn't be prepared is a different problem from a
-        // microphone that wouldn't start; say which.
-        let message = (error as? TranscriptionError)?.errorDescription ?? CaptureFailureStatus.couldNotStartRecording
-        setOutcome(.failed(message))
-    }
-
     /// Resets what a streaming session locks in at begin time — shared by every path that can end one.
     func clearActiveStreamingSession() {
         activeStreamingLanguage = nil
@@ -297,7 +252,7 @@ import Observation
     }
 
     /// See `autoStopTimer`'s doc comment.
-    private func scheduleAutoStop() {
+    func scheduleAutoStop() {
         autoStopTimer.schedule(after: .seconds(SpeechTrimming.maximumRecordingDuration)) { [weak self] in
             guard let self, isDictating else { return }
             Log.app.info("Auto-stopping dictation: reached the maximum recording length")
@@ -306,24 +261,24 @@ import Observation
     }
 
     private func endDictation() async {
-        guard isDictating, appState.phase == .recording else { return }
-        // A streaming dictation's begin work runs in its own task — wait
-        // for it to fully complete (mic started, HUD shown, mute applied)
-        // before tearing any of that down, so a sub-second press-and-release
-        // still goes through one clean begin→end cycle instead of the end
-        // path racing the begin path (see `streamingBeginTask`'s doc
-        // comment).
-        if let beginTask = streamingBeginTask {
-            await beginTask.value
-            streamingBeginTask = nil
-            // Begin may have failed while this waited — in that case
-            // `handleBeginCaptureFailure` already reset everything and
-            // there's nothing to end.
-            guard isDictating, appState.phase == .recording else { return }
+        guard isDictating, appState.phase == .recording, let id = dictationID, endingDictationID == nil else { return }
+        endingDictationID = id
+        defer {
+            if endingDictationID == id {
+                endingDictationID = nil
+            }
         }
+        #if DEBUG
+            let releaseInterval = LatencySignposts.begin(.releaseToInsertion)
+            defer { LatencySignposts.end(.releaseToInsertion, releaseInterval) }
+        #endif
         autoStopTimer.cancel()
         cancelGate.end()
+        #if DEBUG
+            LatencySignposts.abandonCapture()
+        #endif
         let samples = audio.stop()
+        finishStreamingInput()
         systemAudioMuter.unmute()
         soundFeedback.playStop()
         // Read once, here, and thread through — not re-read after
@@ -342,6 +297,12 @@ import Observation
         let focusedElement = ownAppDestination == nil ? FocusedAXElement.current() : nil
         let destination = InsertionDestination(bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination)
 
+        // Preparation may still be running, but capture is already stopped.
+        if let beginTask = streamingBeginTask {
+            await beginTask.value
+            guard dictationID == id, isDictating, appState.phase == .recording else { return }
+            streamingBeginTask = nil
+        }
         appState.transition(to: .transcribing)
         let outcomeResult: (outcome: CaptureOutcome, trimmedSamples: [Float]?) =
             if let language = activeStreamingLanguage, let engine = activeStreamingEngine {
@@ -353,46 +314,6 @@ import Observation
         clearActiveStreamingSession()
         setOutcome(outcome)
 
-        appState.lastInsertionFlaggedLowConfidence = false
-        var flash = outcome.hudFlash
-        var undo: PendingCleanupUndo?
-        var suggestion: LanguageSuggestion?
-        if case let .transcribed(capture) = outcome, !capture.transcript.isEmpty || capture.shouldPressEnter {
-            let hasLowConfidence = ConfidenceHighlighter.hasLowConfidenceWord(in: capture.tokenTimings)
-            // `trimmedSamples` — voice lock verifies against the
-            // VAD-trimmed audio when it's available (batch path), falling
-            // back to the raw recording only for streaming, which never
-            // trims. See `DictationOutcomeBuilder.transcribeOutcome`'s doc
-            // comment for the real accuracy cost untrimmed audio had.
-            let shouldInsert = await resolveShouldInsert(
-                capture: capture, samples: trimmedSamples ?? samples, hasLowConfidence: hasLowConfidence
-            )
-
-            if shouldInsert {
-                appState.transition(to: .inserting)
-                let report = await insertAndRecord(capture, to: destination, audio: trimmedSamples ?? samples)
-                flash = report.flash
-                undo = report.undo
-                suggestion = await makeLanguageSuggestion(
-                    for: capture, bundleID: bundleID, url: url, delivered: report.delivered
-                )
-                if settings.uncertainWordsMode.flagsAfterInserting, hasLowConfidence {
-                    await confidenceReviewGate.showMarkerBriefly()
-                }
-            } else {
-                // Discarded: skip insertion, but the transcript still lands
-                // in History so it isn't lost — same reasoning as an
-                // insertion-failure path already uses.
-                recordOnly(capture, targeting: bundleID)
-            }
-        }
-
-        // Hide before the phase transition — see the same note on
-        // `abortIfActive()`.
-        hud.hide()
-        appState.transition(to: .idle)
-        appState.lastInsertionFlaggedLowConfidence = false
-        isDictating = false
-        presentPostInsertion(undo: undo, flash: flash, suggestion: suggestion)
+        await completeDictation(outcome: outcome, trimmedSamples: trimmedSamples, samples: samples, destination: destination)
     }
 }

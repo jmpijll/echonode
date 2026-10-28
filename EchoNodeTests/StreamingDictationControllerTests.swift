@@ -6,6 +6,7 @@ import Testing
 /// session until `prepare` has loaded it, and records every call.
 private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     private(set) var events: [String] = []
+    private(set) var capturedSamples: [[Float]] = []
     private var loaded = false
     private let failPrepare: Bool
     private let failBegin: Bool
@@ -36,6 +37,7 @@ private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEn
 
     func appendSamples(_ samples: [Float]) async throws {
         events.append("append")
+        capturedSamples.append(samples)
     }
 
     func finishSession() async throws -> Transcript {
@@ -154,6 +156,53 @@ struct StreamingDictationControllerTests {
         await controller.abort()
 
         #expect(await engine.events == ["prepare", "begin"])
+    }
+
+    @Test func samplesCapturedBeforeAndAfterPreparationReachTheEngineInOrder() async throws {
+        let engine = FakeStreamingEngine()
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        continuation.yield([1, 2])
+        continuation.yield([3])
+        _ = try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        continuation.yield([4, 5])
+        continuation.finish()
+        _ = try await controller.finish()
+        #expect(await engine.capturedSamples == [[1, 2], [3], [4, 5]])
+    }
+
+    @Test func aRecordingStoppedBeforePreparationStillReplaysItsAudio() async throws {
+        let engine = FakeStreamingEngine()
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        continuation.yield([0.1, 0.2])
+        continuation.finish()
+        _ = try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        _ = try await controller.finish()
+        #expect(await engine.capturedSamples == [[0.1, 0.2]])
+    }
+
+    @Test func capturedBuffersBeforePreparationAreReplayedWithoutGaps() async throws {
+        let rig = try CaptureRig(ranking: [.systemDefault], connected: [.testBuiltIn])
+        let engine = FakeStreamingEngine()
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        try rig.service.start(onSamples: { continuation.yield($0) })
+        let tap = try #require(rig.live)
+        try tap.hear(0.2, count: 1600)
+        try tap.hear(0.3, count: 1600)
+        _ = try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        try tap.hear(0.4, count: 1600)
+        let recording = rig.service.stop()
+        continuation.finish()
+        _ = try await controller.finish()
+        #expect(await engine.capturedSamples.flatMap(\.self) == recording)
     }
 
     @Test func abortClosesTheActiveSessionOnce() async throws {

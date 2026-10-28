@@ -34,10 +34,16 @@ extension DictationCoordinator {
     func insertAndRecord(_ capture: CapturedDictation, to destination: InsertionDestination, audio: [Float]) async -> InsertionReport {
         let bundleID = destination.bundleID
         let target = readback.target(for: capture, to: destination)
+        #if DEBUG
+            let insertionInterval = LatencySignposts.begin(.insertion)
+        #endif
         let delivery = await insertion.deliver(
             capture.transcript, pressReturn: capture.shouldPressEnter, targeting: bundleID, element: destination.element,
             ownApp: destination.ownApp
         )
+        #if DEBUG
+            LatencySignposts.end(.insertion, insertionInterval)
+        #endif
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
