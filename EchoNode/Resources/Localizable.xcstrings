@@ -337,6 +337,22 @@
         }
       }
     },
+    "After each dictation, rereads the field you dictated into for about a minute to pick up your corrections. Only the word you add is saved, and nothing leaves your Mac.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After each dictation, rereads the field you dictated into for about a minute to pick up your corrections. Only the word you add is saved, and nothing leaves your Mac."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leest na elk dictaat ongeveer een minuut lang het veld terug waarin je dicteerde, om je verbeteringen op te pikken. Alleen het woord dat je toevoegt wordt bewaard en niets verlaat je Mac."
+          }
+        }
+      }
+    },
     "Aggressive": {
       "localizations": {
         "en": {
