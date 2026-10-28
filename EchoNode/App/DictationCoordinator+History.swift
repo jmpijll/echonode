@@ -43,6 +43,9 @@ extension DictationCoordinator {
         )
         #if DEBUG
             LatencySignposts.end(.insertion, insertionInterval)
+            if delivery.succeeded {
+                LatencySignposts.inserted()
+            }
         #endif
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")

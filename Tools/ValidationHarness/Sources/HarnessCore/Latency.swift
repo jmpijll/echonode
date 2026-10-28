@@ -1,3 +1,4 @@
+import FluidAudio
 import Foundation
 
 /// One engine per process. Repeat the process for independent cold loads;
@@ -17,13 +18,18 @@ func runLatency(arguments: [String]) async throws {
     print("engine=\(engine) audio_seconds=\(Double(samples.count) / sampleRate)")
     switch engine {
     case "parakeet", "ultra":
-        let (manager, load) = try await timed {
-            if engine == "ultra" {
-                return try await loadParakeetUltra()
-            }
-            return try await loadParakeet()
+        let variant: AuditionVariant = engine == "ultra" ? .ultra : .v3
+        let (downloaded, lookup) = try await timed {
+            try await AsrModels.download(to: variant.downloadDirectory, version: variant.version)
         }
-        print("load_seconds=\(load)")
+        let directory = variant.downloadDirectory.map {
+            $0.deletingLastPathComponent().appendingPathComponent(Repo.parakeetV3.folderName)
+        } ?? downloaded
+        let (models, coreML) = try await timed { try await AsrModels.load(from: directory, version: variant.version) }
+        let manager = AsrManager(config: .default, models: models)
+        print("cached_file_check_seconds=\(lookup)")
+        print("coreml_load_seconds=\(coreML)")
+        print("load_seconds=\(lookup + coreML)")
         for index in 0 ..< 6 {
             let result = await runParakeet(manager: manager, samples: samples, language: "en")
             try reportLatency(result, index: index)

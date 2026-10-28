@@ -174,3 +174,51 @@ without a microphone or an audio file, use `streaming-startup-latency apple` or
 and check again. Report both load readings and the median, minimum, maximum and
 range for each cell. Model caches and the OS may remain warm across process
 launches: a first load after launch is not necessarily the first system load.
+
+For the DEBUG app pipeline, use the file-fed, isolated entry point:
+
+```bash
+scripts/measure-pipeline.sh parakeetUltra /path/to/fleurs.wav --polish > pipeline.log
+python3 Tools/LatencyAnalysis/summarize.py pipeline.log
+```
+
+The script builds a DEBUG copy, assigns a throwaway bundle ID and signs it
+ad hoc. The entry point runs before the app composition root: no capture,
+permission service, real defaults, history, recovery spool or voice enrollment
+is constructed. It uses a unique defaults suite and an in-memory SwiftData
+store. Network access is denied; cached models must be present. It runs five
+fresh processes, each with one first and five subsequent pipelines, and waits
+in two-minute steps whenever the 1-minute load is at least 3.0. Raw engine
+values are `parakeetUltra`, `parakeet`, `whisper`, `nemotronStreaming`, and
+`appleSpeech`. Omit `--polish` to measure rules without Foundation Models.
+`SKIP_BUILD=1` reuses the current DEBUG build. The DEBUG signpost test hook
+records the same stage boundaries with a monotonic clock, without depending
+on log-store flush timing.
+
+These are file-replay measurements, not physical hotkey-to-insertion latency.
+Streaming audio is queued as fast as it can be read; its engine interval
+includes draining that queue. The insertion platform is in-memory, so its
+numbers measure service plumbing and do not measure AX round trips, a paste,
+or another application's response. Run the owner check in
+`docs/DEVELOPMENT.md` for physical input and real delivery.
+
+The polish probe also accepts `fresh` (direct framework control), `prefix`
+(prewarm instructions plus the fixed prompt prefix), and `reuse` (reset to
+an instruction-only transcript before each independent request). `reuse`
+requires macOS 27's mutable transcript API; it is an experiment, not the
+app's session policy. `--context` supplies about 1,000 characters of fixed
+field context. Token counts and cached-token counts are printed on macOS 27.
+Compare each mode in five fresh processes; the three-second prewarm lead is
+outside the reported response time. The summary tool preserves every raw
+sample and reports n, median, minimum, maximum and max-minus-min spread; it
+rejects logs without measurements, negative values and non-finite values. Its offline checks run
+with `python3 Tools/LatencyAnalysis/summarize.py --self-test`.
+
+`--reload` adds one selected-engine unload/reload sample per process after the
+warm pipelines. The probe switches its isolated setting to Apple Speech,
+requests the same inactive-engine sweep used for engine switches and memory
+pressure, then switches back and times `prepare`. No second engine is loaded.
+Apple Speech has no engine-wide resident model, so this step is not applicable
+to it. `LATENCY_APP=/path/to/Debug.app SKIP_BUILD=1` permits a previously built
+DEBUG copy to be used for controlled version-update comparisons; Release apps
+without the latency entry point are refused before launch.

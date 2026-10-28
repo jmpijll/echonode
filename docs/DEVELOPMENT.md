@@ -123,7 +123,8 @@ Speech with assets already installed; do not download models for this check.
    is the owner-facing method for a real hotkey and microphone.
 
 The stage intervals measure VAD trim, engine, cleanup, polish and insertion.
-**Release to completion** includes work after insertion as well; it is not an
-exact release-to-insertion measurement. A missing interval means no first
+**Release to insertion** begins at the hotkey release handler and ends when
+successful delivery returns, before history is recorded. Menu and timer stops
+begin the same interval when their end-processing starts. A missing interval means no first
 buffer was observed, not zero latency. These intervals contain no dictated
 text or field contents.

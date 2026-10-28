@@ -12,6 +12,66 @@
 
         private static let log = OSLog(subsystem: "com.jmpijll.EchoNode", category: "latency")
         private static let capture = Mutex<OSSignpostID?>(nil)
+        private static let release = Mutex<OSSignpostID?>(nil)
+
+        private struct Recording {
+            var enabled = false
+            var starts: [UInt64: (String, ContinuousClock.Instant)] = [:]
+            var intervals: [Interval] = []
+        }
+
+        private static let recording = Mutex(Recording())
+
+        static func startRecording() {
+            recording.withLock { $0 = Recording(enabled: true) }
+        }
+
+        static func finishRecording() -> [Interval] {
+            recording.withLock {
+                let result = $0.intervals
+                $0 = Recording()
+                return result
+            }
+        }
+
+        private static func noteBegin(_ name: String, id: OSSignpostID) {
+            recording.withLock {
+                if $0.enabled {
+                    $0.starts[id.rawValue] = (name, .now)
+                }
+            }
+        }
+
+        private static func noteEnd(id: OSSignpostID) {
+            let now = ContinuousClock.now
+            recording.withLock {
+                guard $0.enabled, let (name, start) = $0.starts.removeValue(forKey: id.rawValue) else { return }
+                let duration = start.duration(to: now).components
+                $0.intervals.append(Interval(name: name, seconds: Double(duration.seconds) + Double(duration.attoseconds) / 1e18))
+            }
+        }
+
+        static func beginRelease() {
+            release.withLock {
+                guard $0 == nil else { return }
+                $0 = begin(.releaseToInsertion)
+            }
+        }
+
+        static func inserted() {
+            let id = release.withLock { pending in
+                let id = pending
+                pending = nil
+                return id
+            }
+            if let id {
+                end(.releaseToInsertion, id)
+            }
+        }
+
+        static func abandonRelease() {
+            release.withLock { $0 = nil }
+        }
 
         static func beginCapture() {
             let id = OSSignpostID(log: log)
@@ -63,25 +123,27 @@
 
         static func begin(_ stage: Stage) -> OSSignpostID {
             let id = OSSignpostID(log: log)
+            noteBegin(String(describing: stage), id: id)
             switch stage {
             case .vad: os_signpost(.begin, log: log, name: "VAD trim", signpostID: id)
             case .engine: os_signpost(.begin, log: log, name: "Engine", signpostID: id)
             case .cleanup: os_signpost(.begin, log: log, name: "Cleanup", signpostID: id)
             case .polish: os_signpost(.begin, log: log, name: "Polish", signpostID: id)
             case .insertion: os_signpost(.begin, log: log, name: "Insertion", signpostID: id)
-            case .releaseToInsertion: os_signpost(.begin, log: log, name: "Release to completion", signpostID: id)
+            case .releaseToInsertion: os_signpost(.begin, log: log, name: "Release to insertion", signpostID: id)
             }
             return id
         }
 
         static func end(_ stage: Stage, _ id: OSSignpostID) {
+            noteEnd(id: id)
             switch stage {
             case .vad: os_signpost(.end, log: log, name: "VAD trim", signpostID: id)
             case .engine: os_signpost(.end, log: log, name: "Engine", signpostID: id)
             case .cleanup: os_signpost(.end, log: log, name: "Cleanup", signpostID: id)
             case .polish: os_signpost(.end, log: log, name: "Polish", signpostID: id)
             case .insertion: os_signpost(.end, log: log, name: "Insertion", signpostID: id)
-            case .releaseToInsertion: os_signpost(.end, log: log, name: "Release to completion", signpostID: id)
+            case .releaseToInsertion: os_signpost(.end, log: log, name: "Release to insertion", signpostID: id)
             }
         }
     }
