@@ -316,7 +316,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na een dictaat waarvan de tekst is opgeschoond, verschijnt er een paar seconden een knop op de pil. Deze sneltoets doet hetzelfde en is alleen actief zolang die knop zichtbaar is. De oorspronkelijke tekst komt alleen terug als het veld onaangeroerd is; anders wordt hij naar het klembord gekopieerd."
+            "value": "Na een dictaat waarvan de tekst is opgeschoond, verschijnt er een paar seconden een knop op de zwevende balk. Deze sneltoets doet hetzelfde en is alleen actief zolang die knop zichtbaar is. De oorspronkelijke tekst komt alleen terug als het veld onaangeroerd is; anders wordt die naar het klembord gekopieerd."
           }
         }
       }
@@ -588,7 +588,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ken een app in de instellingen van die app een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig.”"
+            "value": "Ken een app in de instellingen van die app een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig”."
           }
         }
       }
@@ -1004,7 +1004,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kies bestand…"
+            "value": "Bestand kiezen…"
           }
         }
       }
@@ -1612,7 +1612,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De vergadernotities konden niet naast het bestand worden bewaard."
+            "value": "De vergadernotities konden niet naast het bestand worden opgeslagen."
           }
         }
       }
@@ -2140,7 +2140,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De conceptnotities konden niet worden gemaakt. Het transcript met sprekers is bewaard."
+            "value": "De conceptnotities konden niet worden gemaakt. Het transcript met sprekers is opgeslagen."
           }
         }
       }
@@ -2252,7 +2252,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode neemt op met de eerste aangesloten microfoon in deze lijst en gaat door met de volgende als die wegvalt. Systeemstandaard is wat macOS heeft geselecteerd, ook als dat een virtueel apparaat zoals Krisp is, en is altijd beschikbaar, dus alles daaronder wordt nooit gebruikt. Virtuele apparaten die je niet zelf hebt toegevoegd worden nooit uit zichzelf gekozen. Zet je ingebouwde microfoon bovenaan, dan schakelt een Bluetooth-headset je opname niet terug naar belkwaliteit."
+            "value": "EchoNode neemt op met de eerste aangesloten microfoon in deze lijst en gaat door met de volgende als die wegvalt. Systeemstandaard is wat macOS heeft geselecteerd, ook als dat een virtueel apparaat zoals Krisp is, en is altijd beschikbaar, dus alles daaronder wordt nooit gebruikt. Virtuele apparaten die je niet zelf hebt toegevoegd, worden nooit uit zichzelf gekozen. Zet je ingebouwde microfoon bovenaan, dan zakt je opname met een Bluetooth-headset niet terug naar telefoonkwaliteit."
           }
         }
       }
@@ -2572,7 +2572,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voltooid"
+            "value": "Klaar"
           }
         }
       }
@@ -3212,7 +3212,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geleerd van je correcties"
+            "value": "Geleerd uit je correcties"
           }
         }
       }
@@ -3516,7 +3516,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Omlaag"
+            "value": "Omlaag verplaatsen"
           }
         }
       }
@@ -3532,7 +3532,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Omhoog"
+            "value": "Omhoog verplaatsen"
           }
         }
       }
@@ -4604,7 +4604,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spraakmodellen vrijmaken…"
+            "value": "Geheugen vrijmaken…"
           }
         }
       }
@@ -4812,7 +4812,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Namen bewaren"
+            "value": "Namen opslaan"
           }
         }
       }
@@ -5308,7 +5308,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Het aantal sprekers kan onjuist zijn. De notities zijn een concept; controleer ze met de opname."
+            "value": "Het aantal sprekers kan onjuist zijn. De notities zijn een concept; controleer ze aan de hand van de opname."
           }
         }
       }
@@ -5404,7 +5404,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Starten"
           }
         }
       }
@@ -5564,7 +5564,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel hem in via Instellingen → Dictaat."
+            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel die in via Instellingen → Dictaat."
           }
         }
       }
@@ -5580,7 +5580,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Taalwissel voorstellen"
+            "value": "Voorstellen om van taal te wisselen"
           }
         }
       }
@@ -6444,7 +6444,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sneltoets voor opschoning ongedaan maken"
+            "value": "Sneltoets om opschoning ongedaan te maken"
           }
         }
       }
@@ -6636,7 +6636,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als een dictaat duidelijk in een andere taal is, biedt de pil na het invoegen een wissel met één klik aan. Alleen bij dictaten van vijf woorden of meer, hooguit één keer per taal per dag, en alleen voor talen die de huidige spraakengine aankan. Wat er is getypt, blijft staan."
+            "value": "Is een dictaat duidelijk in een andere taal, dan kun je na het invoegen met één klik wisselen via de zwevende balk. Alleen bij dictaten van vijf woorden of meer, hooguit één keer per taal per dag, en alleen voor talen die de huidige spraakengine aankan. Wat er is getypt, blijft staan."
           }
         }
       }
@@ -6764,7 +6764,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conceptnotities maken…"
+            "value": "Conceptnotities schrijven…"
           }
         }
       }
@@ -7020,7 +7020,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode stelt alleen voor om over te schakelen naar talen die je hier selecteert."
+            "value": "EchoNode stelt alleen voor om over te schakelen naar talen die je hier kiest."
           }
         }
       }
