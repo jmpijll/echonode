@@ -237,4 +237,82 @@ private actor ReviewEngine: TranscriptionEngine, StreamingTranscriptionEngine {
         }
         preparation.finish(false)
     }
+
+    @Test func aQueuedBatchCanWithdrawWithoutEnteringTheAbandonedSession() async throws {
+        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let beginGate = AttemptGate()
+        let engine = ReviewEngine(beginGate: beginGate)
+        let manager = manager(engine, SettingsStore(defaults: defaults))
+        let controller = StreamingDictationController(engines: [.nemotronStreaming: engine], appState: AppState()) {
+            await manager.prepare($0)
+        }
+        let begin = Task { try await controller.begin(language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming) }
+        while !beginGate.isWaiting {
+            await Task.yield()
+        }
+        controller.cancel()
+        await #expect(throws: CancellationError.self) { try await begin.value }
+        let sessions = EngineSessionGate.shared(for: engine)
+        let batch = Task { try await manager.transcribe([0], language: .auto, using: .nemotronStreaming) }
+        while sessions.waitingCount == 0 {
+            await Task.yield()
+        }
+        batch.cancel()
+        await #expect(throws: CancellationError.self) { try await batch.value }
+        #expect(sessions.waitingCount == 0)
+        #expect(await engine.begins == 1)
+        beginGate.release()
+        let retry = try await manager.transcribe([0], language: .auto, using: .nemotronStreaming)
+        #expect(retry.text == "session2")
+        #expect(!sessions.isInUse)
+        #expect(await engine.finishes == 2)
+    }
+
+    @Test func lateStreamingCleanupMustNotCloseANewBatchSession() async throws {
+        let suite = "ReviewRound2.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let beginGate = AttemptGate(), batchGate = AttemptGate()
+        let engine = ReviewEngine(beginGate: beginGate, batchGate: batchGate)
+        let manager = manager(engine, SettingsStore(defaults: defaults))
+        let controller = StreamingDictationController(engines: [.nemotronStreaming: engine], appState: AppState()) {
+            await manager.prepare($0)
+        }
+        let begin = Task { try await controller.begin(language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming) }
+        while !beginGate.isWaiting {
+            await Task.yield()
+        }
+        controller.cancel()
+        await #expect(throws: CancellationError.self) { try await begin.value }
+        var unloaded = false
+        manager.onEngineUnloaded = { _ in unloaded = true }
+        await manager.requestInactiveEngineUnload()
+        #expect(!unloaded)
+        #expect(manager.isInUse(.nemotronStreaming))
+        #expect(await manager.removeDownload(.nemotronStreaming) == false)
+        let batch = Task { try await manager.transcribe([0], language: .auto, using: .nemotronStreaming) }
+        // With shared serialization the batch must queue, not enter the old
+        // session. Release the abandoned begin only after proving it is queued.
+        let sessions = EngineSessionGate.shared(for: engine)
+        while sessions.waitingCount == 0 {
+            await Task.yield()
+        }
+        #expect(!batchGate.isWaiting)
+        #expect(await engine.begins == 1)
+        #expect(manager.isInUse(.nemotronStreaming))
+        beginGate.release()
+        while !batchGate.isWaiting {
+            await Task.yield()
+        }
+        #expect(await engine.finishes == 1)
+        #expect(!unloaded)
+        batchGate.release()
+        let transcript = try await batch.value
+        #expect(transcript.text == "session2")
+        while !unloaded {
+            await Task.yield()
+        }
+    }
 }

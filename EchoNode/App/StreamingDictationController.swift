@@ -1,22 +1,21 @@
 import Foundation
 
 /// Owns each streaming attempt independently. Cancellation releases the caller
-/// without waiting for an SDK load; only session creation/cleanup is serialized
-/// per engine, so a late session can never close its successor.
+/// without waiting for an SDK load. An engine-wide lease covers each session,
+/// including late cleanup, across live and batch callers.
 @MainActor final class StreamingDictationController {
     private final class Attempt {
         let id = UUID()
-        let kind: TranscriptionEngineKind
         let deadline: AutoStopTimer
         var waiter: CheckedContinuation<Void, Error>?
         var preparation: Task<Void, Never>?
         var start: Task<Void, Never>?
         var engine: (any StreamingTranscriptionEngine)?
+        var lease: (gate: EngineSessionGate, id: UUID)?
         var continuation: AsyncStream<[Float]>.Continuation?
         var feed: Task<Void, Never>?
 
-        init(kind: TranscriptionEngineKind, clock: any Clock<Duration>) {
-            self.kind = kind
+        init(clock: any Clock<Duration>) {
             deadline = AutoStopTimer(clock: clock)
         }
     }
@@ -27,7 +26,6 @@ import Foundation
     private let clock: any Clock<Duration>
     private let preparationTimeout: Duration
     private var current: Attempt?
-    private var sessionTails: [TranscriptionEngineKind: Task<Void, Never>] = [:]
 
     init(
         engines: [TranscriptionEngineKind: any StreamingTranscriptionEngine], appState: AppState,
@@ -63,7 +61,7 @@ import Foundation
         try Task.checkCancellation()
         guard let engine = engines[kind] else { throw TranscriptionError.notReady }
         cancel()
-        let attempt = Attempt(kind: kind, clock: clock)
+        let attempt = Attempt(clock: clock)
         attempt.continuation = ownedContinuation
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (waiter: CheckedContinuation<Void, Error>) in
@@ -100,11 +98,19 @@ import Foundation
         _ attempt: Attempt, engine: any StreamingTranscriptionEngine, input: AsyncStream<[Float]>,
         beginSession: @escaping () async throws -> Void
     ) {
-        let previous = sessionTails[attempt.kind]
+        let gate = EngineSessionGate.shared(for: engine)
         let start = Task {
-            await previous?.value
-            guard current?.id == attempt.id, !Task.isCancelled else { return }
             do {
+                let lease = try await gate.acquire()
+                // This task owns the lease until adoption or late cleanup.
+                // Cancellation never releases a session still inside an SDK call.
+                var adopted = false
+                defer {
+                    if !adopted {
+                        gate.release(lease)
+                    }
+                }
+                guard current?.id == attempt.id, !Task.isCancelled else { return }
                 try await beginSession()
                 guard current?.id == attempt.id, !Task.isCancelled else {
                     _ = try? await engine.finishSession()
@@ -121,6 +127,8 @@ import Foundation
                     return
                 }
                 appState.liveTranscript = ""
+                attempt.lease = (gate, lease)
+                adopted = true
                 attempt.engine = engine
                 attempt.feed = Task {
                     for await samples in input {
@@ -141,7 +149,6 @@ import Foundation
             }
         }
         attempt.start = start
-        sessionTails[attempt.kind] = start
     }
 
     /// Synchronously invalidates the generation and resumes preparation's
@@ -164,12 +171,13 @@ import Foundation
         attempt.waiter?.resume(throwing: error)
         attempt.waiter = nil
         guard let engine = attempt.engine else { return attempt.start }
-        let cleanup = Task {
+        return Task {
             await attempt.feed?.value
             _ = try? await engine.finishSession()
+            if let lease = attempt.lease {
+                lease.gate.release(lease.id)
+            }
         }
-        sessionTails[attempt.kind] = cleanup
-        return cleanup
     }
 
     func abort() async {
@@ -183,9 +191,13 @@ import Foundation
         attempt.continuation?.finish()
         let finish = Task {
             await attempt.feed?.value
+            defer {
+                if let lease = attempt.lease {
+                    lease.gate.release(lease.id)
+                }
+            }
             return try await engine.finishSession()
         }
-        sessionTails[attempt.kind] = Task { _ = try? await finish.value }
         return try await finish.value
     }
 }

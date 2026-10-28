@@ -71,16 +71,23 @@ import Observation
             .parakeet: parakeet, .parakeetUltra: parakeetUltra, .whisper: whisper,
             .nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeech
         ]
+        for engine in engines.values.compactMap({ $0 as? any StreamingTranscriptionEngine }) {
+            EngineSessionGate.shared(for: engine).onIdle = { [weak self] in self?.retryDeferredUnloads() }
+        }
         for kind in TranscriptionEngineKind.allCases where settings.isModelReady(for: kind) {
             status[kind] = .ready
         }
     }
 
-    /// Refuses removal/unloading while the app, preparation or transcription
-    /// owns this engine.
+    /// Refuses removal/unloading while preparation, transcription or session
+    /// cleanup owns this engine, including after the app returns to idle.
     func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
-        !isIdle() || (transcriptionsInFlight[kind] ?? 0) > 0
+        !isIdle() || hasActiveSession(kind) || (transcriptionsInFlight[kind] ?? 0) > 0
             || inFlightPrepares[kind] != nil || inFlightRemovals.contains(kind)
+    }
+
+    private func hasActiveSession(_ kind: TranscriptionEngineKind) -> Bool {
+        (engines[kind] as? any StreamingTranscriptionEngine).map { EngineSessionGate.shared(for: $0).isInUse } ?? false
     }
 
     /// Whether Settings shows "Remove Download" for `kind`: a ready model, or
@@ -146,13 +153,22 @@ import Observation
             retryDeferredUnloads()
         }
         guard await prepare(kind, forMeeting: forMeeting), let engine = engines[kind] else { throw TranscriptionError.notReady }
+        if let streaming = engine as? any StreamingTranscriptionEngine {
+            let gate = EngineSessionGate.shared(for: streaming)
+            let lease = try await gate.acquire()
+            defer { gate.release(lease) }
+            try Task.checkCancellation()
+            return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
+        }
+        try Task.checkCancellation()
         return try await engine.transcribe(samples, language: language, terms: terms, includeWordConfidence: includeWordConfidence)
     }
 
     /// Reserves model preparation while a file-processing phase owns the app.
     func beginMeetingProcessing() -> Bool {
         guard !isIdle(), !meetingReserved, inFlightPrepares.isEmpty, inFlightUnloads.isEmpty, inFlightRemovals.isEmpty,
-              transcriptionsInFlight.values.allSatisfy({ $0 == 0 }) else { return false }
+              transcriptionsInFlight.values.allSatisfy({ $0 == 0 }),
+              !engines.keys.contains(where: hasActiveSession) else { return false }
         meetingReserved = true
         return true
     }
@@ -170,7 +186,7 @@ import Observation
         var unloads: [Task<Void, Never>] = []
         for (kind, engine) in engines {
             guard inFlightUnloads[kind] == nil, inFlightPrepares[kind] == nil,
-                  (transcriptionsInFlight[kind] ?? 0) == 0 else { continue }
+                  (transcriptionsInFlight[kind] ?? 0) == 0, !hasActiveSession(kind) else { continue }
             let task = Task { await unload(kind, engine: engine) }
             inFlightUnloads[kind] = task
             unloads.append(task)
