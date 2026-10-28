@@ -6,19 +6,26 @@ Milestones are completed in order; each ends with a tag. Status is kept current 
 
 The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settings, first-run, Esc-cancel, Parakeet Ultra as the default, the fail-closed gate, memory and insertion fixes) shipped as `v4.0.0` (2026-10-27); its record is the [CHANGELOG](../CHANGELOG.md).
 
-## Planned — 4.1 (`release:next`, tracking issue #49)
+## 4.1 feature plan complete (#49)
 
-Seeded by the 2026-10-27 Wispr Flow research round (findings, sources and owner decisions in #49). Everything here runs on the Mac.
+Release notes are dated 2026-10-28. No 4.1 tag or publication yet. All planned implementation
+is integrated, including PR #78. Release approval and the owner checks below remain.
 
-- [ ] #41 Warn while recording when the microphone hears nothing
-- [ ] #42 Ranked microphone list with fallback when a device disappears
-- [ ] #43 Suggest switching language when a dictation is in another language
-- [ ] #44 Undo cleanup right after inserting
-- [ ] #45 Learn names from the user's own corrections (opt-in, local)
-- [ ] #46 Keep recordings for 7 days: replay and transcribe again (opt-in)
-- [x] #47 Measure dictation latency and retain opening streaming audio; owner mic/insertion checks documented
-- [x] #68 Meeting notes step 1: process an existing recording with speakers and optional draft notes
-- Research: #48 a fully local meeting-notes mode
+- [x] #41 Silent-microphone warning
+- [x] #42 Ranked microphones and fallback
+- [x] #43 Language-switch suggestions
+- [x] #44 Undo cleanup
+- [x] #45 Opt-in correction learning
+- [x] #46 Opt-in seven-day recordings, replay and re-transcription
+- [x] #59 / #71 Protected-field and AI-polish context safeguards
+- [x] #51 / #62–#67 HUD, menu, onboarding and six-pane Settings improvements
+- [x] #68 File-based Meeting Notes with speakers and optional draft notes
+- [x] #79 Whisper tokenizer storage in Application Support
+- [x] #48 Local meeting-notes research; live capture remains gated below
+- [x] #47 Live-text startup/cancellation fixes and [latency measurements](research/2026-10-speed-pass.md), integrated from PR #78
+
+Owner-run microphone/insertion timing, real meeting processing, HUD VoiceOver and ⓘ keyboard/VoiceOver
+checks remain in [`HANDOFF.md`](HANDOFF.md). Tagging and publishing require explicit owner approval.
 
 ## Open — trigger-based, not scheduled
 
