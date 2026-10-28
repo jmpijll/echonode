@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.1.0] - 2026-10-28
 
-A feature release, still fully on this Mac. EchoNode can learn names from your corrections, keep recordings for a week to replay or transcribe again, undo a cleanup, suggest switching language, fall back between ranked microphones, warn about a silent microphone, and turn an existing meeting recording into speaker-labelled notes. Settings is reorganised into six shorter panes, the pill works with VoiceOver, live-text Speech Engines no longer drop the first words, and Whisper no longer depends on an iCloud-synced Documents folder. Everything new that reads or keeps your text or audio is off by default.
+A feature release, still fully on this Mac. EchoNode can learn names from your corrections, keep recordings for a week to replay or transcribe again, undo a cleanup, suggest switching language, fall back between ranked microphones, warn about a silent microphone, and turn an existing meeting recording into speaker-labelled notes. Settings is reorganised into six shorter panes, the pill works with VoiceOver, live-text Speech Engines no longer drop the first words, and Whisper no longer depends on an iCloud-synced Documents folder. Learning from corrections and keeping recordings are both off until you turn them on.
 
 ### Added
 
