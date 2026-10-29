@@ -8,6 +8,13 @@ struct AutoLockConfiguration {
     let minimumConfidence: Double
     let languages: Set<String>
     let requirePrefix: Bool
+    let primer: Bool
+    let realTime: Bool
+    let keepAutoPartials: Bool
+    let reuseCandidate: Bool
+    let prior: String?
+    let priorAfterSeconds: Double
+    let deadlineSeconds: Double
 
     init(arguments: [String]) {
         func value(_ flag: String) -> String? {
@@ -18,6 +25,13 @@ struct AutoLockConfiguration {
         minimumConfidence = value("--lock-confidence").flatMap(Double.init) ?? 0.9
         languages = Set((value("--lock-languages") ?? "en,nl,de,fr,es").split(separator: ",").map(String.init))
         requirePrefix = arguments.contains("--prefix-handoff")
+        primer = arguments.contains("--lock-primer")
+        realTime = arguments.contains("--realtime")
+        keepAutoPartials = arguments.contains("--keep-auto-partials")
+        reuseCandidate = arguments.contains("--reuse-candidate")
+        prior = value("--prior-language")
+        priorAfterSeconds = value("--prior-after").flatMap(Double.init) ?? 3.0
+        deadlineSeconds = value("--lock-deadline").flatMap(Double.init) ?? .infinity
     }
 
     func language(for text: String) -> String? {
@@ -68,8 +82,17 @@ final class AutoLockExperiment {
         var replaySeconds = 0.0
         var handedOff = false
 
+        let captureStart = Date()
+        displayed.startCaptureClock(captureStart)
         for start in stride(from: 0, to: samples.count, by: 2560) {
             let end = min(start + 2560, samples.count)
+            if configuration.realTime {
+                let remaining = Double(end) / 16000 - Date().timeIntervalSince(captureStart)
+                if remaining > 0 {
+                    try await Task.sleep(for: .seconds(remaining))
+                }
+            }
+            let workStart = Date()
             let chunk = Array(samples[start ..< end])
             displayed.setAudioSeconds(Double(end) / 16000)
             if !handedOff {
@@ -78,7 +101,10 @@ final class AutoLockExperiment {
                     displayed.receive(autoProbe.text)
                 }
             }
-            if prompt == nil, let language = configuration.language(for: autoProbe.text) {
+            let detected = configuration.language(for: autoProbe.text)
+            let prior = autoProbe.text.isEmpty && Double(end) / 16000 >= configuration.priorAfterSeconds
+                ? configuration.prior : nil
+            if prompt == nil, Double(end) / 16000 <= configuration.deadlineSeconds, let language = detected ?? prior {
                 prompt = language
                 lockSeconds = Double(end) / 16000
                 let loadStart = Date()
@@ -96,12 +122,15 @@ final class AutoLockExperiment {
                 try await NemotronUnified.reset(manager, language: NemotronUnified.language(language))
                 await manager.setPartialTranscriptCallback { explicitProbe.receive($0) }
                 let replayStart = Date()
+                if configuration.primer {
+                    try await NemotronUnified.append([Float](repeating: 0, count: 5600), to: manager)
+                }
                 try await NemotronUnified.append(Array(samples[..<end]), to: manager)
                 replaySeconds = Date().timeIntervalSince(replayStart)
             } else if prompt != nil {
                 try await NemotronUnified.append(chunk, to: explicit!)
             }
-            if prompt != nil, !handedOff,
+            if prompt != nil, !handedOff, !configuration.keepAutoPartials,
                !configuration.requirePrefix || explicitProbe.text.hasPrefix(displayed.text) {
                 handedOff = true
             }
@@ -112,7 +141,10 @@ final class AutoLockExperiment {
 
         let finishStart = Date()
         let text: String
-        if handedOff {
+        if configuration.keepAutoPartials, prompt != nil {
+            text = try await explicit!.finish()
+            handedOff = true
+        } else if handedOff {
             text = try await explicit!.finish()
         } else {
             let autoText = try await auto.finish()
@@ -128,12 +160,23 @@ final class AutoLockExperiment {
                 text = autoText
             }
         }
+        if !configuration.reuseCandidate {
+            await explicit?.cleanup()
+            explicit = nil
+            explicitLanguage = nil
+        }
         let finishSeconds = Date().timeIntervalSince(finishStart)
         displayed.receive(text, final: true)
         await auto.setPartialTranscriptCallback { _ in }
         await explicit?.setPartialTranscriptCallback { _ in }
         return (
-            text, displayed.trace(finishSeconds: finishSeconds),
+            text, displayed.trace(
+                finishSeconds: finishSeconds,
+                realTimeReleaseSeconds: configuration.realTime ? max(
+                    0,
+                    Date().timeIntervalSince(captureStart) - Double(samples.count) / 16000
+                ) : nil
+            ),
             AutoLockMetrics(
                 detectedPrompt: prompt, lockAudioSeconds: lockSeconds, loadSeconds: loadSeconds,
                 replaySeconds: replaySeconds, handedOff: handedOff

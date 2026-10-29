@@ -61,10 +61,16 @@ let tracePartials = arguments.contains("--trace")
 var lastTrace: StreamingTrace?
 var lastExperiment: AutoLockMetrics?
 let lockConfiguration = AutoLockConfiguration(arguments: arguments)
-let reportSuffix = (autoPrompt ? "-auto" : "") + (primer ? "-primer" : "")
+var reportSuffix = (autoPrompt ? "-auto" : "") + (primer ? "-primer" : "")
     + (arguments.contains("--switch-test") ? "-switches" : "")
     + (arguments.contains("--lock") ? "-lock" : "")
     + (arguments.contains("--prefix-handoff") ? "-prefix" : "")
+if let index = arguments.firstIndex(of: "--label"), index + 1 < arguments.count {
+    let label = arguments[index + 1]
+    guard label.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { exit(1) }
+    reportSuffix += "-" + label
+}
+
 let modelsDir = URL(fileURLWithPath: arguments[3], isDirectory: true)
 let engineName = switch mode {
 case "legacy": "Nemotron 3.5 Streaming Multilingual*"
@@ -146,7 +152,9 @@ default:
     var current: (String, StreamingUnifiedAsrManager)?
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     transcribe = { samples, language in
-        let language = autoPrompt ? "auto" : language
+        let overrideIndex = arguments.firstIndex(of: "--prompt-language")
+        let override = overrideIndex.flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+        let language = autoPrompt ? "auto" : (override ?? language)
         if current?.0 != language {
             let switching = Date()
             let previous = current?.1
@@ -171,8 +179,17 @@ default:
         await manager.setPartialTranscriptCallback { partials.receive($0) }
         let samples = primer ? [Float](repeating: 0, count: 5600) + samples : samples
         let step = 2560 // 160 ms
+        let captureStart = Date()
+        partials.startCaptureClock(captureStart)
         for start in stride(from: 0, to: samples.count, by: step) {
             let count = min(step, samples.count - start)
+            if arguments.contains("--realtime") {
+                let arrival = max(0, Double(start + count) / 16000 - (primer ? 0.35 : 0))
+                let remaining = arrival - Date().timeIntervalSince(captureStart)
+                if remaining > 0 {
+                    try await Task.sleep(for: .seconds(remaining))
+                }
+            }
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
             buffer.frameLength = AVAudioFrameCount(count)
             samples.withUnsafeBufferPointer { src in
@@ -182,13 +199,19 @@ default:
             let t = Date()
             try await manager.appendAudio(buffer)
             try await manager.processBufferedAudio()
-            slowestBufferSeconds = max(slowestBufferSeconds, Date().timeIntervalSince(t))
+            let workSeconds = Date().timeIntervalSince(t)
+            slowestBufferSeconds = max(slowestBufferSeconds, workSeconds)
+            partials.recordWork(seconds: workSeconds, audioSeconds: max(0, Double(start + count) / 16000 - (primer ? 0.35 : 0)))
         }
         let t = Date()
         let text = try await manager.finish()
         lastFinishSeconds = Date().timeIntervalSince(t)
         partials.receive(text, final: true)
-        lastTrace = partials.trace(finishSeconds: lastFinishSeconds)
+        lastTrace = partials.trace(
+            finishSeconds: lastFinishSeconds,
+            realTimeReleaseSeconds: arguments.contains("--realtime")
+                ? max(0, Date().timeIntervalSince(captureStart) - Double(samples.count) / 16000 + (primer ? 0.35 : 0)) : nil
+        )
         let timings = await manager.consumeTokenTimings()
         print(
             "probe partials=\(partials.count) rewrites=\(partials.rewrites) tokens=\(timings.count) low_confidence=\(timings.filter { $0.confidence < 0.7 }.count) min_confidence=\(timings.map(\.confidence).min() ?? 1) tag=\(text.contains("<")) detected_language=\(TranscriptLanguageDetector.detect(text) ?? "nil")"
@@ -273,3 +296,7 @@ let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     .appendingPathComponent("modelwatch-\(mode)\(reportSuffix)-report.json")
 try encoder.encode(records).write(to: outputURL)
 print("Report written to \(outputURL.path)")
+
+if !failures.isEmpty {
+    exit(2)
+}

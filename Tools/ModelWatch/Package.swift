@@ -20,6 +20,7 @@ let package = Package(
         .executableTarget(
             name: "ModelWatch",
             dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
-        )
+        ),
+        .testTarget(name: "ModelWatchTests", dependencies: ["ModelWatch"])
     ]
 )
