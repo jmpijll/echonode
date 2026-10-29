@@ -58,6 +58,8 @@ Tools/ValidationHarness/bench-manifest.json
 Tools/ValidationHarness/bench.log
 Tools/Qwen3Bench/qwen3.log
 Tools/Qwen3Bench/xcodebuild.log
+Tools/ModelWatch/modelwatch-*-report.json
+Tools/ModelWatch/*.log
 Tools/Qwen3Bench/.xcodebuild/
 Tools/ValidationHarness/sensevoice-report.json
 
