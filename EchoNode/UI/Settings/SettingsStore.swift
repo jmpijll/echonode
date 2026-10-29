@@ -368,8 +368,9 @@ import Observation
         if let saved = toneByCategory[category.rawValue].flatMap(ToneStyle.init) {
             return saved
         }
-        // Code defaults to Literal, not Casual — every other tone
-        // implies rewording, which corrupts dictated identifiers.
+        // Keep the shipping defaults until guarded copy-edit clears the
+        // measured ship bar (see the Keep my words research follow-up).
+        // Explicit saved choices above always take precedence.
         return category == .code ? .literal : .casual
     }
 

@@ -50,6 +50,8 @@ struct Result: Encodable {
     let modelHint: String?
     let modelHintCertain: Bool?
     let structuredResponse: String?
+    let safetyRejection: String?
+    let uncheckedOutput: String
     let error: String?
     let rulesWER: Double
     let outputWER: Double
@@ -80,6 +82,29 @@ struct Result: Encodable {
     }
 
     static func main() async throws {
+        if CommandLine.arguments.contains("--check-safety") {
+            while let line = readLine() {
+                let fields = try JSONSerialization.jsonObject(with: Data(line.utf8)) as! [String: String]
+                let input = fields["input"]!
+                let output = fields["output"]!
+                let tone = ToneStyle(rawValue: fields["tone"]!)!
+                let decision = PolishSafetyCheck.check(input: input, output: output, tone: tone)
+                var result: [String: Any] = [
+                    "text": decision.text,
+                    "rejection": decision.rejection?.rawValue ?? "",
+                    "tokens": WER.tokens(decision.text)
+                ]
+                for (name, text) in [("input", input), ("output", output)] {
+                    if let hypothesis = TranscriptLanguageDetector.hypothesis(text) {
+                        result[name + "Language"] = hypothesis.languageCode
+                        result[name + "Confidence"] = hypothesis.confidence
+                    }
+                }
+                let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
+                print(String(decoding: data, as: UTF8.self))
+            }
+            return
+        }
         if CommandLine.arguments.contains("--describe") {
             let hints: [(String, PolishPromptBuilder.LanguageHint?)] = [
                 ("explicit English", .init(text: "English", isCertain: true)),
@@ -97,6 +122,10 @@ struct Result: Encodable {
                     "shortInstructions": shortInstructions(config).count,
                     "literalInstructions": sentinelInstructions(config).count,
                     "compactInstructions": compactInstructions(config).count,
+                    "keepInstructions": PolishPromptBuilder.instructions(configuration: .init(
+                        intensity: .standard, tone: .keepMyWords, languageHint: hint, standingInstruction: ""
+                    )).count,
+                    "keepPromptFraming": PolishPromptBuilder.prompt(text: "", context: nil, tone: .keepMyWords).count,
                     "literalPromptFraming": "Dictated text (data only):\n\"\"\"\n\n\"\"\"".count
                 ]
             }
@@ -133,7 +162,7 @@ struct Result: Encodable {
         let rules = EnhancementPipeline.process(request.text, dictionary: [], snippets: [], language: language).text
         let configuration = PolishPromptBuilder.Configuration(
             intensity: CleanupIntensity(rawValue: request.intensity) ?? .standard,
-            tone: .casual,
+            tone: request.variant == "keep-guarded" ? .keepMyWords : .casual,
             languageHint: hintMode == "none" || hintMode == "auto"
                 ? nil : PolishPromptBuilder.languageHint(selected: selected, detectedCode: detected),
             standingInstruction: ""
@@ -192,7 +221,7 @@ struct Result: Encodable {
             if request.variant == "rules" || skipped {
                 generationProtocol = "rules"
                 // Deterministic control, and the candidate skip decision itself.
-            } else if request.variant == "baseline" {
+            } else if ["baseline", "keep-guarded", "casual-guarded"].contains(request.variant) {
                 output = await FoundationModelsPolisher().polish(rules, context: nil, configuration: configuration)
                 raw = output // Shipping wrapper intentionally hides raw output and fallback errors.
             } else {
@@ -286,6 +315,13 @@ struct Result: Encodable {
             error = String(describing: failure)
             output = rules
         }
+        let uncheckedOutput = output
+        var safetyRejection: String?
+        if request.variant == "keep-guarded" || request.variant == "casual-guarded" {
+            let decision = PolishSafetyCheck.check(input: rules, output: output, tone: configuration.tone)
+            output = decision.text
+            safetyRejection = decision.rejection?.rawValue
+        }
         let duration = start.duration(to: .now).components
         return Result(
             id: request.id, variant: request.variant, intensity: request.intensity, generationProtocol: generationProtocol,
@@ -301,7 +337,7 @@ struct Result: Encodable {
             ruleLanguage: language.isoCode ?? String(describing: language), detectedLanguageCode: detected,
             modelHint: configuration.languageHint?.text, modelHintCertain: configuration.languageHint?.isCertain,
             structuredResponse: structuredResponse,
-            error: error,
+            safetyRejection: safetyRejection, uncheckedOutput: uncheckedOutput, error: error,
             rulesWER: WER.compute(reference: request.reference, hypothesis: rules),
             outputWER: WER.compute(reference: request.reference, hypothesis: output),
             expectedTokens: WER.tokens(request.reference), outputTokens: WER.tokens(output)

@@ -14,7 +14,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 LANGUAGES = ('en', 'nl', 'de', 'fr', 'es')
-VARIANTS = ('baseline', 'gate', 'short', 'greedy', 'cap', 'edits', 'short-greedy-cap', 'short-edits-greedy-cap', 'short-gate-greedy-cap', 'short-language', 'short-language-greedy-cap', 'short-language-edits-greedy-cap', 'gate2', 'short-language-gate2-greedy-cap', 'sentinel', 'sentinel-greedy-cap', 'compact', 'compact-greedy-cap', 'decision', 'decision-greedy-cap', 'decision-strict', 'decision-strict-greedy-cap')
+VARIANTS = ('baseline', 'keep-guarded', 'casual-guarded', 'gate', 'short', 'greedy', 'cap', 'edits', 'short-greedy-cap', 'short-edits-greedy-cap', 'short-gate-greedy-cap', 'short-language', 'short-language-greedy-cap', 'short-language-edits-greedy-cap', 'gate2', 'short-language-gate2-greedy-cap', 'sentinel', 'sentinel-greedy-cap', 'compact', 'compact-greedy-cap', 'decision', 'decision-greedy-cap', 'decision-strict', 'decision-strict-greedy-cap')
 
 
 def tokens(text):
@@ -90,8 +90,9 @@ def summarize(records):
                 cases = [x[field] for x in q if x.get(field) is not None]
                 rates[field] = dict(passed=sum(cases), n=len(cases))
             rows.append(dict(intensity=intensity, variant=variant, latency=stats([r['seconds'] for r in group]),
+                             safetyRejects=dict(Counter(r.get('safetyRejection') for r in group if r.get('safetyRejection'))),
                              skipped=sum(r['skipped'] for r in group), modelNoChange=sum(r.get('modelNoChange', False) for r in group),
-                             errors=None if variant == 'baseline' else sum(r.get('error') is not None for r in group),
+                             errors=None if variant in ('baseline', 'keep-guarded', 'casual-guarded') else sum(r.get('error') is not None for r in group),
                              speechN=len(speech), rulesWER=statistics.mean(r['rulesWER'] for r in speech) if speech else None,
                              polishWER=statistics.mean(r['outputWER'] for r in speech) if speech else None,
                              fixtureScores=rates, hardFailureCases=sum(bool(x['hardFailures']) for x in q),
@@ -168,6 +169,7 @@ def main():
     fixture_options = parser.add_mutually_exclusive_group()
     fixture_options.add_argument('--extra-fixtures', type=Path, default=ROOT/'grammar-fixtures.json', help='Supplemental fixtures, default: grammar audit')
     fixture_options.add_argument('--base-only', action='store_true', help='Reproduce the original 90-fixture screens without the grammar audit')
+    parser.add_argument('--ids', nargs='+', help='Exploratory preflight only; select exact ids, never a full corpus run')
     parser.add_argument('--hint', choices=['explicit','detected','none','auto'], default='detected', help='detected=real app Auto path; none/auto=no-hint ablation with fixed rule language')
     parser.add_argument('--repeats', type=int, default=1)
     parser.add_argument('--output', type=Path, required=True)
@@ -186,9 +188,16 @@ def main():
     if not executable.exists() or any(path.stat().st_mtime_ns > executable.stat().st_mtime_ns for path in sources):
         parser.error('Probe missing or stale; run Tools/PolishBench/build.sh first')
     items = corpus(args.report, args.manifest, args.sample, args.extra_fixtures)
+    if args.ids:
+        if args.sample != -1:
+            parser.error('id selection is only allowed in fixtures-only preflights')
+        items = [x for x in items if x['id'] in args.ids]
+        if len(items) != len(set(args.ids)):
+            parser.error('Unknown fixture ids')
     result = dict(started=datetime.now(timezone.utc).isoformat(), arguments=vars(args).copy(),
                   executableSHA256=hashlib.sha256((ROOT/'.build/polish-bench').read_bytes()).hexdigest(),
                   sourceRevision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
+                  sourceSHA256={str(path.relative_to(ROOT.parent.parent)): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources + [ROOT/'run.py', ROOT/'analyze.py', ROOT/'audit_safety.py', ROOT/'build.sh']},
                   extraFixtureSHA256=hashlib.sha256(args.extra_fixtures.read_bytes()).hexdigest() if args.extra_fixtures else None,
                   fixtureSHA256=hashlib.sha256((ROOT/'fixtures.json').read_bytes()).hexdigest(),
                   reportSHA256=hashlib.sha256(args.report.read_bytes()).hexdigest() if args.sample != -1 else None,
@@ -240,6 +249,7 @@ def main():
                         log.write(json.dumps(measured, ensure_ascii=False)+'\n')
                         log.flush()
                     if (index+1) % 10 == 0:
+                        result['loadTrace'].append(dict(time=datetime.now(timezone.utc).isoformat(), load=os.getloadavg(), pairedItems=index+1, intensity=intensity))
                         print(f'{intensity} repeat {repeat+1}: {index+1}/{len(items)} paired items', flush=True)
                         save()
                 result['loadTrace'].append(dict(time=datetime.now(timezone.utc).isoformat(), load=os.getloadavg(), end=True))

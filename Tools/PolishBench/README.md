@@ -36,7 +36,7 @@ The executable compiles the app's real `EnhancementPipeline` stages,
 `FoundationModelsPolisher`, `PolishPromptBuilder`, `TranscriptLanguageDetector`, intensity and tone types,
 and the harness's `WER.swift` directly. Only the logger and language wrapper
 are stand-ins. Each record runs deterministic cleanup first with an empty
-dictionary/snippets, resolved rule language, ordinary prose casing, casual tone,
+dictionary/snippets, resolved rule language, ordinary prose casing, variant-selected tone (casual for historical variants),
 no field context, and no standing instruction. `aggressive` is the app's name
 for strong cleanup. The baseline calls the shipping polisher itself. Its
 fallback errors and pre-stripping model output are opaque; its `raw` field is
@@ -113,8 +113,8 @@ successes, lost meaning passes, or an overlap drop of more than five points
 compared with the paired baseline. It catches false skips even when the
 skip itself triggers no hard alarm.
 
-The skip gate and all alternative prompts/options live only in this tool.
-No experiment changes the app until the quality and latency bar is met.
+The historical skip gates and rejected alternative prompts/options live only in this tool.
+The Keep my words follow-up below calls the implemented candidate through the real app polisher.
 
 ## Supplementary grammar audit
 
@@ -164,3 +164,59 @@ result can be distinguished from a text response or parsing assumption.
 
 The [measured hill climb](../../docs/research/2026-10-polish-hill-climb.md) rejected
 all candidates. They remain research variants, not suggested app configurations.
+
+## Keep my words follow-up
+
+`keep-guarded` uses the app's copy-edit prompt, greedy sampling and its
+length-relative token cap. `casual-guarded` keeps the existing casual prompt
+and generation defaults. Both apply the app's `PolishSafetyCheck` after the
+`DictationPolishing` seam, exactly as `DictationEnhancer` does. `baseline`
+retains the old casual behavior without the safety check. All three call the
+same polisher wrapper; errors remain opaque. `uncheckedOutput` retains the
+candidate before the check, and `safetyRejection` records a fallback's reason.
+
+```bash
+Tools/PolishBench/build.sh
+# Run the timed series inside the lock wrapper below.
+python3 Tools/PolishBench/audit_safety.py Tools/PolishBench/results/keep-full.json \
+  --output Tools/PolishBench/results/keep-safety-audit.json
+```
+
+The audit calls `--check-safety`, which runs no model inference. It measures
+false rejects against the independently authored expected edits for all 105
+fixtures, using the actual rule output as input, and exports every live
+rejection for adjudication. This is a fixed legitimate-edit audit, not an
+estimate of false rejects in everyday dictation. Language evidence is included
+so a detector mistake can be distinguished from a content/structure decision.
+Source-file hashes accompany the executable hash in new reports.
+
+When sharing this Mac with another ML benchmark, hold the common lock around
+one timed intensity/repetition series, then release it immediately. The final
+follow-up used this protocol. A standalone one-series invocation is:
+
+```bash
+(
+  set -e
+  while [ -f /tmp/echonode-heavy-bench.next ] && \
+    [ "$(cat /tmp/echonode-heavy-bench.next)" != polish ]; do sleep 30; done
+  until mkdir /tmp/echonode-heavy-bench.lock 2>/dev/null; do sleep 30; done
+  echo polish > /tmp/echonode-heavy-bench.lock/owner
+  if [ -f /tmp/echonode-heavy-bench.next ] && \
+    [ "$(cat /tmp/echonode-heavy-bench.next)" = polish ]; then
+    rm /tmp/echonode-heavy-bench.next
+  fi
+  trap 'rm /tmp/echonode-heavy-bench.lock/owner; rmdir /tmp/echonode-heavy-bench.lock' EXIT
+  python3 Tools/PolishBench/run.py --sample 0 --hint detected \
+    --variants baseline keep-guarded casual-guarded \
+    --output Tools/PolishBench/results/keep-full.json
+)
+```
+
+The owner file is removed explicitly and the empty directory is removed with
+`rmdir`, so cleanup cannot recursively remove unexpected files. Load checks
+still apply while the lock is held. Repeat the wrapper separately for another
+intensity or repetition so the other worker can acquire it between series.
+Honor the other worker's `/tmp/echonode-heavy-bench.next` reservation before
+each acquire. Alternate one series each; reserve a polish turn with
+`echo polish > /tmp/echonode-heavy-bench.next` only after the other worker's
+reserved series has run.

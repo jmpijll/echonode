@@ -83,6 +83,16 @@ class ScoringTests(unittest.TestCase):
         self.assertIsNone(row['errors'])
         self.assertEqual(row['latency']['n'], 1)
 
+    def test_guarded_wrappers_keep_errors_opaque_and_count_fallback_reasons(self):
+        for variant in ('keep-guarded', 'casual-guarded'):
+            record = dict(intensity='standard', variant=variant, source='fleurs',
+                          seconds=1.2, skipped=False, rulesWER=.1, outputWER=.1,
+                          safetyRejection='languageChanged')
+            row = run.summarize([record])[0]
+            self.assertIsNone(row['errors'])
+            self.assertEqual(row['safetyRejects'], {'languageChanged': 1})
+            self.assertEqual(row['skipped'], 0)
+
     def test_timing_waits_for_eligible_load(self):
         trace = []
         with patch('run.os.getloadavg', side_effect=[(4.0, 2, 2), (3.0, 2, 2), (2.9, 2, 2)]), patch('run.time.sleep') as sleep, patch('builtins.print'):

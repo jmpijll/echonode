@@ -409,3 +409,12 @@ Rebased verification used a fresh package checkout inside this worktree's
 DerivedData after aligning the gitignored generated project's stale 0.17.7
 resolution metadata with main's checked-in 0.18.0 pin. No dependency source,
 project configuration, or real app/model state was changed to pass the gate.
+
+## Guarded copy-edit follow-up
+
+The [implementation follow-up](2026-10-keep-my-words.md) adds opt-in Keep my
+words and a deterministic safety check for every tone. The final locked series
+pairs all 300 FLEURS and 105 fixtures, with manual adjudication of all 12 literal
+requests and 15 grammar cases for every variant. It retains all 12 literal
+requests and improves correction/grammar scores, but median savings are 24.1%
+and the WER delta interval is positive. The default is deliberately unchanged.
