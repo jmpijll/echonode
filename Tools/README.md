@@ -144,6 +144,18 @@ RTTM), `merge` (words + speaker turns), `summarize` (chunked Foundation Models n
 Takes its audio from paths you pass; the report says which AMI files it used. Run
 `swift package clean` in the directory afterwards.
 
+## PolishBench/ — paired polish latency and quality experiments
+
+Compiles the app's real rule pipeline, Foundation Models polisher and prompt builder,
+and the harness WER normalizer with `swiftc`. It reads existing Parakeet Ultra FLEURS
+transcripts/references and includes 90 checked-in English/Dutch/German/French/Spanish
+dictation fixtures with hand-written expected outputs, plus a separate 15-case grammar
+audit. The load-gated driver pairs
+fresh baseline and candidate calls, saves per-call JSON/JSONL under ignored
+`results/`, and reports latency distributions, WER and cleanup/meaning alarms.
+It never launches the app or loads speech models. Build/run, offline scoring checks,
+quality limitations and variant definitions are in [PolishBench/README.md](PolishBench/README.md).
+
 ## PolishLatency/ — Foundation Models timing probe
 
 This standalone probe compiles the app's `FoundationModelsPolisher` and prompt
