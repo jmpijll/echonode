@@ -1,0 +1,1 @@
+../../../ValidationHarness/Sources/HarnessCore/WER.swift
