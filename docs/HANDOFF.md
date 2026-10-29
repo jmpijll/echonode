@@ -49,6 +49,9 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   review LICENSE/README for a public audience, then add Sparkle updates and revisit the private-repo rule.
 - **Paused GitHub Actions:** both workflows stay disabled. Re-enable only on the owner's say-so; local
   verification is the only gate until then. See the paused-workflow instructions below.
+- **Model watch** ([`ROADMAP.md`](ROADMAP.md)): #83 replaces the experimental Nemotron engine with Nemotron Unified
+  0.6B (streaming, about a third fewer errors; needs the FluidAudio 0.18.0 bump). Nemotron 3.5 Transcribe was
+  measured and rejected ([research](research/2026-10-nemotron-models.md)). New candidates audition in `Tools/ModelWatch`.
 - **Trigger-based, not scheduled** ([`ROADMAP.md`](ROADMAP.md)): M43 per-term vocabulary sensitivity (when a real
   report asks), M59's Whisper vocabulary hints, the standing engine re-audition triggers. The MCP server,
   voice-driven actions and an automatic update check (blocked on #16) are parked or blocked there.
