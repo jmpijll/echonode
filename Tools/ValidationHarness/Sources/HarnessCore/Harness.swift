@@ -815,6 +815,7 @@ public func runValidationHarness() async throws {
         // for external candidate-model columns (Tools/Qwen3Bench) to
         // consume — same items, same references, so WER merges honestly.
         var options = BenchOptions()
+        options.regressionOnly = args.contains("--regression")
         if let index = args.firstIndex(of: "--fleurs-sample"), index + 1 < args.count {
             options.fleursSamplePerLanguage = Int(args[index + 1])
         }

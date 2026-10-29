@@ -1,5 +1,6 @@
 import AVFoundation
 import CoreML
+import Darwin
 import FluidAudio
 import Foundation
 import Synchronization
@@ -55,6 +56,13 @@ if arguments.contains("--switch-test") {
 }
 
 let mode = arguments[2]
+if arguments.contains("--lock") || arguments.contains("--final-replay") {
+    guard mode == "stream-70_7_7" else {
+        print("Auto-policy experiments use the app's stream-70_7_7 configuration")
+        exit(1)
+    }
+}
+
 let autoPrompt = arguments.contains("--auto")
 let primer = arguments.contains("--primer")
 let tracePartials = arguments.contains("--trace")
@@ -65,6 +73,7 @@ var reportSuffix = (autoPrompt ? "-auto" : "") + (primer ? "-primer" : "")
     + (arguments.contains("--switch-test") ? "-switches" : "")
     + (arguments.contains("--lock") ? "-lock" : "")
     + (arguments.contains("--prefix-handoff") ? "-prefix" : "")
+    + (arguments.contains("--final-replay") ? "-final-replay" : "")
 if let index = arguments.firstIndex(of: "--label"), index + 1 < arguments.count {
     let label = arguments[index + 1]
     guard label.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { exit(1) }
@@ -233,10 +242,21 @@ if arguments.contains("--lock") {
     }
 }
 
+if arguments.contains("--final-replay") {
+    let experiment = FinalReplayExperiment(directory: modelsDir.appendingPathComponent(Repo.nemotronUnified.folderName))
+    transcribe = { samples, _ in
+        let (text, trace) = try await experiment.run(samples, realTime: arguments.contains("--realtime"))
+        lastTrace = trace
+        lastFinishSeconds = trace.finishSeconds
+        return text
+    }
+}
+
 var records: [BenchRecord] = []
 for (index, item) in manifest.enumerated() {
     if index % 25 == 0 || index == manifest.count - 1 {
         print("[\(index + 1)/\(manifest.count)] \(item.id) (\(item.language)/\(item.profile))")
+        fflush(nil)
     }
     do {
         let samples = try AudioConverter().resampleAudioFile(URL(fileURLWithPath: item.audio))
@@ -285,9 +305,12 @@ print(String(format: "RTFx over all items: %.0fx (%.0f s audio in %.1f s)", audi
 if !finishTimes.isEmpty {
     let sorted = finishTimes.sorted()
     print(String(
-        format: "Final text after last buffer: median %.2f s, p90 %.2f s; slowest 160 ms buffer %.3f s",
-        sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], slowestBufferSeconds
+        format: "Final text after last buffer: median %.2f s, p90 %.2f s",
+        sorted[sorted.count / 2], sorted[sorted.count * 9 / 10]
     ))
+    if slowestBufferSeconds > 0 {
+        print(String(format: "Slowest 160 ms buffer: %.3f s", slowestBufferSeconds))
+    }
 }
 
 let encoder = JSONEncoder()

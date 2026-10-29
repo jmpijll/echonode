@@ -25,6 +25,16 @@ actor UnifiedNemotronHarness {
     func transcribe(_ samples: [Float], language: String?) async throws -> (String, [TokenTiming]) {
         try await prepare(language)
         guard let manager else { throw ASRError.notInitialized }
+        if language == nil {
+            let directory = directory
+            let session = NemotronAutoSession(primary: manager, loadCandidate: { prompt in
+                try await NemotronUnified.load(language: prompt, directory: directory, localOnly: true, progress: { _ in })
+            })
+            try await session.begin()
+            try await session.appendSamples(samples)
+            let result = try await session.finish()
+            return (result.text, result.timings)
+        }
         try await NemotronUnified.reset(manager, language: self.language)
         try await NemotronUnified.append(samples, to: manager)
         let text = try await manager.finish()

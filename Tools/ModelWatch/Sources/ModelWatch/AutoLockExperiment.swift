@@ -137,6 +137,7 @@ final class AutoLockExperiment {
             if handedOff, explicitProbe.text != displayed.text {
                 displayed.receive(explicitProbe.text)
             }
+            displayed.recordWork(seconds: Date().timeIntervalSince(workStart), audioSeconds: Double(end) / 16000)
         }
 
         let finishStart = Date()

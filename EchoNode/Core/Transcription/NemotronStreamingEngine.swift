@@ -15,6 +15,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     private let modelsRoot: URL
     private var loadGeneration = LoadGeneration()
     private var manager: StreamingUnifiedAsrManager?
+    private var autoSession: NemotronAutoSession?
     private var managerLanguage = NemotronUnifiedLanguage.auto
     private var appendedSampleCount = 0
 
@@ -46,14 +47,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
 
     private func load(language: NemotronUnifiedLanguage, progress: @escaping @Sendable (Double) -> Void) async throws {
         let token = try loadGeneration.begin()
-        let candidate = if let loadBackend {
-            try await loadBackend(language, progress)
-        } else {
-            try await NemotronUnified.load(
-                language: language, directory: actualModelDirectory,
-                localOnly: cachedModelsDirectory != nil, progress: progress
-            )
-        }
+        let candidate = try await backend(language: language, progress: progress)
         do {
             try loadGeneration.check(token)
         } catch {
@@ -76,16 +70,54 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         await previous?.cleanup()
     }
 
+    private func backend(
+        language: NemotronUnifiedLanguage, progress: @escaping @Sendable (Double) -> Void, localOnly: Bool = false
+    ) async throws -> StreamingUnifiedAsrManager {
+        if let loadBackend {
+            try await loadBackend(language, progress)
+        } else {
+            try await NemotronUnified.load(
+                language: language, directory: actualModelDirectory,
+                localOnly: localOnly || cachedModelsDirectory != nil, progress: progress
+            )
+        }
+    }
+
+    private func autoCandidate(_ language: NemotronUnifiedLanguage) async throws -> any NemotronAutoBackend {
+        let token = try loadGeneration.begin()
+        let candidate = try await backend(language: language, progress: { _ in }, localOnly: true)
+        do {
+            try loadGeneration.check(token)
+            return candidate
+        } catch {
+            await candidate.cleanup()
+            throw error
+        }
+    }
+
     func beginSession(language: DictationLanguage, terms: [VocabularyBoostTerm] = [], includeWordConfidence: Bool = false) async throws {
         guard manager != nil else { throw TranscriptionError.notReady }
+        await autoSession?.cancel()
+        autoSession = nil
         let prompt = NemotronUnified.language(language.isoCode)
-        // One resident manager. Prompts share files, but are immutable in the SDK.
+        // One idle manager. Prompts share files, but are immutable in the SDK.
         if prompt != managerLanguage || vocabularyConfigured {
             try await load(language: prompt, progress: { _ in })
         }
         try Task.checkCancellation()
         guard let manager else { throw TranscriptionError.notReady }
-        try await NemotronUnified.reset(manager, language: managerLanguage)
+        if language.isoCode == nil, terms.isEmpty {
+            let session = NemotronAutoSession(primary: manager, loadCandidate: { [weak self] language in
+                guard let self else { throw CancellationError() }
+                return try await autoCandidate(language)
+            }, onLoadFailure: { error in
+                Log.asr.info("Nemotron Auto replay unavailable; keeping Auto: \(error.localizedDescription, privacy: .public)")
+            })
+            autoSession = session
+            try await session.begin()
+        } else {
+            try await NemotronUnified.reset(manager, language: managerLanguage)
+        }
         vocabularyApplied = false
         appendedSampleCount = 0
         if !terms.isEmpty, let (context, models) = await vocabulary(terms) {
@@ -110,13 +142,28 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     func appendSamples(_ samples: [Float]) async throws {
         guard let manager else { throw TranscriptionError.notReady }
         appendedSampleCount += samples.count
-        try await NemotronUnified.append(samples, to: manager)
+        if let autoSession {
+            try await autoSession.appendSamples(samples)
+        } else {
+            try await NemotronUnified.append(samples, to: manager)
+        }
     }
 
     func finishSession() async throws -> Transcript {
         guard let manager else { throw TranscriptionError.notReady }
-        let text = try await manager.finish()
-        let timings = await NemotronUnified.audioTimings(manager.consumeTokenTimings(), language: managerLanguage)
+        let text: String
+        let timings: [TokenTiming]
+        if let session = autoSession {
+            let result = try await session.finish()
+            if autoSession === session {
+                autoSession = nil
+            }
+            text = result.text
+            timings = result.timings
+        } else {
+            text = try await manager.finish()
+            timings = await NemotronUnified.audioTimings(manager.consumeTokenTimings(), language: managerLanguage)
+        }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, appendedSampleCount >= 16000 {
             let seconds = Double(appendedSampleCount) / 16000
             Log.asr.warning("Nemotron returned empty text after \(seconds, privacy: .public)s of audio")
@@ -130,7 +177,11 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     }
 
     func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {
-        await manager?.setPartialTranscriptCallback(callback)
+        if let autoSession {
+            await autoSession.setPartialCallback(callback)
+        } else {
+            await manager?.setPartialTranscriptCallback(callback)
+        }
     }
 
     func transcribe(
@@ -153,6 +204,9 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         loadGeneration.invalidate()
         let abandoned = manager
         manager = nil
+        let session = autoSession
+        autoSession = nil
+        await session?.cancel()
         await abandoned?.cleanup()
     }
 

@@ -26,16 +26,18 @@ def summarize(path):
     }
     traces = [row["streaming"] for row in records]
     times = sorted(trace["finishSeconds"] for trace in traces)
-    locked = [row for row in records if row.get("experiment", {}).get("detectedPrompt")]
+    has_experiment = any(row.get("experiment") is not None for row in records)
+    locked = [row for row in records if (row.get("experiment") or {}).get("detectedPrompt")]
     first_partials = [next((event["audioSeconds"] for event in trace["events"]
                             if event["text"] and not event["final"]), None) for trace in traces]
     first_partials = [time for time in first_partials if time is not None]
     realtime = [trace["realTimeReleaseSeconds"] for trace in traces if trace.get("realTimeReleaseSeconds") is not None]
     realtime_gaps, realtime_first = [], []
-    for trace in traces:
+    for row, trace in zip(records, traces):
         if trace.get("realTimeReleaseSeconds") is None:
             continue
-        partials = [event["elapsedSeconds"] for event in trace["events"] if event["text"] and not event["final"]]
+        partials = [event["elapsedSeconds"] for event in trace["events"]
+                    if event["text"] and not event["final"] and event["elapsedSeconds"] < row["audioSeconds"]]
         if partials:
             realtime_first.append(partials[0])
             realtime_gaps.extend(b - a for a, b in zip(partials, partials[1:]))
@@ -64,9 +66,9 @@ def summarize(path):
         "medianRealTimeReleaseSeconds": statistics.median(realtime) if realtime else None,
         "medianEstimatedReleaseSeconds": statistics.median(trace["estimatedReleaseSeconds"] for trace in traces),
         "p90FinishSeconds": times[len(times) * 9 // 10],
-        "locks": len(locked),
+        "locks": len(locked) if has_experiment else None,
         "wrongLocks": [row["id"] for row in locked if row["experiment"]["detectedPrompt"] != row["language"]],
-        "handedOff": sum(row["experiment"]["handedOff"] for row in locked),
+        "handedOff": sum(row["experiment"]["handedOff"] for row in locked) if has_experiment else None,
         "medianLockAudioSeconds": statistics.median(lock_times) if lock_times else None,
         "medianReplaySeconds": statistics.median(replay_times) if replay_times else None,
         "maxReplaySeconds": max(replay_times) if replay_times else None,
