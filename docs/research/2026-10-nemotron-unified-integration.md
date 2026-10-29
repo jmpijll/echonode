@@ -69,7 +69,7 @@ recognition errors. An empty transcript still counts as WER, not as a skipped it
 | 3.5, explicit | 8.88 | 12.77 | 9.71 | 13.02 | 6.38 | 10.15 |
 | 3.5, Auto + 350 ms | 8.67 | 12.35 | 10.12 | 12.90 | 6.58 | 10.12 |
 | Unified, explicit, no primer | 5.25 | 8.73 | 5.75 | 9.29 | 5.30 | 6.86 |
-| Unified, Auto + 350 ms, shipped | 6.56 | 7.94 | 5.60 | 12.54 | 7.39 | 8.00 |
+| Unified, Auto + 350 ms, before #87 | 6.56 | 7.94 | 5.60 | 12.54 | 7.39 | 8.00 |
 
 All five explicit-language cells round to the original audition's published one-decimal
 values. Averaging those rounded cells would give a 6.8% headline; the unrounded per-clip
@@ -85,13 +85,18 @@ exceptions such as Dutch Auto with the primer in this sample.
 
 The engine description and Language picker recommend an explicit language. The three
 unsupported explicit prompts get their own explanation instead of claiming the model was
-language-locked. Auto still maps to `.auto`; there is no silent system-language override.
-Before merging, review this tradeoff for users who rely on Auto. A useful next experiment
-is a conservative language lock after sufficient first-chunk text: retain and replay the
-opening audio through an explicit-prompt manager after a high-confidence text-language
-signal, then benchmark all 300 clips and partial stability again. That cannot rescue a
-completely empty Auto decode without an independent language signal, so it must not be
-presented as an established fix. Explicit selection is the reliable option today.
+language-locked. Auto still uses `.auto` for live text; there is no system-language override.
+
+The subsequent [#87 Auto study](2026-10-nemotron-auto-lock.md) measured the proposed early
+language lock. Immediate handoff reached 7.11% but rewrote 160 clips; a prefix-preserving
+handoff stayed stable but scored 7.50%. The implemented policy keeps Auto live text and uses
+an explicit English, French or Spanish final replay only after confident evidence within
+six seconds. It scores 7.11%, with no language worse on the same 300 clips, zero live
+rewrites and unchanged paired warm-stream release latency, at the cost of extra decoding.
+The empty French clip still has no text signal to lock from. Fixed-prompt controls confirm
+that failure, and no unreliable history prior is substituted. Vocabulary sessions and
+explicit selections retain their previous path. See that report for the expanded Auto
+regression column, latency boundaries and the short synthetic audit.
 
 ## Primer and output workarounds
 

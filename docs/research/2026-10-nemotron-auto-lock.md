@@ -215,6 +215,18 @@ queued audio. Vocabulary sessions deliberately do not gain this optimization.
 
 ## Local verification
 
-Final generate/build/test/lint and expanded regression results are recorded before
-push. No installed app, real defaults, history, recovery spool, voice enrollment or
-real model cache is changed. Scratch model files are removed after the PR opens.
+Rebased onto `origin/main` after #89's polish defaults and prompt changes.
+`make generate`, `make build`, `make test` and `make lint` pass in order: 1,326
+tests in 145 suites. The 38 offline harness tests, four Swift trace tests and four
+Python analyzer tests also pass. Final-text detection still supplies polish's
+language hint; selecting Auto keeps that hint uncertain even when an explicit
+final decoder is used. The updated polish tests pass in the full app suite.
+
+The expanded `make validate` model regression passes all 35/35 cells and 58/58
+items, covering 406 results with zero errors. It started at one-minute load 2.31
+under the shared lock and released the lock on completion. An outer
+`sandbox-exec` network-denial profile requires
+`make validate VALIDATION_SWIFT_FLAGS=--disable-sandbox` to avoid nesting SwiftPM's
+build sandbox; the outer runtime still denies network access. No installed app,
+real defaults, history, recovery spool, voice enrollment or real model cache is
+changed. Scratch model files are removed after the PR opens.
