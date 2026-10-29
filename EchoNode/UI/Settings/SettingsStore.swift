@@ -368,10 +368,9 @@ import Observation
         if let saved = toneByCategory[category.rawValue].flatMap(ToneStyle.init) {
             return saved
         }
-        // Keep the shipping defaults until guarded copy-edit clears the
-        // measured ship bar (see the Keep my words research follow-up).
-        // Explicit saved choices above always take precedence.
-        return category == .code ? .literal : .casual
+        // Unset categories copy-edit by default; Code keeps identifiers literal.
+        // Explicit saved choices above always take precedence, including Casual.
+        return category == .code ? .literal : .keepMyWords
     }
 
     func setTone(_ tone: ToneStyle, for category: AppCategory) {

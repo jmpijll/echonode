@@ -412,9 +412,11 @@ project configuration, or real app/model state was changed to pass the gate.
 
 ## Guarded copy-edit follow-up
 
-The [implementation follow-up](2026-10-keep-my-words.md) adds opt-in Keep my
-words and a deterministic safety check for every tone. The final locked series
+The [implementation follow-up](2026-10-keep-my-words.md) makes Keep my
+words the default for unset prose categories and a deterministic safety check for every tone. The final locked series
 pairs all 300 FLEURS and 105 fixtures, with manual adjudication of all 12 literal
 requests and 15 grammar cases for every variant. It retains all 12 literal
 requests and improves correction/grammar scores, but median savings are 24.1%
-and the WER delta interval is positive. The default is deliberately unchanged.
+and the WER delta interval is positive. Orchestrator review accepted these two
+marginal misses following the owner's option-B decision; saved tones are kept
+and Code still defaults to Literal.
