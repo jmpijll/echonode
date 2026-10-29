@@ -13,15 +13,16 @@ struct ToneSettingsStoreTests {
     }
 
     @Test(arguments: [false, true])
-    func unsetTonesRetainDefaultsUntilCopyEditClearsTheShipBar(usedInstall: Bool) {
+    func unsetTonesUseCopyEditingExceptForCodeOnFreshAndExistingInstalls(usedInstall: Bool) {
         let defaults = makeDefaults()
         if usedInstall {
             defaults.set(true, forKey: SettingsStore.Keys.hasCompletedOnboarding)
         }
         let store = SettingsStore(defaults: defaults)
         for category in AppCategory.allCases {
-            let expected: ToneStyle = category == .code ? .literal : .casual
+            let expected: ToneStyle = category == .code ? .literal : .keepMyWords
             #expect(store.tone(for: category) == expected)
+            #expect(SettingsStore(defaults: defaults).tone(for: category) == expected)
         }
         #expect(defaults.object(forKey: SettingsStore.Keys.toneByCategory) == nil)
     }
@@ -33,13 +34,17 @@ struct ToneSettingsStoreTests {
         let store = SettingsStore(defaults: defaults)
         #expect(store.tone(for: .work) == .formal)
         #expect(store.tone(for: .code) == .casual)
-        #expect(store.tone(for: .personal) == .casual)
+        #expect(store.tone(for: .personal) == .keepMyWords)
         #expect(defaults.dictionary(forKey: SettingsStore.Keys.toneByCategory) as? [String: String] == saved)
-        store.setTone(.keepMyWords, for: .personal)
+        store.setTone(.casual, for: .personal)
         let reloaded = SettingsStore(defaults: defaults)
-        #expect(reloaded.tone(for: .personal) == .keepMyWords)
+        #expect(reloaded.tone(for: .personal) == .casual)
         #expect(reloaded.tone(for: .work) == .formal)
         #expect(reloaded.tone(for: .code) == .casual)
+        #expect(reloaded.tone(for: .email) == .keepMyWords)
+        #expect(reloaded.tone(for: .other) == .keepMyWords)
+        let expectedSaved = saved.merging([AppCategory.personal.rawValue: ToneStyle.casual.rawValue]) { _, new in new }
+        #expect(defaults.dictionary(forKey: SettingsStore.Keys.toneByCategory) as? [String: String] == expectedSaved)
     }
 
     @Test func copyEditIsFirstAndExistingToneRawValuesStayStable() {

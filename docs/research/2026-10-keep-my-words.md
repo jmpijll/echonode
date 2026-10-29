@@ -3,12 +3,18 @@
 Follow-up to the [October hill climb](2026-10-polish-hill-climb.md), measured
 2026-10-29 on the same Apple M4, macOS 27.0.1 and Foundation Models installation.
 
-## Decision: default retained
+## Decision
 
-Keep my words is available as an explicit choice. **Casual remains the default
-for unset categories; Code remains Literal.** Existing saved tones are kept.
-The default switch is intentionally not implemented because the final candidate
-misses two predeclared checks, after prompt and safety-check iteration:
+On orchestrator review following the owner's option-B decision, **Keep my words
+became the default for every unset category except Code, which stays Literal**.
+A tone the user saved explicitly, including Casual, stays exactly as saved.
+The reviewer accepted two marginal misses in the final paired shared-machine
+run: median savings of 24.1% against a 25% target, and a WER delta of +0.48
+points against rules with a paired 95% interval of +0.03 to +1.01 points.
+The interval is entirely positive and the speed result is below 25% without
+rounding. The decision accepts those misses; it does not change the measured
+results or claim equivalence with rules. No benchmark was rerun for the default
+switch. The original checks and outcomes remain below.
 
 | Ship-bar check | Final result | Decision |
 |---|---|---|
@@ -19,10 +25,9 @@ misses two predeclared checks, after prompt and safety-check iteration:
 | Grammar at least casual | Auto 14/15 vs 10/15; manual 14/15 vs 11/15 | Pass |
 | Median polish latency at least 25% lower | 24.1% lower | Fail |
 
-The interval is entirely positive, despite the mean being just inside the
-+0.5-point margin. It does not support treating the increase as noise.
-The speed result is also below 25% without rounding. No default speedup is
-claimed, and no further model runs are needed for this PR's held-default result.
+The default decision weighs the improvements over old Casual across FLEURS
+WER, corrections, meaning, grammar and literal requests, while retaining the
+original gate results and the shared-machine load caveat.
 
 ## Final paired measurements
 
@@ -175,7 +180,21 @@ actual delivered outputs for every variant, not just the overlap score.
 and "Mijn eigen woorden". The Dutch label is the owner's proposed wording;
 it reads naturally as a picker choice about retaining your own phrasing.
 Formal, Casual, Very Casual and Excited retain their existing rewriting prompts.
-Code defaults to Literal. Saved tone raw values are never rewritten.
+Unset categories default to Keep my words, except Code defaults to Literal.
+Saved tone raw values are never rewritten.
+
+The persistence audit traced `toneByCategory`, `tone(for:)`, `setTone` and the
+picker bindings from their M6 introduction through the Settings reorganizations.
+Initialization and the getter only read the dictionary. The picker has always
+used a read closure and a separate selection setter; its displayed fallback is
+a valid picker option. Appearance handlers create app overrides or select a
+panel, never save tones. No path was found that implicitly persisted an
+untouched Casual default. Saving one category writes only its entry, without
+backfilling other displayed defaults. An isolated Dutch DEBUG settings-scene
+run displayed Keep my words for unset categories and Literal for Code; the
+`toneByCategory` key remained absent after the tone panel appeared. A saved
+Casual value carries no extra provenance, so it is always preserved rather
+than guessed to be implicit.
 
 Copy-edit mode starts from `compact-greedy-cap`, restores the formatter role
 and the repeated literal-question/command boundary, and asks corrections to
@@ -326,7 +345,8 @@ The report is `keep-full-6.json`, with an incremental JSONL journal. All raw
 artifacts remain ignored. The experiment records the base revision plus SHA-256
 of each compiled source and driver, including uncommitted implementation files.
 The source snapshot contains the final prompt, greedy/capped options and full
-safety check. Subsequent edits retain the default and add docs/verification.
+safety check. Subsequent orchestrator review changes only the unset-category
+default, its tests and docs; the measured prompts and check are unchanged.
 
 - sourceRevision: `13aa2bb0b03c026eac7efa02ebee93dd45fdd5cc`
 - executableSHA256: `ed35cffa9d3f520229dbaddcd9f047c370a9a8a5ea69d8b5fb7bf99bd26ecce8`

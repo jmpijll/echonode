@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- A **Keep my words** option for AI polish in Settings → Apps. It asks for filler, repetition, correction, grammar and punctuation cleanup while keeping your phrasing. It was 24.1% faster than Casual in a paired 405-item test. Casual remains the default because the candidate missed the required speed and accuracy checks. Other tones still reword; saved choices are kept, and Code still defaults to Literal.
+- AI polish now uses **Keep my words** by default. It cleans up fillers, repeats, self-corrections, grammar and punctuation while keeping your phrasing. Tones still reword when you pick one, and a tone you picked yourself is kept. Code still defaults to Literal.
+- Polish was about 24% faster at the median in a paired 405-item run on a shared Mac. On clean read speech it changes far less, with word error rate falling from 27.8% to 6.1%, compared with 5.6% for rule cleanup alone.
 
 ### Changed
 
@@ -18,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A safety check falls back to rule cleanup when AI polish appears to answer a question, follow an instruction, translate dictation, add content or reorder correction details. It applies to every tone. All 12 literal question/command fixtures were retained with the check in the measured copy-edit and Casual modes.
+- A safety check stops polish from answering questions, following instructions or translating dictation when it spots these changes, by falling back to rule cleanup. It also checks for added content and reordered correction details. It applies to every tone. All 12 literal question/command fixtures were retained with the check in the measured copy-edit and Casual modes.
 - Parakeet and Parakeet Ultra use corrected word timings around long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
 
 ## [4.1.0] - 2026-10-28
