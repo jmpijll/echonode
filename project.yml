@@ -37,8 +37,8 @@ packages:
   # Silero VAD (M2) and the default Parakeet TDT v3 transcription engine (ADR 0002).
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    exactVersion: 0.17.7
-    traits: []
+    exactVersion: 0.18.0
+    traits: [Diarizer]
   # User-configurable dictation shortcut (recorder UI + global listener).
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts

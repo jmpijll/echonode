@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-29 (4.1.0 published; model watch added).
+**Last updated:** 2026-10-29 (4.1.0 published; model watch and FluidAudio 0.18.0 verification added).
 
 ## Where things stand
 
@@ -16,7 +16,10 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   can be retried safely. The [speed-pass findings](research/2026-10-speed-pass.md) record cold/warm variance;
   the measured alternatives did not justify changing compute, prewarm or session settings.
   Local release-prep verification passes 1,296 tests in 141 suites; generate, build and strict lint also pass.
-  `make validate` was deliberately not repeated here; #78 carries its engine-gate evidence.
+- **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. Generate, build, 1,296 tests and strict
+  lint pass; the regression gate passes 30 cells / 58 items. Full bench covers 448 items / 2,688 recognitions
+  with zero errors and unchanged FluidAudio WER, so the baseline is retained.
+  [Audit and measurements](research/2026-10-fluidaudio-0.18.0.md). #83 remains separate.
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
@@ -50,7 +53,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 - **Paused GitHub Actions:** both workflows stay disabled. Re-enable only on the owner's say-so; local
   verification is the only gate until then. See the paused-workflow instructions below.
 - **Model watch** ([`ROADMAP.md`](ROADMAP.md)): #83 replaces the experimental Nemotron engine with Nemotron Unified
-  0.6B (streaming, about a third fewer errors; needs the FluidAudio 0.18.0 bump). Nemotron 3.5 Transcribe was
+  0.6B (streaming, about a third fewer errors; the FluidAudio 0.18.0 prerequisite is now pinned). Nemotron 3.5 Transcribe was
   measured and rejected ([research](research/2026-10-nemotron-models.md)). New candidates audition in `Tools/ModelWatch`.
 - **Trigger-based, not scheduled** ([`ROADMAP.md`](ROADMAP.md)): M43 per-term vocabulary sensitivity (when a real
   report asks), M59's Whisper vocabulary hints, the standing engine re-audition triggers. The MCP server,
@@ -58,10 +61,10 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 Two upstream items to keep an eye on:
 
-- **The SDKs are pinned exactly** (FluidAudio 0.17.7, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
+- **The SDKs are pinned exactly** (FluidAudio 0.18.0, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
   `project.yml` and `Tools/ValidationHarness/Package.swift`; `make lint` checks they agree). A bump means both
-  files, `make validate`, and a deliberate baseline re-record. #805's `CandidateEvidence` API does not reopen M52
-  by itself (see `ROADMAP.md`'s M59).
+  files, `make validate`, and a deliberate baseline review, re-recording only when measured cells change.
+  #805's `CandidateEvidence` API does not reopen M52 by itself (see `ROADMAP.md`'s M59).
 - **Whisper vocabulary hints stay disabled.** WhisperKit #514 shipped in 1.1.0 but
   `ValidationHarness whisper-prompt-matrix` still finds empty transcripts with word timestamps on and corrupted
   Dutch/German text with short term lists. Re-enabling is verification work, not a one-line revert.

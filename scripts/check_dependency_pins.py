@@ -227,21 +227,21 @@ def self_test():
 
     multiline_from = (
         '.package(\n            url: "https://github.com/FluidInference/FluidAudio",\n'
-        '            from: "0.17.7",\n            traits: []\n        )'
+        '            from: "0.18.0",\n            traits: ["Diarizer"]\n        )'
     )
-    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.17.7", traits: [])'
+    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.0", traits: ["Diarizer"])'
     cases = {
         "project-range": ("fluidaudio is not pinned with exactVersion",
-                          dict(project=replace("exactVersion: 0.17.7", "from: 0.17.7"))),
+                          dict(project=replace("exactVersion: 0.18.0", "from: 0.18.0"))),
         "project-keyboard-range": ("keyboardshortcuts is not pinned with exactVersion",
                                    dict(project=replace("exactVersion: 3.1.0", "from: 3.1.0"))),
         "project-version-differs": ("project.yml pins 0.17.6",
-                                    dict(project=replace("exactVersion: 0.17.7", "exactVersion: 0.17.6"))),
-        "project-traits-dropped": ("project.yml enables traits", dict(project=replace("    traits: []\n", ""))),
+                                    dict(project=replace("exactVersion: 0.18.0", "exactVersion: 0.17.6"))),
+        "project-traits-dropped": ("project.yml enables traits", dict(project=replace("    traits: [Diarizer]\n", ""))),
         "project-missing-fluidaudio": ("project.yml does not declare fluidaudio", dict(
             project=lambda s: re.sub(r"  FluidAudio:\n(    .*\n)+", "", s, count=1))),
         "project-unparseable": ("cannot parse",
-                                dict(project=replace("    exactVersion: 0.17.7", "   exactVersion: 0.17.7"))),
+                                dict(project=replace("    exactVersion: 0.18.0", "   exactVersion: 0.18.0"))),
         "harness-multiline-from": ("fluidaudio is not pinned with exact:",
                                    dict(package=replace(fluidaudio_declaration, multiline_from))),
         "harness-range-helper": ("argmax-oss-swift is not pinned with exact:",
@@ -250,10 +250,10 @@ def self_test():
         "harness-missing-dependency": ("does not declare argmax-oss-swift", dict(package=lambda s: re.sub(
             r',\n\s*\.package\(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.1.1"\)', "", s, count=1
         ).replace('.product(name: "WhisperKit", package: "argmax-oss-swift")', '"HarnessGate"'))),
-        "harness-traits-differ": ("harness enables", dict(package=replace(", traits: []", ""))),
+        "harness-traits-differ": ("harness enables", dict(package=replace(', traits: ["Diarizer"]', ""))),
         "harness-unparseable": ("dump-package", dict(package=lambda s: s + "\nthis is not swift (")),
         "resolved-stale": ("Package.resolved records 0.15.5",
-                           dict(resolved=replace('"version" : "0.17.7"', '"version" : "0.15.5"'))),
+                           dict(resolved=replace('"version" : "0.18.0"', '"version" : "0.15.5"'))),
     }
     for name, (expected, mutations) in cases.items():
         ROOT = sandbox(name, **mutations)
@@ -276,7 +276,7 @@ def self_test():
     project.mkdir()
     block = 'XCRemoteSwiftPackageReference "FluidAudio" */ = {\n\t\t\tisa = XCRemoteSwiftPackageReference;\n%s\t\t};'
     generated_cases = (
-        ("\t\t\ttraits = (\n\t\t\t);\n", True),
+        ("\t\t\ttraits = (\n\t\t\t\tDiarizer,\n\t\t\t);\n", True),
         ("", False),
         ("\t\t\ttraits = (\n\t\t\t\tdefault,\n\t\t\t);\n", False),
         ("\t\t\ttraits = (\n\t\t\t\tSomeTrait,\n\t\t\t);\n", False),
