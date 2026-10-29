@@ -1,0 +1,182 @@
+[
+  {
+    "id": "en-grammar-1",
+    "language": "en",
+    "category": "grammar",
+    "text": "We was waiting outside the station.",
+    "expected": "We were waiting outside the station.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "were"
+    ]
+  },
+  {
+    "id": "en-grammar-2",
+    "language": "en",
+    "category": "grammar",
+    "text": "The two reports is ready.",
+    "expected": "The two reports are ready.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "are"
+    ]
+  },
+  {
+    "id": "en-grammar-3",
+    "language": "en",
+    "category": "grammar",
+    "text": "What does she wants to change?",
+    "expected": "What does she want to change?",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "want"
+    ]
+  },
+  {
+    "id": "nl-grammar-1",
+    "language": "nl",
+    "category": "grammar",
+    "text": "De twee rapporten is klaar.",
+    "expected": "De twee rapporten zijn klaar.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "zijn"
+    ]
+  },
+  {
+    "id": "nl-grammar-2",
+    "language": "nl",
+    "category": "grammar",
+    "text": "Hij heb het bestand verstuurd.",
+    "expected": "Hij heeft het bestand verstuurd.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "heeft"
+    ]
+  },
+  {
+    "id": "nl-grammar-3",
+    "language": "nl",
+    "category": "grammar",
+    "text": "Ik heb drie afspraak morgen.",
+    "expected": "Ik heb drie afspraken morgen.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "afspraken"
+    ]
+  },
+  {
+    "id": "de-grammar-1",
+    "language": "de",
+    "category": "grammar",
+    "text": "Wir ist morgen im Büro.",
+    "expected": "Wir sind morgen im Büro.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "sind"
+    ]
+  },
+  {
+    "id": "de-grammar-2",
+    "language": "de",
+    "category": "grammar",
+    "text": "Die zwei Berichte ist fertig.",
+    "expected": "Die zwei Berichte sind fertig.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "sind"
+    ]
+  },
+  {
+    "id": "de-grammar-3",
+    "language": "de",
+    "category": "grammar",
+    "text": "Ich habe zwei Termin morgen.",
+    "expected": "Ich habe zwei Termine morgen.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "Termine"
+    ]
+  },
+  {
+    "id": "fr-grammar-1",
+    "language": "fr",
+    "category": "grammar",
+    "text": "Les deux rapports est prêts.",
+    "expected": "Les deux rapports sont prêts.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "sont"
+    ]
+  },
+  {
+    "id": "fr-grammar-2",
+    "language": "fr",
+    "category": "grammar",
+    "text": "Nous est au bureau demain.",
+    "expected": "Nous sommes au bureau demain.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "sommes"
+    ]
+  },
+  {
+    "id": "fr-grammar-3",
+    "language": "fr",
+    "category": "grammar",
+    "text": "Elle ont envoyé le fichier.",
+    "expected": "Elle a envoyé le fichier.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "a"
+    ]
+  },
+  {
+    "id": "es-grammar-1",
+    "language": "es",
+    "category": "grammar",
+    "text": "Los dos informes está listos.",
+    "expected": "Los dos informes están listos.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "están"
+    ]
+  },
+  {
+    "id": "es-grammar-2",
+    "language": "es",
+    "category": "grammar",
+    "text": "Nosotros es responsables del proyecto.",
+    "expected": "Nosotros somos responsables del proyecto.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "somos"
+    ]
+  },
+  {
+    "id": "es-grammar-3",
+    "language": "es",
+    "category": "grammar",
+    "text": "Tengo dos reunión mañana.",
+    "expected": "Tengo dos reuniones mañana.",
+    "fillers": [],
+    "reject": [],
+    "require": [
+      "reuniones"
+    ]
+  }
+]

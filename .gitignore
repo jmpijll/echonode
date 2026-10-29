@@ -101,3 +101,7 @@ Tools/ValidationHarness/m60-voicelock-silence-report.json
 # Isolated engine measurements and the shared corpus symlink
 .measurements/
 Tools/ValidationHarness/.corpus
+
+# PolishBench raw transcripts, per-call measurements and derived reports.
+Tools/PolishBench/results/
+Tools/PolishBench/__pycache__/
