@@ -61,6 +61,9 @@
         private static func run(_ configuration: Configuration) async throws {
             let startupStart = ContinuousClock.now
             emit("schema=1")
+            emit("localized_engine_summary=\(configuration.engine.summary)")
+            emit("localized_language_advice=\(configuration.engine.languageAdvice(for: .auto))")
+            emit("localized_fallback_advice=\(configuration.engine.languageAdvice(for: .init(isoCode: "be")))")
             let suite = "EchoNodeLatency.\(UUID().uuidString)"
             guard let defaults = UserDefaults(suiteName: suite) else { throw Failure.isolation }
             defer { defaults.removePersistentDomain(forName: suite) }
@@ -144,7 +147,7 @@
             )
             let whisper = try makeWhisperEngine(configuration)
             let nemotron = NemotronStreamingEngine(cachedModelsDirectory: files.directory
-                .appending(path: Repo.nemotronMultilingual.folderName + "/multilingual/1120ms"))
+                .appending(path: Repo.nemotronUnified.folderName))
             let apple = AppleSpeechTranscriptionEngine(installAssets: false)
             let engines: [TranscriptionEngineKind: any TranscriptionEngine] = [
                 .parakeet: parakeet, .parakeetUltra: ultra, .whisper: whisper, .nemotronStreaming: nemotron, .appleSpeech: apple

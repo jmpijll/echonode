@@ -214,7 +214,7 @@ nonisolated enum FileTranscriptionOutcome {
     /// vocabulary mechanism runs here, post-hoc, once the complete audio
     /// and token timings are available.
     private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
-        guard !terms.isEmpty else { return transcript }
+        guard !terms.isEmpty, !transcript.vocabularyApplied else { return transcript }
         let text = await VocabularyBooster.rescore(
             transcript: transcript.text, tokenTimings: transcript.tokenTimings,
             audioSamples: audioSamples, terms: terms, model: vocabularyBoosting

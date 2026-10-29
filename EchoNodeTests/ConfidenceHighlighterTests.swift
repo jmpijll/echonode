@@ -98,10 +98,7 @@ struct ConfidenceHighlighterTests {
         #expect(ConfidenceHighlighter.hasLowConfidenceWord(in: timings))
     }
 
-    @Test func hasLowConfidenceWordMatchesNemotronsHardcoded1_0Confidence() {
-        // Nemotron's confidence is hardcoded to 1.0 upstream — this is the
-        // exact mechanism by which M49's marker/review gate never trigger
-        // for it, with no separate engine check needed anywhere.
+    @Test func certainWordsDoNotTriggerReview() {
         let timings = [TokenTiming(token: "hello", tokenId: 0, startTime: 0, endTime: 0.4, confidence: 1.0)]
         #expect(!ConfidenceHighlighter.hasLowConfidenceWord(in: timings))
     }

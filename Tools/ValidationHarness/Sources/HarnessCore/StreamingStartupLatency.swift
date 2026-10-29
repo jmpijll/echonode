@@ -14,9 +14,7 @@ func runStreamingStartupLatency(arguments: [String]) async throws {
         print("load_seconds=\(load)")
         for index in 0 ..< 6 {
             let (_, seconds) = try await timed {
-                await manager.setLanguage("en")
-                await manager.reset()
-                _ = try await manager.process(samples: [Float](repeating: 0, count: 5600))
+                try await manager.reset()
             }
             print("setup_\(index == 0 ? "first" : "warm")_seconds=\(seconds)")
         }

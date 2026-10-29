@@ -74,3 +74,9 @@ The streaming runs fed 160 ms buffers as fast as the engine took them. The final
 ## What would reopen Nemotron 3.5 Transcribe
 
 A Mac build under about 6 GB that beats Whisper on Dutch FLEURS with the harness's scoring, or EchoNode raising its minimum RAM well above 16 GB. Its prompting and speaker labels would suit meeting notes (#68) if that happens.
+
+## Integration follow-up
+
+The app replacement and its additional Auto, primer, confidence, vocabulary and DEBUG
+pipeline checks are recorded in [the integration report](2026-10-nemotron-unified-integration.md).
+The tables above describe the original audition, not the later app-path measurements.

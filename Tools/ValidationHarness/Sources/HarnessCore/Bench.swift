@@ -246,7 +246,7 @@ func runBench(options: BenchOptions) async throws {
         print("  Parakeet Ultra ready")
     }
 
-    let nemotron: StreamingNemotronMultilingualAsrManager?
+    let nemotron: UnifiedNemotronHarness?
     if options.regressionOnly {
         do {
             nemotron = try await nemotronTask

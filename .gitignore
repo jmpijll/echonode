@@ -97,3 +97,7 @@ Tools/ValidationHarness/m51-voicelock-fleurs-report.json
 Tools/ValidationHarness/m52-ambient-vocab-report.json
 # M60 voice-lock silence-padding spike — regenerate via `swift run ... voicelock-silence`
 Tools/ValidationHarness/m60-voicelock-silence-report.json
+
+# Isolated engine measurements and the shared corpus symlink
+.measurements/
+Tools/ValidationHarness/.corpus

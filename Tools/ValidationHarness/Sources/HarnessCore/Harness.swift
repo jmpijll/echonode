@@ -150,29 +150,29 @@ enum WhisperHallucinationFilter {
     }
 }
 
-enum NemotronArtifactFilter {
-    private static let bracketedTokenPattern = "<[^<>\\s]+>"
-    static func stripLeakedTokens(_ text: String) -> String {
-        guard text.contains("<") else { return text }
-        let stripped = text.replacingOccurrences(of: bracketedTokenPattern, with: "", options: .regularExpression)
-        return stripped.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
 // MARK: - Model loading (real paths — reuses this machine's already-downloaded models)
 
 public func loadParakeet() async throws -> AsrManager {
-    let placeholder = appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory)
-    let models = try await AsrModels.downloadAndLoad(to: placeholder, version: .v3) { _ in }
+    let models: AsrModels
+    if ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] != nil {
+        models = try AsrModels.loadLocal(from: whisperModelsRoot.appendingPathComponent(Repo.parakeetV3.folderName), version: .v3)
+    } else {
+        let placeholder = appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory)
+        models = try await AsrModels.downloadAndLoad(to: placeholder, version: .v3) { _ in }
+    }
     return AsrManager(config: .default, models: models)
 }
 
 /// Parakeet Ultra from FluidAudio's default cache, the same files the app
 /// downloads into its own models folder.
 public func loadParakeetUltra() async throws -> AsrManager {
-    let directory = try await AsrModels.download(to: nil, version: .ultra)
-    let models = try await AsrModels.load(from: directory, version: .ultra)
+    let models: AsrModels
+    if ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] != nil {
+        models = try AsrModels.loadLocal(from: whisperModelsRoot.appendingPathComponent(Repo.parakeetUltra.folderName), version: .ultra)
+    } else {
+        let directory = try await AsrModels.download(to: nil, version: .ultra)
+        models = try await AsrModels.load(from: directory, version: .ultra)
+    }
     return AsrManager(config: .default, models: models)
 }
 
@@ -183,19 +183,21 @@ public func loadWhisper() async throws -> WhisperKit {
     // verified byte-identical transcripts between the two variants, so no
     // prior WER number is affected, but this was downloading/keeping the
     // superseded ~1.5GB model instead of the ~650MB one the app actually ships.
-    let modelFolder = try await WhisperKit.download(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) { _ in }
+    let modelFolder: URL = if let cached = WhisperModelFolder
+        .existing(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) {
+        cached
+    } else {
+        try await WhisperKit.download(variant: "large-v3-v20240930_turbo_632MB", downloadBase: modelsRoot) { _ in }
+    }
     try await prepareHarnessWhisperTokenizer(in: modelsRoot)
     return try await WhisperKit(harnessWhisperConfiguration(modelFolder: modelFolder, modelsRoot: modelsRoot))
 }
 
-func loadNemotron() async throws -> StreamingNemotronMultilingualAsrManager {
-    let modelsRoot = appSupportDir.appending(path: "Models", directoryHint: .isDirectory)
-    let shared = try await StreamingNemotronMultilingualAsrManager.downloadAndPreloadShared(
-        languageCode: "auto", chunkMs: 1120, to: modelsRoot
-    ) { _ in }
-    let manager = StreamingNemotronMultilingualAsrManager()
-    try await manager.loadFromShared(shared)
-    return manager
+func loadNemotron() async throws -> UnifiedNemotronHarness {
+    let directory = whisperModelsRoot.appendingPathComponent(Repo.nemotronUnified.folderName)
+    let engine = UnifiedNemotronHarness(directory: directory)
+    try await engine.prepare()
+    return engine
 }
 
 public struct CTCVocabModel {
@@ -205,28 +207,11 @@ public struct CTCVocabModel {
     public let directory: URL
 }
 
-/// M44 finding, confirmed here: `VocabularyBoostingModel.swift`'s real
-/// `runPrepare()` downloads CTC models to EchoNode's own managed directory
-/// (`Self.modelDirectory` — matches `modelDirectory` below) but then loads
-/// the tokenizer from `CtcModels.defaultCacheDirectory(for:)`, a completely
-/// different, FluidAudio-owned default cache location that `downloadAndLoad
-/// (to:)` never populates — confirmed by reading FluidAudio's own vendored
-/// source (`CtcModels.swift`/`CtcTokenizer.swift`): the two paths are
-/// unconditionally different (`.../EchoNode/Models/...` vs
-/// `.../FluidAudio/Models/...`), so `CtcTokenizer.load` throws
-/// `tokenizerNotFound` on any machine that hasn't *also* independently
-/// populated FluidAudio's own default cache (e.g. via an unrelated raw
-/// FluidAudio CLI download) — reproduced live on this machine. The real
-/// app's own `do/catch` swallows this into a misleading "Download failed —
-/// check your internet connection" status, when the actual model download
-/// succeeded correctly and only the tokenizer *lookup path* is wrong.
-/// This function loads the tokenizer from the *correct* directory so the
-/// rest of the gauntlet can exercise real CTC rescoring — see the M44
-/// report for the standalone repro of the real (buggy) path.
+/// Loads the app's explicit CTC directory. The historical default-path probe
+/// also demonstrates why Unified's streaming configuration needs a fallback:
+/// FluidAudio still constructs that rescorer with its unrelated default cache.
 public func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPathBugConfirmed: Bool) {
-    let modelDirectory = appSupportDir
-        .appending(path: "Models", directoryHint: .isDirectory)
-        .appendingPathComponent(CtcModelVariant.ctc110m.repo.folderName, isDirectory: true)
+    let modelDirectory = whisperModelsRoot.appendingPathComponent(CtcModelVariant.ctc110m.repo.folderName, isDirectory: true)
     let models = try await CtcModels.downloadAndLoad(to: modelDirectory)
     let spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
 
@@ -235,7 +220,7 @@ public func loadCTCVocabModel() async throws -> (model: CTCVocabModel, realAppPa
         _ = try await CtcTokenizer.load(from: CtcModels.defaultCacheDirectory(for: models.variant))
     } catch {
         realAppPathBugConfirmed = true
-        print("  CONFIRMED BUG: real app's tokenizer-loading path fails — \(error)")
+        print("  Default SDK tokenizer lookup fails; using the explicit app path — \(error)")
     }
 
     let tokenizer = try await CtcTokenizer.load(from: modelDirectory)
@@ -408,31 +393,13 @@ func runAppleSpeech(samples: [Float], language: String?, terms: [String], instal
     return run
 }
 
-func runNemotron(manager: StreamingNemotronMultilingualAsrManager, samples: [Float], language: String?, chunked: Bool) async -> EngineRun {
+func runNemotron(manager: UnifiedNemotronHarness, samples: [Float], language: String?, chunked: Bool) async -> EngineRun {
     var run = EngineRun(engine: "Nemotron")
     do {
         let start = Date()
-        await manager.setLanguage(language)
-        await manager.reset()
-        let silenceCount = Int(0.35 * sampleRate)
-        _ = try await manager.process(samples: [Float](repeating: 0, count: silenceCount))
-        if chunked {
-            let chunkSize = Int(0.085 * sampleRate)
-            var offset = 0
-            while offset < samples.count {
-                let end = min(offset + chunkSize, samples.count)
-                _ = try await manager.process(samples: Array(samples[offset ..< end]))
-                offset = end
-            }
-        } else {
-            _ = try await manager.process(samples: samples)
-        }
-        let (rawText, timings) = try await manager.finishWithTokenTimings()
-        let text = NemotronArtifactFilter.stripLeakedTokens(rawText)
+        // Shared app feeder always uses bounded 160 ms chunks.
+        let (text, timings) = try await manager.transcribe(samples, language: language)
         run.transcript = text
-        if text != rawText {
-            run.rawTranscriptBeforeFilter = rawText
-        }
         run.wordConfidences = timings.map { WordConfidence(token: $0.token, confidence: $0.confidence) }
         run.elapsedSeconds = Date().timeIntervalSince(start)
     } catch {
@@ -841,6 +808,8 @@ public func runValidationHarness() async throws {
                 .appendingPathComponent("sensevoice-report.json")
         )
         print("Report written to sensevoice-report.json")
+    case "nemotron-vocabulary":
+        try await runUnifiedVocabularyCheck()
     case "export-manifest":
         // Writes the bench task list (absolute audio paths + references)
         // for external candidate-model columns (Tools/Qwen3Bench) to
@@ -1015,17 +984,10 @@ func runM44Gauntlet() async throws {
                         ctc: ctc, ctcModelDirectory: ctc.directory
                     )
                 }
-                let (nemotronRaw, nemotronTimings) = await (try? { () -> (String, [TokenTiming]) in
-                    await nemotron.setLanguage(item.language)
-                    await nemotron.reset()
-                    let silenceCount = Int(0.35 * sampleRate)
-                    _ = try await nemotron.process(samples: [Float](repeating: 0, count: silenceCount))
-                    _ = try await nemotron.process(samples: samples)
-                    return try await nemotron.finishWithTokenTimings()
-                }()) ?? (nil, nil)
+                let (nemotronRaw, nemotronTimings) = await (try? nemotron.transcribe(samples, language: item.language)) ?? (nil, nil)
                 if let nemotronRaw, let nemotronTimings {
                     nemotronRun.boostedTranscript = await rescoreWithVocabulary(
-                        transcript: NemotronArtifactFilter.stripLeakedTokens(nemotronRaw), tokenTimings: nemotronTimings,
+                        transcript: nemotronRaw, tokenTimings: nemotronTimings,
                         audioSamples: samples, terms: terms, ctc: ctc, ctcModelDirectory: ctc.directory
                     )
                 }

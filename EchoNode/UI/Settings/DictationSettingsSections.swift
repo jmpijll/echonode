@@ -22,7 +22,7 @@ struct LanguageSections: View {
                 }
             }
             .settingsAnchor(.dictation, "Language")
-            Text("Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.")
+            Text(settings.transcriptionEngine.languageAdvice(for: settings.dictationLanguage))
                 .font(.callout)
                 .foregroundStyle(.secondary)
             Toggle(isOn: $settings.languageSuggestionEnabled) {

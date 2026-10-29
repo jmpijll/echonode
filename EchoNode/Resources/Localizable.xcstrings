@@ -3585,6 +3585,54 @@
         }
       }
     },
+    "Nemotron Unified 0.6B": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron Unified 0.6B"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron Unified 0.6B"
+          }
+        }
+      }
+    },
+    "For better Nemotron accuracy, choose a language instead of Auto-detect.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For better Nemotron accuracy, choose a language instead of Auto-detect."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies voor nauwkeurigere herkenning met Nemotron zelf een taal in plaats van 'Automatisch detecteren'."
+          }
+        }
+      }
+    },
+    "Nemotron uses Auto-detect for this language. Choose another Speech Engine to set it explicitly.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron uses Auto-detect for this language. Choose another Speech Engine to set it explicitly."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nemotron gebruikt voor deze taal 'Automatisch detecteren'. Kies een andere spraakengine om de taal expliciet in te stellen."
+          }
+        }
+      }
+    },
     "Nemotron": {
       "localizations": {
         "en": {
@@ -5553,18 +5601,18 @@
         }
       }
     },
-    "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation.": {
+    "Streams your words onto the screen as you speak, across 25 European languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation. Choose a language for best accuracy.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Streams your words onto the screen as you speak, across 100+ languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation."
+            "value": "Streams your words onto the screen as you speak, across 25 European languages including Dutch. An experimental Speech Engine — enable it in Settings → Dictation. Choose a language for best accuracy."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zet je woorden live op het scherm terwijl je praat, in 100+ talen waaronder Nederlands. Een experimentele spraakengine — schakel die in via Instellingen → Dictaat."
+            "value": "Je woorden verschijnen op het scherm terwijl je spreekt, in 25 Europese talen, waaronder Nederlands. Een experimentele spraakengine, in te schakelen via Instellingen → Dictaat. Kies zelf een taal voor de nauwkeurigste herkenning."
           }
         }
       }

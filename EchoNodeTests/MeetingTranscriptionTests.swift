@@ -21,7 +21,7 @@ struct MeetingTranscriptionTests {
     @Test func nemotronLeakedMarkerInTimingsDoesNotDiscardTranscript() throws {
         let raw = "Hello<unk> world"
         let transcript = Transcript(
-            text: NemotronArtifactFilter.stripLeakedTokens(raw),
+            text: UnknownTokenFilter.strip(raw),
             tokenTimings: [token("▁Hello", 0), token("<unk>", 0.5), token("▁world", 1)]
         )
         let words = try MeetingTranscription.timedWords(from: transcript, engine: .nemotronStreaming)

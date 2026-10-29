@@ -138,13 +138,9 @@ private struct Stores {
         // Shared with DictationCoordinator below — one instance each, so
         // ModelManager's prepare/download/status/removeDownload machinery
         // and the coordinator's live-session calls stay in sync.
-        // One `.appleSpeech` engine, two instances by role — a batch
-        // `AppleSpeechTranscriptionEngine` in ModelManager (file
-        // transcription) and a streaming `AppleSpeechStreamingTranscription
-        // Engine` in the controller (live dictation). Both back the same
-        // OS `DictationTranscriber`; the split is which feeding mode each
-        // dictation path needs, not two separate engines to the user.
-        let nemotronStreaming = NemotronStreamingEngine()
+        // Apple Speech uses separate batch and streaming instances of the
+        // same OS transcriber. Nemotron shares one instance for both roles.
+        let nemotronStreaming = Self.makeNemotron(vocabularyBoosting)
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
         let appState = appState
         let modelManager = Self.makeModelManager(
@@ -284,6 +280,10 @@ private struct Stores {
         }
 
         Self.shared = self
+    }
+
+    private static func makeNemotron(_ vocabulary: VocabularyBoostingModel) -> NemotronStreamingEngine {
+        NemotronStreamingEngine(vocabulary: { terms in await vocabulary.streamingVocabulary(terms) })
     }
 
     private static func makeModelManager(
