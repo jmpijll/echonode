@@ -123,6 +123,34 @@ Use `--auto` to compare the Auto prompt against explicit languages, and `--prime
 350 ms of leading silence. Reports have separate `-auto` / `-primer` suffixes. The probe logs
 partial count and prefix rewrites, confidence range, detected language, and manager-switch time.
 `--switch-test` repeats one clip per language three times with the app's candidate-before-cleanup order.
+For Auto-policy experiments, `--trace` retains audio-clock partials and language confidence
+in each record, including the final update. `--lock` detects a prompt from partial text,
+loads a candidate before releasing any previous manager, and replays the retained audio.
+Tune `--lock-words 5`, `--lock-confidence 0.9`, `--lock-languages en,nl,de,fr,es` and
+`--lock-primer`. `--prefix-handoff` keeps Auto until the replay preserves the displayed
+prefix; otherwise it finishes with Auto. `--prior-language fr --prior-after 3` tests a
+synthetic prior only when Auto has emitted no text. It does not read real user history.
+`--keep-auto-partials` keeps Auto's live text for the whole recording and uses the
+candidate only for the final result, after the app hides live text. Candidate managers
+are released after each session unless `--reuse-candidate` is supplied.
+`--lock-deadline 6` bounds when detection may lock. `--realtime` paces buffer arrivals
+and records wall-clock release latency and partial-update gaps.
+`--prompt-language` supplies a fixed prompt for negative controls. `--label NAME` keeps
+candidate reports separate. These are research paths, not app behavior.
+
+Use `ModelWatch/run-locked.sh COMMAND ...` for every benchmark on the shared Mac. It
+acquires `/tmp/echonode-heavy-bench.lock`, waits for 1-minute load below 3.0, logs load,
+and releases the lock on exit. Build first, outside the lock. Deny network access during
+measurements. `--download-only` fetches only the required streaming files into the supplied
+scratch directory if missing, without loading models or benchmarking.
+`python3 ModelWatch/analyze-auto.py REPORT ...` summarizes WER, rewritten clips, removed
+characters, finish latency, replay time and wrong-language locks. The serial-feeder
+release estimate includes pending append/replay work; it is not a microphone measurement.
+Live rewrites and final replacements are reported separately, because the app hides the
+HUD's live transcript at release. `analyze-auto.py --screen AUTO EXPLICIT` screens
+confidence/length/deadline settings from paired traces; wrong prompts invalidate a row,
+and selected settings still need a causal replay run.
+The app loader, language detector and harness WER normalizer are symlinked into this package.
 Findings:
 [`docs/research/2026-10-nemotron-models.md`](../docs/research/2026-10-nemotron-models.md).
 
