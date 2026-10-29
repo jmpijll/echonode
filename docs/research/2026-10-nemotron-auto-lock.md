@@ -131,6 +131,71 @@ observations after the recording ends are excluded from visible-update timing,
 because the controller has already hidden the live transcript. The subset's WER
 is not substituted for the full 300-clip accuracy result.
 
+## Memory review
+
+The #90 review requested a memory check before merge, particularly because polish
+runs after release on this 16 GB Mac. The same 30 paired clips (349 seconds) were
+run at real arrival cadence, in one fresh process per policy. Each process loaded
+one Auto manager before its capture clock; the after process used the unchanged
+shared helper and loaded candidates at the normal language lock. No other ASR or
+Foundation Models manager was loaded into either process. The runs held the shared
+lock separately and began at one-minute loads 2.77 and 2.30, with network denied.
+Both completed with zero errors, and their transcripts and WER values exactly
+match the previous paced reports for all 30 IDs.
+
+Memory is in MiB (1,048,576 bytes):
+
+| Process metric | Auto before | Final replay after | Difference |
+| --- | ---: | ---: | ---: |
+| Maximum resident set size | 633.8 | 617.0 | −16.8 |
+| Peak physical footprint | 55.3 | 69.6 | +14.3 |
+| Physical footprint just after initial Auto load | 33.44 | 33.39 | −0.05 |
+| Median current footprint at final delivery | 31.3 | 43.9 | +12.6 |
+| Maximum current footprint at final delivery | 51.2 | 68.6 | +17.3 |
+
+`/usr/bin/time -l` and FluidAudio 0.18.0's `SystemInfo` helpers agree exactly on
+both process peaks: RSS 664,567,808 / 646,938,624 bytes, physical footprint
+57,935,048 / 72,975,176 bytes. Both RSS peaks occurred during initial Auto loading,
+so the lower after RSS is not evidence of a memory saving. The physical-footprint
+increase is 15,040,128 bytes (15.04 MB), comfortably below the review's roughly
+700 MB additional-memory threshold. RSS includes resident file mappings and is
+not interchangeable with physical footprint.
+
+There were 17 candidate loads. Warm local loading at lock took median **114.5 ms**,
+range **109.3–121.4 ms**. At loader return, the current-footprint increment was
+median **0 MiB**, maximum **1.17 MiB**; the RSS increment was median **0 MiB**,
+maximum **1.25 MiB**. These point-in-time increments describe loading, not the
+whole decoding session: subsequent state allocations are included in the process
+peaks above. Comparing matching clips at final delivery, the largest current
+footprint increase was **17.3 MiB**.
+
+The existing helper already calls candidate `cleanup()` before returning the final
+result, leaving one retained Auto manager. The final-delivery figures include any
+remaining Auto buffers and allocator/cache residency; cleanup does not imply every
+page immediately returns to the OS. No memory fix or extra resident manager cache
+is needed for this measured threshold. This measures ASR process cost, not a
+combined Foundation Models/ASR stress test; separate Core ML/ANE/compiler and
+Foundation Models service memory is outside these process counters.
+
+The observer was confined to a scratch ModelWatch binary. It called
+`SystemInfo.currentResidentMemoryBytes()`, `peakResidentMemoryBytes()`,
+`currentPhysicalFootprintBytes()` and `peakPhysicalFootprintBytes()` around initial
+load, each candidate factory call, final delivery and process exit. Candidate load
+time brackets only `NemotronUnified.load`. The two temporarily instrumented tool
+sources were restored before either run; app and shared-session sources were
+unchanged. The commands, each inside `run-locked.sh`, were:
+
+```sh
+/usr/bin/time -l -o memory-before-time.txt sandbox-exec -p '(version 1)(allow default)(deny network*)' ModelWatch-memory pilot.json stream-70_7_7 Models --auto --primer --trace --realtime --label memory-before
+/usr/bin/time -l -o memory-after-time.txt sandbox-exec -p '(version 1)(allow default)(deny network*)' ModelWatch-memory pilot.json stream-70_7_7 Models --final-replay --realtime --label memory-after
+```
+
+The kernel peaks capture transient spikes without relying on polling intervals.
+Raw logs, time output, observation sources and the paired summary are retained in
+the worktree's ignored `.measurements/memory-*` files. The approved scratch model
+cache is removed again after the PR update. This follow-up changes documentation
+only, so the already-passing app and regression gates were not rerun, as requested.
+
 ## Empty-clip controls
 
 The same 4.92-second French file was run in fresh processes with network denied.
