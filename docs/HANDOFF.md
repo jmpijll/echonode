@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-29 (Nemotron Unified for the next release; guarded copy-edit polish is the default).
+**Last updated:** 2026-10-29 (Nemotron Auto quality measured; guarded copy-edit polish is the default).
 
 ## Where things stand
 
@@ -17,12 +17,8 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   the measured alternatives did not justify changing compute, prewarm or session settings.
   The [polish hill climb](research/2026-10-polish-hill-climb.md) adds `Tools/PolishBench` and 105 multilingual
   fixtures. The [guarded copy-edit follow-up](research/2026-10-keep-my-words.md) makes Keep my words the default for unset categories and adds a safety check for all tones. Code stays Literal; saved tones, including Casual, are kept. Its final paired 405-item run kept all 12 literal requests, improved correction/grammar scores and reduced median polish latency by 24.1%. Orchestrator review accepted the two marginal speed/WER-interval misses following the owner's option-B decision. Generate/build/test/lint pass, with 1,318 tests in 144 suites.
-  Local release-prep verification passes 1,296 tests in 141 suites; generate, build and strict lint also pass.
-- **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. Generate, build, 1,296 tests and strict
-  lint pass; the regression gate passes 30 cells / 58 items. Full bench covers 448 items / 2,688 recognitions
-  with zero errors and unchanged FluidAudio WER, so the baseline is retained.
-  [Audit and measurements](research/2026-10-fluidaudio-0.18.0.md). #83 remains separate.
-- **Next release:** #83's experimental Nemotron backend uses Unified 0.6B at 1.12 s, with real confidence and visible Auto advice. Generate/build/test/lint pass, 1,298 tests in 141 suites. The 448-item full benchmark has zero errors; `make validate` passes 30 cells / 58 items after refreshing only Nemotron's 35 baseline cells. Auto quality policy and the owner's microphone/AX check remain for review. [Measurements](research/2026-10-nemotron-unified-integration.md).
+- **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. The SDK audit's full benchmark covered 448 items / 2,688 recognitions with zero errors and unchanged FluidAudio WER. The subsequent Nemotron changes and current gate coverage are described below. [SDK audit](research/2026-10-fluidaudio-0.18.0.md).
+- **Next release:** #83's experimental Nemotron backend uses Unified 0.6B at 1.12 s, with real confidence and explicit-language advice. #87 keeps Auto live text and uses a confident early English, French or Spanish signal for an explicit final replay: FLEURS mean WER is 7.11% vs 8.00%, with no language worse, zero live rewrites and unchanged paired release latency. Extra decoding costs about 46% more total decode time in the corpus run; short/uncertain and vocabulary sessions keep Auto. Generate/build/test/lint pass, 1,326 tests in 145 suites. `make validate` passes 35/35 cells and 58/58 items (406 results, zero errors); the new Auto column adds only five clean baseline cells. The empty French case is explained; owner microphone/AX checks remain. [Integration](research/2026-10-nemotron-unified-integration.md), [Auto measurements](research/2026-10-nemotron-auto-lock.md).
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
@@ -56,7 +52,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   review LICENSE/README for a public audience, then add Sparkle updates and revisit the private-repo rule.
 - **Paused GitHub Actions:** both workflows stay disabled. Re-enable only on the owner's say-so; local
   verification is the only gate until then. See the paused-workflow instructions below.
-- **Model watch** ([`ROADMAP.md`](ROADMAP.md)): #83's Nemotron Unified replacement is implemented for the next release, at 1.12 s. Explicit FLEURS mean WER is 6.86% vs 10.15% before; Auto is 8.00% and needs an explicit-language recommendation, especially for French and Spanish. Owner-run microphone/AX smoke and review of that Auto policy remain. [Integration checks](research/2026-10-nemotron-unified-integration.md). Nemotron 3.5 Transcribe remains rejected. New candidates audition in `Tools/ModelWatch`.
+- **Model watch** ([`ROADMAP.md`](ROADMAP.md)): #83/#87's Nemotron Unified replacement and Auto final replay are implemented for the next release. Explicit FLEURS mean WER is 6.86%; Auto improves from 8.00% to 7.11% while keeping live text stable. Selecting a language remains recommended for short/uncertain openings and the empty French clip. Extra decoder work and mixed-language sessions remain limitations; owner-run microphone/AX smoke is still open. [Auto checks](research/2026-10-nemotron-auto-lock.md). Nemotron 3.5 Transcribe remains rejected. New candidates audition in `Tools/ModelWatch`.
 - **Trigger-based, not scheduled** ([`ROADMAP.md`](ROADMAP.md)): M43 per-term vocabulary sensitivity (when a real
   report asks), M59's Whisper vocabulary hints, the standing engine re-audition triggers. The MCP server,
   voice-driven actions and an automatic update check (blocked on #16) are parked or blocked there.
@@ -106,7 +102,7 @@ the owner says credits are back (`gh workflow enable CI` + `gh workflow enable R
 - **Whisper + saved vocabulary** is disabled: #372 / #514 fixed the empty transcript for plain decoding, but the
   prompt still empties short utterances with word timestamps on and corrupts Dutch/German text; don't restore
   `promptTokens` until `whisper-prompt-matrix` is clean (`ROADMAP.md`, M59).
-- **Nemotron Unified supplies real token confidences.** The existing 0.7 uncertainty threshold is inherited, not calibrated anew for this model. Auto is less accurate than explicit prompts and returned one empty French FLEURS transcript; the UI recommends selecting a language. See the integration report before treating Auto as equivalent to an explicit prompt.
+- **Nemotron Unified supplies real token confidences.** The existing 0.7 uncertainty threshold is inherited, not calibrated anew for this model. Auto final replay improves mean FLEURS WER to 7.11%, but the empty French clip has no partial-text evidence to lock from, and the UI still recommends selecting a language for short/uncertain cases. No recent-language prior ships. See the Auto report before treating it as equivalent to an explicit prompt.
 - **AI polish's "never answer, just reword" guardrail is weaker for French and Spanish** than for English, German
   and Dutch (M48, small samples) — a probabilistic ceiling, not a bug to fix blind. M29's leaked-instruction
   ceiling is the same class: an adversarial standing instruction can override the language rule.

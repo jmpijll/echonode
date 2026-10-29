@@ -79,6 +79,17 @@ Offline gate tests (no models, no network, no permissions):
 swift test
 ```
 
+Regression mode now requires seven paths, including separate `Nemotron` explicit
+and `Nemotron (Auto)` columns, across five languages: 35 clean cells and 58 canonical
+items. The Auto column compiles the same session helper as the app. Its five clean
+baseline cells were added selectively; the previous 180 aggregates are unchanged.
+`export-manifest --regression` exports exactly those 58 items for isolated checks.
+
+For an offline run inside an outer `sandbox-exec` network-denial profile, pass
+`make validate VALIDATION_SWIFT_FLAGS=--disable-sandbox` to avoid nesting SwiftPM's
+build sandbox. The outer runtime sandbox still denies network access; ordinary
+`make validate` keeps SwiftPM's default behavior.
+
 Target layout: `HarnessGate` (pure regression-gate decision + its offline
 tests), `HarnessCore` (engine loading, corpus, bench; its tests pin the
 canonical regression manifest to the checked-in corpus and baseline),
