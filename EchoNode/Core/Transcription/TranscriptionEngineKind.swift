@@ -12,7 +12,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
     case parakeetUltra
     case parakeet
     case whisper
-    /// Nemotron 3.5 Multilingual streaming. Experimental (`isExperimental`)
+    /// Nemotron Unified multilingual streaming. Experimental (`isExperimental`)
     /// now that Apple Speech also streams — kept for non-Apple multilingual
     /// streaming, chosen over FluidAudio's sliding-window pseudo-streamer.
     case nemotronStreaming
@@ -90,8 +90,8 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
             """)
         case .nemotronStreaming:
             String(localized: """
-            Streams your words onto the screen as you speak, across 100+ languages including Dutch. An \
-            experimental Speech Engine — enable it in Settings → Dictation.
+            Streams your words onto the screen as you speak, across 25 European languages including Dutch. An \
+            experimental Speech Engine — enable it in Settings → Dictation. Choose a language for best accuracy.
             """)
         case .appleSpeech:
             String(localized: """
@@ -99,6 +99,17 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
             EchoNode, and your words appear live as you speak.
             """)
         }
+    }
+
+    /// Match the selected backend's measured Auto behavior at the language picker.
+    func languageAdvice(for language: DictationLanguage) -> String {
+        guard self == .nemotronStreaming else {
+            return String(localized: "Auto-detect works well for most speech; pick a language to speed up recognition or fix misdetection.")
+        }
+        if let code = language.isoCode, NemotronUnified.language(code) == .auto {
+            return String(localized: "Nemotron uses Auto-detect for this language. Choose another Speech Engine to set it explicitly.")
+        }
+        return String(localized: "For better Nemotron accuracy, choose a language instead of Auto-detect.")
     }
 
     /// The single reason to pick this engine, in one line — what onboarding
@@ -121,7 +132,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .parakeet: "Parakeet TDT v3"
         case .parakeetUltra: "Parakeet TDT v3, post-trained"
         case .whisper: "Whisper large-v3-turbo"
-        case .nemotronStreaming: "Nemotron 3.5 Streaming Multilingual"
+        case .nemotronStreaming: String(localized: "Nemotron Unified 0.6B")
         case .appleSpeech: "Apple Speech (on-device)"
         }
     }
@@ -145,9 +156,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         // This reports that honestly instead of promising a hint that never
         // fires; flip it together with that call.
         case .vocabulary: self != .whisper
-        // Nemotron's per-word confidence is a hardcoded 1.0 upstream, so it
-        // carries no usable signal (History skips it for the same reason).
-        case .confidence: self != .nemotronStreaming
+        case .confidence: true
         }
     }
 }

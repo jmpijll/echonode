@@ -2,13 +2,14 @@ import AVFoundation
 import CoreML
 import FluidAudio
 import Foundation
+import Synchronization
 
 // Candidate-model columns — see Package.swift. Reads a manifest JSON produced by
 // the main harness's `export-manifest` mode, runs every item through the chosen
 // candidate, and writes modelwatch-<mode>-report.json in the bench-report.json
 // record shape. Results: docs/research/2026-10-nemotron-models.md.
 //
-// Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|stream-70_7_7|stream-70_13_13> <modelsDir>
+// Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|legacy|stream-70_7_7|stream-70_13_13> <modelsDir>
 //   Use a scratch <modelsDir>, not the app's model cache.
 //   lite:    <modelsDir>/nemotron-3.5-transcribe-lite-coreml laid out like the HF repo
 //            (coreml/lite_*_w48.mlmodelc, assets/); English-trained CTC head, no language input
@@ -79,15 +80,25 @@ enum WER {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count >= 4, ["lite", "unified"].contains(arguments[2]) || arguments[2].hasPrefix("stream-") else {
-    print("Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|stream-70_7_7> <modelsDir>")
+guard arguments.count >= 4, ["lite", "unified", "legacy"].contains(arguments[2]) || arguments[2].hasPrefix("stream-") else {
+    print("Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|legacy|stream-70_7_7> <modelsDir>")
     exit(1)
 }
 
-let manifest = try JSONDecoder().decode([ManifestItem].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[1])))
+var manifest = try JSONDecoder().decode([ManifestItem].self, from: Data(contentsOf: URL(fileURLWithPath: arguments[1])))
+if arguments.contains("--switch-test") {
+    let onePerLanguage = ["en", "nl", "de", "fr", "es"].compactMap { code in manifest.first { $0.language == code } }
+    manifest = Array(repeating: onePerLanguage, count: 3).flatMap(\.self)
+}
+
 let mode = arguments[2]
+let autoPrompt = arguments.contains("--auto")
+let primer = arguments.contains("--primer")
+let reportSuffix = (autoPrompt ? "-auto" : "") + (primer ? "-primer" : "")
+    + (arguments.contains("--switch-test") ? "-switches" : "")
 let modelsDir = URL(fileURLWithPath: arguments[3], isDirectory: true)
 let engineName = switch mode {
+case "legacy": "Nemotron 3.5 Streaming Multilingual*"
 case "lite": "Nemotron 3.5 Transcribe Lite*"
 case "unified": "Nemotron Unified 0.6B*"
 default: "Nemotron Unified 0.6B \(mode)*"
@@ -99,6 +110,25 @@ var transcribe: (_ samples: [Float], _ language: String) async throws -> String
 var lastFinishSeconds = 0.0
 var finishTimes: [Double] = []
 switch mode {
+case "legacy":
+    // Cached reference for the before/after Auto comparison. Mirrors the old
+    // app's 1120 ms tier, 350 ms primer and generic leaked-token filter.
+    let directory = modelsDir.appending(path: Repo.nemotronMultilingual.folderName + "/multilingual/1120ms")
+    let shared = try await StreamingNemotronMultilingualAsrManager.preloadShared(from: directory)
+    let manager = StreamingNemotronMultilingualAsrManager()
+    try await manager.loadFromShared(shared)
+    transcribe = { samples, language in
+        await manager.setLanguage(autoPrompt ? nil : language)
+        await manager.reset()
+        _ = try await manager.process(samples: [Float](repeating: 0, count: 5600))
+        for start in stride(from: 0, to: samples.count, by: 2560) {
+            _ = try await manager.process(samples: Array(samples[start ..< min(start + 2560, samples.count)]))
+        }
+        let (text, _) = try await manager.finishWithTokenTimings()
+        return text.replacingOccurrences(of: "<[^<>\\s]+>", with: "", options: .regularExpression)
+            .replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 case "lite":
     let loadStart = Date()
     let models = try NemotronTranscribeLiteModels.load(
@@ -130,10 +160,13 @@ default:
         print("stream mode needs left_chunk_right frames, e.g. stream-70_7_7")
         exit(1)
     }
-    var managers: [String: StreamingUnifiedAsrManager] = [:]
+    var current: (String, StreamingUnifiedAsrManager)?
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
     transcribe = { samples, language in
-        if managers[language] == nil {
+        let language = autoPrompt ? "auto" : language
+        if current?.0 != language {
+            let switching = Date()
+            let previous = current?.1
             guard let lang = NemotronUnifiedLanguage(rawValue: language) else {
                 throw NSError(domain: "bench", code: 3, userInfo: [NSLocalizedDescriptionKey: "no prompt for \(language)"])
             }
@@ -142,12 +175,18 @@ default:
                 leftFrames: frames[0], chunkFrames: frames[1], rightFrames: frames[2],
                 family: .nemotronMultilingual(lang)
             ))
-            try await manager.loadModels(to: modelsDir)
-            print("Loaded \(language) in \(String(format: "%.1f", Date().timeIntervalSince(loadStart))) s")
-            managers[language] = manager
+            try await manager.loadModels(from: modelsDir.appendingPathComponent(Repo.nemotronUnified.folderName))
+            await previous?.cleanup()
+            print(
+                "Loaded \(language) in \(String(format: "%.3f", Date().timeIntervalSince(loadStart))) s; switch_total_seconds=\(Date().timeIntervalSince(switching))"
+            )
+            current = (language, manager)
         }
-        let manager = managers[language]!
+        let manager = current!.1
         try await manager.reset()
+        let partials = PartialProbe()
+        await manager.setPartialTranscriptCallback { partials.receive($0) }
+        let samples = primer ? [Float](repeating: 0, count: 5600) + samples : samples
         let step = 2560 // 160 ms
         for start in stride(from: 0, to: samples.count, by: step) {
             let count = min(step, samples.count - start)
@@ -164,6 +203,10 @@ default:
         let t = Date()
         let text = try await manager.finish()
         lastFinishSeconds = Date().timeIntervalSince(t)
+        let timings = await manager.consumeTokenTimings()
+        print(
+            "probe partials=\(partials.count) rewrites=\(partials.rewrites) tokens=\(timings.count) low_confidence=\(timings.filter { $0.confidence < 0.7 }.count) min_confidence=\(timings.map(\.confidence).min() ?? 1) tag=\(text.contains("<")) detected_language=\(TranscriptLanguageDetector.detect(text) ?? "nil")"
+        )
         return text
     }
 }
@@ -228,6 +271,27 @@ if !finishTimes.isEmpty {
 let encoder = JSONEncoder()
 encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-    .appendingPathComponent("modelwatch-\(mode)-report.json")
+    .appendingPathComponent("modelwatch-\(mode)\(reportSuffix)-report.json")
 try encoder.encode(records).write(to: outputURL)
 print("Report written to \(outputURL.path)")
+
+final class PartialProbe: Sendable {
+    private let state = Mutex((text: "", count: 0, rewrites: 0))
+    var count: Int {
+        state.withLock { $0.count }
+    }
+
+    var rewrites: Int {
+        state.withLock { $0.rewrites }
+    }
+
+    func receive(_ text: String) {
+        state.withLock {
+            if !text.hasPrefix($0.text) {
+                $0.rewrites += 1
+            }
+            $0.text = text
+            $0.count += 1
+        }
+    }
+}

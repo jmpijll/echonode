@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- Nemotron live text waits for blank-span recovery to settle and skips unchanged updates.
+- More accurate experimental Nemotron live text with Unified 0.6B, still at 1.12-second streaming latency. Mean word error fell from 10.15% to 6.86% on 300 real-speech FLEURS clips across English, Dutch, German, French and Spanish. The model covers 25 European languages and needs a new download of about 0.62 GB; the name and experimental opt-in stay the same.
+- Nemotron now supplies real confidence scores for uncertain-word highlighting and insertion prompts. Language advice recommends an explicit language: Auto scored 8.00% mean word error, with larger gaps in French and Spanish. Belarusian, Bosnian and Serbian use Auto, and the picker explains that fallback.
+
+### Fixed
 - Parakeet and Parakeet Ultra use corrected word timings around long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
 
 ## [4.1.0] - 2026-10-28

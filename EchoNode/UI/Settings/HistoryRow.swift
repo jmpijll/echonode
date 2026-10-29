@@ -16,16 +16,8 @@ struct HistoryRow: View {
     /// treated the same as absence, not an error — this is a diagnostic
     /// feature, never load-bearing for anything else in History.
     ///
-    /// Nemotron's `TokenTiming.confidence` is a hardcoded `1.0` in
-    /// FluidAudio's own vendored source, not a real computed signal — every token
-    /// always scores above the highlight threshold, so running the
-    /// highlighter against it doesn't "find nothing uncertain," it *can't*
-    /// find anything, ever. Skipping it here is the honest behavior: no
-    /// highlight shown, rather than one that silently means nothing.
     private var confidenceTimings: [TokenTiming]? {
-        guard entry.engine != TranscriptionEngineKind.nemotronStreaming.rawValue,
-              let data = entry.confidenceData
-        else { return nil }
+        guard let data = entry.confidenceData else { return nil }
         return try? JSONDecoder().decode([TokenTiming].self, from: data)
     }
 

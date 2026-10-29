@@ -107,14 +107,23 @@ here and never enter the main graph. Targets: `Qwen3Bench`, `OmniBench`
 (Meta Omnilingual ASR) and `Qwen3StreamSpike`; all read a manifest exported
 by the main harness and write their own gitignored report.
 
+`ValidationHarness nemotron-vocabulary` checks Unified's streaming configuration and the
+explicit-path CTC fallback on the standing multilingual jargon cases. Use the isolated
+`ECHONODE_VALIDATION_MODELS_DIRECTORY` override and deny network access.
+
 ## ModelWatch/ — FluidAudio candidate sandbox
 
 The standing place to audition new speech models that FluidAudio supports before the app or the
 main harness bumps. It pins its own FluidAudio version (0.18.0), reads the harness's
 `export-manifest` output and writes a gitignored `modelwatch-<mode>-report.json` in the bench
 record shape. Modes: `lite` (Nemotron 3.5 Transcribe Lite), `unified` (Nemotron Unified 0.6B
-offline) and `stream-<left>_<chunk>_<right>` (its streaming encoder, fed 160 ms buffers). Pass a
-scratch models directory, never the app's model cache. Findings:
+offline), `legacy` (cached Nemotron 3.5 reference) and `stream-<left>_<chunk>_<right>` (its streaming encoder, fed 160 ms buffers). Pass a
+scratch models directory, never the app's model cache. Streaming mode loads cached files locally.
+Use `--auto` to compare the Auto prompt against explicit languages, and `--primer` to test
+350 ms of leading silence. Reports have separate `-auto` / `-primer` suffixes. The probe logs
+partial count and prefix rewrites, confidence range, detected language, and manager-switch time.
+`--switch-test` repeats one clip per language three times with the app's candidate-before-cleanup order.
+Findings:
 [`docs/research/2026-10-nemotron-models.md`](../docs/research/2026-10-nemotron-models.md).
 
 ## CohereCoreMLSpike/ — archived reference driver

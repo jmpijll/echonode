@@ -28,11 +28,11 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
         return MeetingTranscriptionResult(words: words, duration: audio.duration)
     }
 
-    static func timedWords(from transcript: Transcript, engine: TranscriptionEngineKind) throws -> [MeetingWord] {
+    static func timedWords(from transcript: Transcript, engine _: TranscriptionEngineKind) throws -> [MeetingWord] {
         let text = UnknownTokenFilter.strip(transcript.text)
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { throw MeetingTranscriptionError.noWords }
-        let timed = timedWords(from: transcript.tokenTimings ?? [], engine: engine)
+        let timed = timedWords(from: transcript.tokenTimings ?? [])
         let matches = MeetingWordAlignment.align(
             transcript: words.map(normalized), timed: timed.map { normalized($0.text) }
         )
@@ -44,7 +44,7 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
 
     /// Unmarked continuations belong to the previous timed word, including
     /// attributed runs whose boundaries do not necessarily coincide with words.
-    private static func timedWords(from timings: [TokenTiming], engine: TranscriptionEngineKind) -> [MeetingWord] {
+    private static func timedWords(from timings: [TokenTiming]) -> [MeetingWord] {
         var result: [MeetingWord] = []
         var current: MeetingWord?
         var boundaryPending = false
@@ -52,8 +52,7 @@ nonisolated enum MeetingTranscriptionError: Error, Equatable {
             let startsWord = timing.token.hasPrefix("▁") || timing.token.first?.isWhitespace == true
             let endsWord = timing.token.hasSuffix("▁") || timing.token.last?.isWhitespace == true
             let raw = timing.token.replacingOccurrences(of: "▁", with: " ")
-            let filtered = engine == .nemotronStreaming
-                ? NemotronArtifactFilter.stripLeakedTokens(raw) : UnknownTokenFilter.strip(raw)
+            let filtered = UnknownTokenFilter.strip(raw)
             let pieces = filtered.split(whereSeparator: \.isWhitespace)
             if pieces.isEmpty {
                 boundaryPending = boundaryPending || startsWord || endsWord

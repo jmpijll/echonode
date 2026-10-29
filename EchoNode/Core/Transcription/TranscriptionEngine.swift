@@ -15,10 +15,12 @@ nonisolated struct Transcript {
     /// Per-token timing from the ASR backend, when it reports it — Parakeet
     /// and Nemotron both do; WhisperKit's own vocabulary mechanism doesn't
     /// need it. `nil` when the engine doesn't
-    /// supply it or vocabulary boosting isn't in play. Only ever consumed by
-    /// `VocabularyBooster`'s post-hoc CTC rescoring — never by the
-    /// deterministic cleanup pipeline or AI polish.
+    /// supply it. Used for CTC rescoring, confidence highlighting, uncertainty
+    /// prompts and Meeting Notes word alignment. The deterministic cleanup
+    /// pipeline and AI polish do not consume timings.
     var tokenTimings: [TokenTiming]?
+    /// The streaming backend already applied acoustic vocabulary rescoring.
+    var vocabularyApplied = false
 }
 
 /// A plain, `Sendable` snapshot of a `VocabularyTerm` for crossing

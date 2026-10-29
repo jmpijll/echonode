@@ -25,8 +25,7 @@ nonisolated enum ConfidenceHighlighter {
 
     /// Whether any token falls below `lowConfidenceThreshold` — the trigger
     /// condition the insertion-time marker and review-before-insert gate
-    /// both share. Nemotron's confidence is hardcoded to 1.0 upstream, so
-    /// this naturally never fires for it — no separate engine check needed.
+    /// both share, including Nemotron Unified token probabilities.
     static func hasLowConfidenceWord(in tokenTimings: [TokenTiming]?) -> Bool {
         (tokenTimings ?? []).contains { $0.confidence < lowConfidenceThreshold }
     }

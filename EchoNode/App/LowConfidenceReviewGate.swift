@@ -10,8 +10,7 @@ import Foundation
 /// - `showMarkerBriefly` (`flagsAfterInserting`): a passive, post-insertion
 ///   flash, no pause.
 ///
-/// Nemotron's confidence is hardcoded to 1.0 upstream, so neither behavior
-/// ever triggers for it — no separate engine check needed anywhere here.
+/// Nemotron Unified supplies real token probabilities to the same gate.
 @MainActor final class LowConfidenceReviewGate {
     private let appState: AppState
     private let hud: HUDPanelController

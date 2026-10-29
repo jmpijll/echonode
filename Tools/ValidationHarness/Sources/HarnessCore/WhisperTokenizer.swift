@@ -1,7 +1,7 @@
 import Foundation
 import WhisperKit
 
-/// Override only the Whisper files for isolated checks against copied weights.
+/// Models override shared by isolated checks against copied weights.
 /// The tokenizer always uses the same Models-relative layout as the app and
 /// never probes the legacy Documents cache.
 var whisperModelsRoot: URL {

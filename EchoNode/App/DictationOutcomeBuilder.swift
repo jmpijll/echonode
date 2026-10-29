@@ -178,8 +178,8 @@ final class DictationOutcomeBuilder {
     /// the same toggle/store `transcribeOutcome` already reads. Exposed
     /// so `DictationCoordinator` can resolve terms *before* a
     /// streaming session begins, not just after it ends: Apple Speech
-    /// Streaming needs them at session construction (`contextualStrings`),
-    /// unlike Nemotron's post-hoc CTC rescoring.
+    /// Streaming needs contextualStrings at session construction; Nemotron
+    /// tries streaming CTC boosting before its post-hoc fallback.
     var currentVocabularyTerms: [VocabularyBoostTerm] {
         settings.vocabularyBoostingEnabled ? vocabulary.allTerms() : []
     }
@@ -191,7 +191,7 @@ final class DictationOutcomeBuilder {
     /// true for Whisper, which ignores vocabulary terms), so this is always safe
     /// to call, whichever engine actually ran.
     private func boosted(_ transcript: Transcript, terms: [VocabularyBoostTerm], audioSamples: [Float]) async -> Transcript {
-        guard !terms.isEmpty else { return transcript }
+        guard !terms.isEmpty, !transcript.vocabularyApplied else { return transcript }
         let text = await VocabularyBooster.rescore(
             transcript: transcript.text, tokenTimings: transcript.tokenTimings,
             audioSamples: audioSamples, terms: terms, model: vocabularyBoosting
@@ -210,6 +210,8 @@ final class DictationOutcomeBuilder {
     private func withDetectedLanguage(_ transcript: Transcript) -> Transcript {
         let detected = TranscriptLanguageDetector.detect(transcript.text) ?? transcript.detectedLanguageCode
         guard detected != transcript.detectedLanguageCode else { return transcript }
-        return Transcript(text: transcript.text, detectedLanguageCode: detected, tokenTimings: transcript.tokenTimings)
+        var result = transcript
+        result.detectedLanguageCode = detected
+        return result
     }
 }

@@ -107,6 +107,18 @@ import Observation
         return Loaded(ctcModels: models, spotter: spotter, tokenizer: tokenizer)
     }
 
+    func streamingVocabulary(_ terms: [VocabularyBoostTerm]) -> (CustomVocabularyContext, CtcModels)? {
+        guard let loaded else { return nil }
+        let encoded = terms.compactMap { term -> CustomVocabularyTerm? in
+            let ids = loaded.tokenizer.encode(term.text)
+            guard !ids.isEmpty else { return nil }
+            return CustomVocabularyTerm(text: term.text, aliases: term.aliases.isEmpty ? nil : term.aliases, ctcTokenIds: ids)
+        }
+        guard !encoded.isEmpty else { return nil }
+        let floor = max(0.70, ContextBiasingConstants.rescorerConfig(forVocabSize: encoded.count).minSimilarity)
+        return (CustomVocabularyContext(terms: encoded, minSimilarity: floor), loaded.ctcModels)
+    }
+
     func invalidateRescorerCache() {
         rescorerCache.invalidate()
     }

@@ -71,9 +71,9 @@ private actor FakeAppleSession: AppleSpeechStreamingSession {
 
     @Test(arguments: Withdrawal.allCases)
     func nemotronPublicationIsFencedInsideTheRealEngine(withdrawal: Withdrawal) async throws {
-        let first = StreamingNemotronMultilingualAsrManager(), retry = StreamingNemotronMultilingualAsrManager(), gate = AttemptGate()
+        let first = StreamingUnifiedAsrManager(), retry = StreamingUnifiedAsrManager(), gate = AttemptGate()
         let source = HeldBackend(gate: gate, first: first, retry: retry)
-        let engine = NemotronStreamingEngine(loadBackend: { _ in await source.load() })
+        let engine = NemotronStreamingEngine(loadBackend: { _, _ in await source.load() })
         let pending = Task { try await engine.prepare { _ in } }
         while !gate.isWaiting {
             await Task.yield()

@@ -20,11 +20,10 @@ struct TranscriptionEngineKindTests {
         }
     }
 
-    /// Nemotron's per-word confidence is a constant upstream, so it must not
-    /// advertise a signal it can't deliver.
-    @Test func onlyNemotronLacksConfidenceSupport() {
+    /// Unified supplies real token probabilities.
+    @Test func allEnginesSupportConfidence() {
         for kind in TranscriptionEngineKind.allCases {
-            #expect(kind.supports(.confidence) == (kind != .nemotronStreaming))
+            #expect(kind.supports(.confidence))
         }
     }
 
