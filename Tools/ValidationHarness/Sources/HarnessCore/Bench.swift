@@ -188,7 +188,7 @@ func runSenseVoice(manager: SenseVoiceManager, samples: [Float]) async -> (Strin
 /// language, fails the gate instead of quietly shrinking what "everything
 /// passed" means. `regressionLanguages` must match the checked-in corpus'
 /// languages; `HarnessCoreTests` asserts that against the canonical manifest.
-let regressionEngines = ["Parakeet", "Parakeet Ultra", "Whisper", "Apple Speech", "Nemotron", "Apple Speech (Streaming)"]
+let regressionEngines = ["Parakeet", "Parakeet Ultra", "Whisper", "Apple Speech", "Nemotron", "Nemotron (Auto)", "Apple Speech (Streaming)"]
 let regressionLanguages = ["en", "nl", "de", "fr", "es"]
 let regressionProfile = "clean"
 
@@ -254,6 +254,7 @@ func runBench(options: BenchOptions) async throws {
         } catch {
             nemotron = nil
             engineLoadErrors["Nemotron"] = "\(error)"
+            engineLoadErrors["Nemotron (Auto)"] = "\(error)"
             print("  Nemotron load failed — \(error)")
         }
     } else {
@@ -342,6 +343,8 @@ func runBench(options: BenchOptions) async throws {
         if let nemotron {
             let nemotronRun = await runNemotron(manager: nemotron, samples: samples, language: task.language, chunked: false)
             record("Nemotron", nemotronRun.transcript, nemotronRun.elapsedSeconds, nemotronRun.error)
+            let autoRun = await runNemotron(manager: nemotron, samples: samples, language: nil, chunked: false)
+            record("Nemotron (Auto)", autoRun.transcript, autoRun.elapsedSeconds, autoRun.error)
         }
 
         let appleStreamRun = await runAppleSpeechStreaming(samples: samples, language: task.language, terms: [], chunked: false)

@@ -277,7 +277,7 @@ private func evaluate(
     #expect(outcome.failures.contains { $0.contains("clean-nl (nl/clean): no result from") })
 }
 
-@Test func checkedInBaselineExposesThe30CleanCellsRegressionModeRuns() throws {
+@Test func checkedInBaselineExposesThe35CleanCellsRegressionModeRuns() throws {
     let packageRoot = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .deletingLastPathComponent()
@@ -286,15 +286,15 @@ private func evaluate(
     let baseline = try JSONDecoder().decode(Baseline.self, from: data)
 
     #expect(baseline.schema == Baseline.currentSchema)
-    #expect(baseline.aggregates.count == 180)
+    #expect(baseline.aggregates.count == 185)
     let cleanCells = baseline.aggregates.keys.filter { $0.hasSuffix("|clean") }
-    #expect(cleanCells.count == 30)
+    #expect(cleanCells.count == 35)
     let engines = Set(cleanCells.map { $0.split(separator: "|")[0] })
     let languages = Set(cleanCells.map { $0.split(separator: "|")[1] })
-    #expect(engines.count == 6)
+    #expect(engines.count == 7)
     #expect(languages.count == 5)
     // Every engine × language combination the gate requires is actually recorded.
-    for engine in gateEngines {
+    for engine in gateEngines + ["Nemotron (Auto)"] {
         for language in gateLanguages {
             #expect(baseline.aggregates["\(engine)|\(language)|clean"] != nil)
         }

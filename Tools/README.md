@@ -135,6 +135,9 @@ candidate only for the final result, after the app hides live text. Candidate ma
 are released after each session unless `--reuse-candidate` is supplied.
 `--lock-deadline 6` bounds when detection may lock. `--realtime` paces buffer arrivals
 and records wall-clock release latency and partial-update gaps.
+`--final-replay` measures the app's shared Auto session helper directly, including
+its fixed language, confidence and opening-window policy. Auto-policy modes require
+`stream-70_7_7`, so another streaming context cannot be mislabeled as the app path.
 `--prompt-language` supplies a fixed prompt for negative controls. `--label NAME` keeps
 candidate reports separate. These are research paths, not app behavior.
 
@@ -151,6 +154,9 @@ HUD's live transcript at release. `analyze-auto.py --screen AUTO EXPLICIT` scree
 confidence/length/deadline settings from paired traces; wrong prompts invalidate a row,
 and selected settings still need a causal replay run.
 The app loader, language detector and harness WER normalizer are symlinked into this package.
+The Auto session helper is shared with the app and harness too. Run its trace tests
+with `swift test -c release --package-path Tools/ModelWatch`, and its report-analysis
+tests with `python3 Tools/ModelWatch/test_analysis.py` from the repository root.
 Findings:
 [`docs/research/2026-10-nemotron-models.md`](../docs/research/2026-10-nemotron-models.md).
 
