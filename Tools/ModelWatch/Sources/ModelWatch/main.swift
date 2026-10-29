@@ -38,45 +38,8 @@ struct BenchRecord: Codable {
     let audioSeconds: Double
     let transcript: String
     var error: String?
-}
-
-/// Minimal WER copy (mirrors ValidationHarness/WER.swift, like Qwen3Bench's).
-enum WER {
-    static func tokens(_ text: String) -> [String] {
-        text.lowercased()
-            .map { $0.isLetter || $0.isNumber ? $0 : " " }
-            .reduce(into: "") { $0.append($1) }
-            .split(separator: " ").map(String.init)
-    }
-
-    static func compute(reference: String, hypothesis: String) -> Double {
-        let ref = tokens(reference)
-        let hyp = tokens(hypothesis)
-        if ref.isEmpty, hyp.isEmpty {
-            return 0
-        }
-        return Double(levenshtein(ref, hyp)) / Double(max(ref.count, 1))
-    }
-
-    static func levenshtein(_ a: [String], _ b: [String]) -> Int {
-        if a.isEmpty {
-            return b.count
-        }
-        if b.isEmpty {
-            return a.count
-        }
-        var previous = Array(0 ... b.count)
-        var current = [Int](repeating: 0, count: b.count + 1)
-        for i in 1 ... a.count {
-            current[0] = i
-            for j in 1 ... b.count {
-                let cost = a[i - 1] == b[j - 1] ? 0 : 1
-                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
-            }
-            swap(&previous, &current)
-        }
-        return previous[b.count]
-    }
+    var streaming: StreamingTrace?
+    var experiment: AutoLockMetrics?
 }
 
 let arguments = CommandLine.arguments
@@ -94,8 +57,14 @@ if arguments.contains("--switch-test") {
 let mode = arguments[2]
 let autoPrompt = arguments.contains("--auto")
 let primer = arguments.contains("--primer")
+let tracePartials = arguments.contains("--trace")
+var lastTrace: StreamingTrace?
+var lastExperiment: AutoLockMetrics?
+let lockConfiguration = AutoLockConfiguration(arguments: arguments)
 let reportSuffix = (autoPrompt ? "-auto" : "") + (primer ? "-primer" : "")
     + (arguments.contains("--switch-test") ? "-switches" : "")
+    + (arguments.contains("--lock") ? "-lock" : "")
+    + (arguments.contains("--prefix-handoff") ? "-prefix" : "")
 let modelsDir = URL(fileURLWithPath: arguments[3], isDirectory: true)
 let engineName = switch mode {
 case "legacy": "Nemotron 3.5 Streaming Multilingual*"
@@ -103,6 +72,20 @@ case "lite": "Nemotron 3.5 Transcribe Lite*"
 case "unified": "Nemotron Unified 0.6B*"
 default: "Nemotron Unified 0.6B \(mode)*"
 }
+if arguments.contains("--download-only") {
+    let directory = modelsDir.appendingPathComponent(Repo.nemotronUnified.folderName)
+    if !NemotronUnified.isComplete(directory) {
+        try await ModelHub.download(
+            .nemotronUnified, subdirectory: "coreml", to: directory.deletingLastPathComponent(),
+            shouldSkip: { path in
+                !path.split(separator: "/").contains { NemotronUnified.requiredFiles.contains(String($0)) }
+            }
+        )
+    }
+    print("Unified cache complete: \(NemotronUnified.isComplete(directory))")
+    exit(NemotronUnified.isComplete(directory) ? 0 : 2)
+}
+
 var slowestBufferSeconds = 0.0
 print("ModelWatch — \(manifest.count) items, \(engineName)")
 
@@ -184,7 +167,7 @@ default:
         }
         let manager = current!.1
         try await manager.reset()
-        let partials = PartialProbe()
+        let partials = PartialProbe(tracing: tracePartials)
         await manager.setPartialTranscriptCallback { partials.receive($0) }
         let samples = primer ? [Float](repeating: 0, count: 5600) + samples : samples
         let step = 2560 // 160 ms
@@ -195,6 +178,7 @@ default:
             samples.withUnsafeBufferPointer { src in
                 buffer.floatChannelData![0].update(from: src.baseAddress! + start, count: count)
             }
+            partials.setAudioSeconds(Double(start + count) / 16000 - (primer ? 0.35 : 0))
             let t = Date()
             try await manager.appendAudio(buffer)
             try await manager.processBufferedAudio()
@@ -203,10 +187,25 @@ default:
         let t = Date()
         let text = try await manager.finish()
         lastFinishSeconds = Date().timeIntervalSince(t)
+        partials.receive(text, final: true)
+        lastTrace = partials.trace(finishSeconds: lastFinishSeconds)
         let timings = await manager.consumeTokenTimings()
         print(
             "probe partials=\(partials.count) rewrites=\(partials.rewrites) tokens=\(timings.count) low_confidence=\(timings.filter { $0.confidence < 0.7 }.count) min_confidence=\(timings.map(\.confidence).min() ?? 1) tag=\(text.contains("<")) detected_language=\(TranscriptLanguageDetector.detect(text) ?? "nil")"
         )
+        return text
+    }
+}
+
+if arguments.contains("--lock") {
+    let experiment = AutoLockExperiment(
+        directory: modelsDir.appendingPathComponent(Repo.nemotronUnified.folderName), configuration: lockConfiguration
+    )
+    transcribe = { samples, _ in
+        let (text, trace, metrics) = try await experiment.run(samples)
+        lastTrace = trace
+        lastFinishSeconds = trace.finishSeconds
+        lastExperiment = metrics
         return text
     }
 }
@@ -227,7 +226,7 @@ for (index, item) in manifest.enumerated() {
             engine: engineName, id: item.id, language: item.language, profile: item.profile,
             source: item.source, wer: WER.compute(reference: item.reference, hypothesis: transcript),
             elapsedSeconds: Date().timeIntervalSince(start), audioSeconds: Double(samples.count) / 16000,
-            transcript: transcript
+            transcript: transcript, streaming: lastTrace, experiment: lastExperiment
         ))
     } catch {
         records.append(BenchRecord(
@@ -274,24 +273,3 @@ let outputURL = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     .appendingPathComponent("modelwatch-\(mode)\(reportSuffix)-report.json")
 try encoder.encode(records).write(to: outputURL)
 print("Report written to \(outputURL.path)")
-
-final class PartialProbe: Sendable {
-    private let state = Mutex((text: "", count: 0, rewrites: 0))
-    var count: Int {
-        state.withLock { $0.count }
-    }
-
-    var rewrites: Int {
-        state.withLock { $0.rewrites }
-    }
-
-    func receive(_ text: String) {
-        state.withLock {
-            if !text.hasPrefix($0.text) {
-                $0.rewrites += 1
-            }
-            $0.text = text
-            $0.count += 1
-        }
-    }
-}
