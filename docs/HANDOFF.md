@@ -5,12 +5,11 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-28 (4.1.0 release prepared; not tagged).
+**Last updated:** 2026-10-29 (4.1.0 published; model watch added).
 
 ## Where things stand
 
-- **Release:** `4.1.0` is prepared with release-note date 2026-10-28, **not tagged or published**.
-  `v4.0.0` remains the latest published release. The 4.1 work includes file-based Meeting Notes, opt-in
+- **Release:** `v4.1.0` is the latest published release (2026-10-28, notarized DMG on the GitHub release). The 4.1 work includes file-based Meeting Notes, opt-in
   seven-day recordings and correction learning, undo cleanup, language suggestions, ranked microphones with
   fallback and a no-sound warning, plus the six-pane Settings, onboarding, menu and accessible HUD improvements.
   PR #78 is integrated: live-text capture retains opening words during engine startup, and cancelled startup
@@ -27,7 +26,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   Apps, Library) and the menu is short, with the rarely used actions under More. The wider surface (Command Mode,
   Transforms, Casing, overrides, file transcription, Insights, uncertain words, voice lock, translation) is described in the README.
 - **Repo:** `jmpijll/echonode` — **must stay private** until #16, linear conventional commits on `main`, tags
-  through `v4.0.0`.
+  through `v4.1.0`.
 - **Environment (the owner's machine):** Apple M4, 16 GB RAM, macOS 27.0.1, Xcode 27.2, `gh` as `jmpijll`.
   Homebrew: `xcodegen`, `swiftlint`, `swiftformat`, `create-dmg`, `librsvg`, `actionlint`. This is the owner's
   real, shared testing environment, not a disposable sandbox — never run destructive resets (`defaults delete`,
@@ -40,9 +39,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 ## What is open
 
-- **Release approval:** the 4.1 feature plan, including #47 and tracking issue #49's implementation work,
-  is complete. Do not merge the release PR, tag, run `make release-local`, notarize or publish without the
-  owner's explicit go. The owner may change the release date.
+- **Releases:** never tag, run `make release-local`, notarize or publish without the owner's explicit go.
 - **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
   the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
   Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with
