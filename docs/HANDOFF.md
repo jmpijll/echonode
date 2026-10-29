@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-29 (Nemotron Unified implemented for the next release; Auto limitations recorded).
+**Last updated:** 2026-10-29 (Nemotron Unified for the next release; polish hill climb measured).
 
 ## Where things stand
 
@@ -15,6 +15,8 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   PR #78 is integrated: live-text capture retains opening words during engine startup, and cancelled startup
   can be retried safely. The [speed-pass findings](research/2026-10-speed-pass.md) record cold/warm variance;
   the measured alternatives did not justify changing compute, prewarm or session settings.
+  The [polish hill climb](research/2026-10-polish-hill-climb.md) adds `Tools/PolishBench` and 105 multilingual
+  fixtures. No candidate cleared both speed and quality gates; the shipping polisher remains unchanged.
   Local release-prep verification passes 1,296 tests in 141 suites; generate, build and strict lint also pass.
 - **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. Generate, build, 1,296 tests and strict
   lint pass; the regression gate passes 30 cells / 58 items. Full bench covers 448 items / 2,688 recognitions
@@ -44,6 +46,9 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 ## What is open
 
 - **Releases:** never tag, run `make release-local`, notarize or publish without the owner's explicit go.
+- **Polish follow-up:** use `Tools/PolishBench` for fresh paired measurements. The next candidate needs
+  a reliable no-change/grammar decision and stronger literal-command handling; prompt shortening alone
+  measured 27–29% full-mix median savings and added hard failures. No app speedup is claimed.
 - **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
   the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
   Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with
