@@ -1,11 +1,6 @@
-/// A writing tone the AI polish can target, assigned per `AppCategory`.
-/// `.literal` is the default for the `.code` category — see
-/// `SettingsStore.tone(for:)` — since none of the other four tones fit
-/// dictated identifiers/code: they all imply some amount of rewording,
-/// which corrupts exact variable/function names the same way sentence
-/// casing and terminal punctuation do (see `EnhancementPipeline`'s
-/// `isCodeContext` parameter).
+/// A per-category polish policy. Keep my words copy-edits; explicit tones reword.
 nonisolated enum ToneStyle: String, CaseIterable {
+    case keepMyWords
     case formal
     case casual
     case veryCasual
@@ -14,6 +9,7 @@ nonisolated enum ToneStyle: String, CaseIterable {
 
     var displayName: String {
         switch self {
+        case .keepMyWords: String(localized: "Keep my words")
         case .formal: String(localized: "Formal")
         case .casual: String(localized: "Casual")
         case .veryCasual: String(localized: "Very Casual")
@@ -25,6 +21,7 @@ nonisolated enum ToneStyle: String, CaseIterable {
     /// Embedded in the model instructions, not shown to the user.
     var promptDescription: String {
         switch self {
+        case .keepMyWords: "copy-edit only, preserving the speaker's words"
         case .formal: "formal and professional"
         case .casual: "casual and conversational"
         case .veryCasual: "very casual, like texting a friend"

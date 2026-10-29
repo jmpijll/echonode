@@ -188,9 +188,16 @@
             )
             try await pause(1)
             try write(window, as: "settings-jump-app.png")
+            try await captureToneOptions(window)
             if !notes.isEmpty {
                 try Data(notes.joined(separator: "\n").utf8).write(to: outputDirectory.appending(path: "settings-notes.txt"))
             }
+        }
+
+        private func captureToneOptions(_ window: NSWindow) async throws {
+            dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .apps, label: "Keep my words"))
+            try await pause(1)
+            try write(window, as: "settings-tone-options.png")
         }
 
         /// Brings `window` forward and waits until it is key; an inactive window draws grey

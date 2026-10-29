@@ -56,8 +56,8 @@ struct CleanupPolishSections: View {
     private static var standingNote: Text {
         Text(
             """
-            An always-on style preference applied to every AI polish, on top of tone and intensity — \
-            e.g. \u{201C}Never use em dashes\u{201D} or \u{201C}Always write numbers as digits.\u{201D} \
+            A preference for AI polish, such as \u{201C}Never use em dashes\u{201D} or \
+            \u{201C}Always write numbers as digits.\u{201D} With Keep my words, it must preserve your wording. \
             Leave blank for none.
             """
         )

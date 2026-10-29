@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-29 (Nemotron Unified for the next release; polish hill climb measured).
+**Last updated:** 2026-10-29 (Nemotron Unified for the next release; guarded copy-edit polish measured).
 
 ## Where things stand
 
@@ -16,7 +16,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   can be retried safely. The [speed-pass findings](research/2026-10-speed-pass.md) record cold/warm variance;
   the measured alternatives did not justify changing compute, prewarm or session settings.
   The [polish hill climb](research/2026-10-polish-hill-climb.md) adds `Tools/PolishBench` and 105 multilingual
-  fixtures. No candidate cleared both speed and quality gates; the shipping polisher remains unchanged.
+  fixtures. The [guarded copy-edit follow-up](research/2026-10-keep-my-words.md) adds an opt-in Keep my words policy and a safety check for all tones. Its final paired 405-item run kept all 12 literal requests and improved correction/grammar scores, but missed the 25% speed bar at 24.1% and showed a positive WER interval. Defaults therefore remain Casual, with Literal for Code; saved tones are kept. Generate/build/test/lint pass, with 1,318 tests in 144 suites.
   Local release-prep verification passes 1,296 tests in 141 suites; generate, build and strict lint also pass.
 - **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. Generate, build, 1,296 tests and strict
   lint pass; the regression gate passes 30 cells / 58 items. Full bench covers 448 items / 2,688 recognitions
@@ -46,9 +46,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 ## What is open
 
 - **Releases:** never tag, run `make release-local`, notarize or publish without the owner's explicit go.
-- **Polish follow-up:** use `Tools/PolishBench` for fresh paired measurements. The next candidate needs
-  a reliable no-change/grammar decision and stronger literal-command handling; prompt shortening alone
-  measured 27–29% full-mix median savings and added hard failures. No app speedup is claimed.
+- **Polish default remains held:** the guarded Keep my words option is available, but a future default switch must clear both speed and faithfulness gates. The final candidate measured 24.1% median savings, WER +0.48 points with a +0.03 to +1.01 paired interval, and 14/15 grammar cases. See the [follow-up and full manual review](research/2026-10-keep-my-words.md). Further model runs must hold `/tmp/echonode-heavy-bench.lock` per series, release it promptly, honor the other worker's `/tmp/echonode-heavy-bench.next` reservation and alternate one series each. Still start below one-minute load 3.0; the [tool instructions](../Tools/PolishBench/README.md) show the wrapper.
 - **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
   the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
   Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with

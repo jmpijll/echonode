@@ -4,5 +4,5 @@ cd "$(dirname "$0")/../.."
 mkdir -p Tools/PolishBench/.build
 swiftc -O -swift-version 6 -parse-as-library -o Tools/PolishBench/.build/polish-bench \
   Tools/PolishBench/*.swift \
-  EchoNode/Core/Enhancement/{FoundationModelsPolisher,PolishPromptBuilder,CleanupIntensity,ToneStyle,EnhancementPipeline,EnhancementLanguage,TranscriptLanguageDetector,SelfCorrectionResolver,FillerWordRemover,EnterCommandDetector,PhraseReplacer,TextNormalizer,ListFormatter}.swift \
+  EchoNode/Core/Enhancement/{FoundationModelsPolisher,PolishPromptBuilder,PolishSafetyCheck,CleanupIntensity,ToneStyle,EnhancementPipeline,EnhancementLanguage,TranscriptLanguageDetector,SelfCorrectionResolver,FillerWordRemover,EnterCommandDetector,PhraseReplacer,TextNormalizer,ListFormatter}.swift \
   Tools/ValidationHarness/Sources/HarnessCore/WER.swift

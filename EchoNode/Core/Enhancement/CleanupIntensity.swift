@@ -1,5 +1,5 @@
-/// How aggressively the Foundation Models AI polish rewrites the
-/// deterministic pipeline's output. `.off` skips AI polish entirely — the
+/// How extensively Foundation Models edits the deterministic output. The
+/// selected tone decides whether those edits may include rewording. `.off` skips AI polish entirely — the
 /// rule pipeline's output is used as-is, same as when Apple Intelligence
 /// itself is unavailable.
 nonisolated enum CleanupIntensity: String, CaseIterable {
@@ -20,9 +20,9 @@ nonisolated enum CleanupIntensity: String, CaseIterable {
     var explanation: String {
         switch self {
         case .off: String(localized: "No AI rewriting — just the basics, like removing filler words.")
-        case .light: String(localized: "Minor wording tweaks; stays very close to what you said.")
-        case .standard: String(localized: "Natural phrasing and flow while preserving your meaning.")
-        case .aggressive: String(localized: "More thorough rewriting for clarity and tone.")
+        case .light: String(localized: "Small corrections. With a tone selected, allows minor wording changes.")
+        case .standard: String(localized: "Fixes grammar and flow. Rewords only with a tone selected.")
+        case .aggressive: String(localized: "Thorough cleanup. Rewords for clarity only with a tone selected.")
         }
     }
 

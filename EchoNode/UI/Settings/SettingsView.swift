@@ -148,6 +148,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .words, label: "Personal Dictionary"),
         SearchableSetting(tab: .words, label: "Voice Snippets"),
         SearchableSetting(tab: .apps, label: "Tone by App Category"),
+        SearchableSetting(tab: .apps, label: "Keep my words"),
         SearchableSetting(tab: .apps, label: "Add App…"),
         SearchableSetting(tab: .apps, label: "Category"),
         SearchableSetting(tab: .apps, label: "Disable dictation for this app"),

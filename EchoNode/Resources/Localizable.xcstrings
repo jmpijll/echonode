@@ -7152,6 +7152,102 @@
           }
         }
       }
+    },
+    "Fixes grammar and flow. Rewords only with a tone selected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixes grammar and flow. Rewords only with a tone selected."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbetert grammatica en zinsverloop. Herformuleert alleen met een gekozen toon."
+          }
+        }
+      }
+    },
+    "Keep my words": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my words"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn eigen woorden"
+          }
+        }
+      }
+    },
+    "Small corrections. With a tone selected, allows minor wording changes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Small corrections. With a tone selected, allows minor wording changes."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleine correcties. Met een gekozen toon zijn kleine herformuleringen mogelijk."
+          }
+        }
+      }
+    },
+    "Thorough cleanup. Rewords for clarity only with a tone selected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thorough cleanup. Rewords for clarity only with a tone selected."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grondig opschonen. Herformuleert voor de duidelijkheid alleen met een gekozen toon."
+          }
+        }
+      }
+    },
+    "Keep my words fixes dictation without rewording. Choose a tone to rephrase; Code defaults to Literal.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep my words fixes dictation without rewording. Choose a tone to rephrase; Code defaults to Literal."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn eigen woorden corrigeert je dicteerwerk zonder het te herformuleren. Kies een toon om te herformuleren; Code gebruikt standaard Letterlijk."
+          }
+        }
+      }
+    },
+    "A preference for AI polish, such as “Never use em dashes” or “Always write numbers as digits.” With Keep my words, it must preserve your wording. Leave blank for none.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A preference for AI polish, such as “Never use em dashes” or “Always write numbers as digits.” With Keep my words, it must preserve your wording. Leave blank for none."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een voorkeur voor AI-polish, zoals “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Bij Mijn eigen woorden blijft je formulering behouden. Laat leeg voor geen voorkeur."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

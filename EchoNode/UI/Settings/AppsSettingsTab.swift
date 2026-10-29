@@ -53,7 +53,7 @@ struct AppsSettingsTab: View {
         guard request.isPending, request.target.tab == .apps else { return }
         if let bundleID = request.appBundleID {
             requestedSelection = .app(bundleID)
-        } else if request.target.label == "Tone by App Category" {
+        } else if ["Tone by App Category", "Keep my words"].contains(request.target.label) {
             requestedSelection = .toneDefaults
         } else if ["Category", "Disable dictation for this app", "Cleanup intensity", "Speech Engine", "Language", "Remove app"]
             .contains(request.target.label) {
@@ -139,6 +139,11 @@ struct AppsSettingsTab: View {
                         }
                     }
                 }
+                InfoLabel(
+                    "Keep my words",
+                    Text("Keep my words fixes dictation without rewording. Choose a tone to rephrase; Code defaults to Literal.")
+                )
+                .settingsAnchor(.apps, "Keep my words")
                 Text(
                     """
                     Assign an app to a category in its settings so its tone applies automatically. \

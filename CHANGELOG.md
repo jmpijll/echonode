@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A **Keep my words** option for AI polish in Settings → Apps. It asks for filler, repetition, correction, grammar and punctuation cleanup while keeping your phrasing. It was 24.1% faster than Casual in a paired 405-item test. Casual remains the default because the candidate missed the required speed and accuracy checks. Other tones still reword; saved choices are kept, and Code still defaults to Literal.
+
 ### Changed
 
 - More accurate experimental Nemotron live text with Unified 0.6B, still at 1.12-second streaming latency. Mean word error fell from 10.15% to 6.86% on 300 real-speech FLEURS clips across English, Dutch, German, French and Spanish. The model covers 25 European languages and needs a new download of about 0.62 GB; the name and experimental opt-in stay the same.
 - Nemotron now supplies real confidence scores for uncertain-word highlighting and insertion prompts. Language advice recommends an explicit language: Auto scored 8.00% mean word error, with larger gaps in French and Spanish. Belarusian, Bosnian and Serbian use Auto, and the picker explains that fallback.
 
 ### Fixed
+
+- A safety check falls back to rule cleanup when AI polish appears to answer a question, follow an instruction, translate dictation, add content or reorder correction details. It applies to every tone. All 12 literal question/command fixtures were retained with the check in the measured copy-edit and Casual modes.
 - Parakeet and Parakeet Ultra use corrected word timings around long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
 
 ## [4.1.0] - 2026-10-28

@@ -38,8 +38,13 @@ actor FoundationModelsPolisher: DictationPolishing {
             let session = LanguageModelSession(
                 instructions: PolishPromptBuilder.instructions(configuration: configuration)
             )
-            let prompt = PolishPromptBuilder.prompt(text: text, context: context)
-            let response = try await session.respond(to: prompt)
+            let prompt = PolishPromptBuilder.prompt(text: text, context: context, tone: configuration.tone)
+            var options = GenerationOptions()
+            if configuration.tone == .keepMyWords {
+                options.samplingMode = .greedy
+                options.maximumResponseTokens = PolishPromptBuilder.maximumResponseTokens(text: text, tone: configuration.tone)
+            }
+            let response = try await session.respond(to: prompt, options: options)
             let trimmed = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
             let polished = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
             return polished.isEmpty ? text : polished

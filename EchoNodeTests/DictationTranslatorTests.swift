@@ -98,11 +98,16 @@ private actor RecordingPolisher: DictationPolishing {
 
     private(set) var texts: [String] = []
     private(set) var hints: [PolishPromptBuilder.LanguageHint?] = []
+    private let response: String?
+
+    init(response: String? = nil) {
+        self.response = response
+    }
 
     func polish(_ text: String, context _: String?, configuration: PolishPromptBuilder.Configuration) async -> String {
         texts.append(text)
         hints.append(configuration.languageHint)
-        return text
+        return response ?? text
     }
 }
 
@@ -139,7 +144,7 @@ struct DictationEnhancerSettingsSnapshotTests {
         let container: ModelContainer
     }
 
-    private func makeRig(translator: any DictationTranslating) throws -> Rig {
+    private func makeRig(translator: any DictationTranslating, polishResponse: String? = nil) throws -> Rig {
         let container = try ModelContainer(
             for: DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
@@ -150,7 +155,7 @@ struct DictationEnhancerSettingsSnapshotTests {
         let settings = SettingsStore(defaults: defaults)
         settings.crossLanguageTranslationEnabled = true
         settings.crossLanguageTargetLanguage = DictationLanguage(isoCode: "en")
-        let polisher = RecordingPolisher()
+        let polisher = RecordingPolisher(response: polishResponse)
         let context = container.mainContext
         let enhancer = DictationEnhancer(
             dictionary: DictionaryStore(context: context),
@@ -171,6 +176,20 @@ struct DictationEnhancerSettingsSnapshotTests {
             Transcript(text: "goedemorgen", detectedLanguageCode: nil, tokenTimings: nil),
             resolution: resolution, duration: 1, engine: .parakeet
         )
+    }
+
+    @Test func explicitlyTranslatedTextIsTheSafetyFallbackInput() async throws {
+        let rig = try makeRig(
+            translator: FakeTranslator(result: "Good morning."),
+            polishResponse: "Good morning. Here is your answer."
+        )
+        let outcome = await dutchDictation(rig)
+        guard case let .transcribed(captured) = outcome else {
+            Issue.record("Expected a transcribed outcome")
+            return
+        }
+        #expect(captured.transcript == "Good morning.")
+        withExtendedLifetime(rig.container) {}
     }
 
     @Test func targetChangedMidTranslationDoesNotRelabelTheResult() async throws {
