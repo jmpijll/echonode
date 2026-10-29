@@ -11,6 +11,13 @@ import Foundation
 /// becomes a space and every other marker becomes nothing. Other angle-bracket
 /// text, such as a dictated `<div>`, is left alone.
 ///
+/// Since FluidAudio 0.18.0 (#1054) the SDK drops the marker's token before it
+/// builds Ultra's text, so this filter normally finds nothing. It stays for
+/// any path that still emits the marker. The number case can no longer be
+/// recovered here: `1000<unk>1300` now arrives as `10001300`. A spaced marker
+/// leaves a doubled space, which `TextNormalizer` collapses for dictation and
+/// file transcription.
+///
 /// Compiled into the validation harness too (symlinked), so the audition
 /// scores exactly what the app ships.
 nonisolated enum UnknownTokenFilter {
