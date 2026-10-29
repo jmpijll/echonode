@@ -1,6 +1,7 @@
 .PHONY: generate build test lint check-pins format release-local validate
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
+VALIDATION_SWIFT_FLAGS ?=
 
 generate:
 	scripts/generate-project.sh
@@ -39,7 +40,7 @@ format:
 # before tagging any release. Baseline re-recording is deliberate only
 # (`bench --write-baseline`), never done by this target.
 validate:
-	cd Tools/ValidationHarness && swift run -c release ValidationHarness regression
+	cd Tools/ValidationHarness && swift run $(VALIDATION_SWIFT_FLAGS) -c release ValidationHarness regression
 
 # Builds, signs, (optionally) notarizes, packages, and publishes a release
 # DMG locally — for use while .github/workflows/release.yml is paused (see
