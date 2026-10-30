@@ -2,6 +2,55 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
+
+
+def hid_idle_seconds(text):
+    values = re.findall(r'"HIDIdleTime"\s*=\s*(\d+)', text)
+    return min(int(value) for value in values) / 1_000_000_000 if values else None
+
+
+def owner_is_away(status):
+    idle = status.get('hid_idle_seconds')
+    return idle is not None and idle >= 600
+
+
+def abort_reasons(status, previous=None, gap=0, sampler=None):
+    reasons = []
+    if status['pressure'] != 1 or (sampler and sampler.get('pressure_level') != 1):
+        reasons.append('pressure')
+    if status['load'][0] >= 3 or (sampler and sampler.get('load_average', [999])[0] >= 3):
+        reasons.append('load')
+    if not status['ac']:
+        reasons.append('power_source')
+    if status.get('locked', False):
+        reasons.append('lock')
+    if not owner_is_away(status):
+        reasons.append('owner_present_or_idle_unknown')
+    elif previous and status['hid_idle_seconds'] + 1 < previous.get('hid_idle_seconds', 0):
+        reasons.append('hid_idle_reset')
+    if gap > 20:
+        reasons.append('sleep_or_sampling_gap')
+    return reasons
+
+
+def limit_reason(limits, now, attempts):
+    if now >= limits['stop_at']:
+        return 'deadline'
+    aborted = sum(attempt['status'] == 'requeued' for attempt in attempts)
+    if aborted - limits['abort_baseline'] >= limits['additional_abort_limit']:
+        return 'abort_limit'
+    return None
+
+
+def may_start(status, quiet_ready, now, limits, attempts):
+    return (quiet_ready and healthy(status) and owner_is_away(status)
+            and now >= limits['cooldown_until'] and limit_reason(limits, now, attempts) is None)
+
+
+def apply_backoff(limits, now, reasons):
+    if 'pressure' in reasons:
+        limits['cooldown_until'] = max(limits['cooldown_until'], now + 1800)
 
 
 def healthy(status):

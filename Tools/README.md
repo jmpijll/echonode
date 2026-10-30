@@ -417,12 +417,21 @@ read-only resource helper once, outside a timed run, then use the supervisor:
 
 ```bash
 swiftc Tools/LatencyAnalysis/resource_status.swift -o /tmp/echonode-resource-status
-python3 Tools/LatencyAnalysis/run_matched_warmth.py /tmp/echonode-matched-quiet --status-helper /tmp/echonode-resource-status
+python3 Tools/LatencyAnalysis/run_matched_warmth.py /tmp/echonode-matched-quiet --status-helper /tmp/echonode-resource-status --stop-at=2026-10-31T08:00:00+01:00 --max-additional-aborts=12
 ```
 
 The supervisor observes normal pressure and load below 3 for at least five
 minutes, checking every two minutes without holding the bench lock. It starts
-only on AC with the screen unlocked. During timing, the existing memory sampler
+only on AC with the screen unlocked and at least ten minutes of HID idle time,
+read from `ioreg -r -c IOHIDSystem -d 1`. Missing idle data refuses a start.
+During timing, an idle-counter reset aborts and requeues the series because the
+owner returned. After any pressure abort, the supervisor waits at least thirty
+minutes before another attempt. The zoned `--stop-at` deadline and additional
+abort budget persist in the state file, so a restart cannot reset them. It stops
+at the deadline even during a series, or after twelve additional aborted
+attempts. A terminal `outcome` asks the follow-up to publish all completed work
+and attempt reasons, even without three complete pairs.
+During timing, the existing memory sampler
 checks pressure/load at one-second target intervals and footprints every two
 seconds; a separate five-second check catches battery, lock and sleep. Any bad
 sample aborts and requeues the whole series, retaining its logs. These rejected
@@ -432,8 +441,10 @@ pairs identical Low Power Mode histories and primary-cell states. A mixed-state
 AC run stays saved and valid even if it has no matching counterpart yet. Orders
 rotate between 2/5/10 minutes across three pairs, with the second pair starting
 with the setting on. Only disposable child process groups are terminated.
-The output's state and event log support restart with the same source commit;
-the model build must already exist. No power settings or owner processes change.
+The output's state and event log support wrapper-only restarts after checking
+that app source, project configuration, shell probe and memory sampling protocol
+are unchanged. Both wrapper and app identities are recorded; the model build
+must already exist. No power settings or owner processes change.
 
 The wrapper also takes the lock for its optional build. Run a separate build
 while no other worker holds the lock. `--speaking-lead` adds the same lead before
