@@ -97,8 +97,9 @@ Low Power Mode stops retention only on battery; AC power honors the opt-in.
 Both power-source and Low Power Mode events re-evaluate eligibility. Sleep,
 screen lock, unavailable Foundation Models and either polish setting turning off
 also stop retention. Wake and unlock never restart a window.
-The retained session is separate from recording preparation and generation, so
-polish still uses fresh instructions. Command Mode adds no idle work. There is no
+The retained session is separate from recording preparation and generation.
+Polish releases both preparation references before creating its fresh instruction-bearing
+session; the next idle refresh creates one new empty session for later hints. Command Mode adds no idle work. There is no
 additional resident ASR model or polish deadline.
 
 The isolated DEBUG `ModelWarmthRun` bypasses the app composition root and requires

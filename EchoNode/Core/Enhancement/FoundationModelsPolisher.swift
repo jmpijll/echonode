@@ -106,8 +106,10 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, Po
         context: String?,
         configuration: PolishPromptBuilder.Configuration
     ) async -> String {
-        // Release the speculative session on every demand path, including skips.
+        // Hand resources to the fresh generation session on every demand path,
+        // including skips. The next idle refresh creates a new retained warmup.
         recordingWarmup = nil
+        activityWarmup = nil
         guard PolishPromptBuilder.shouldAttempt(isAvailable: isAvailable, intensity: configuration.intensity, text: text) else {
             return text
         }
