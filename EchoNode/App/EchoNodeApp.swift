@@ -13,6 +13,9 @@ enum EchoNodeLauncher {
             return
         }
         #if DEBUG
+            if CommandLine.arguments.contains(ModelWarmthRun.argument) {
+                ModelWarmthRun.main()
+            }
             if CommandLine.arguments.contains(LatencyRun.argument) {
                 LatencyRun.main()
             }

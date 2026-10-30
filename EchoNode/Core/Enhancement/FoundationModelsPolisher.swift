@@ -25,6 +25,20 @@ nonisolated protocol DictationModelPrewarming: Sendable {
 /// input text unchanged. A fresh `LanguageModelSession` is created per call
 /// since each dictation is an independent rewrite, not a conversation.
 actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
+    #if DEBUG
+        private(set) var latencyResponseCount = 0
+
+        /// Study whether refreshing one held session avoids repeated allocation.
+        func latencyRepeatPrewarm(recordingID: UUID) {
+            guard !Task.isCancelled, isAvailable else { return }
+            guard recordingWarmup?.id == recordingID else {
+                prewarm(recordingID: recordingID)
+                return
+            }
+            recordingWarmup?.session.prewarm()
+        }
+    #endif
+
     private var recordingWarmup: (id: UUID, session: LanguageModelSession)?
 
     func prewarm(recordingID: UUID) {
@@ -68,6 +82,9 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
                 options.maximumResponseTokens = PolishPromptBuilder.maximumResponseTokens(text: text, tone: configuration.tone)
             }
             let response = try await session.respond(to: prompt, options: options)
+            #if DEBUG
+                latencyResponseCount += 1
+            #endif
             let trimmed = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
             let polished = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
             return polished.isEmpty ? text : polished

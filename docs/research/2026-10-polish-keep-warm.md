@@ -1,0 +1,285 @@
+# Foundation Models idle curve, retention and Command Mode
+
+This follows [the app-path cold-start measurements](2026-10-cold-start.md) and PR
+#91. It separates the system model's response time from speech recognition and
+insertion. The first curve shows a large penalty between 60 and 90 seconds, but
+that is not a reliable system-wide expiry: a later unhinted 120-second call took
+2.68 seconds instead of 7.89. A timer cannot assume a deterministic cold threshold.
+
+Command Mode now uses the same recording-start preparation pattern as dictation.
+Across two repetitions, the two-minute-idle model response fell from 2.386 to
+1.399 seconds at the median with a three-second lead; immediate warm medians
+were 1.164 and 1.172 seconds (n=12 each). These are
+model-stage measurements, not physical microphone-to-insertion measurements.
+
+## Method and isolation
+
+Apple M4, 16 GB, macOS 27.0.1, Xcode 27.2; October 30, 2026. `ModelWarmthRun`
+executes the real `FoundationModelsPolisher` or `CommandModelSession` from a DEBUG
+bundle with the strict ID `com.jmpijll.EchoNode.model-warmth`. The wrapper copies
+and ad-hoc signs the build and denies network. It never creates `AppDependencies`,
+an audio engine, permission services, defaults, SwiftData, recovery storage or
+voice enrollment. It never launches or terminates the owner's app. There are no
+speech models in this probe, no cache purges, model deletes, system-service
+restarts, artificial pressure, real sleep or unlock operations.
+
+Each series owns `/tmp/echonode-heavy-bench.lock`, including idle and memory
+sampling, and honors `.next`. The wrapper starts below one-minute load 3.0; every
+actual model response (or its speaking lead) checks the same load ceiling and records actual elapsed
+idle age. All recorded pressure samples were normal (kernel value 1). These runs
+postdate the contaminated 00:40–00:44 CET period excluded from PR #91. The shared
+system service and owner's running apps remain external sources of variation.
+
+The standard fixture is 217 public synthetic English characters, Standard cleanup,
+Keep my words, no context or standing instruction. Command Mode asks to make the
+same text more concise and uses its existing fixed instructions. A separate
+matched recording study adds a three-second speaking lead before every response
+on both sides; the prepared variant calls the production `DictationPrewarmer`,
+using an isolated `AppState` through recording, transcribing and idle phases. `--long` supplies
+a longer public synthetic paragraph (1,040 output characters). Each process makes
+an initial call, three immediate warm calls, then a seed, an actual idle gap, the
+first response after idle and three more immediate warm calls. Successful model
+response counters must advance; unavailability, generation failure or rule
+fallback cannot masquerade as a fast response. Neither output quality nor language
+parity is claimed from this timing fixture; prompts and generation remain unchanged.
+
+Idle `--cadence=45 --active-seconds=180` issues model-only prewarm at the beginning
+of the idle period and every 45 seconds while recent activity remains eligible.
+It releases the held session at expiry and skips/discards on pressure or
+unavailability. `--cadence=1800 --active-seconds=180` holds one hint/session without
+refreshing it during the two-minute episode. Trigger leads occur outside the
+response timer. These timer and launch/wake experiments are DEBUG-only.
+
+Reproduce using the commands in [Tools/README](../../Tools/README.md#foundation-models-idle-and-memory-study).
+[Structured results](2026-10-polish-keep-warm-data.json) preserve every response,
+actual age, load reading, hint duration, memory window and deadline count. Times
+below are seconds, median [minimum, maximum]. Each one-off idle condition has n=1;
+its interval is not a confidence interval.
+
+One early curve driver emitted an unbound-variable warning in its postamble after
+its source file was edited during execution. All 29 successful responses and all
+five complete idle episodes precede that warning, and the sampler covered them.
+Those model measurements are retained; the driver's cleanup was verified. The
+subsequent driver loads its entire function before execution and was left frozen
+throughout each timed series. No overlapping build samples were included.
+
+## Cold curve
+
+| Actual idle age | Model response median [min, max] | n |
+|---:|---:|---:|
+| 30.006 | 2.571 [2.571, 2.571] | 1 |
+| 60.004 | 2.580 [2.580, 2.580] | 1 |
+| 120.010 | 7.893 [7.893, 7.893] | 1 |
+| 300.004 | 8.621 [8.621, 8.621] | 1 |
+| 600.005 | 8.169 [8.169, 8.169] | 1 |
+| 10.006 | 2.528 [2.528, 2.528] | 1 |
+| 20.008 | 2.421 [2.421, 2.421] | 1 |
+| 90.009 | 8.075 [8.075, 8.075] | 1 |
+
+The first curve's initial process response was 9.497 seconds; its 18 immediate
+warm calls were 1.390 [1.374, 1.658]. The shorter-gap follow-up's 12 warm calls
+were 1.395 [1.381, 1.766]. Ten to sixty seconds already had an approximately
+one-second restart penalty; ninety seconds and longer had the larger penalty in
+that pass. The later no-hint two-minute control was 2.679 seconds despite its
+initial response being cold at 8.081 seconds. This variation prevents treating
+60–90 seconds as a stable TTL across processes, cache histories or OS versions.
+
+## Retention and earlier triggers
+
+| Experiment | Idle/lead | Response median [min, max] | n |
+|---|---:|---:|---:|
+| No hint, first curve | 120 s idle | 7.893 [7.893, 7.893] | 1 |
+| No hint, later control | 120 s idle | 2.679 [2.679, 2.679] | 1 |
+| No hint after retained-session study | 300 s idle | 8.329 [8.329, 8.329] | 1 |
+| One held empty session | 120 s idle | 2.805 [2.805, 2.805] | 1 |
+| Hint every 45 s, activity window 180 s | 120 s idle | 2.406 [2.406, 2.406] | 1 |
+| Same policy after activity expired | 300 s idle | 7.933 [7.933, 7.933] | 1 |
+| Hint every 45 s, activity window 600 s | 300 s idle | 5.468 [5.468, 5.468] | 1 |
+| Refresh the same retained session every 45 s | 300 s idle | 2.686 [2.686, 2.686] | 1 |
+| Simulated wake/unlock hint | 120 s idle, 10 s lead | 2.552 [2.552, 2.552] | 1 |
+| Isolated launch hint after 120 s settle | 10 s lead | 5.050 [5.050, 5.050] | 1 |
+
+The activity-window expiry occurred at 180.497 seconds. Warm responses in the
+cadence experiment were 1.383 [1.365, 1.441], n=9, versus 1.390 [1.374, 1.658],
+n=18 in the curve. The retained-session variant reduced the five-minute model call further, but
+still incurred periodic memory bursts (below). Hints returned in milliseconds; that is scheduling latency,
+not evidence that the background load had finished. A launch hint with ten
+seconds of lead still left five seconds of demand work. The simulated wake hint
+helped one idle response but did not restore the 1.39-second immediate warm time.
+There was no real wake/unlock or concurrent ASR launch in these tests.
+
+## Service memory and the 16 GB budget
+
+RSS alone is inadequate here. The platform `top` tool exposes `mem`, defined by
+[Apple's manual](https://raw.githubusercontent.com/apple-oss-distributions/top/main/top.1)
+as physical footprint, even though direct task-port/footprint probes of the
+protected inference service are denied. The sampler uses this read-only platform
+tool without privilege changes. It discovers the modelmanager account dynamically
+and includes its inference and safety workers, excluding EchoNode from service
+sums. Related root/current-user services are recorded separately, not counted as
+the model account. The model service is shared with other apps.
+
+RSS and global VM snapshots occur about every five seconds; `top` observations
+occur every fifteen seconds. Only fresh observations enter footprint statistics.
+Quiet windows start fifteen seconds after the seed response to avoid confusing
+normal inference buffers with retained idle memory. Process footprints, RSS,
+compressed memory and global wired memory overlap and must not be summed.
+
+| Quiet-idle policy | Model account footprint (MiB) | Account RSS (MiB) | Account top CMPRS (MiB) | Global wired (MiB) | Fresh top / VM n |
+|---|---:|---:|---:|---:|---:|
+| No hints, 120 s | 465.1 [465.1, 493.1] | 240.8 [240.8, 260.9] | 428.7 [428.7, 431.7] | 2640.9 [2532.8, 3089.5] | 7 / 20 |
+| New session every 45 s, 300 s | 489.1 [461.1, 629.1] | 350.3 [213.2, 896.1] | 435.7 [420.6, 435.7] | 2594.8 [2484.9, 4977.1] | 18 / 54 |
+| Refresh retained session every 45 s, 300 s | 532.3 [515.1, 698.3] | 254.5 [134.8, 894.7] | 438.8 [416.7, 445.8] | 2581.1 [2459.1, 4125.7] | 18 / 54 |
+| No hints afterward, 300 s | 488.2 [488.2, 505.1] | 496.5 [487.4, 522.4] | 415.7 [415.7, 415.7] | 2548.0 [2455.1, 2962.6] | 18 / 54 |
+
+The retained-session policy's model-account footprint was 44.2 MiB above the
+following no-hint control at the median (532.3 versus 488.2 MiB); its sampled peak
+was 193.2 MiB higher. The earlier control was lower again, so these shared-service
+differences are observations, not precise allocations uniquely charged to EchoNode.
+RSS alone would have given the opposite ordering in the later control.
+
+More consequentially, all six noninitial retained-session refreshes coincided with
+a 1,512.1 [1,386.4, 1,551.3] MiB rise in global wired memory, measured as the peak
+within fifteen seconds of the hint minus the median in the preceding twelve
+seconds. Real response intervals are excluded. Fresh-session refreshes showed
+1,684.3 [1,269.8, 2,397.7] MiB increases, also n=6. The subsequent no-hint
+five-minute control had no matching repeated peaks and took 8.329 seconds to
+respond, versus 2.686 with retained-session refreshes. That supports a latency
+benefit and a transient memory cost; it does not establish a cheap policy.
+
+On a 16 GB Mac, the roughly 1.5 GiB repeated increase is about nine percent of
+unified RAM competing with other apps, despite the pressure flag staying normal.
+Swap-space use stayed at 2,585.62 MiB in these dedicated series; that does not
+measure swap I/O or prove other apps were unaffected. No per-app slowdown or
+number of bytes evicted from another app was measured. The model-account footprint
+itself is already shared and must not be described as entirely new RAM for EchoNode.
+
+
+The early curve saw about a 2 GiB fall in global wired memory shortly after
+inference; holding a session did not pin that entire transient buffer. Early
+RSS-only controls also varied substantially with compression, so neither the
+inference peak nor an absolute service RSS number is presented as the incremental
+cost of a keep-warm policy. The dedicated footprint comparison above is the basis
+for the recommendation. Normal pressure and unchanged swap usage during one
+series do not prove zero displacement or zero impact on other apps on a 16 GB Mac.
+
+## Command Mode change
+
+`CommandModelSession` implements `DictationModelPrewarming`. Its own
+`DictationPrewarmer` starts only after capture starts and does not depend on plain
+dictation's cleanup setting. The fixed command instructions are already known, so
+prewarm constructs the exact session the next command consumes. It never supplies
+selected text or the spoken instruction early, and each session receives only
+one response. Idle, cancellation and memory pressure release speculative sessions;
+recording IDs protect newer work from stale disposal. A successful response suppresses another prewarm for ten seconds. This is a
+conservative skip window for repeated warm recordings, not an assumed system
+cache TTL. Hints never extend it. The [continuous clock](https://docs.swift.org/latest/documentation/swift/continuousclock/)
+advances through sleep, so a wake after a long break remains eligible. No timer
+or extra ASR model is introduced. Real command generation remains available when speculation is skipped.
+
+| Two-minute-idle command model experiment | No hint | Recording-start hint, 3 s lead |
+|---|---:|---:|
+| First after idle, n=2 each | 2.386 [2.298, 2.474] | 1.399 [1.382, 1.415] |
+| Immediate warm, n=12 each | 1.164 [1.154, 1.185] | 1.172 [1.155, 1.227] |
+
+The 8 ms difference between warm medians is smaller than their overlapping
+ranges. The before process's first response happened to be cached at 2.536 seconds;
+the after process's first response, before any hint, was cold at 8.276 seconds.
+Those two first-process samples are not an estimate of the patch's effect.
+
+The footprint-instrumented repetition gave 2.298 → 1.382 seconds after idle.
+Its live model-only probe footprint was 8.892 [8.892, 9.063] MiB without the hint
+and 8.673 [7.688, 8.767] MiB with it (n=9 fresh observations each): a median delta
+of −0.219 MiB, below measurement variation. This is not the full app's ASR footprint.
+The three-second speculative service window is shorter than the fifteen-second
+service sampler; the table does not claim an exact service allocation for that
+window. Demand generation still loads the same system model, and no session is
+kept after the command completes.
+
+The first unconditional recording-start candidate helped cold startup but slowed
+warm recordings by 106 ms versus the first control (1.246 versus 1.140 seconds).
+The shipped recency guard was added in response to that result. The later
+unhinted control also measured slower than the earlier one, illustrating why
+separate process medians alone cannot resolve small warm differences.
+
+| Matched 3 s recording lead | Control A | Always prepare (rejected) | Recency guard | Control B |
+|---|---:|---:|---:|---:|
+| First after 120 s quiet settle, n=1 each | 8.562 [8.562, 8.562] | 3.841 [3.841, 3.841] | 3.987 [3.987, 3.987] | 8.130 [8.130, 8.130] |
+| Warm recordings, n=9 each | 1.140 [1.114, 1.216] | 1.246 [1.233, 1.339] | 1.197 [1.135, 1.269] | 1.184 [1.098, 1.200] |
+| Model-only app footprint (MiB), n=4 each | 9.017 [8.642, 9.063] | 9.165 [9.032, 9.251] | 9.009 [8.892, 9.079] | 9.032 [8.563, 9.126] |
+
+The guarded footprint delta versus the adjacent control B was −0.023 MiB at the
+median, with no extra session held after completion. The recency guard uses a
+fake-instant-tested ten-second window; this is independent of system locale.
+
+To check the small remaining warm difference, a final interleaved process used
+four startup responses followed by 30 adjacent enabled/control pairs. Every
+response had the same three-second speaking lead, and every measured age was
+below ten seconds. Thus enabled requests exercised the production prewarmer but
+the command actor skipped SDK preparation because its previous response was recent.
+Assignment and all timings are preserved per response in the data file.
+
+| Interleaved warm recording path | Seconds median [min, max] | n |
+|---|---:|---:|
+| Preparation disabled | 1.1884 [1.1101, 1.2193] | 30 |
+| Guarded preparation enabled | 1.1857 [1.1005, 1.2096] | 30 |
+
+The median difference was -2.7 ms; a paired bootstrap 95% interval was
+[-38.4, 32.6] ms (20,000 resamples, seed 20261030). Each resample keeps
+the adjacent enabled/control observations together and subtracts their group
+medians. This found no resolved warm regression after the guard; it does not
+establish exactly zero overhead or exclude smaller differences within that
+interval. Command Mode generation options remain unchanged, and responses can
+vary; character counts are retained rather than silently filtering outputs.
+
+## Deadline simulation only
+
+No deadline or rules-only insertion change ships. For release-based counts,
+replay PR #91's exact measured release-to-completed-pipeline durations rather than
+subtracting an assumed ASR time from these model-only probes. Its insertion target
+is in-memory, so this still does not include external-app AX/paste time.
+
+| Hypothetical cutoff after release | Short warm, before/after (n=30 each) | First process, before/after (n=5 each) | 5 min idle, before/after (n=1 each) |
+|---:|---:|---:|---:|
+| 2 s | 0/30 / 0/30 | 2/5 / 1/5 | 1/1 / 1/1 |
+| 3 s | 0/30 / 0/30 | 2/5 / 1/5 | 1/1 / 1/1 |
+| 4 s | 0/30 / 0/30 | 1/5 / 1/5 | 1/1 / 1/1 |
+| 5 s | 0/30 / 0/30 | 1/5 / 0/5 | 1/1 / 0/1 |
+
+First-process calls can share a warm system cache; these are not five independent
+cold-model loads. Completion exactly at the cutoff counts as on time. With the
+longer fixture, all six immediate warm model calls took 5.683 [5.668, 5.777]
+seconds. All six would already exceed every listed cutoff before adding ASR or
+insertion. A deadline therefore changes long warm dictations too; it is a product
+choice, not simply a cold-start safeguard. These fixtures do not estimate its
+frequency across the owner's real dictations.
+
+## Recommendation and gate
+
+Ship Command Mode recording-start preparation only. Keep the #91 dictation/VAD
+lifecycle. Reject an idle keep-warm timer: its benefit is variable, the cold
+threshold is not stable, and even refreshing the same retained empty session
+repeatedly coincides with substantial wired-memory bursts. A normal-pressure
+flag alone does not make that periodic work cheap on this 16 GB machine. No
+background cadence, extra resident ASR model, or memory-budget setting ships.
+
+Do not add launch or wake/unlock polish hooks from these results. The isolated
+launch trigger still left five seconds of demand work, and the simulated wake
+case has neither a demonstrated endpoint gain over recording-start preparation
+nor evidence of a small incremental cost during real startup/wake. Defer a
+polish deadline to the owner; the table above shows why a short deadline also
+changes long warm dictations.
+
+Plain dictation's release path is unchanged from #91: five-minute idle 8.105 →
+4.626 seconds in that matched replay, warm 1.2785 → 1.2817 seconds (n=30 each).
+This follow-up's model-only timings are not represented as a further measured
+release-to-text reduction. No ASR weight paging or engine lifecycle is changed,
+and no additional resident speech model is added.
+
+`make generate && make build && make test && make lint` pass: 1,341 tests in
+148 suites. The fake-model lifecycle tests cover independent command preparation
+while dictation cleanup is Off, along with the existing pressure, cancellation,
+unavailability and stale-ID behavior. Probe configuration/isolation tests need
+no models. Ten Python analysis/parser tests and `bash -n` pass. No test requires TCC,
+real models or a particular locale. `make validate` was not rerun: no speech
+engine, SDK, decoding, VAD or quality behavior changes in this follow-up.

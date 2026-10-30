@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-29 (Nemotron Auto quality measured; guarded copy-edit polish is the default).
+**Last updated:** 2026-10-30 (recording-start model preparation and idle-memory measurements).
 
 ## Where things stand
 
@@ -14,11 +14,15 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
   fallback and a no-sound warning, plus the six-pane Settings, onboarding, menu and accessible HUD improvements.
   PR #78 is integrated: live-text capture retains opening words during engine startup, and cancelled startup
   can be retried safely. The [speed-pass findings](research/2026-10-speed-pass.md) record cold/warm variance;
-  the measured alternatives did not justify changing compute, prewarm or session settings.
+  the measured alternatives did not justify changing compute or session reuse. The subsequent
+  [cold-start replay](research/2026-10-cold-start.md) found an idle polish delay: #91 prepares polish
+  while speaking and preloads VAD after the selected engine at launch. Command Mode now uses the
+  same recording-start pattern, with a fresh prepared session consumed once per command.
   The [polish hill climb](research/2026-10-polish-hill-climb.md) adds `Tools/PolishBench` and 105 multilingual
   fixtures. The [guarded copy-edit follow-up](research/2026-10-keep-my-words.md) makes Keep my words the default for unset categories and adds a safety check for all tones. Code stays Literal; saved tones, including Casual, are kept. Its final paired 405-item run kept all 12 literal requests, improved correction/grammar scores and reduced median polish latency by 24.1%. Orchestrator review accepted the two marginal speed/WER-interval misses following the owner's option-B decision. Generate/build/test/lint pass, with 1,318 tests in 144 suites.
 - **FluidAudio 0.18.0 is verified and pinned** with `Diarizer` enabled. The SDK audit's full benchmark covered 448 items / 2,688 recognitions with zero errors and unchanged FluidAudio WER. The subsequent Nemotron changes and current gate coverage are described below. [SDK audit](research/2026-10-fluidaudio-0.18.0.md).
 - **Next release:** #83's experimental Nemotron backend uses Unified 0.6B at 1.12 s, with real confidence and explicit-language advice. #87 keeps Auto live text and uses a confident early English, French or Spanish signal for an explicit final replay: FLEURS mean WER is 7.11% vs 8.00%, with no language worse, zero live rewrites and unchanged paired release latency. Extra decoding costs about 46% more total decode time in the corpus run; short/uncertain and vocabulary sessions keep Auto. Generate/build/test/lint pass, 1,326 tests in 145 suites. `make validate` passes 35/35 cells and 58/58 items (406 results, zero errors); the new Auto column adds only five clean baseline cells. The empty French case is explained; owner microphone/AX checks remain. [Integration](research/2026-10-nemotron-unified-integration.md), [Auto measurements](research/2026-10-nemotron-auto-lock.md).
+- **Foundation Models idle work:** [the follow-up](research/2026-10-polish-keep-warm.md) measures 30-second through ten-minute gaps, earlier triggers, separate service memory and hypothetical deadlines. Only Command Mode recording-start preparation ships from that work; idle timers and launch/wake preparation remain experiments. Generate/build/test/lint pass, 1,341 tests in 148 suites. No speech engine or SDK changes.
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43
   is deferred; M50, M52, M53 and M56 were parked or deferred rather than built; M59 is trigger-based (below).
 - **Product:** a fully local macOS menu-bar dictation app (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+). Hotkey →
@@ -43,6 +47,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 - **Releases:** never tag, run `make release-local`, notarize or publish without the owner's explicit go.
 - **Polish guard limits:** Keep my words is now the default for unset prose categories. The final candidate measured WER +0.48 points against rules with a +0.03 to +1.01 paired interval, and 14/15 grammar cases. The guard also rejected five legitimate copy-edits in the 405-item run, so it remains a heuristic rather than a semantic guarantee. See the [follow-up and full manual review](research/2026-10-keep-my-words.md). Further model runs must hold `/tmp/echonode-heavy-bench.lock` per series, release it promptly, honor the other worker's `/tmp/echonode-heavy-bench.next` reservation and alternate one series each. Still start below one-minute load 3.0; the [tool instructions](../Tools/PolishBench/README.md) show the wrapper.
+- **Cold-model limits:** #91's five-minute-idle replay still took 4.63 seconds after release. A fixed Foundation Models cold threshold was not reproducible; idle hints have a material transient memory cost. See the [idle report](research/2026-10-polish-keep-warm.md) before adding timers. A polish deadline remains an owner product decision: long warm dictations can exceed it too. Command Mode's physical recording/insertion check remains owner-run.
 - **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
   the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
   Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with
