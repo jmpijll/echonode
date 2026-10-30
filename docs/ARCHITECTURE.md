@@ -89,8 +89,14 @@ and the selected ASR engine's existing retention policy remain unchanged. `Polis
 prewarmer owns it and shares its pressure gating and warning/critical stop path.
 After a completed dictation with polish enabled, it refreshes one retained empty
 session every 45 seconds while idle, until 15 minutes after the latest completion.
-It also stops on Low Power Mode, sleep, screen lock, unavailable Foundation Models
-or either polish setting turning off. Wake and unlock never restart a window.
+The refresh task sleeps until the next refresh or expiry with five seconds of
+coalescing tolerance, retrying after five seconds if busy. Availability is observed
+through Foundation Models' `Observable` model, without a polling timer.
+`SystemPowerSource` uses IOKit queries and a main-run-loop power-source observer.
+Low Power Mode stops retention only on battery; AC power honors the opt-in.
+Both power-source and Low Power Mode events re-evaluate eligibility. Sleep,
+screen lock, unavailable Foundation Models and either polish setting turning off
+also stop retention. Wake and unlock never restart a window.
 The retained session is separate from recording preparation and generation, so
 polish still uses fresh instructions. Command Mode adds no idle work. There is no
 additional resident ASR model or polish deadline.
@@ -111,7 +117,7 @@ additional resident ASR model or polish deadline.
 
 ```text
 EchoNode/                  App source (directory glob in project.yml — new files are picked up by `xcodegen generate`)
-├── App/                   @main entry (`EchoNodeLauncher` picks the real app, the empty test host under XCTest, or the DEBUG screenshot run; EchoNodeApp), AppState + AppPhase (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), DictationCoordinator and CommandModeCoordinator (plus `DictationCoordinator+History` and `+VoiceLock`), StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), ReviewDecisionAwaiter (M58), LowConfidenceReviewGate (M49), VoiceLockGate (M51), FileTranscriptionCoordinator (M17/M30), RetranscriptionService, HotkeyMonitorController (M15), RecordingCancelGate (Esc cancel), DictationPrewarmer + PolishKeepWarm (speculative model lifecycle), ScreenshotRun + ScreenshotFixture (DEBUG only), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
+├── App/                   @main entry (`EchoNodeLauncher` picks the real app, the empty test host under XCTest, or the DEBUG screenshot run; EchoNodeApp), AppState + AppPhase (phase machine, incl. liveTranscript v1.2), AppDependencies (DI), DictationCoordinator and CommandModeCoordinator (plus `DictationCoordinator+History` and `+VoiceLock`), StreamingDictationController (v1.2), DictationEnhancer (M19), DictationOutcomeBuilder (M25), ReviewDecisionAwaiter (M58), LowConfidenceReviewGate (M49), VoiceLockGate (M51), FileTranscriptionCoordinator (M17/M30), RetranscriptionService, HotkeyMonitorController (M15), RecordingCancelGate (Esc cancel), DictationPrewarmer + PolishKeepWarm + SystemPowerSource (speculative model lifecycle), ScreenshotRun + ScreenshotFixture (DEBUG only), CaptureOutcome, CommandOutcome (M24), TransformRunner (M24), WindowActivation, AppInfo, StatusMessageFormatting
 │   └── Intents/           StartDictationIntent, StopDictationIntent, TranscribeAudioFileIntent, EchoNodeShortcuts, EchoNodeIntentError (M30)
 ├── Assets.xcassets/       AppIcon only (M9); ASSETCATALOG_COMPILER_APPICON_NAME in project.yml points at it
 ├── Core/MeetingNotes/     File diarization, timed transcription, speaker merge, chunked notes and Markdown output

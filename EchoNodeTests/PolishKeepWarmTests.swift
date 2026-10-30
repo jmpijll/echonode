@@ -1,128 +1,10 @@
 import AppKit
 @testable import EchoNode
 import Foundation
-import Synchronization
 import Testing
 
-private actor WarmRefreshGate {
-    var shouldSuspend = false
-    var continuation: CheckedContinuation<Void, Never>?
-    func suspendNext() {
-        shouldSuspend = true
-    }
-
-    func waitIfNeeded() async {
-        guard shouldSuspend else { return }
-        shouldSuspend = false
-        await withCheckedContinuation { continuation = $0 }
-    }
-
-    func resume() {
-        continuation?.resume()
-        continuation = nil
-    }
-}
-
-private final nonisolated class RetainedWarmModel: PolishModelKeepingWarm, DictationModelPrewarming, @unchecked Sendable {
-    private struct State {
-        var available = true
-        var refreshed: [UUID] = []
-        var released: [UUID] = []
-    }
-
-    let gate = WarmRefreshGate()
-    private let state = Mutex(State())
-    var isAvailable: Bool {
-        state.withLock { $0.available }
-    }
-
-    var refreshed: [UUID] {
-        state.withLock { $0.refreshed }
-    }
-
-    var released: [UUID] {
-        state.withLock { $0.released }
-    }
-
-    func prewarm(recordingID: UUID) async {}
-    func discardPrewarm(recordingID: UUID) async {}
-    func setAvailable(_ value: Bool) {
-        state.withLock { $0.available = value }
-    }
-
-    func refreshWarmSession(activityID: UUID) async {
-        state.withLock { $0.refreshed.append(activityID) }
-        await gate.waitIfNeeded()
-    }
-
-    func releaseWarmSession(activityID: UUID) async {
-        state.withLock { $0.released.append(activityID) }
-    }
-}
-
-@MainActor private final class WarmClock {
-    var instant = ContinuousClock.now
-    var sleepers: [UUID: CheckedContinuation<Void, any Error>] = [:]
-    func sleep(_: Duration) async throws {
-        let id = UUID()
-        try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-            try await withCheckedThrowingContinuation { sleepers[id] = $0 }
-        } onCancel: {
-            Task { @MainActor [weak self] in
-                self?.sleepers.removeValue(forKey: id)?.resume(throwing: CancellationError())
-            }
-        }
-    }
-
-    func advance(_ seconds: Double) {
-        instant = instant.advanced(by: .seconds(seconds))
-        let pending = sleepers.values
-        sleepers.removeAll()
-        for sleeper in pending {
-            sleeper.resume()
-        }
-    }
-
-    func finish() {
-        for sleeper in sleepers.values {
-            sleeper.resume(throwing: CancellationError())
-        }
-        sleepers.removeAll()
-    }
-}
-
 @MainActor struct PolishKeepWarmTests {
-    private final class Rig {
-        let suite = "test.keep-warm.\(UUID())"
-        let settings: SettingsStore
-        let model = RetainedWarmModel()
-        let clock = WarmClock()
-        let center = NotificationCenter()
-        let workspace = NotificationCenter()
-        let distributed = NotificationCenter()
-        var idle = true
-        var normalPressure = true
-        var lowPower = false
-        lazy var warmer = PolishKeepWarm(
-            model: model, settings: settings, isIdle: { [unowned self] in idle },
-            allowsPrewarming: { [unowned self] in normalPressure },
-            isLowPower: { [unowned self] in lowPower },
-            now: { [clock] in clock.instant }, sleep: { [clock] in try await clock.sleep($0) }
-        )
-
-        init(enabled: Bool = true) {
-            settings = SettingsStore(defaults: UserDefaults(suiteName: suite)!, hasCustomShortcut: { false }, connectedDevices: { [] })
-            settings.keepPolishReady = enabled
-            warmer.startMonitoring(center: center, workspace: workspace, distributed: distributed)
-        }
-
-        isolated deinit {
-            warmer.stop()
-            clock.finish()
-            settings.defaults.removePersistentDomain(forName: suite)
-        }
-    }
+    private typealias Rig = KeepWarmTestRig
 
     private func settle(_ condition: () -> Bool) async {
         for _ in 0 ..< 1000 {
@@ -170,10 +52,67 @@ private final nonisolated class RetainedWarmModel: PolishModelKeepingWarm, Dicta
         rig.idle = false
         await advance(rig, 45)
         #expect(rig.model.refreshed.count == 1)
+        await settle { rig.clock.requests.last?.duration == .seconds(5) }
         rig.idle = true
-        await advance(rig, 1)
+        await advance(rig, 5)
         await settle { rig.model.refreshed.count == 2 }
         #expect(Set(rig.model.refreshed).count == 1)
+    }
+
+    @Test func sleepsUntilEachRefreshWithToleranceAndNoIntermediateWakeups() async {
+        let rig = Rig()
+        rig.warmer.completedDictation(intensity: .standard)
+        await settle { rig.clock.requests.count == 1 }
+        #expect(rig.clock.requests[0].duration == .seconds(45))
+        #expect(rig.clock.requests[0].tolerance >= .seconds(3))
+        rig.clock.advance(44)
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(rig.clock.requests.count == 1)
+        #expect(rig.model.refreshed.isEmpty)
+        rig.clock.advance(1)
+        await settle { rig.clock.requests.count == 2 }
+        #expect(rig.model.refreshed.count == 1)
+        #expect(rig.clock.requests[1].duration == .seconds(45))
+        rig.clock.advance(44)
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(rig.clock.requests.count == 2)
+    }
+
+    @Test func completedActivityReschedulesSleepWithoutAnEarlyWake() async {
+        let rig = Rig()
+        rig.warmer.completedDictation(intensity: .standard)
+        await settle { rig.clock.requests.count == 1 }
+        rig.clock.advance(20)
+        rig.warmer.completedDictation(intensity: .standard)
+        await settle { rig.clock.requests.count == 2 }
+        #expect(rig.clock.requests[1].duration == .seconds(45))
+        rig.clock.advance(25)
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(rig.model.refreshed.isEmpty)
+        #expect(rig.clock.requests.count == 2)
+        rig.clock.advance(20)
+        await settle { rig.model.refreshed.count == 1 }
+    }
+
+    @Test func pressureEventReleasesWhileAsleepWithoutWaitingForRefresh() async {
+        let rig = Rig()
+        let prewarmer = DictationPrewarmer(appState: AppState(), polisher: rig.model, keepWarm: rig.warmer)
+        prewarmer.completedDictation(intensity: .standard)
+        await advance(rig, 45)
+        await settle { rig.clock.requests.count == 2 }
+        let instant = rig.clock.instant
+        // Keep the sampled predicate normal: this must be the event path.
+        prewarmer.memoryPressureChanged()
+        await settle { !rig.model.released.isEmpty }
+        #expect(rig.clock.instant == instant)
+        #expect(rig.clock.requests.count == 2)
+        #expect(rig.model.refreshed.count == 1)
     }
 
     @Test func windowExpiresAtBoundaryAndDelayedTicksNeverCatchUp() async {
@@ -185,6 +124,17 @@ private final nonisolated class RetainedWarmModel: PolishModelKeepingWarm, Dicta
         await settle { !rig.model.released.isEmpty }
         #expect(rig.model.refreshed.count == 1)
         #expect(rig.clock.sleepers.isEmpty)
+    }
+
+    @Test func expirySchedulesEarlierThanTheNextRefresh() async {
+        let rig = Rig()
+        rig.warmer.completedDictation(intensity: .standard)
+        await advance(rig, 885)
+        await settle { rig.clock.requests.count == 2 }
+        #expect(rig.clock.requests[1].duration == .seconds(15))
+        await advance(rig, 15)
+        await settle { !rig.model.released.isEmpty }
+        #expect(rig.model.refreshed.count == 1)
     }
 
     @Test func completedActivityExtendsWindowWithoutReplacingSession() async {
@@ -217,16 +167,60 @@ private final nonisolated class RetainedWarmModel: PolishModelKeepingWarm, Dicta
             let prewarmer = DictationPrewarmer(appState: AppState(), polisher: rig.model, keepWarm: rig.warmer)
             prewarmer.memoryPressureChanged()
         case "power":
+            rig.power.isOnBattery = true
             rig.lowPower = true
             rig.center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
         case "unavailable":
             rig.model.setAvailable(false)
-            await advance(rig, 1)
         case "sleep": rig.workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
         default: rig.distributed.post(name: .init("com.apple.screenIsLocked"), object: nil)
         }
         await settle { !rig.model.released.isEmpty }
         #expect(rig.model.refreshed.count == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func acAllowsOptInRegardlessOfLowPowerMode(lowPower: Bool) async {
+        let rig = Rig()
+        rig.lowPower = lowPower
+        rig.warmer.completedDictation(intensity: .standard)
+        await advance(rig, 45)
+        await settle { rig.model.refreshed.count == 1 }
+        rig.center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+        for _ in 0 ..< 20 {
+            await Task.yield()
+        }
+        #expect(rig.model.released.isEmpty)
+    }
+
+    @Test func unpluggingInLowPowerModeStopsImmediatelyAndACRequiresNewActivity() async {
+        let rig = Rig()
+        rig.lowPower = true
+        rig.warmer.completedDictation(intensity: .standard)
+        await advance(rig, 45)
+        await settle { rig.clock.requests.count == 2 }
+        rig.power.change(onBattery: true)
+        await settle { !rig.model.released.isEmpty }
+        await settle { rig.clock.sleepers.isEmpty }
+        rig.warmer.completedDictation(intensity: .standard)
+        #expect(rig.clock.sleepers.isEmpty)
+        rig.power.change(onBattery: false)
+        #expect(rig.clock.sleepers.isEmpty)
+        rig.warmer.completedDictation(intensity: .standard)
+        await advance(rig, 45)
+        await settle { rig.model.refreshed.count == 2 }
+    }
+
+    @Test func batteryWithoutLowPowerModeRemainsEligible() async {
+        let rig = Rig()
+        rig.power.change(onBattery: true)
+        rig.warmer.completedDictation(intensity: .standard)
+        await advance(rig, 45)
+        await settle { rig.clock.requests.count == 2 }
+        #expect(rig.model.released.isEmpty)
+        rig.lowPower = true
+        rig.center.post(name: .NSProcessInfoPowerStateDidChange, object: nil)
+        await settle { !rig.model.released.isEmpty }
     }
 
     @Test func wakeAndUnlockDoNotRestartExpiredActivity() async {
@@ -298,7 +292,9 @@ private final nonisolated class RetainedWarmModel: PolishModelKeepingWarm, Dicta
         let rig = Rig()
         switch condition {
         case "pressure": rig.normalPressure = false
-        case "power": rig.lowPower = true
+        case "power":
+            rig.power.isOnBattery = true
+            rig.lowPower = true
         case "unavailable": rig.model.setAvailable(false)
         default: rig.settings.cleanupIntensity = .off
         }

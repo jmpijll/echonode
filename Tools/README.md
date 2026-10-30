@@ -415,10 +415,13 @@ while no other worker holds the lock. `--speaking-lead` adds the same lead befor
 every response; `--prewarm-recording` uses the production `DictationPrewarmer`
 through recording, transcribing and idle phases. `--alternate-prewarm` alternates
 that request on successive responses for an interleaved warm control.
-Run both variants with Low Power Mode off. The enabled probe refuses to start
-while it is on, since the shipping policy would correctly do no work.
+Run both variants on AC power with the same Low Power Mode setting. The enabled
+probe honors the shipping battery-only Low Power Mode guard: Low Power Mode on
+AC is allowed; Low Power Mode on battery refuses before model work. Power source
+and mode are recorded before responses and refreshes. Do not change a system
+power setting for the probe.
 `--keep-polish-ready` exercises the shipping opt-in lifecycle with its 45-second
-cadence and 15-minute activity window, using a unique disposable preferences
+cadence, five-second timer tolerance and 15-minute activity window, using a unique disposable preferences
 suite. It cannot be combined with the older command/idle/trigger experiments.
 Every successful response completes an isolated dictation activity; a proxy
 records refresh timing while calling the real retained-session API. Each refresh

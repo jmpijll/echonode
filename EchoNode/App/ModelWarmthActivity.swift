@@ -13,7 +13,6 @@
             let settings = SettingsStore(defaults: defaults, hasCustomShortcut: { false }, connectedDevices: { [] })
             settings.keepPolishReady = enabled
             warmer = PolishKeepWarm(model: Model(polisher: polisher), settings: settings, isIdle: { state.phase == .idle })
-            warmer.startMonitoring()
         }
 
         isolated deinit {
@@ -32,10 +31,15 @@
                 polisher.isAvailable
             }
 
+            @MainActor func observeAvailability(_ onChange: @escaping @Sendable () -> Void) {
+                polisher.observeAvailability(onChange)
+            }
+
             func refreshWarmSession(activityID: UUID) async {
                 var load = [Double](repeating: 0, count: 3)
                 let count = load.withUnsafeMutableBufferPointer { getloadavg($0.baseAddress, 3) }
                 await ModelWarmthRun.emit("hint_loads=\(load)")
+                await ModelWarmthRun.emitPowerState()
                 guard count == 3, load[0] < 3 else {
                     await polisher.releaseWarmSession(activityID: activityID)
                     await ModelWarmthRun.emit("keep_warm_ineligible loads=\(load)")

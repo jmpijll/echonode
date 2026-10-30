@@ -93,8 +93,10 @@
 
         private static func run(_ configuration: Configuration) async throws {
             let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
-            emit("low_power_mode=\(lowPower)")
-            guard !configuration.keepPolishReady || !lowPower else { throw Failure.lowPower }
+            emitPowerState()
+            guard !configuration.keepPolishReady || !lowPower || SystemPowerSource.currentType != "Battery Power" else {
+                throw Failure.lowPower
+            }
             let polisher = FoundationModelsPolisher()
             let command = CommandModelSession()
             let model: any DictationModelPrewarming = configuration.command ? command : polisher
@@ -108,9 +110,8 @@
             let configurationForPolish = PolishPromptBuilder.Configuration(
                 intensity: .standard, tone: .keepMyWords, languageHint: .init(text: "English", isCertain: true), standingInstruction: ""
             )
-            let (recordingState, recordingWarmer) = recordingPhase(configuration, model: model)
-            let activity = ModelWarmthActivity(enabled: configuration.keepPolishReady, polisher: polisher, state: recordingState)
-            defer { activity.warmer.stop() }
+            let phase = recordingPhase(configuration, model: model, polisher: polisher)
+            defer { phase.activity.warmer.stop() }
             emit("keep_polish_ready=\(configuration.keepPolishReady)")
             var lastResponseEnd: ContinuousClock.Instant?
             var responseIndex = 0
@@ -118,7 +119,7 @@
                 try await waitForLoad()
                 let requested = configuration.prewarmRecording && (!configuration.alternatePrewarm || responseIndex.isMultiple(of: 2))
                 responseIndex += 1
-                try await recordingLead(configuration, state: recordingState, warmer: recordingWarmer, prewarm: requested)
+                try await recordingLead(configuration, state: phase.state, warmer: phase.warmer, prewarm: requested)
                 let age = lastResponseEnd.map { seconds(since: $0) } ?? 0
                 emit("response_begin=\(label) age_seconds=\(age) prewarm_requested=\(requested)")
                 let before = configuration.command ? await command.latencyResponseCount : await polisher.latencyResponseCount
@@ -133,10 +134,10 @@
                 guard let result, !result.isEmpty, after == before + 1 else { throw Failure.generation }
                 emit("response=\(label) seconds=\(elapsed) chars=\(result.count)")
                 lastResponseEnd = .now
-                if recordingState.phase != .idle {
-                    _ = recordingState.transition(to: .idle)
+                if phase.state.phase != .idle {
+                    _ = phase.state.transition(to: .idle)
                 }
-                activity.warmer.completedDictation(intensity: .standard)
+                phase.activity.warmer.completedDictation(intensity: .standard)
             }
             try await initialResponses(configuration, model: model, response: response)
             for gap in configuration.gaps {
@@ -170,14 +171,21 @@
             }
         }
 
+        private struct RecordingPhase {
+            let state: AppState
+            let warmer: DictationPrewarmer
+            let activity: ModelWarmthActivity
+        }
+
         private static func recordingPhase(
-            _ configuration: Configuration, model: any DictationModelPrewarming
-        ) -> (AppState, DictationPrewarmer) {
+            _ configuration: Configuration, model: any DictationModelPrewarming, polisher: FoundationModelsPolisher
+        ) -> RecordingPhase {
             let state = AppState()
-            let warmer = DictationPrewarmer(appState: state, polisher: model)
+            let activity = ModelWarmthActivity(enabled: configuration.keepPolishReady, polisher: polisher, state: state)
+            let warmer = DictationPrewarmer(appState: state, polisher: model, keepWarm: activity.warmer)
             warmer.startMonitoring()
             emit("speaking_lead=\(configuration.speakingLead) prewarm_recording=\(configuration.prewarmRecording)")
-            return (state, warmer)
+            return RecordingPhase(state: state, warmer: warmer, activity: activity)
         }
 
         private static func recordingLead(
@@ -201,6 +209,11 @@
             var triggered = false
             var discarded = false
             emit("idle_begin=\(gap)")
+            if configuration.cadence == 0, configuration.triggerLead == 0 {
+                try await Task.sleep(for: .seconds(gap), tolerance: .zero)
+                emit("idle_elapsed_seconds=\(seconds(since: start))")
+                return
+            }
             while seconds(since: start) < gap {
                 let age = seconds(since: start)
                 if !DictationPrewarmer.memoryPressureIsNormal() || !model.isAvailable {
@@ -244,6 +257,7 @@
             while true {
                 var loads = [Double](repeating: 0, count: 3)
                 let count = loads.withUnsafeMutableBufferPointer { getloadavg($0.baseAddress, 3) }
+                emitPowerState()
                 emit("loads=\(loads) pressure_normal=\(DictationPrewarmer.memoryPressureIsNormal())")
                 if count == 3, loads[0] < 3 {
                     return
@@ -255,6 +269,11 @@
         private static func seconds(since start: ContinuousClock.Instant) -> Double {
             let duration = start.duration(to: .now).components
             return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+        }
+
+        static func emitPowerState() {
+            let power = SystemPowerSource.currentType.replacingOccurrences(of: " ", with: "_")
+            emit("low_power_mode=\(ProcessInfo.processInfo.isLowPowerModeEnabled) power_source=\(power)")
         }
 
         static func emit(_ value: String) {

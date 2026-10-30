@@ -6,16 +6,20 @@ import Observation
 /// DictationPrewarmer; this type owns the activity window and idle cadence.
 @MainActor final class PolishKeepWarm {
     static let cadence: Duration = .seconds(45)
+    static let timerTolerance: Duration = .seconds(5)
+    private static let busyRetry: Duration = .seconds(5)
     static let activityWindow: Duration = .seconds(15 * 60)
 
     private let model: any PolishModelKeepingWarm
     private let settings: SettingsStore
     private let isIdle: @MainActor () -> Bool
     private let allowsPrewarming: @MainActor () -> Bool
+    private let powerSource: any PowerSourceMonitoring
     private let isLowPower: @MainActor () -> Bool
     private let now: @MainActor () -> ContinuousClock.Instant
-    private let sleep: @MainActor (Duration) async throws -> Void
+    private let sleep: @MainActor (Duration, Duration) async throws -> Void
     private var task: Task<Void, Never>?
+    private var isRefreshing = false
     private var activityID: UUID?
     private var deadline: ContinuousClock.Instant?
     private var nextRefresh: ContinuousClock.Instant?
@@ -27,14 +31,16 @@ import Observation
     init(
         model: any PolishModelKeepingWarm, settings: SettingsStore, isIdle: @escaping @MainActor () -> Bool,
         allowsPrewarming: @escaping @MainActor () -> Bool = DictationPrewarmer.memoryPressureIsNormal,
+        powerSource: any PowerSourceMonitoring = SystemPowerSource(),
         isLowPower: @escaping @MainActor () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
         now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
-        sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0, tolerance: .zero) }
+        sleep: @escaping @MainActor (Duration, Duration) async throws -> Void = { try await Task.sleep(for: $0, tolerance: $1) }
     ) {
         self.model = model
         self.settings = settings
         self.isIdle = isIdle
         self.allowsPrewarming = allowsPrewarming
+        self.powerSource = powerSource
         self.isLowPower = isLowPower
         self.now = now
         self.sleep = sleep
@@ -42,6 +48,7 @@ import Observation
 
     isolated deinit {
         task?.cancel()
+        powerSource.stopMonitoring()
         for (center, token) in observations {
             center.removeObserver(token)
         }
@@ -59,6 +66,8 @@ import Observation
         guard !monitoring else { return }
         monitoring = true
         observeSettings()
+        observeAvailability()
+        powerSource.startMonitoring { [weak self] in self?.conditionsChanged() }
         observe(center, name: .NSProcessInfoPowerStateDidChange) { $0.conditionsChanged() }
         observe(workspace, name: NSWorkspace.willSleepNotification) { $0.sleepChanged(true) }
         observe(workspace, name: NSWorkspace.didWakeNotification) { $0.sleepChanged(false) }
@@ -74,12 +83,18 @@ import Observation
         // The completed polish just used the model. Avoid an immediate extra
         // load alongside its response, as in the guarded recording-start path.
         nextRefresh = now().advanced(by: Self.cadence)
-        guard task == nil else { return }
-        let id = UUID()
+        guard !isRefreshing else { return }
+        task?.cancel()
+        let id = activityID ?? UUID()
         activityID = id
+        schedule(activityID: id)
+    }
+
+    private func schedule(activityID id: UUID) {
         task = Task { [weak self, sleep] in
             while !Task.isCancelled {
-                do { try await sleep(.seconds(1)) } catch { return }
+                guard let delay = self?.sleepDuration else { return }
+                do { try await sleep(delay, Self.timerTolerance) } catch { return }
                 guard !Task.isCancelled, let self, activityID == id else { return }
                 guard eligible, let deadline, now() < deadline else {
                     stop()
@@ -87,7 +102,11 @@ import Observation
                 }
                 guard isIdle(), let nextRefresh, now() >= nextRefresh else { continue }
                 self.nextRefresh = now().advanced(by: Self.cadence)
+                isRefreshing = true
                 await model.refreshWarmSession(activityID: id)
+                if activityID == id {
+                    isRefreshing = false
+                }
                 // A stop can cross the model actor while this call is queued.
                 if Task.isCancelled || activityID != id {
                     await model.releaseWarmSession(activityID: id)
@@ -119,6 +138,7 @@ import Observation
     func stop() {
         task?.cancel()
         task = nil
+        isRefreshing = false
         deadline = nil
         nextRefresh = nil
         guard let id = activityID else { return }
@@ -129,7 +149,28 @@ import Observation
 
     private var eligible: Bool {
         settings.keepPolishReady && settings.cleanupIntensity != .off && !sleeping && !screenLocked
-            && !isLowPower() && allowsPrewarming() && model.isAvailable
+            && !(isLowPower() && powerSource.isOnBattery) && allowsPrewarming() && model.isAvailable
+    }
+
+    /// A busy app retries on a coalescible five-second timer. A late wake-up
+    /// checks the absolute deadline before doing any model work.
+    private var sleepDuration: Duration? {
+        guard let deadline, let nextRefresh else { return nil }
+        let current = now()
+        let target = min(deadline, nextRefresh)
+        if current < target {
+            return current.duration(to: target)
+        }
+        return max(.zero, min(Self.busyRetry, current.duration(to: deadline)))
+    }
+
+    private func observeAvailability() {
+        model.observeAvailability { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.conditionsChanged()
+                self?.observeAvailability()
+            }
+        }
     }
 
     private func observeSettings() {

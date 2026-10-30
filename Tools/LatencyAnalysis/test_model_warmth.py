@@ -12,11 +12,13 @@ class WarmthAnalysisTests(unittest.TestCase):
         self.assertEqual(result['responses'][0]['seconds'], 2.5)
 
     def test_records_production_opt_in(self):
-        result = parse_probe('x study=polish\nx keep_polish_ready=true\n'
+        result = parse_probe('x low_power_mode=true power_source=AC_Power\n'
+                             'x study=polish\nx keep_polish_ready=true\n'
                              'x hint_loads=[1.0, 2.0, 3.0]\nx hint_seconds=0.001\n'
                              'x response_begin=first age_seconds=0\n'
                              'x response=first seconds=1 chars=217')
         self.assertTrue(result['keep_polish_ready'])
+        self.assertEqual(result['power_states'], [{'at': 'x', 'source': 'AC_Power', 'low_power_mode': True}])
         self.assertEqual(result['hints'][0]['load'], [1.0, 2.0, 3.0])
 
     def test_missing_end_or_generation_failure_cannot_look_fast(self):

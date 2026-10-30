@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import Observation
 
 /// The polish step as `DictationEnhancer` sees it — a seam so tests can record
 /// what reaches polish without the on-device model.
@@ -19,6 +20,7 @@ nonisolated protocol DictationModelPrewarming: Sendable {
 /// Activity-scoped model-only retention, independently releasable from recording preparation.
 nonisolated protocol PolishModelKeepingWarm: Sendable {
     var isAvailable: Bool { get }
+    @MainActor func observeAvailability(_ onChange: @escaping @Sendable () -> Void)
     func refreshWarmSession(activityID: UUID) async
     func releaseWarmSession(activityID: UUID) async
 }
@@ -44,6 +46,12 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, Po
             recordingWarmup?.session.prewarm()
         }
     #endif
+
+    @MainActor func observeAvailability(_ onChange: @escaping @Sendable () -> Void) {
+        withObservationTracking {
+            _ = SystemLanguageModel.default.availability
+        } onChange: { onChange() }
+    }
 
     private var activityWarmup: (id: UUID, session: LanguageModelSession)?
 

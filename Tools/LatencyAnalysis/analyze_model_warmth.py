@@ -27,6 +27,7 @@ def parse_probe(text):
     input_chars = None
     launch_lead = None
     low_power_mode = None
+    power_states = []
     keep_polish_ready = False
     reuse_hint = False
     speaking_lead = 0
@@ -50,6 +51,8 @@ def parse_probe(text):
             recording_leads.append(float(fields['recording_lead_seconds']))
         if 'low_power_mode' in fields:
             low_power_mode = fields['low_power_mode'] == 'true'
+        if 'power_source' in fields:
+            power_states.append({'at': timestamp, 'source': fields['power_source'], 'low_power_mode': low_power_mode})
         if 'keep_polish_ready' in fields:
             keep_polish_ready = fields['keep_polish_ready'] == 'true'
         if 'reuse_hint' in fields:
@@ -80,7 +83,7 @@ def parse_probe(text):
             idles.append({'at': timestamp, 'requested_seconds': float(fields['idle_begin'])})
     if active is not None or role is None or not responses:
         raise ValueError('Incomplete probe')
-    return {'role': role, 'low_power_mode': low_power_mode, 'keep_polish_ready': keep_polish_ready, 'configuration': configuration, 'responses': responses, 'hints': hints, 'idles': idles, 'input_chars': input_chars, 'launch_lead_seconds': launch_lead, 'reuse_hint': reuse_hint, 'speaking_lead': speaking_lead, 'prewarm_recording': prewarm_recording, 'recording_leads': recording_leads}
+    return {'role': role, 'low_power_mode': low_power_mode, 'power_states': power_states, 'keep_polish_ready': keep_polish_ready, 'configuration': configuration, 'responses': responses, 'hints': hints, 'idles': idles, 'input_chars': input_chars, 'launch_lead_seconds': launch_lead, 'reuse_hint': reuse_hint, 'speaking_lead': speaking_lead, 'prewarm_recording': prewarm_recording, 'recording_leads': recording_leads}
 
 
 def memory_values(row):
