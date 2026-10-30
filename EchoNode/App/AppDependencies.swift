@@ -89,6 +89,7 @@ private struct Stores {
 
     let foundationModelsPolisher = FoundationModelsPolisher()
     let dictationPrewarmer: DictationPrewarmer
+    let commandPrewarmer: DictationPrewarmer
     let vad = SileroVoiceActivityDetector()
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
@@ -160,8 +161,8 @@ private struct Stores {
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
         // machine that keeps dictation and Command Mode mutually exclusive.
-        let prewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
-        dictationPrewarmer = prewarmer
+        dictationPrewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
+        commandPrewarmer = DictationPrewarmer(appState: appState, polisher: commandSession)
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
         let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
@@ -182,14 +183,14 @@ private struct Stores {
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
             voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: offers.undo,
-            correctionLearner: offers.learner, languageSuggestion: offers.suggestion, prewarmer: prewarmer
+            correctionLearner: offers.learner, languageSuggestion: offers.suggestion, prewarmer: dictationPrewarmer
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
             hud: hud, vad: vad, modelManager: modelManager, insertion: insertion,
             history: stores.history, dictionary: stores.dictionary, appOverrides: stores.appOverrides,
             commandSession: commandSession, soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter,
-            transformRunner: TransformRunner(insertion: insertion, history: stores.history)
+            transformRunner: TransformRunner(insertion: insertion, history: stores.history), prewarmer: commandPrewarmer
         )
         fileTranscription = FileTranscriptionCoordinator(
             appState: appState, settings: settings, modelManager: modelManager, history: stores.history,
@@ -254,6 +255,7 @@ private struct Stores {
         // The app has exactly one composition root, created at launch — this
         // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
         dictationPrewarmer.startMonitoring()
+        commandPrewarmer.startMonitoring()
         dictation.activate()
         commandMode.activate()
         scratchpad.activate()

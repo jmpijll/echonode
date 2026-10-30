@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Command Mode warms its model while you speak after an idle break, skipping speculative work under memory pressure or after a recent response. Commands still use independent sessions.
 - Dictation warms the polish model while you speak and preloads voice detection after the selected Speech Engine at launch. Speculative preparation skips memory pressure, and turning cleanup off skips polish warm-up.
 - More accurate experimental Nemotron live text with Unified 0.6B, still at 1.12-second streaming latency. Mean word error fell from 10.15% to 6.86% on 300 real-speech FLEURS clips across English, Dutch, German, French and Spanish. The model covers 25 European languages and needs a new download of about 0.62 GB; the name and experimental opt-in stay the same.
 - Nemotron now supplies real confidence scores for uncertain-word highlighting and insertion prompts. Language advice recommends an explicit language, especially for short or uncertain openings. Belarusian, Bosnian and Serbian use Auto, and the picker explains that fallback.
