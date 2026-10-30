@@ -286,55 +286,68 @@ engine, SDK, decoding, VAD or quality behavior changes in this follow-up.
 
 ## Owner-selected opt-in, October 30
 
-The owner superseded the recommendation above and chose **Keep AI polish ready**,
-off by default, with no polish deadline. The shipping policy refreshes one retained
-empty session every 45 seconds while idle. Each completed dictation with polish
-on extends a 15-minute activity window and defers the next refresh by 45 seconds.
-The cadence follows the retained-session result above; 15 minutes is a product
-bound that covers the measured ten-minute break, not a measured cache lifetime.
-Pressure, Low Power Mode, sleep, lock, either polish setting turning off,
-unavailability and expiry release the session. Wake/unlock do not restart it.
-Real polish still creates an independent instruction-bearing session.
+The owner chose **Keep AI polish ready**, off by default, with no polish deadline.
+The orchestrator's final power rule honors the opt-in on AC even with Low Power
+Mode enabled; Low Power Mode stops warming only on battery. IOKit source events
+and power-mode notifications both re-evaluate it. One retained empty session is
+refreshed on a 45-second cadence, with five seconds of timer tolerance, for a
+15-minute activity window after dictation. Observed intervals were 49–50 seconds.
+The timer sleeps until the next refresh or expiry; busy retries also coalesce.
+Pressure uses the prewarmer's existing immediate stop event; model availability
+is observed. There is no one-second polling. Copy and Dutch remain unchanged.
 
-New [structured observations](2026-10-polish-ready-on-off-data.json) use the
-isolated DEBUG probe with the production lifecycle and a matched three-second
-recording lead. The off series completed under the heavy-bench lock, with normal
-pressure and load below 3 before every response. Low Power Mode was discovered
-enabled for both power sources during the attempted on series. Its zero refreshes
-confirm the stop guard, not an enabled latency result; that attempt was aborted
-and excluded. Initial power state was not captured in the off series. A matched
-comparison requires rerunning both variants with Low Power Mode off. The DEBUG
-probe now logs power mode and fails before model work when on is requested in
-Low Power Mode. No system power setting was changed.
+Both final variants ran on AC with Low Power Mode on, using the same public
+217-character fixture, real model responses and three-second recording-start
+prewarm lead. Each series held the heavy-bench lock. Startup required normal
+pressure and load below 3; every timed foreground response waited for load below
+3. Background hints logged load and followed the shipping pressure/power guards.
+All live response checks and VM samples were normal pressure, and every timed
+idle window passed a complete-refresh-coverage check. The on windows recorded
+2, 6 and 12 refreshes. [Structured observations](2026-10-polish-ready-on-off-data.json)
+include actual ages, load/power traces, intervals, source hashes and memory.
 
 | Model response, seconds | Off | On |
-|---|---:|---|
-| After 2 min quiet idle, n=1 | 1.565 | Pending, power-mode decision |
-| After 5 min quiet idle, n=1 | 4.046 | Pending, power-mode decision |
-| After 10 min quiet idle, n=1 | 4.063 | Pending, power-mode decision |
-| Immediate warm median [min, max], n=11 | 1.444 [1.414, 1.472] | Pending |
+|---|---:|---:|
+| After 2 min quiet idle, n=1 | 4.105 | 1.624 |
+| After 5 min quiet idle, n=1 | 4.108 | 5.105 |
+| After 10 min quiet idle, n=1 | 4.104 | 5.044 |
+| Immediate warm median [min, max], n=12/12 | 1.418 [1.374, 2.211] | 1.424 [1.395, 1.451] |
 
-Actual after-idle ages include the three-second recording lead and are preserved
-per response. One warm-labelled repeat waited for load and reached an age of
-33.008 seconds; its successful 1.610-second response is retained but excluded
-from immediate-warm statistics, which require an age below ten seconds.
-These are model-stage timings, not release-to-insertion measurements.
+The two-minute call improved, but five and ten minutes regressed by about one
+second. Their latest refreshes preceded the simulated recording lead by roughly
+1 and 4 seconds, respectively. Overlap between speculative loading and demand is a
+possible explanation, not an established cause. These n=1 cells do not establish
+percentiles or a uniform speedup. Warm median difference was
+5.9 ms with overlapping ranges. Timings cover only the model stage;
+ASR, physical microphone capture and insertion are excluded. Recording-start
+prewarm and fresh instruction-bearing polish sessions remain unchanged.
 
-| Memory during the 10 min quiet off window, MiB | Median [min, max] |
-|---|---:|
-| Global wired | 3011.5 [2811.5, 3296.9] |
-| Global compressor occupancy | 3104.5 [2903.1, 3296.4] |
-| Model-account physical footprint | 453.2 [453.1, 483.1] |
+| Memory during the 10 min quiet window, MiB | Off median [min, max] | On median [min, max] |
+|---|---:|---:|
+| Global wired | 2758.2 [2656.7, 2977.7] | 2913.1 [2628.6, 4710.8] |
+| Global compressor occupancy | 3108.8 [2975.8, 3575.3] | 4211.7 [3778.2, 5116.8] |
+| Model-account physical footprint | 453.2 [453.2, 477.2] | 515.1 [455.5, 707.1] |
 
-The quiet window excludes its first 15 seconds and the recording prewarm lead:
-110 VM samples and 37 fresh footprint observations. These overlapping counters
-must not be added. The service and global counters are shared with other apps;
-there is no new incremental on/off memory estimate yet. The retained-session
-study above remains the existing evidence of roughly 1.5 GiB wired bursts.
+Each quiet ten-minute window excludes its first 15 seconds and the recording
+lead: 111 VM and 37 fresh footprint samples per variant. On's observed shared
+model-account footprint median was 62.0 MiB higher. Periodic refreshes coincided
+with 1486.7 [1386.3, 2037.2] MiB global wired increases, n=18, using a
+15-second post-hint peak against the preceding 12-second median. These shared,
+overlapping counters must not be added or treated as exact memory uniquely
+allocated to EchoNode. The later global compression level also reflects the
+shared machine; there is no isolated per-app compression attribution.
 
-Generate/build/test/lint pass with 1,353 tests in 149 suites; 12 Python analyzer
-checks pass. Fake clocks and models cover cadence, expiry, all stop conditions,
-restart, overlapping sleep/lock state and stale cancellation. Dutch was checked
-in an isolated DEBUG screenshot run using process-scoped `-AppleLanguages "(nl)"`.
-The installed app, real preferences, stores, recovery spool, enrollment and system
-caches were left alone. No speech engine or SDK changed.
+An initial enabled attempt under warning pressure and a later attempt with an
+extra DEBUG CPU skip were excluded. The final adapter removes that extra skip
+so background hints follow the actual policy; the control never called that
+branch. Shipping lifecycle, power, pressure, prompts and generation source hashes
+match across variants. The probe sleeps once per idle gap. Earlier off-only
+observations remain under `superseded_record` in the data file. No system power
+setting, installed app, real app state or system cache was changed.
+
+Generate/build/test/lint pass with 1,360 tests in 149 suites; 14 analyzer checks
+and shell syntax checks pass. Fakes cover both power inputs, event stops,
+requested sleeps/tolerance, expiry, pressure release without advancing time and
+stale cancellation. Dutch had already been verified in the isolated screenshot
+run with process-scoped `-AppleLanguages "(nl)"`; its strings are unchanged.
+The PR remains draft because the valid idle measurements include regressions.

@@ -392,8 +392,8 @@ recording. Remove the generated replay file when finished to save space.
 `ModelWarmthRun` is a DEBUG-only entry with a strict
 `com.jmpijll.EchoNode.model-warmth` bundle check. The wrapper copies/ad-hoc signs
 that isolated bundle, denies network, takes the shared heavy-bench lock and
-checks load. It constructs the real polish/command actors and an isolated
-recording phase/prewarmer: no live graph,
+checks load and normal memory pressure before launch. It constructs the real
+polish/command actors and an isolated recording phase/prewarmer: no live graph,
 ASR, microphone, real app settings, history or permissions.
 
 ```bash
@@ -421,13 +421,13 @@ AC is allowed; Low Power Mode on battery refuses before model work. Power source
 and mode are recorded before responses and refreshes. Do not change a system
 power setting for the probe.
 `--keep-polish-ready` exercises the shipping opt-in lifecycle with its 45-second
-cadence, five-second timer tolerance and 15-minute activity window, using a unique disposable preferences
-suite. It cannot be combined with the older command/idle/trigger experiments.
+cadence, five-second timer tolerance and 15-minute activity window, using a unique
+disposable preferences suite. It cannot be combined with the older command/idle/trigger experiments.
 Every successful response completes an isolated dictation activity; a proxy
 records refresh timing while calling the real retained-session API. Each refresh
-also checks load below 3.0 immediately before calling the model; an ineligible
-refresh invalidates the on-series in the analyzer instead of silently presenting
-stopped warming as an enabled policy. The controller keeps its production
+logs load without adding a CPU stop condition to the shipping policy. The timed foreground responses still wait for load below 3.0. Every
+measured idle window must have complete refresh coverage, and missing or
+ineligible refreshes invalidate that window. The controller keeps its production
 pressure checks between refreshes; inference's own transient load cannot end the
 activity window. `--long` selects a longer
 public synthetic fixture for deadline analysis. `--cadence` retains a model-only

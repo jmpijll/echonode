@@ -18,11 +18,13 @@ def stats(values):
 def parse_probe(text):
     responses = []
     hints = []
+    ineligible_hints = []
     idles = []
     active = None
     role = None
     configuration = {}
     last_load = None
+    last_pressure_normal = None
     hint_load = None
     input_chars = None
     launch_lead = None
@@ -37,11 +39,15 @@ def parse_probe(text):
         timestamp, _, message = line.partition(' ')
         if not message:
             continue
-        if message.startswith(('failure=', 'keep_warm_ineligible')):
+        if message.startswith('failure='):
             raise ValueError(message)
+        if message.startswith('keep_warm_ineligible'):
+            ineligible_hints.append({'at': timestamp, 'reason': message})
         fields = dict(re.findall(r'([a-z_]+)=([^ ]+)', message))
         if message.startswith('loads='):
             last_load = [float(value) for value in message.partition('[')[2].partition(']')[0].split(',')]
+        if 'pressure_normal' in fields:
+            last_pressure_normal = fields['pressure_normal'] == 'true'
         if message.startswith('hint_loads='):
             hint_load = [float(value) for value in message.partition('[')[2].partition(']')[0].split(',')]
         if 'speaking_lead' in fields:
@@ -68,7 +74,7 @@ def parse_probe(text):
         if 'response_begin' in fields:
             if active is not None:
                 raise ValueError('Overlapping responses')
-            active = {'label': fields['response_begin'], 'at': timestamp, 'age_seconds': float(fields['age_seconds']), 'load': last_load, 'prewarm_requested': fields.get('prewarm_requested') == 'true' if 'prewarm_requested' in fields else None}
+            active = {'label': fields['response_begin'], 'at': timestamp, 'age_seconds': float(fields['age_seconds']), 'load': last_load, 'pressure_normal': last_pressure_normal, 'prewarm_requested': fields.get('prewarm_requested') == 'true' if 'prewarm_requested' in fields else None}
         if 'response' in fields:
             if active is None or active['label'] != fields['response']:
                 raise ValueError('Response without matching start')
@@ -83,7 +89,26 @@ def parse_probe(text):
             idles.append({'at': timestamp, 'requested_seconds': float(fields['idle_begin'])})
     if active is not None or role is None or not responses:
         raise ValueError('Incomplete probe')
-    return {'role': role, 'low_power_mode': low_power_mode, 'power_states': power_states, 'keep_polish_ready': keep_polish_ready, 'configuration': configuration, 'responses': responses, 'hints': hints, 'idles': idles, 'input_chars': input_chars, 'launch_lead_seconds': launch_lead, 'reuse_hint': reuse_hint, 'speaking_lead': speaking_lead, 'prewarm_recording': prewarm_recording, 'recording_leads': recording_leads}
+    return {'role': role, 'low_power_mode': low_power_mode, 'power_states': power_states, 'keep_polish_ready': keep_polish_ready, 'configuration': configuration, 'responses': responses, 'hints': hints, 'ineligible_hints': ineligible_hints, 'idles': idles, 'input_chars': input_chars, 'launch_lead_seconds': launch_lead, 'reuse_hint': reuse_hint, 'speaking_lead': speaking_lead, 'prewarm_recording': prewarm_recording, 'recording_leads': recording_leads}
+
+
+def validate_retained_activity(probe):
+    """Fail closed inside the requested episodes; retain between-episode skips."""
+    if not probe.get('keep_polish_ready'):
+        return
+    maximum_gap = probe['configuration']['cadence'] + 5 + 2  # tolerance + timestamp rounding
+    for idle in probe['idles']:
+        start = epoch(idle['at'])
+        response = next((x for x in probe['responses']
+                         if x['label'] == f"idle_{int(idle['requested_seconds'])}" and epoch(x['at']) >= start), None)
+        if response is None:
+            raise ValueError('Incomplete retained-session episode')
+        end = epoch(response['at']) - probe.get('speaking_lead', 0)
+        if any(start <= epoch(x['at']) < end for x in probe.get('ineligible_hints', [])):
+            raise ValueError('Ineligible refresh within measured idle window')
+        times = [start] + [epoch(x['at']) for x in probe['hints'] if start <= epoch(x['at']) < end] + [end]
+        if any(b-a > maximum_gap for a,b in zip(times,times[1:])):
+            raise ValueError('Missing retained-session refresh coverage')
 
 
 def memory_values(row):
@@ -165,6 +190,7 @@ def deadline_counts(values, deadlines=(1, 1.5, 2, 3, 4, 5)):
 
 def analyze(directory):
     probe = parse_probe((directory / 'probe.log').read_text())
+    validate_retained_activity(probe)
     memory = [json.loads(line) for line in (directory / 'memory.jsonl').read_text().splitlines()]
     if len(memory) < 3:
         raise ValueError('Missing memory sampling')

@@ -29,7 +29,7 @@ main() {
     rg -a -q -- '-EchoNodeModelWarmth' "$WORK/EchoNode.app/Contents/MacOS/EchoNode.debug.dylib" || { echo "A model-warmth DEBUG build is required" >&2; exit 2; }
     /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.jmpijll.EchoNode.model-warmth' "$WORK/EchoNode.app/Contents/Info.plist"
     codesign --force --deep --sign - "$WORK/EchoNode.app" >/dev/null 2>&1
-    while ! python3 -c 'import os; x=os.getloadavg(); print("eligible_loads=",x,flush=True); raise SystemExit(0 if x[0]<3 else 1)'; do sleep 30; done
+    while ! python3 -c 'import os,subprocess; x=os.getloadavg(); p=int(subprocess.check_output(["sysctl","-n","kern.memorystatus_vm_pressure_level"])); print("eligible_loads=",x,"pressure=",p,flush=True); raise SystemExit(0 if x[0]<3 and p==1 else 1)'; do sleep 30; done
     python3 Tools/LatencyAnalysis/sample_model_memory.py --output "$STUDY_OUTPUT/memory.jsonl" --stop-file "$WORK/stop-sampler" &
     SAMPLER_PID=$!
     sleep 10

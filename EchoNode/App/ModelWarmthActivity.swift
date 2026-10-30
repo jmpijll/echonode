@@ -37,14 +37,9 @@
 
             func refreshWarmSession(activityID: UUID) async {
                 var load = [Double](repeating: 0, count: 3)
-                let count = load.withUnsafeMutableBufferPointer { getloadavg($0.baseAddress, 3) }
+                _ = load.withUnsafeMutableBufferPointer { getloadavg($0.baseAddress, 3) }
                 await ModelWarmthRun.emit("hint_loads=\(load)")
                 await ModelWarmthRun.emitPowerState()
-                guard count == 3, load[0] < 3 else {
-                    await polisher.releaseWarmSession(activityID: activityID)
-                    await ModelWarmthRun.emit("keep_warm_ineligible loads=\(load)")
-                    return
-                }
                 let start = ContinuousClock.now
                 await polisher.refreshWarmSession(activityID: activityID)
                 let elapsed = start.duration(to: .now).components

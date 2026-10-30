@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 import unittest
-from analyze_model_warmth import parse_probe, deadline_counts, memory_values, idle_memory_windows, hint_memory_windows
+from analyze_model_warmth import parse_probe, deadline_counts, memory_values, idle_memory_windows, hint_memory_windows, validate_retained_activity
 
 
 class WarmthAnalysisTests(unittest.TestCase):
     def test_matches_elapsed_response_with_actual_idle_age(self):
         result = parse_probe('2026-10-30T00:00:00Z study=polish pid=10\n'
+                             '2026-10-30T00:00:00Z loads=[1, 2, 3] pressure_normal=true\n'
                              '2026-10-30T00:01:00Z response_begin=idle_60 age_seconds=60.1\n'
                              '2026-10-30T00:01:03Z response=idle_60 seconds=2.5 chars=217')
         self.assertEqual(result['responses'][0]['age_seconds'], 60.1)
         self.assertEqual(result['responses'][0]['seconds'], 2.5)
+        self.assertTrue(result['responses'][0]['pressure_normal'])
 
     def test_records_production_opt_in(self):
         result = parse_probe('x low_power_mode=true power_source=AC_Power\n'
@@ -32,6 +34,23 @@ class WarmthAnalysisTests(unittest.TestCase):
         probe = {'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
                  'responses': [{'label': 'seed_120', 'at': '2026-10-30T00:00:00Z'}]}
         with self.assertRaises(ValueError): idle_memory_windows(probe, [])
+
+    def test_cpu_skip_between_episodes_is_retained_but_not_a_measured_cell(self):
+        probe = {'keep_polish_ready': True, 'configuration': {'cadence': 45}, 'speaking_lead': 3,
+                 'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
+                 'responses': [{'label': 'idle_120', 'at': '2026-10-30T00:02:03Z'}],
+                 'hints': [{'at': '2026-10-30T00:00:45Z'}, {'at': '2026-10-30T00:01:35Z'}],
+                 'ineligible_hints': [{'at': '2026-10-30T00:03:00Z'}]}
+        validate_retained_activity(probe)
+        probe['ineligible_hints'][0]['at'] = '2026-10-30T00:01:00Z'
+        with self.assertRaises(ValueError): validate_retained_activity(probe)
+
+    def test_enabled_flag_cannot_hide_stopped_warming(self):
+        probe = {'keep_polish_ready': True, 'configuration': {'cadence': 45}, 'speaking_lead': 3,
+                 'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
+                 'responses': [{'label': 'idle_120', 'at': '2026-10-30T00:02:03Z'}],
+                 'hints': [{'at': '2026-10-30T00:00:45Z'}]}
+        with self.assertRaises(ValueError): validate_retained_activity(probe)
 
     def test_quiet_memory_excludes_recording_prewarm_lead(self):
         probe = {'speaking_lead': 3,
