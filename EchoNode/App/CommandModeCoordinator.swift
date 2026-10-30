@@ -22,6 +22,7 @@ import Observation
     private let dictionary: DictionaryStore
     private let appOverrides: AppOverrideStore
     private let commandSession: CommandModelSession
+    private let prewarmer: DictationPrewarmer
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
     private let transformRunner: TransformRunner
@@ -68,7 +69,8 @@ import Observation
         commandSession: CommandModelSession,
         soundFeedback: SoundFeedback,
         systemAudioMuter: SystemAudioMuter,
-        transformRunner: TransformRunner
+        transformRunner: TransformRunner,
+        prewarmer: DictationPrewarmer
     ) {
         self.appState = appState
         self.settings = settings
@@ -82,6 +84,7 @@ import Observation
         self.dictionary = dictionary
         self.appOverrides = appOverrides
         self.commandSession = commandSession
+        self.prewarmer = prewarmer
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.transformRunner = transformRunner
@@ -210,6 +213,8 @@ import Observation
             systemAudioMuter.mute()
             scheduleAutoStop()
             cancelGate.begin { [weak self] in self?.cancelRecording() }
+            // Commands always use Foundation Models, independently of dictation cleanup.
+            prewarmer.beginRecording(intensity: .standard)
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
             appState.transition(to: .idle)

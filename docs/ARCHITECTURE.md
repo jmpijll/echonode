@@ -79,7 +79,11 @@ Dependencies are constructed in one place (`AppDependencies`) and handed to view
 capture starts, gated on resolved cleanup, model availability and normal memory
 pressure. It holds one empty session through recording, then releases it on polish
 entry or teardown. Inference still gets a fresh instruction-bearing session for
-each dictation. Launch also preloads the configured Silero sensitivity after the
+each dictation. Command Mode owns a separate prewarmer and prepares its fixed
+instructions after capture starts, independently of dictation cleanup settings. Its
+next command consumes that session once, with no history shared between commands.
+A model response in the last ten seconds skips another command prewarm.
+Launch also preloads the configured Silero sensitivity after the
 selected batch engine is ready. Pressure cancels speculative work; demand loading
 and the selected ASR engine's existing retention policy remain unchanged. There is
 no idle keep-warm timer or additional resident ASR model.

@@ -87,6 +87,21 @@ private actor WarmupVAD: VoiceActivityPreparing {
         warmer.memoryPressureChanged()
     }
 
+    @Test func commandWarmupIsIndependentOfDisabledDictationCleanup() async {
+        let state = AppState()
+        let dictation = WarmupPolisher()
+        let command = WarmupPolisher()
+        let dictationWarmer = DictationPrewarmer(appState: state, polisher: dictation, allowsPrewarming: { true })
+        let commandWarmer = DictationPrewarmer(appState: state, polisher: command, allowsPrewarming: { true })
+        #expect(state.transition(to: .recording))
+        dictationWarmer.beginRecording(intensity: .off)
+        commandWarmer.beginRecording(intensity: .standard)
+        await settle { await command.prepared.count == 1 }
+        #expect(await dictation.prepared.isEmpty)
+        #expect(state.transition(to: .idle))
+        await settle { await !command.discarded.isEmpty }
+    }
+
     @Test func immediatePressurePreventsQueuedWarmupsFromStarting() async {
         let polisher = WarmupPolisher()
         let vad = WarmupVAD()
