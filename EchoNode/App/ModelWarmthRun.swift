@@ -27,6 +27,7 @@
         """
 
         struct Configuration {
+            let keepPolishReady: Bool
             let command: Bool
             let longFixture: Bool
             let reuseHint: Bool
@@ -52,7 +53,15 @@
                 let gaps = rawGaps.split(separator: ",", omittingEmptySubsequences: false).compactMap { Double($0) }
                 guard !gaps.isEmpty, gaps.count == rawGaps.split(separator: ",", omittingEmptySubsequences: false).count,
                       gaps.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 1800 }) else { throw Failure.arguments }
+                if arguments.contains("--keep-polish-ready"),
+                   arguments.contains("--command") || arguments.contains("--reuse-hint") ||
+                   arguments.contains(where: { $0.hasPrefix("--cadence=") || $0.hasPrefix("--active-seconds=") ||
+                           $0.hasPrefix("--trigger-lead=") || $0.hasPrefix("--launch-lead=")
+                   }) {
+                    throw Failure.arguments
+                }
                 return try Self(
+                    keepPolishReady: arguments.contains("--keep-polish-ready"),
                     command: arguments.contains("--command"), longFixture: arguments.contains("--long"),
                     reuseHint: arguments.contains("--reuse-hint"),
                     speakingLead: duration("--speaking-lead", default: arguments.contains("--prewarm-recording") ? 3 : 0),
@@ -65,7 +74,7 @@
             }
         }
 
-        enum Failure: Error { case isolation, arguments, unavailable, generation }
+        enum Failure: Error { case isolation, arguments, unavailable, generation, lowPower }
 
         static func main() -> Never {
             AppLogger.minimumLevel = .warning
@@ -83,18 +92,26 @@
         }
 
         private static func run(_ configuration: Configuration) async throws {
+            let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+            emit("low_power_mode=\(lowPower)")
+            guard !configuration.keepPolishReady || !lowPower else { throw Failure.lowPower }
             let polisher = FoundationModelsPolisher()
             let command = CommandModelSession()
             let model: any DictationModelPrewarming = configuration.command ? command : polisher
             guard model.isAvailable else { throw Failure.unavailable }
             emit("study=\(configuration.command ? "command" : "polish") pid=\(ProcessInfo.processInfo.processIdentifier)")
-            emit("cadence=\(configuration.cadence) active_seconds=\(configuration.activeSeconds) trigger_lead=\(configuration.triggerLead)")
+            let cadence = configuration.keepPolishReady ? 45 : configuration.cadence
+            let window = configuration.keepPolishReady ? 900 : configuration.activeSeconds
+            emit("cadence=\(cadence) active_seconds=\(window) trigger_lead=\(configuration.triggerLead)")
             let input = configuration.longFixture ? longFixture : fixture
             emit("input_chars=\(input.count) reuse_hint=\(configuration.reuseHint)")
             let configurationForPolish = PolishPromptBuilder.Configuration(
                 intensity: .standard, tone: .keepMyWords, languageHint: .init(text: "English", isCertain: true), standingInstruction: ""
             )
             let (recordingState, recordingWarmer) = recordingPhase(configuration, model: model)
+            let activity = ModelWarmthActivity(enabled: configuration.keepPolishReady, polisher: polisher, state: recordingState)
+            defer { activity.warmer.stop() }
+            emit("keep_polish_ready=\(configuration.keepPolishReady)")
             var lastResponseEnd: ContinuousClock.Instant?
             var responseIndex = 0
             func response(_ label: String) async throws {
@@ -119,7 +136,23 @@
                 if recordingState.phase != .idle {
                     _ = recordingState.transition(to: .idle)
                 }
+                activity.warmer.completedDictation(intensity: .standard)
             }
+            try await initialResponses(configuration, model: model, response: response)
+            for gap in configuration.gaps {
+                try await response("seed_\(Int(gap))")
+                try await idle(gap, configuration: configuration, model: model)
+                try await response("idle_\(Int(gap))")
+                for index in 1 ... 3 {
+                    try await response("after_\(Int(gap))_warm_\(index)")
+                }
+            }
+        }
+
+        private static func initialResponses(
+            _ configuration: Configuration, model: any DictationModelPrewarming,
+            response: (String) async throws -> Void
+        ) async throws {
             if let launchLead = configuration.launchLead {
                 try await waitForLoad()
                 let id = UUID()
@@ -134,14 +167,6 @@
             }
             for index in 1 ... 3 {
                 try await response("warm_\(index)")
-            }
-            for gap in configuration.gaps {
-                try await response("seed_\(Int(gap))")
-                try await idle(gap, configuration: configuration, model: model)
-                try await response("idle_\(Int(gap))")
-                for index in 1 ... 3 {
-                    try await response("after_\(Int(gap))_warm_\(index)")
-                }
             }
         }
 
@@ -232,7 +257,7 @@
             return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
         }
 
-        private static func emit(_ value: String) {
+        static func emit(_ value: String) {
             FileHandle.standardOutput.write(Data("\(Date.now.ISO8601Format()) \(value)\n".utf8))
         }
     }

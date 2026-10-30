@@ -398,6 +398,8 @@ ASR, microphone, real app settings, history or permissions.
 
 ```bash
 make generate build
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/polish-off --gaps=120,300,600 --prewarm-recording --speaking-lead=3
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/polish-on --gaps=120,300,600 --prewarm-recording --speaking-lead=3 --keep-polish-ready
 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-curve --gaps=30,60,120,300,600
 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-active --gaps=120,300 --cadence=45 --active-seconds=180
 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-trigger --gaps=120 --trigger-lead=10
@@ -412,7 +414,19 @@ The wrapper also takes the lock for its optional build. Run a separate build
 while no other worker holds the lock. `--speaking-lead` adds the same lead before
 every response; `--prewarm-recording` uses the production `DictationPrewarmer`
 through recording, transcribing and idle phases. `--alternate-prewarm` alternates
-that request on successive responses for an interleaved warm control. `--long` selects a longer
+that request on successive responses for an interleaved warm control.
+Run both variants with Low Power Mode off. The enabled probe refuses to start
+while it is on, since the shipping policy would correctly do no work.
+`--keep-polish-ready` exercises the shipping opt-in lifecycle with its 45-second
+cadence and 15-minute activity window, using a unique disposable preferences
+suite. It cannot be combined with the older command/idle/trigger experiments.
+Every successful response completes an isolated dictation activity; a proxy
+records refresh timing while calling the real retained-session API. Each refresh
+also checks load below 3.0 immediately before calling the model; an ineligible
+refresh invalidates the on-series in the analyzer instead of silently presenting
+stopped warming as an enabled policy. The controller keeps its production
+pressure checks between refreshes; inference's own transient load cannot end the
+activity window. `--long` selects a longer
 public synthetic fixture for deadline analysis. `--cadence` retains a model-only
 session and issues hints only before `--active-seconds` expires; zero disables it.
 `--reuse-hint` refreshes the same empty session instead of constructing one on each

@@ -11,9 +11,18 @@ class WarmthAnalysisTests(unittest.TestCase):
         self.assertEqual(result['responses'][0]['age_seconds'], 60.1)
         self.assertEqual(result['responses'][0]['seconds'], 2.5)
 
+    def test_records_production_opt_in(self):
+        result = parse_probe('x study=polish\nx keep_polish_ready=true\n'
+                             'x hint_loads=[1.0, 2.0, 3.0]\nx hint_seconds=0.001\n'
+                             'x response_begin=first age_seconds=0\n'
+                             'x response=first seconds=1 chars=217')
+        self.assertTrue(result['keep_polish_ready'])
+        self.assertEqual(result['hints'][0]['load'], [1.0, 2.0, 3.0])
+
     def test_missing_end_or_generation_failure_cannot_look_fast(self):
         for text in ['x study=polish\nx response_begin=first age_seconds=0',
                      'x study=polish\nx failure=generation',
+                     'x study=polish\nx keep_warm_ineligible loads=[4.0,3.0,2.0]',
                      'x study=polish\nx response=first seconds=0.001 chars=0']:
             with self.assertRaises(ValueError): parse_probe(text)
 
@@ -21,6 +30,20 @@ class WarmthAnalysisTests(unittest.TestCase):
         probe = {'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
                  'responses': [{'label': 'seed_120', 'at': '2026-10-30T00:00:00Z'}]}
         with self.assertRaises(ValueError): idle_memory_windows(probe, [])
+
+    def test_quiet_memory_excludes_recording_prewarm_lead(self):
+        probe = {'speaking_lead': 3,
+                 'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
+                 'responses': [{'label': 'idle_120', 'at': '2026-10-30T00:02:03Z'}]}
+        rows = []
+        for at, wired in [('00:01:59', 100), ('00:02:01', 200)]:
+            rows.append({'at': f'2026-10-30T{at}Z', 'model_processes': [
+                {'pid': 1, 'uid': 301, 'rss_bytes': 0, 'executable': '/usr/modelmanagerd'}],
+                'vm_page_size': 16384, 'vm_pages': {'Pages wired down': wired*64,
+                'Pages occupied by compressor': 0, 'Pages free': 0}, 'swap_used_bytes': 0})
+        quiet = next(w for w in idle_memory_windows(probe, rows) if w['phase'] == 'quiet_idle')
+        self.assertEqual(quiet['metrics']['system_wired_mib']['median'], 100)
+        self.assertEqual(quiet['metrics']['system_wired_mib']['n'], 1)
 
     def test_exact_deadline_completion_is_on_time(self):
         result = deadline_counts([1, 2, 3], [2])

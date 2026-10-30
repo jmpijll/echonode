@@ -283,3 +283,58 @@ unavailability and stale-ID behavior. Probe configuration/isolation tests need
 no models. Ten Python analysis/parser tests and `bash -n` pass. No test requires TCC,
 real models or a particular locale. `make validate` was not rerun: no speech
 engine, SDK, decoding, VAD or quality behavior changes in this follow-up.
+
+## Owner-selected opt-in, October 30
+
+The owner superseded the recommendation above and chose **Keep AI polish ready**,
+off by default, with no polish deadline. The shipping policy refreshes one retained
+empty session every 45 seconds while idle. Each completed dictation with polish
+on extends a 15-minute activity window and defers the next refresh by 45 seconds.
+The cadence follows the retained-session result above; 15 minutes is a product
+bound that covers the measured ten-minute break, not a measured cache lifetime.
+Pressure, Low Power Mode, sleep, lock, either polish setting turning off,
+unavailability and expiry release the session. Wake/unlock do not restart it.
+Real polish still creates an independent instruction-bearing session.
+
+New [structured observations](2026-10-polish-ready-on-off-data.json) use the
+isolated DEBUG probe with the production lifecycle and a matched three-second
+recording lead. The off series completed under the heavy-bench lock, with normal
+pressure and load below 3 before every response. Low Power Mode was discovered
+enabled for both power sources during the attempted on series. Its zero refreshes
+confirm the stop guard, not an enabled latency result; that attempt was aborted
+and excluded. Initial power state was not captured in the off series. A matched
+comparison requires rerunning both variants with Low Power Mode off. The DEBUG
+probe now logs power mode and fails before model work when on is requested in
+Low Power Mode. No system power setting was changed.
+
+| Model response, seconds | Off | On |
+|---|---:|---|
+| After 2 min quiet idle, n=1 | 1.565 | Pending, power-mode decision |
+| After 5 min quiet idle, n=1 | 4.046 | Pending, power-mode decision |
+| After 10 min quiet idle, n=1 | 4.063 | Pending, power-mode decision |
+| Immediate warm median [min, max], n=11 | 1.444 [1.414, 1.472] | Pending |
+
+Actual after-idle ages include the three-second recording lead and are preserved
+per response. One warm-labelled repeat waited for load and reached an age of
+33.008 seconds; its successful 1.610-second response is retained but excluded
+from immediate-warm statistics, which require an age below ten seconds.
+These are model-stage timings, not release-to-insertion measurements.
+
+| Memory during the 10 min quiet off window, MiB | Median [min, max] |
+|---|---:|
+| Global wired | 3011.5 [2811.5, 3296.9] |
+| Global compressor occupancy | 3104.5 [2903.1, 3296.4] |
+| Model-account physical footprint | 453.2 [453.1, 483.1] |
+
+The quiet window excludes its first 15 seconds and the recording prewarm lead:
+110 VM samples and 37 fresh footprint observations. These overlapping counters
+must not be added. The service and global counters are shared with other apps;
+there is no new incremental on/off memory estimate yet. The retained-session
+study above remains the existing evidence of roughly 1.5 GiB wired bursts.
+
+Generate/build/test/lint pass with 1,353 tests in 149 suites; 12 Python analyzer
+checks pass. Fake clocks and models cover cadence, expiry, all stop conditions,
+restart, overlapping sleep/lock state and stale cancellation. Dutch was checked
+in an isolated DEBUG screenshot run using process-scoped `-AppleLanguages "(nl)"`.
+The installed app, real preferences, stores, recovery spool, enrollment and system
+caches were left alone. No speech engine or SDK changed.

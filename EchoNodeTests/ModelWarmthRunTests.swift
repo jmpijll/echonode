@@ -20,6 +20,19 @@
             #expect(value.activeSeconds == 0)
             #expect(value.launchLead == nil)
             #expect(!value.command)
+            #expect(!value.keepPolishReady)
+        }
+
+        @Test func productionOptInUsesExplicitProbeFlag() throws {
+            let value = try ModelWarmthRun.Configuration.parse(["--keep-polish-ready"], bundleID: ModelWarmthRun.bundleID)
+            #expect(value.keepPolishReady)
+        }
+
+        @Test(arguments: ["--command", "--reuse-hint", "--cadence=45", "--active-seconds=900", "--trigger-lead=3", "--launch-lead=3"])
+        func productionPolicyRejectsCompetingExperiments(argument: String) {
+            #expect(throws: ModelWarmthRun.Failure.self) {
+                try ModelWarmthRun.Configuration.parse(["--keep-polish-ready", argument], bundleID: ModelWarmthRun.bundleID)
+            }
         }
 
         @Test func readsBoundedActivityAndCommandTriggerControls() throws {

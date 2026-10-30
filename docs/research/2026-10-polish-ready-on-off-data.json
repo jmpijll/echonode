@@ -1,0 +1,931 @@
+{
+  "method": {
+    "date": "2026-10-30",
+    "hardware": "Apple M4, 16 GB",
+    "os": "macOS 27.0.1",
+    "xcode": "27.2",
+    "measurement": "Model response only, after a three-second speaking lead with recording-start prewarm. No ASR or physical insertion.",
+    "warm_filter": "Only warm-labelled responses with actual age below ten seconds enter immediate-warm statistics.",
+    "memory_window": "Quiet ten-minute episode, excluding first fifteen seconds and three-second recording lead. Global VM samples and fresh top model-account footprint observations. Overlapping counters must not be summed.",
+    "isolation": "Disposable DEBUG com.jmpijll.EchoNode.model-warmth bundle, network denied, unique preferences suite; no installed app, real app state or cache purge.",
+    "resource_gate": "Shared heavy-bench lock for the full series, load below 3 before each response, normal kernel memory pressure.",
+    "power_state": "Not captured at control start. Low Power Mode was found enabled for both AC and battery immediately after the attempted enabled series. This control is not a matched comparison with an enabled policy.",
+    "source_sha256": {
+      "EchoNode/App/PolishKeepWarm.swift": "286304e1c7dba560ceb461d76abb5f8fde962a4ee1ccbd2c7bac8d39fcc30924",
+      "EchoNode/App/DictationPrewarmer.swift": "4a0dce40bf3b7928b99a44539492455a6e766287c5de9bbe777c9d10c39c3af4",
+      "EchoNode/Core/Enhancement/FoundationModelsPolisher.swift": "7b43992873aedf88ffaa37d54aacac85fae8a55ea6ca188d13223581ca0c5efb",
+      "EchoNode/App/ModelWarmthRun.swift": "71a488e9aa169779535b6c23d59ad2562173eb8d68d0be7b56d62f244487fd51",
+      "EchoNode/App/ModelWarmthActivity.swift": "06258cf53ce3ad0b58da41c1aed6486a825f2c47e8286e8fbdde60700c558ede"
+    }
+  },
+  "status": "Enabled latency and memory measurements pending a Low Power Mode decision.",
+  "control_off": {
+    "role": "polish",
+    "low_power_mode": null,
+    "keep_polish_ready": false,
+    "configuration": {
+      "cadence": 0.0,
+      "active_seconds": 0.0,
+      "trigger_lead": 0.0
+    },
+    "responses": [
+      {
+        "label": "first",
+        "at": "2026-10-30T08:10:25Z",
+        "age_seconds": 0.0,
+        "load": [
+          2.48193359375,
+          6.0751953125,
+          7.81494140625
+        ],
+        "prewarm_requested": true,
+        "seconds": 4.077049791,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:10:29Z"
+      },
+      {
+        "label": "warm_1",
+        "at": "2026-10-30T08:10:32Z",
+        "age_seconds": 3.006175833,
+        "load": [
+          2.52294921875,
+          6.02392578125,
+          7.78662109375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.453297959,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:10:34Z"
+      },
+      {
+        "label": "warm_2",
+        "at": "2026-10-30T08:10:37Z",
+        "age_seconds": 3.005938125,
+        "load": [
+          2.48095703125,
+          5.95703125,
+          7.75244140625
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.422157792,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:10:38Z"
+      },
+      {
+        "label": "warm_3",
+        "at": "2026-10-30T08:10:41Z",
+        "age_seconds": 3.006089917,
+        "load": [
+          2.5224609375,
+          5.90771484375,
+          7.72412109375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.413521166,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:10:43Z"
+      },
+      {
+        "label": "seed_120",
+        "at": "2026-10-30T08:10:46Z",
+        "age_seconds": 3.001783958,
+        "load": [
+          2.400390625,
+          5.826171875,
+          7.6845703125
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.4148847500000001,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:10:47Z"
+      },
+      {
+        "label": "idle_120",
+        "at": "2026-10-30T08:12:50Z",
+        "age_seconds": 123.011090333,
+        "load": [
+          2.8125,
+          4.76611328125,
+          7.00146484375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.564885666,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:12:52Z"
+      },
+      {
+        "label": "after_120_warm_1",
+        "at": "2026-10-30T08:12:55Z",
+        "age_seconds": 3.003138,
+        "load": [
+          2.6669921875,
+          4.703125,
+          6.9658203125
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.463507667,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:12:56Z"
+      },
+      {
+        "label": "after_120_warm_2",
+        "at": "2026-10-30T08:12:59Z",
+        "age_seconds": 3.005077,
+        "load": [
+          2.453125,
+          4.625,
+          6.9248046875
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.421131166,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:13:01Z"
+      },
+      {
+        "label": "after_120_warm_3",
+        "at": "2026-10-30T08:13:04Z",
+        "age_seconds": 3.006070083,
+        "load": [
+          2.453125,
+          4.625,
+          6.9248046875
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.446535208,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:13:05Z"
+      },
+      {
+        "label": "seed_300",
+        "at": "2026-10-30T08:13:08Z",
+        "age_seconds": 3.005989792,
+        "load": [
+          2.41650390625,
+          4.5810546875,
+          6.8955078125
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.404309625,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:13:09Z"
+      },
+      {
+        "label": "idle_300",
+        "at": "2026-10-30T08:18:12Z",
+        "age_seconds": 303.009532875,
+        "load": [
+          2.09423828125,
+          3.0615234375,
+          5.4853515625
+        ],
+        "prewarm_requested": true,
+        "seconds": 4.046003833,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:18:16Z"
+      },
+      {
+        "label": "after_300_warm_1",
+        "at": "2026-10-30T08:18:20Z",
+        "age_seconds": 3.005998792,
+        "load": [
+          2.08642578125,
+          3.04345703125,
+          5.46484375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.4724015,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:18:21Z"
+      },
+      {
+        "label": "after_300_warm_2",
+        "at": "2026-10-30T08:18:24Z",
+        "age_seconds": 3.006018167,
+        "load": [
+          1.9990234375,
+          3.00927734375,
+          5.4384765625
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.444064542,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:18:25Z"
+      },
+      {
+        "label": "after_300_warm_3",
+        "at": "2026-10-30T08:18:28Z",
+        "age_seconds": 3.005854667,
+        "load": [
+          2.1591796875,
+          3.025390625,
+          5.4296875
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.424852958,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:18:30Z"
+      },
+      {
+        "label": "seed_600",
+        "at": "2026-10-30T08:18:33Z",
+        "age_seconds": 3.001699666,
+        "load": [
+          2.06591796875,
+          2.99169921875,
+          5.4033203125
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.4535817500000001,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:18:34Z"
+      },
+      {
+        "label": "idle_600",
+        "at": "2026-10-30T08:28:37Z",
+        "age_seconds": 603.013416042,
+        "load": [
+          2.64404296875,
+          2.35595703125,
+          3.74462890625
+        ],
+        "prewarm_requested": true,
+        "seconds": 4.06343525,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:28:41Z"
+      },
+      {
+        "label": "after_600_warm_1",
+        "at": "2026-10-30T08:28:44Z",
+        "age_seconds": 3.005141833,
+        "load": [
+          2.99267578125,
+          2.4326171875,
+          3.763671875
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.464391583,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:28:46Z"
+      },
+      {
+        "label": "after_600_warm_2",
+        "at": "2026-10-30T08:28:49Z",
+        "age_seconds": 3.006058167,
+        "load": [
+          2.8330078125,
+          2.40869140625,
+          3.7470703125
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.419214208,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:28:50Z"
+      },
+      {
+        "label": "after_600_warm_3",
+        "at": "2026-10-30T08:29:23Z",
+        "age_seconds": 33.008079875,
+        "load": [
+          2.85986328125,
+          2.48291015625,
+          3.72021484375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.610462958,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:29:25Z"
+      }
+    ],
+    "hints": [],
+    "idles": [
+      {
+        "at": "2026-10-30T08:10:47Z",
+        "requested_seconds": 120.0
+      },
+      {
+        "at": "2026-10-30T08:13:09Z",
+        "requested_seconds": 300.0
+      },
+      {
+        "at": "2026-10-30T08:18:34Z",
+        "requested_seconds": 600.0
+      }
+    ],
+    "input_chars": 217,
+    "launch_lead_seconds": null,
+    "reuse_hint": false,
+    "speaking_lead": 3.0,
+    "prewarm_recording": true,
+    "recording_leads": [
+      3.001694291,
+      3.00576925,
+      3.005612666,
+      3.005753833,
+      3.00141325,
+      3.006261458,
+      3.002835708,
+      3.004768458,
+      3.00570125,
+      3.005713,
+      3.002389375,
+      3.005630666,
+      3.005679,
+      3.005652917,
+      3.001353375,
+      3.006956583,
+      3.004857083,
+      3.005696167,
+      3.006537583
+    ],
+    "memory_summary": {
+      "largest_worker_footprint_mib": {
+        "n": 76,
+        "median": 265.0,
+        "min": 264.0,
+        "max": 474.0
+      },
+      "largest_worker_rss_mib": {
+        "n": 226,
+        "median": 274.484375,
+        "min": 9.265625,
+        "max": 850.078125
+      },
+      "model_account_compressed_mib": {
+        "n": 76,
+        "median": 416.703125,
+        "min": 415.703125,
+        "max": 474.875
+      },
+      "model_account_footprint_mib": {
+        "n": 76,
+        "median": 454.25,
+        "min": 453.125,
+        "max": 713.328125
+      },
+      "model_account_rss_mib": {
+        "n": 226,
+        "median": 342.59375,
+        "min": 26.40625,
+        "max": 966.34375
+      },
+      "probe_footprint_mib": {
+        "n": 72,
+        "median": 9.1416015625,
+        "min": 8.4541015625,
+        "max": 9.3916015625
+      },
+      "system_compressor_mib": {
+        "n": 226,
+        "median": 3115.5546875,
+        "min": 2903.09375,
+        "max": 3356.65625
+      },
+      "system_free_mib": {
+        "n": 226,
+        "median": 352.2109375,
+        "min": 77.4375,
+        "max": 989.5625
+      },
+      "system_swap_used_mib": {
+        "n": 226,
+        "median": 2521.62,
+        "min": 2521.62,
+        "max": 2521.62
+      },
+      "system_wired_mib": {
+        "n": 226,
+        "median": 3002.15625,
+        "min": 2628.4375,
+        "max": 5233.203125
+      }
+    },
+    "memory_baseline": {
+      "model_account_rss_mib": {
+        "n": 2,
+        "median": 26.40625,
+        "min": 26.40625,
+        "max": 26.40625
+      },
+      "largest_worker_rss_mib": {
+        "n": 2,
+        "median": 9.265625,
+        "min": 9.265625,
+        "max": 9.265625
+      },
+      "system_wired_mib": {
+        "n": 2,
+        "median": 2968.3203125,
+        "min": 2967.921875,
+        "max": 2968.71875
+      },
+      "system_compressor_mib": {
+        "n": 2,
+        "median": 3356.609375,
+        "min": 3356.5625,
+        "max": 3356.65625
+      },
+      "system_free_mib": {
+        "n": 2,
+        "median": 900.4375,
+        "min": 866.484375,
+        "max": 934.390625
+      },
+      "system_swap_used_mib": {
+        "n": 2,
+        "median": 2521.62,
+        "min": 2521.62,
+        "max": 2521.62
+      },
+      "model_account_footprint_mib": {
+        "n": 1,
+        "median": 454.34375,
+        "min": 454.34375,
+        "max": 454.34375
+      },
+      "model_account_compressed_mib": {
+        "n": 1,
+        "median": 474.875,
+        "min": 474.875,
+        "max": 474.875
+      },
+      "largest_worker_footprint_mib": {
+        "n": 1,
+        "median": 264.0,
+        "min": 264.0,
+        "max": 264.0
+      }
+    },
+    "pressure_levels": [
+      1
+    ],
+    "warm_seconds": {
+      "n": 12,
+      "median": 1.445299875,
+      "min": 1.413521166,
+      "max": 1.610462958
+    },
+    "model_only_deadlines": {
+      "1": {
+        "late": 12,
+        "n": 12
+      },
+      "1.5": {
+        "late": 1,
+        "n": 12
+      },
+      "2": {
+        "late": 0,
+        "n": 12
+      },
+      "3": {
+        "late": 0,
+        "n": 12
+      },
+      "4": {
+        "late": 0,
+        "n": 12
+      },
+      "5": {
+        "late": 0,
+        "n": 12
+      }
+    },
+    "idle_memory_windows": [
+      {
+        "gap_seconds": 120.0,
+        "phase": "quiet_idle",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 6,
+            "median": 266.0,
+            "min": 266.0,
+            "max": 286.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 20,
+            "median": 310.796875,
+            "min": 310.796875,
+            "max": 323.234375
+          },
+          "model_account_compressed_mib": {
+            "n": 6,
+            "median": 416.8125,
+            "min": 416.8125,
+            "max": 416.8125
+          },
+          "model_account_footprint_mib": {
+            "n": 6,
+            "median": 455.234375,
+            "min": 455.234375,
+            "max": 492.234375
+          },
+          "model_account_rss_mib": {
+            "n": 20,
+            "median": 411.484375,
+            "min": 411.484375,
+            "max": 433.8125
+          },
+          "probe_footprint_mib": {
+            "n": 6,
+            "median": 9.0947265625,
+            "min": 9.0947265625,
+            "max": 9.0947265625
+          },
+          "system_compressor_mib": {
+            "n": 20,
+            "median": 3128.90625,
+            "min": 3112.78125,
+            "max": 3158.78125
+          },
+          "system_free_mib": {
+            "n": 20,
+            "median": 768.78125,
+            "min": 636.703125,
+            "max": 866.546875
+          },
+          "system_swap_used_mib": {
+            "n": 20,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 20,
+            "median": 2962.140625,
+            "min": 2628.4375,
+            "max": 3243.609375
+          }
+        }
+      },
+      {
+        "gap_seconds": 120.0,
+        "phase": "after_activity",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 6,
+            "median": 266.0,
+            "min": 266.0,
+            "max": 286.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 20,
+            "median": 310.796875,
+            "min": 310.796875,
+            "max": 323.234375
+          },
+          "model_account_compressed_mib": {
+            "n": 6,
+            "median": 416.8125,
+            "min": 416.8125,
+            "max": 416.8125
+          },
+          "model_account_footprint_mib": {
+            "n": 6,
+            "median": 455.234375,
+            "min": 455.234375,
+            "max": 492.234375
+          },
+          "model_account_rss_mib": {
+            "n": 20,
+            "median": 411.484375,
+            "min": 411.484375,
+            "max": 433.8125
+          },
+          "probe_footprint_mib": {
+            "n": 6,
+            "median": 9.0947265625,
+            "min": 9.0947265625,
+            "max": 9.0947265625
+          },
+          "system_compressor_mib": {
+            "n": 20,
+            "median": 3128.90625,
+            "min": 3112.78125,
+            "max": 3158.78125
+          },
+          "system_free_mib": {
+            "n": 20,
+            "median": 768.78125,
+            "min": 636.703125,
+            "max": 866.546875
+          },
+          "system_swap_used_mib": {
+            "n": 20,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 20,
+            "median": 2962.140625,
+            "min": 2628.4375,
+            "max": 3243.609375
+          }
+        }
+      },
+      {
+        "gap_seconds": 300.0,
+        "phase": "quiet_idle",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 18,
+            "median": 265.0,
+            "min": 265.0,
+            "max": 279.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 54,
+            "median": 270.28125,
+            "min": 270.28125,
+            "max": 282.328125
+          },
+          "model_account_compressed_mib": {
+            "n": 18,
+            "median": 415.75,
+            "min": 415.71875,
+            "max": 415.75
+          },
+          "model_account_footprint_mib": {
+            "n": 18,
+            "median": 454.25,
+            "min": 454.25,
+            "max": 480.25
+          },
+          "model_account_rss_mib": {
+            "n": 54,
+            "median": 332.875,
+            "min": 332.875,
+            "max": 356.90625
+          },
+          "probe_footprint_mib": {
+            "n": 18,
+            "median": 9.1416015625,
+            "min": 9.1103515625,
+            "max": 9.2197265625
+          },
+          "system_compressor_mib": {
+            "n": 54,
+            "median": 3068.2265625,
+            "min": 3048.109375,
+            "max": 3132.125
+          },
+          "system_free_mib": {
+            "n": 54,
+            "median": 689.90625,
+            "min": 146.65625,
+            "max": 983.671875
+          },
+          "system_swap_used_mib": {
+            "n": 54,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 54,
+            "median": 2979.0,
+            "min": 2813.640625,
+            "max": 3312.3125
+          }
+        }
+      },
+      {
+        "gap_seconds": 300.0,
+        "phase": "after_activity",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 18,
+            "median": 265.0,
+            "min": 265.0,
+            "max": 279.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 54,
+            "median": 270.28125,
+            "min": 270.28125,
+            "max": 282.328125
+          },
+          "model_account_compressed_mib": {
+            "n": 18,
+            "median": 415.75,
+            "min": 415.71875,
+            "max": 415.75
+          },
+          "model_account_footprint_mib": {
+            "n": 18,
+            "median": 454.25,
+            "min": 454.25,
+            "max": 480.25
+          },
+          "model_account_rss_mib": {
+            "n": 54,
+            "median": 332.875,
+            "min": 332.875,
+            "max": 356.90625
+          },
+          "probe_footprint_mib": {
+            "n": 18,
+            "median": 9.1416015625,
+            "min": 9.1103515625,
+            "max": 9.2197265625
+          },
+          "system_compressor_mib": {
+            "n": 54,
+            "median": 3068.2265625,
+            "min": 3048.109375,
+            "max": 3132.125
+          },
+          "system_free_mib": {
+            "n": 54,
+            "median": 689.90625,
+            "min": 146.65625,
+            "max": 983.671875
+          },
+          "system_swap_used_mib": {
+            "n": 54,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 54,
+            "median": 2979.0,
+            "min": 2813.640625,
+            "max": 3312.3125
+          }
+        }
+      },
+      {
+        "gap_seconds": 600.0,
+        "phase": "quiet_idle",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 37,
+            "median": 264.0,
+            "min": 264.0,
+            "max": 281.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 110,
+            "median": 228.625,
+            "min": 106.625,
+            "max": 314.703125
+          },
+          "model_account_compressed_mib": {
+            "n": 37,
+            "median": 420.734375,
+            "min": 415.703125,
+            "max": 426.8125
+          },
+          "model_account_footprint_mib": {
+            "n": 37,
+            "median": 453.203125,
+            "min": 453.125,
+            "max": 483.125
+          },
+          "model_account_rss_mib": {
+            "n": 110,
+            "median": 316.46875,
+            "min": 160.296875,
+            "max": 430.703125
+          },
+          "probe_footprint_mib": {
+            "n": 37,
+            "median": 9.1416015625,
+            "min": 9.1103515625,
+            "max": 9.2041015625
+          },
+          "system_compressor_mib": {
+            "n": 110,
+            "median": 3104.4765625,
+            "min": 2903.09375,
+            "max": 3296.359375
+          },
+          "system_free_mib": {
+            "n": 110,
+            "median": 229.296875,
+            "min": 77.4375,
+            "max": 894.125
+          },
+          "system_swap_used_mib": {
+            "n": 110,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 110,
+            "median": 3011.46875,
+            "min": 2811.53125,
+            "max": 3296.859375
+          }
+        }
+      },
+      {
+        "gap_seconds": 600.0,
+        "phase": "after_activity",
+        "metrics": {
+          "largest_worker_footprint_mib": {
+            "n": 37,
+            "median": 264.0,
+            "min": 264.0,
+            "max": 281.0
+          },
+          "largest_worker_rss_mib": {
+            "n": 110,
+            "median": 228.625,
+            "min": 106.625,
+            "max": 314.703125
+          },
+          "model_account_compressed_mib": {
+            "n": 37,
+            "median": 420.734375,
+            "min": 415.703125,
+            "max": 426.8125
+          },
+          "model_account_footprint_mib": {
+            "n": 37,
+            "median": 453.203125,
+            "min": 453.125,
+            "max": 483.125
+          },
+          "model_account_rss_mib": {
+            "n": 110,
+            "median": 316.46875,
+            "min": 160.296875,
+            "max": 430.703125
+          },
+          "probe_footprint_mib": {
+            "n": 37,
+            "median": 9.1416015625,
+            "min": 9.1103515625,
+            "max": 9.2041015625
+          },
+          "system_compressor_mib": {
+            "n": 110,
+            "median": 3104.4765625,
+            "min": 2903.09375,
+            "max": 3296.359375
+          },
+          "system_free_mib": {
+            "n": 110,
+            "median": 229.296875,
+            "min": 77.4375,
+            "max": 894.125
+          },
+          "system_swap_used_mib": {
+            "n": 110,
+            "median": 2521.62,
+            "min": 2521.62,
+            "max": 2521.62
+          },
+          "system_wired_mib": {
+            "n": 110,
+            "median": 3011.46875,
+            "min": 2811.53125,
+            "max": 3296.859375
+          }
+        }
+      }
+    ],
+    "hint_memory_windows": [],
+    "source_directory": "echonode-keepwarm-off",
+    "rss_note": "Account RSS is not deduplicated and is not charged footprint; system VM counters are global.",
+    "immediate_warm_seconds": {
+      "n": 11,
+      "median": 1.444064542,
+      "min": 1.413521166,
+      "max": 1.4724015
+    },
+    "warm_excluded_by_age": [
+      {
+        "label": "after_600_warm_3",
+        "at": "2026-10-30T08:29:23Z",
+        "age_seconds": 33.008079875,
+        "load": [
+          2.85986328125,
+          2.48291015625,
+          3.72021484375
+        ],
+        "prewarm_requested": true,
+        "seconds": 1.610462958,
+        "chars": 217,
+        "ended_at": "2026-10-30T08:29:25Z"
+      }
+    ]
+  },
+  "enabled_attempt": {
+    "excluded": true,
+    "reason": "No refreshes: shipping Low Power Mode guard suppressed activity. Aborted; never compare its timings as an enabled policy.",
+    "refreshes": 0,
+    "low_power_mode_found": true
+  },
+  "verification": {
+    "local_gate": "make generate && make build && make test && make lint passed",
+    "tests": 1353,
+    "suites": 149,
+    "python_tests": 12,
+    "ASR_changes": false,
+    "CI": "paused"
+  }
+}
