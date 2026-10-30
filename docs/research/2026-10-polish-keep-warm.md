@@ -544,13 +544,13 @@ or controlled by the worker.
 Matched n≥3 repetitions are pending a quiet window. The offline-tested supervisor
 in `Tools/LatencyAnalysis/run_matched_warmth.py` requires at least five minutes
 of observed normal pressure and one-minute load below 3
-before each roughly eighteen-minute series, hold the bench lock only while
-measuring, and abort/requeue if resource conditions deteriorate. Waiting uses
+before each roughly eighteen-minute series, holds the bench lock only while
+measuring, and aborts/requeues if resource conditions deteriorate. Waiting uses
 two-minute sleeps. It records Low Power Mode histories and primary-cell states,
 and pairs matching histories without rejecting either AC state. Completed
 exploratory data and all aborted attempts remain
-separate from that repeated validation. Measurement continues opportunistically,
-overnight if necessary.
+separate from that repeated validation. The bounded away-only policy below
+supersedes the initial unbounded retry policy.
 
 [The guarded-repeat artifact](2026-10-polish-guarded-repeats-data.json) preserves
 source manifests, the valid control, the guard-only failed candidate, the partial
@@ -559,3 +559,36 @@ experiment has not run; its benefit and energy/memory cost remain unresolved.
 There is no reliable five-/ten-minute gain established here. **Keep PR #93 draft;
 this evidence does not justify shipping the setting.** No deadline or fallback
 was added, and no installed app, real app state or system cache was changed.
+
+
+### Startup pressure under the owner’s normal workload
+
+The first fourteen quiet-qualified starts all aborted before a timed idle
+response completed. Thirteen stopped on kernel pressure level 2, and one on
+one-minute load exceeding 3 while pressure remained normal. All were off-arm
+starts on AC with Low Power Mode off, so none measured periodic keep-warm work.
+The thirteen warning samples appeared during startup model work. Repeatedly
+loading polish routinely tipped this 16 GB Mac under the owner’s normal workload
+into warning pressure, where the shipping retention setting pauses by design.
+This is a practical operating limit as well as a measurement limitation.
+
+The last five starts each hit pressure level 2. Their abort snapshots recorded
+roughly 4.7–4.8 GB of system swap in decimal units and about five thousand free
+pages. These are global counters on the owner’s working machine, not isolated
+allocations charged to EchoNode. Raw timestamps distinguish sampler startup,
+probe startup and the later five-second supervisor detection; no partial start
+is promoted to a successful latency cell. All fourteen attempts remain preserved.
+The [attempt artifact](2026-10-polish-quiet-attempts-data.json) records the abort
+reason/pressure, swap/free-page samples, source identity and per-start timelines.
+
+The orchestrator replaced repeated foreground retries with a bounded away-only
+supervisor. A start requires HID idle time of at least ten minutes from
+`ioreg -r -c IOHIDSystem -d 1`, in addition to the existing normal-pressure,
+low-load, AC and unlocked-screen gates. An idle-counter reset during timing
+aborts and requeues the whole series. A pressure abort imposes at least thirty
+minutes of backoff, persisted across restarts. Waiting still uses two-minute
+sleeps outside the bench lock. Collection ends at **08:00 CET on 2026-10-31**
+(**07:00 UTC**) or after **twelve additional aborted attempts**, whichever comes
+first. Completed work and the attempt count/reasons/pressure samples must then
+be published even if three matched pairs remain unavailable. The app source,
+measurement protocol, power policy and shipping stop conditions are unchanged.
