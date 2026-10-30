@@ -81,7 +81,11 @@
             Task {
                 do {
                     let configuration = try Configuration.parse(CommandLine.arguments, bundleID: Bundle.main.bundleIdentifier)
-                    try await run(configuration)
+                    if CommandLine.arguments.contains("--phase-sweep") {
+                        try await ModelWarmthPhaseRun.run()
+                    } else {
+                        try await run(configuration)
+                    }
                     exit(0)
                 } catch {
                     emit("failure=\(String(describing: error))")
@@ -277,7 +281,7 @@
         }
 
         static func emit(_ value: String) {
-            FileHandle.standardOutput.write(Data("\(Date.now.ISO8601Format()) \(value)\n".utf8))
+            FileHandle.standardOutput.write(Data("\(Date.now.ISO8601Format(.init(includingFractionalSeconds: true))) \(value)\n".utf8))
         }
     }
 #endif

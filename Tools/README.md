@@ -406,8 +406,10 @@ SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-trigger --gaps=120 --tri
 SKIP_BUILD=1 COLD_SETTLE_SECONDS=120 scripts/measure-model-warmth.sh /tmp/model-launch --gaps=0 --launch-lead=10
 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/command-trigger --command --gaps=120 --trigger-lead=3
 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/command-recordings --command --gaps=0,0 --speaking-lead=3 --prewarm-recording
+MEMORY_INTERVAL=1 FOOTPRINT_INTERVAL=2 SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-phases --phase-sweep --phase-refreshes=3
+python3 Tools/LatencyAnalysis/analyze_phase_sweep.py /tmp/model-phases --output /tmp/model-phases.json
 python3 Tools/LatencyAnalysis/analyze_model_warmth.py /tmp/model-curve /tmp/model-active --output /tmp/model-study.json
-python3 -m unittest discover -s Tools/LatencyAnalysis -p 'test_model*.py'
+python3 -m unittest discover -s Tools/LatencyAnalysis -p 'test_*.py'
 ```
 
 The wrapper also takes the lock for its optional build. Run a separate build
@@ -440,12 +442,48 @@ the owner's machine. All durations are bounded to 30 minutes; actual idle ages,
 load checks and successful model responses are logged. A failed generation exits
 nonzero instead of reporting the rule fallback as a fast model response.
 
+`--phase-sweep` isolates refresh timing without a recording-start hint. Three
+interleaved blocks issue fresh-session polish at 2, 5, 10, 20, 30 and 40 seconds
+after an actual shipping-controller refresh. The stopwatch begins when the
+retained session receives its hint, verified by a DEBUG counter, rather than
+when the timer was expected to fire. Each block also observes one refresh for
+60 seconds with the app busy, preventing a second hint before foreground demand.
+These windows reveal memory fall times without foreground inference overlapping.
+`--phase-refreshes=3` waits for three successive controller hints before each
+timed phase, with no foreground inference between hints. The default is one hint,
+a short-gap control. Use several hints for retention questions: a foreground
+response before every single hint can keep the cache younger than the idle state
+being investigated. The analyzer verifies the conditioning count and cadence.
+Every trial then waits for normal pressure and load below 3, makes an untimed
+reset response, and opens the next activity window. Demand itself stays at its
+fixed offset and records load and pressure; waiting there would alter the phase.
+A missed offset or non-normal pressure fails the run. `--phase-start=INDEX`
+resumes from one of the 21 planned trials in a new isolated process; retain
+the interrupted run and supply both directories to the analyzer. Completed
+labels must be unique and every offset needs at least three samples. `--partial`
+permits inspecting a running experiment without treating it as complete.
+`--phase-retry=2,20` collects extra samples only for the listed offsets with unique
+labels, preserving earlier high-load observations. It cannot be combined with
+`--phase-start`. The analyzer reports all samples and the subset whose refresh
+and foreground one-minute load were both below 3.
+`--phase-recording --phase-retry=5,5,5` adds a real recording-start prewarm with
+three seconds of lead before each timed five-second demand. Offsets must be at
+least five and below 45 seconds. This isolates a duplicate hint from the raw
+phase experiment; analyze its directory separately with `--partial` for selected
+cells, and never pool the two modes. Refresh memory windows then end at the
+recording hint rather than foreground demand.
+The analyzer's sustained wired-memory return is a proxy, not an SDK work
+completion signal or proof that model weights were evicted.
+
 `sample_model_memory.py` discovers the separate model account, samples RSS and
 global VM state every five seconds, and uses the platform `top` command every
 15 seconds for charged footprint and compressed memory. No task-port grants or
 privilege changes are made. Only fresh `top` observations enter footprint
 statistics; cached values remain in raw JSONL for alignment. These are system
 services shared with other apps, not memory uniquely attributable to EchoNode.
+For short refresh windows, `MEMORY_INTERVAL` accepts 0.5–60 seconds and
+`FOOTPRINT_INTERVAL` accepts 1–60 seconds. Sampling work adds to those intervals;
+use recorded timestamps for timing and keep both settings identical in controls.
 Do not add RSS, compressed memory, footprint and global wired memory together.
 Results and the limits of the comparison are in
 [`2026-10-polish-keep-warm.md`](../docs/research/2026-10-polish-keep-warm.md).

@@ -36,6 +36,7 @@ nonisolated protocol PolishModelKeepingWarm: Sendable {
 actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, PolishModelKeepingWarm {
     #if DEBUG
         private(set) var latencyResponseCount = 0
+        private(set) var latencyWarmRefreshCount = 0
 
         func latencyRepeatPrewarm(recordingID: UUID) {
             guard !Task.isCancelled, isAvailable else { return }
@@ -62,6 +63,9 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, Po
             activityWarmup = (activityID, LanguageModelSession(instructions: ""))
         }
         activityWarmup?.session.prewarm()
+        #if DEBUG
+            latencyWarmRefreshCount += 1
+        #endif
     }
 
     func releaseWarmSession(activityID: UUID) {

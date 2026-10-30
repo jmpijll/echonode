@@ -28,6 +28,7 @@ def parse_processes(rows, current_uid):
 
 _top_at = float('-inf')
 _top_cache = []
+_top_interval = 15
 
 
 def top_bytes(value):
@@ -50,7 +51,7 @@ def parse_top(text):
 
 def top_snapshot(processes):
     global _top_at, _top_cache
-    if time.monotonic() - _top_at >= 15:
+    if time.monotonic() - _top_at >= _top_interval:
         targets = processes
         arguments = ['top', '-l', '1', '-F', '-R', '-stats', 'pid,mem,cmprs']
         for row in targets:
@@ -81,7 +82,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stop-file", type=Path, required=True)
     parser.add_argument("--interval", type=float, default=5)
+    parser.add_argument("--footprint-interval", type=float, default=15)
     args = parser.parse_args()
+    if not 0.5 <= args.interval <= 60 or not 1 <= args.footprint_interval <= 60:
+        parser.error("Sampling intervals are out of bounds")
+    global _top_interval
+    _top_interval = args.footprint_interval
     with args.output.open("w") as output:
         while not args.stop_file.exists():
             output.write(json.dumps(snapshot()) + "\n")

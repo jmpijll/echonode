@@ -101,6 +101,13 @@ The retained session is separate from recording preparation and generation, so
 polish still uses fresh instructions. Command Mode adds no idle work. There is no
 additional resident ASR model or polish deadline.
 
+The isolated DEBUG `ModelWarmthRun` bypasses the app composition root and requires
+its own bundle ID. `ModelWarmthActivity` supplies disposable preferences and the
+shipping controller; `ModelWarmthPhaseRun` times fresh polish sessions at fixed
+offsets from verified refresh calls. It never starts audio or requests permissions.
+Its refresh-only observation windows suppress subsequent hints while sampling
+shared service footprint and global VM counters through the read-only tool wrapper.
+
 ## Meeting notes from a file
 
 `MeetingNotesCoordinator` reserves `.transcribingFile`, then uses the selected engine with timings, releases speech models, runs FluidAudio offline diarization, merges words with speaker turns, and optionally makes draft notes with `SystemLanguageModel`. The stages run sequentially and cancellation is checked between them; the coordinator keeps the shared phase until cleanup finishes. Offline models load into a meeting-specific cache, so FluidAudio's failure recovery cannot purge voice lock's repository. `MeetingNotesGenerator` keeps each chunk's notes as a section so a final model reduction cannot discard an entire chunk. `MeetingNotesWindowController` saves a Markdown sibling and records the text in the existing Library; its window allows speaker labels to be renamed. No capture or permission is added.

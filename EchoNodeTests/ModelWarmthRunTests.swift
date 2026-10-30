@@ -23,6 +23,50 @@
             #expect(!value.keepPolishReady)
         }
 
+        @Test func phasePlanInterleavesThreeOfEveryOffsetAndUncensoredWindows() {
+            let blocks = ModelWarmthPhaseRun.plan
+            #expect(blocks.count == 3)
+            #expect(blocks.allSatisfy { Set($0) == [2, 5, 10, 20, 30, 40, 60] })
+            for offset in [2, 5, 10, 20, 30, 40] {
+                #expect(blocks.flatMap(\.self).filter { $0 == offset }.count == 3)
+            }
+            #expect(blocks[0] != blocks[1] && blocks[1] != blocks[2])
+        }
+
+        @Test func phaseResumeIsBoundedToThePlan() throws {
+            #expect(try ModelWarmthPhaseRun.startIndex([]) == 0)
+            #expect(try ModelWarmthPhaseRun.startIndex(["--phase-start=20"]) == 20)
+            for value in ["-1", "21", "nan", "2.5"] {
+                #expect(throws: ModelWarmthPhaseRun.Failure.self) {
+                    try ModelWarmthPhaseRun.startIndex(["--phase-start=\(value)"])
+                }
+            }
+        }
+
+        @Test func phaseRetriesSelectMissingCellsWithoutReplayingCompletedOnes() throws {
+            #expect(try ModelWarmthPhaseRun.retryOffsets([]) == nil)
+            #expect(try ModelWarmthPhaseRun.retryOffsets(["--phase-retry=2,20"]) == [2, 20])
+            #expect(try ModelWarmthPhaseRun.retryOffsets(["--phase-retry=5,5,5"]) == [5, 5, 5])
+            for value in ["", "3", "2,", "nan"] {
+                #expect(throws: ModelWarmthPhaseRun.Failure.self) {
+                    try ModelWarmthPhaseRun.retryOffsets(["--phase-retry=\(value)"])
+                }
+            }
+            #expect(throws: ModelWarmthPhaseRun.Failure.self) {
+                try ModelWarmthPhaseRun.retryOffsets(["--phase-retry=2", "--phase-start=1"])
+            }
+        }
+
+        @Test func phaseConditioningIsBoundedWithinTheActivityWindow() throws {
+            #expect(try ModelWarmthPhaseRun.refreshCount([]) == 1)
+            #expect(try ModelWarmthPhaseRun.refreshCount(["--phase-refreshes=3"]) == 3)
+            for value in ["0", "11", "nan", "2.5"] {
+                #expect(throws: ModelWarmthPhaseRun.Failure.self) {
+                    try ModelWarmthPhaseRun.refreshCount(["--phase-refreshes=\(value)"])
+                }
+            }
+        }
+
         @Test func productionOptInUsesExplicitProbeFlag() throws {
             let value = try ModelWarmthRun.Configuration.parse(["--keep-polish-ready"], bundleID: ModelWarmthRun.bundleID)
             #expect(value.keepPolishReady)
