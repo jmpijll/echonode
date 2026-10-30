@@ -1,0 +1,72 @@
+#if DEBUG
+    @testable import EchoNode
+    import Testing
+
+    @MainActor struct ModelWarmthRunTests {
+        @Test func refusesLiveAndUnbundledProcesses() {
+            for identifier in [nil, "com.jmpijll.EchoNode", "another.bundle"] {
+                #expect(throws: ModelWarmthRun.Failure.self) {
+                    try ModelWarmthRun.Configuration.parse([], bundleID: identifier)
+                }
+            }
+        }
+
+        @Test func defaultCurveHasEveryRequestedIdleAgeAndNoSpeculativeActivity() throws {
+            let value = try ModelWarmthRun.Configuration.parse([], bundleID: ModelWarmthRun.bundleID)
+            #expect(value.gaps == [30, 60, 120, 300, 600])
+            #expect(value.cadence == 0)
+            #expect(value.speakingLead == 0)
+            #expect(!value.prewarmRecording)
+            #expect(value.activeSeconds == 0)
+            #expect(value.launchLead == nil)
+            #expect(!value.command)
+        }
+
+        @Test func readsBoundedActivityAndCommandTriggerControls() throws {
+            let value = try ModelWarmthRun.Configuration.parse(
+                [
+                    "--command",
+                    "--reuse-hint",
+                    "--speaking-lead=3",
+                    "--prewarm-recording",
+                    "--alternate-prewarm",
+                    "--gaps=120,300",
+                    "--cadence=20",
+                    "--active-seconds=180",
+                    "--trigger-lead=10",
+                    "--launch-lead=10"
+                ],
+                bundleID: ModelWarmthRun.bundleID
+            )
+            #expect(value.command)
+            #expect(value.reuseHint)
+            #expect(value.speakingLead == 3)
+            #expect(value.prewarmRecording)
+            #expect(value.alternatePrewarm)
+            #expect(value.gaps == [120, 300])
+            #expect(value.cadence == 20)
+            #expect(value.activeSeconds == 180)
+            #expect(value.triggerLead == 10)
+            #expect(value.launchLead == 10)
+            let implicitLead = try ModelWarmthRun.Configuration.parse(["--prewarm-recording"], bundleID: ModelWarmthRun.bundleID)
+            #expect(implicitLead.speakingLead == 3)
+        }
+
+        @Test(arguments: [
+            "--gaps=",
+            "--gaps=30,,60",
+            "--gaps=-1",
+            "--gaps=nan",
+            "--gaps=1801",
+            "--cadence=nan",
+            "--active-seconds=-1",
+            "--trigger-lead=inf",
+            "--speaking-lead=nan"
+        ])
+        func rejectsInvalidStudyDurations(argument: String) {
+            #expect(throws: ModelWarmthRun.Failure.self) {
+                try ModelWarmthRun.Configuration.parse([argument], bundleID: ModelWarmthRun.bundleID)
+            }
+        }
+    }
+#endif

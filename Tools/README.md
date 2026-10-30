@@ -386,3 +386,49 @@ Build the harness as above, check `uptime`, then run five fresh processes of
 process reports first inference and five warm calls. Preserve all samples
 and both load readings; do not compare it directly with a different meeting
 recording. Remove the generated replay file when finished to save space.
+
+### Foundation Models idle and memory study
+
+`ModelWarmthRun` is a DEBUG-only entry with a strict
+`com.jmpijll.EchoNode.model-warmth` bundle check. The wrapper copies/ad-hoc signs
+that isolated bundle, denies network, takes the shared heavy-bench lock and
+checks load. It constructs the real polish/command actors and an isolated
+recording phase/prewarmer: no live graph,
+ASR, microphone, real app settings, history or permissions.
+
+```bash
+make generate build
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-curve --gaps=30,60,120,300,600
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-active --gaps=120,300 --cadence=45 --active-seconds=180
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/model-trigger --gaps=120 --trigger-lead=10
+SKIP_BUILD=1 COLD_SETTLE_SECONDS=120 scripts/measure-model-warmth.sh /tmp/model-launch --gaps=0 --launch-lead=10
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/command-trigger --command --gaps=120 --trigger-lead=3
+SKIP_BUILD=1 scripts/measure-model-warmth.sh /tmp/command-recordings --command --gaps=0,0 --speaking-lead=3 --prewarm-recording
+python3 Tools/LatencyAnalysis/analyze_model_warmth.py /tmp/model-curve /tmp/model-active --output /tmp/model-study.json
+python3 -m unittest discover -s Tools/LatencyAnalysis -p 'test_model*.py'
+```
+
+The wrapper also takes the lock for its optional build. Run a separate build
+while no other worker holds the lock. `--speaking-lead` adds the same lead before
+every response; `--prewarm-recording` uses the production `DictationPrewarmer`
+through recording, transcribing and idle phases. `--alternate-prewarm` alternates
+that request on successive responses for an interleaved warm control. `--long` selects a longer
+public synthetic fixture for deadline analysis. `--cadence` retains a model-only
+session and issues hints only before `--active-seconds` expires; zero disables it.
+`--reuse-hint` refreshes the same empty session instead of constructing one on each
+cadence tick (polish study only). `--launch-lead` represents an earlier trigger,
+not real startup concurrency.
+Likewise `--trigger-lead` simulates a wake/unlock lead without sleeping or locking
+the owner's machine. All durations are bounded to 30 minutes; actual idle ages,
+load checks and successful model responses are logged. A failed generation exits
+nonzero instead of reporting the rule fallback as a fast model response.
+
+`sample_model_memory.py` discovers the separate model account, samples RSS and
+global VM state every five seconds, and uses the platform `top` command every
+15 seconds for charged footprint and compressed memory. No task-port grants or
+privilege changes are made. Only fresh `top` observations enter footprint
+statistics; cached values remain in raw JSONL for alignment. These are system
+services shared with other apps, not memory uniquely attributable to EchoNode.
+Do not add RSS, compressed memory, footprint and global wired memory together.
+Results and the limits of the comparison are in
+[`2026-10-polish-keep-warm.md`](../docs/research/2026-10-polish-keep-warm.md).

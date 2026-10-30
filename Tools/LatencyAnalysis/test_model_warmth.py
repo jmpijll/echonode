@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+import unittest
+from analyze_model_warmth import parse_probe, deadline_counts, memory_values, idle_memory_windows, hint_memory_windows
+
+
+class WarmthAnalysisTests(unittest.TestCase):
+    def test_matches_elapsed_response_with_actual_idle_age(self):
+        result = parse_probe('2026-10-30T00:00:00Z study=polish pid=10\n'
+                             '2026-10-30T00:01:00Z response_begin=idle_60 age_seconds=60.1\n'
+                             '2026-10-30T00:01:03Z response=idle_60 seconds=2.5 chars=217')
+        self.assertEqual(result['responses'][0]['age_seconds'], 60.1)
+        self.assertEqual(result['responses'][0]['seconds'], 2.5)
+
+    def test_missing_end_or_generation_failure_cannot_look_fast(self):
+        for text in ['x study=polish\nx response_begin=first age_seconds=0',
+                     'x study=polish\nx failure=generation',
+                     'x study=polish\nx response=first seconds=0.001 chars=0']:
+            with self.assertRaises(ValueError): parse_probe(text)
+
+    def test_incomplete_idle_is_rejected_even_between_responses(self):
+        probe = {'idles': [{'at': '2026-10-30T00:00:00Z', 'requested_seconds': 120}],
+                 'responses': [{'label': 'seed_120', 'at': '2026-10-30T00:00:00Z'}]}
+        with self.assertRaises(ValueError): idle_memory_windows(probe, [])
+
+    def test_exact_deadline_completion_is_on_time(self):
+        result = deadline_counts([1, 2, 3], [2])
+        self.assertEqual(result, {'2': {'late': 1, 'n': 3}})
+        with self.assertRaises(ValueError): deadline_counts([float('nan')])
+
+    def test_hint_memory_window_excludes_the_later_demand_response(self):
+        probe = {'configuration': {'cadence': 45},
+                 'idles': [{'at': '2026-10-30T00:00:00Z'}],
+                 'responses': [{'label': 'idle_120', 'at': '2026-10-30T00:02:00Z'}],
+                 'hints': [{'at': '2026-10-30T00:00:45Z'}, {'at': '2026-10-30T00:01:55Z'}]}
+        rows = []
+        for at, wired in [('00:00:37', 100), ('00:00:50', 150), ('00:02:00', 1000)]:
+            rows.append({'at': f'2026-10-30T{at}Z', 'model_processes': [
+                {'pid': 1, 'uid': 301, 'rss_bytes': 0, 'executable': '/usr/modelmanagerd'}],
+                'vm_page_size': 16384, 'vm_pages': {'Pages wired down': wired*64,
+                'Pages occupied by compressor': 0, 'Pages free': 0}, 'swap_used_bytes': 0})
+        result = hint_memory_windows(probe, rows)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]['wired_increase_mib'], 50)
+
+    def test_missing_model_account_does_not_report_a_zero_memory_cost(self):
+        with self.assertRaises(ValueError): memory_values({'model_processes': []})
+
+    def test_account_rss_does_not_include_probe_or_other_users(self):
+        row = {'model_processes': [
+            {'pid': 1, 'uid': 301, 'rss_bytes': 1024**2, 'executable': '/usr/modelmanagerd'},
+            {'pid': 2, 'uid': 301, 'rss_bytes': 4*1024**2, 'executable': '/usr/Inference'},
+            {'pid': 3, 'uid': 501, 'rss_bytes': 100*1024**2, 'executable': '/tmp/EchoNode'}],
+            'vm_page_size': 16384, 'vm_pages': {'Pages wired down': 64, 'Pages occupied by compressor': 0, 'Pages free': 0},
+            'swap_used_bytes': 0}
+        result = memory_values(row)
+        self.assertEqual(result['model_account_rss_mib'], 5)
+        self.assertEqual(result['largest_worker_rss_mib'], 4)
+        self.assertEqual(result['system_wired_mib'], 1)
+        row['top'] = {'age_seconds': 0, 'workers': [
+            {'pid': 1, 'uid': 301, 'footprint_bytes': 6*1024**2, 'compressed_bytes': 2*1024**2},
+            {'pid': 3, 'uid': 501, 'footprint_bytes': 99*1024**2, 'compressed_bytes': 0}]}
+        self.assertEqual(memory_values(row)['model_account_footprint_mib'], 6)
+        row['top']['age_seconds'] = 5
+        self.assertNotIn('model_account_footprint_mib', memory_values(row))
+
+
+if __name__ == '__main__':
+    unittest.main()
