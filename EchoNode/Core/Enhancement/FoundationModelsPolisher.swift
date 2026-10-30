@@ -16,6 +16,13 @@ nonisolated protocol DictationModelPrewarming: Sendable {
     func discardPrewarm(recordingID: UUID) async
 }
 
+/// Activity-scoped model-only retention, independently releasable from recording preparation.
+nonisolated protocol PolishModelKeepingWarm: Sendable {
+    var isAvailable: Bool { get }
+    func refreshWarmSession(activityID: UUID) async
+    func releaseWarmSession(activityID: UUID) async
+}
+
 /// AI-grade polish layered on top of the rule pipeline's output, using
 /// Apple's on-device Foundation Models framework (macOS 26+).
 ///
@@ -24,11 +31,10 @@ nonisolated protocol DictationModelPrewarming: Sendable {
 /// unavailable, guardrail refusal, rate limit, anything) falls back to the
 /// input text unchanged. A fresh `LanguageModelSession` is created per call
 /// since each dictation is an independent rewrite, not a conversation.
-actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
+actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, PolishModelKeepingWarm {
     #if DEBUG
         private(set) var latencyResponseCount = 0
 
-        /// Study whether refreshing one held session avoids repeated allocation.
         func latencyRepeatPrewarm(recordingID: UUID) {
             guard !Task.isCancelled, isAvailable else { return }
             guard recordingWarmup?.id == recordingID else {
@@ -38,6 +44,22 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
             recordingWarmup?.session.prewarm()
         }
     #endif
+
+    private var activityWarmup: (id: UUID, session: LanguageModelSession)?
+
+    /// This empty session is never used for generation or recording preparation.
+    func refreshWarmSession(activityID: UUID) {
+        guard !Task.isCancelled, isAvailable else { return }
+        if activityWarmup?.id != activityID {
+            activityWarmup = (activityID, LanguageModelSession(instructions: ""))
+        }
+        activityWarmup?.session.prewarm()
+    }
+
+    func releaseWarmSession(activityID: UUID) {
+        guard activityWarmup?.id == activityID else { return }
+        activityWarmup = nil
+    }
 
     private var recordingWarmup: (id: UUID, session: LanguageModelSession)?
 

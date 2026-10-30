@@ -28,6 +28,7 @@ nonisolated extension SettingsStore.Keys {
         nemotronStreamingModelDirectoryPath,
         appleSpeechModelDirectoryPath,
         cleanupIntensity,
+        keepPolishReady,
         toneByCategory,
         scratchpadText,
         soundFeedbackEnabled,

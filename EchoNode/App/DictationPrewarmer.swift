@@ -5,6 +5,7 @@ import Foundation
 /// Speculative work only. Normal transcription and polish remain available
 /// when pressure prevents warming, and microphone startup never awaits it.
 @MainActor final class DictationPrewarmer {
+    private let keepWarm: PolishKeepWarm?
     private let polisher: any DictationModelPrewarming
     private let allowsPrewarming: @MainActor () -> Bool
     private var polishTask: Task<Void, Never>?
@@ -14,8 +15,10 @@ import Foundation
 
     init(
         appState: AppState, polisher: any DictationModelPrewarming,
+        keepWarm: PolishKeepWarm? = nil,
         allowsPrewarming: @escaping @MainActor () -> Bool = DictationPrewarmer.memoryPressureIsNormal
     ) {
+        self.keepWarm = keepWarm
         self.polisher = polisher
         self.allowsPrewarming = allowsPrewarming
         appState.observePhase { [weak self] phase in
@@ -23,6 +26,11 @@ import Foundation
                 self?.cancelPolish()
             }
         }
+    }
+
+    convenience init(appState: AppState, polisher: FoundationModelsPolisher, settings: SettingsStore) {
+        let keepWarm = PolishKeepWarm(model: polisher, settings: settings, isIdle: { appState.phase == .idle })
+        self.init(appState: appState, polisher: polisher, keepWarm: keepWarm)
     }
 
     isolated deinit {
@@ -41,6 +49,7 @@ import Foundation
         source.setEventHandler { [weak self] in
             Task { @MainActor [weak self] in self?.memoryPressureChanged() }
         }
+        keepWarm?.startMonitoring()
         source.resume()
         pressureSource = source
     }
@@ -61,6 +70,10 @@ import Foundation
         }
     }
 
+    func completedDictation(intensity: CleanupIntensity) {
+        keepWarm?.completedDictation(intensity: intensity)
+    }
+
     func preloadVAD(_ vad: any VoiceActivityPreparing, whisperMode: Bool) {
         guard allowsPrewarming() else { return }
         vadTask?.cancel()
@@ -77,6 +90,7 @@ import Foundation
     }
 
     func memoryPressureChanged() {
+        keepWarm?.stop()
         cancelPolish()
         vadTask?.cancel()
         vadTask = nil

@@ -329,6 +329,8 @@ import Observation
         clearActiveStreamingSession()
         setOutcome(outcome)
 
+        let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)
         await completeDictation(outcome: outcome, trimmedSamples: trimmedSamples, samples: samples, destination: destination)
+        prewarmer.completedDictation(intensity: intensity)
     }
 }

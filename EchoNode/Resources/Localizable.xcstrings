@@ -7248,6 +7248,38 @@
           }
         }
       }
+    },
+    "Keep AI polish ready": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep AI polish ready"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houd AI-polish paraat"
+          }
+        }
+      }
+    },
+    "Makes the first dictation after a break faster. Uses extra memory while you dictate regularly, for up to 15 minutes after your last dictation.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Makes the first dictation after a break faster. Uses extra memory while you dictate regularly, for up to 15 minutes after your last dictation."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maakt het eerste dictaat na een pauze sneller. Gebruikt extra geheugen zolang je regelmatig dicteert, tot 15 minuten na je laatste dictaat."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -161,7 +161,7 @@ private struct Stores {
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
         // machine that keeps dictation and Command Mode mutually exclusive.
-        dictationPrewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
+        dictationPrewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher, settings: settings)
         commandPrewarmer = DictationPrewarmer(appState: appState, polisher: commandSession)
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)

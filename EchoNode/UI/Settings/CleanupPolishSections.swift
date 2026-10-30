@@ -20,6 +20,16 @@ struct CleanupPolishSections: View {
             Text(settings.cleanupIntensity.explanation)
                 .font(.callout)
                 .foregroundStyle(.secondary)
+            Toggle(isOn: $settings.keepPolishReady) {
+                InfoLabel("Keep AI polish ready", Text(
+                    """
+                    Makes the first dictation after a break faster. Uses extra memory while you dictate regularly, \
+                    for up to 15 minutes after your last dictation.
+                    """
+                ))
+            }
+            .disabled(settings.cleanupIntensity == .off || SystemLanguageModel.default.availability != .available)
+            .settingsAnchor(.cleanup, "Keep AI polish ready")
             availabilityStatus
             RecordedShortcutRow(title: "Undo cleanup shortcut", name: .undoCleanup, purpose: .undoCleanup, note: Self.undoNote)
                 .settingsAnchor(.cleanup, "Undo cleanup shortcut")

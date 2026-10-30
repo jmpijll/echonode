@@ -132,6 +132,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .dictation, label: "Show experimental Speech Engines"),
         SearchableSetting(tab: .cleanup, label: "Cleanup & Polish"),
         SearchableSetting(tab: .cleanup, label: "Cleanup intensity"),
+        SearchableSetting(tab: .cleanup, label: "Keep AI polish ready"),
         SearchableSetting(tab: .cleanup, label: "Undo cleanup shortcut"),
         SearchableSetting(tab: .cleanup, label: "Standing Instruction"),
         SearchableSetting(tab: .cleanup, label: "Command Mode"),

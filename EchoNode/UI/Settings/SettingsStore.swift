@@ -53,6 +53,7 @@ import Observation
         static let crossLanguageTargetLanguageCode = "crossLanguageTargetLanguageCode"
         static let standingInstruction = "standingInstruction"
         static let showExperimentalEngines = "showExperimentalEngines"
+        static let keepPolishReady = "keepPolishReady"
         static let keepRecordings = "keepRecordings"
         static let learnWordsFromCorrections = "learnWordsFromCorrections"
     }
@@ -137,6 +138,11 @@ import Observation
     /// rule pipeline's output; `.off` skips AI polish entirely.
     var cleanupIntensity: CleanupIntensity {
         didSet { defaults.set(cleanupIntensity.rawValue, forKey: Keys.cleanupIntensity) }
+    }
+
+    /// Opt-in model-only refresh during the fifteen minutes after dictation.
+    var keepPolishReady: Bool {
+        didSet { defaults.set(keepPolishReady, forKey: Keys.keepPolishReady) }
     }
 
     /// `AppCategory.rawValue` → `ToneStyle.rawValue`; a plain `[String: String]`
@@ -333,6 +339,7 @@ import Observation
         spokenLanguageCodes = defaults.stringArray(forKey: Keys.spokenLanguageCodes)
         languageSuggestionDates = defaults.dictionary(forKey: Keys.languageSuggestionDates) as? [String: Double] ?? [:]
         cleanupIntensity = defaults.string(forKey: Keys.cleanupIntensity).flatMap(CleanupIntensity.init) ?? .standard
+        keepPolishReady = defaults.bool(forKey: Keys.keepPolishReady)
         toneByCategory = defaults.dictionary(forKey: Keys.toneByCategory) as? [String: String] ?? [:]
         scratchpadText = defaults.string(forKey: Keys.scratchpadText) ?? ""
         soundFeedbackEnabled = defaults.object(forKey: Keys.soundFeedbackEnabled) as? Bool ?? true
