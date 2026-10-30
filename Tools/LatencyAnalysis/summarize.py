@@ -29,12 +29,18 @@ def summarize(text):
             scenario = f'{fields["mode"]}-prompt{fields["prompt_chars"]}'
             if fields.get("variant") == "alternating":
                 scenario += "-alternating"
-        if line.startswith("pipeline_"):
-            phase = "first" if "pipeline_first_" in line else "warm"
+        pipeline = re.fullmatch(r"pipeline_(first|warm|idle)_seconds=\S+", line.strip())
+        if pipeline:
+            phase = pipeline[1]
         stage = re.fullmatch(r"stage=(\w+) seconds=(\S+)", line.strip())
         if stage and phase is None:
             raise ValueError("Stage before pipeline measurement")
         measurements = [(f"stage.{stage[1]}.{phase}", stage[2])] if stage else re.findall(r"(\w+_seconds)=([^\s]+)", line)
+        footprint = re.fullmatch(r"footprint_phase=(\w+) bytes=(\S+)", line.strip())
+        if footprint:
+            measurements.append((f"footprint.{footprint[1]}.bytes", footprint[2]))
+            if footprint[1] == "after_pipeline" and phase is not None:
+                measurements.append((f"footprint.after_pipeline.{phase}.bytes", footprint[2]))
         for key, value in measurements:
             value = float(value)
             if not math.isfinite(value) or value < 0:
@@ -58,7 +64,11 @@ def self_test():
     parsed = summarize("pipeline_first_seconds=2\nstage=engine seconds=1\npipeline_warm_seconds=1\nstage=engine seconds=0.5")
     assert parsed["metrics"]["default/stage.engine.first"]["samples"] == [1]
     assert parsed["metrics"]["default/stage.engine.warm"]["samples"] == [0.5]
-    for invalid in ["load_seconds=nan", "load_seconds=-1", "no measurement"]:
+    idle = summarize("pipeline_started_at=2026-10-29T23:52:20Z index=-1\npipeline_idle_seconds=2\n"
+                     "pipeline_finished_at=2026-10-29T23:52:22Z\nstage=polish seconds=1\nfootprint_phase=ready bytes=1024")
+    assert idle["metrics"]["default/stage.polish.idle"]["samples"] == [1]
+    assert idle["metrics"]["default/footprint.ready.bytes"]["samples"] == [1024]
+    for invalid in ["load_seconds=nan", "load_seconds=-1", "footprint_phase=ready bytes=nan", "no measurement"]:
         try:
             summarize(invalid)
         except ValueError:

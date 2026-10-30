@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import Darwin
     import Dispatch
     import FluidAudio
     import FoundationModels
@@ -15,15 +16,34 @@
             let input: URL
             let polish: Bool
             let reload: Bool
+            let idleSeconds: Double
+            let recordingSeconds: Double
+            let prewarmModel: Bool
+            let preloadVAD: Bool
 
             static func parse(_ arguments: [String], bundleID: String?) throws -> Self {
                 guard let bundleID, bundleID != "com.jmpijll.EchoNode" else { throw Failure.isolation }
                 guard let flag = arguments.firstIndex(of: LatencyRun.argument), arguments.count > flag + 2,
                       let engine = TranscriptionEngineKind(rawValue: arguments[flag + 1])
                 else { throw Failure.arguments }
+                let idleArgument = arguments.first(where: { $0.hasPrefix("--idle-seconds=") })
+                let idleSeconds = try idleArgument.map { argument in
+                    guard let value = Double(argument.dropFirst("--idle-seconds=".count)),
+                          value.isFinite, value >= 0, value <= 1800 else { throw Failure.arguments }
+                    return value
+                } ?? 0
+                let recordingArgument = arguments.first(where: { $0.hasPrefix("--recording-seconds=") })
+                let recordingSeconds = try recordingArgument.map { argument in
+                    guard let value = Double(argument.dropFirst("--recording-seconds=".count)),
+                          value.isFinite, value >= 0, value <= 60 else { throw Failure.arguments }
+                    return value
+                } ?? (arguments.contains("--prewarm-model") ? 3 : 0)
                 return Self(
                     engine: engine, input: URL(fileURLWithPath: arguments[flag + 2]),
-                    polish: arguments.contains("--polish"), reload: arguments.contains("--reload")
+                    polish: arguments.contains("--polish"), reload: arguments.contains("--reload"),
+                    idleSeconds: idleSeconds, recordingSeconds: recordingSeconds,
+                    prewarmModel: arguments.contains("--prewarm-model"),
+                    preloadVAD: arguments.contains("--preload-vad")
                 )
             }
         }
@@ -49,6 +69,8 @@
         }
 
         private struct Graph {
+            let vad: SileroVoiceActivityDetector
+            let prewarmer: DictationPrewarmer
             let settings: SettingsStore
             let manager: ModelManager
             let streaming: StreamingDictationController
@@ -60,7 +82,8 @@
 
         private static func run(_ configuration: Configuration) async throws {
             let startupStart = ContinuousClock.now
-            emit("schema=1")
+            emit("schema=3")
+            emit("probe_started_at=\(Date.now.ISO8601Format())")
             emit("localized_engine_summary=\(configuration.engine.summary)")
             emit("localized_language_advice=\(configuration.engine.languageAdvice(for: .auto))")
             emit("localized_fallback_advice=\(configuration.engine.languageAdvice(for: .init(isoCode: "be")))")
@@ -74,6 +97,7 @@
             settings.transcriptionEngine = configuration.engine
             settings.dictationLanguage = DictationLanguage(isoCode: "en")
             settings.cleanupIntensity = configuration.polish ? .standard : .off
+            settings.setTone(.keepMyWords, for: .other)
             settings.vocabularyBoostingEnabled = false
             settings.crossLanguageTranslationEnabled = false
             let graph = try await makeGraph(configuration, settings: settings)
@@ -84,8 +108,26 @@
             guard await manager.prepare(configuration.engine) else { throw Failure.preparation }
             emit("prepare_seconds=\(seconds(since: loadStart))")
             emit("probe_start_to_ready_seconds=\(seconds(since: startupStart))")
+            emitFootprint("ready")
+            if configuration.preloadVAD {
+                let start = ContinuousClock.now
+                try await graph.vad.prepare(whisperMode: false)
+                emit("vad_preload_seconds=\(seconds(since: start))")
+                emitFootprint("vad_preloaded")
+            }
             for index in 0 ..< 6 {
                 try await measurePipeline(configuration, graph: graph, samples: samples, index: index)
+            }
+            if configuration.idleSeconds > 0 {
+                emit("idle_begin_seconds=\(configuration.idleSeconds) at=\(Date.now.ISO8601Format())")
+                let idleStart = ContinuousClock.now
+                try await Task.sleep(for: .seconds(configuration.idleSeconds), tolerance: .zero)
+                emit("idle_elapsed_seconds=\(seconds(since: idleStart)) at=\(Date.now.ISO8601Format())")
+                emitFootprint("after_idle")
+                try await measurePipeline(configuration, graph: graph, samples: samples, index: -1)
+                for index in 1 ... 5 {
+                    try await measurePipeline(configuration, graph: graph, samples: samples, index: index)
+                }
             }
             if configuration.reload, configuration.engine != .appleSpeech {
                 settings.transcriptionEngine = .appleSpeech
@@ -98,11 +140,23 @@
         }
 
         private static func measurePipeline(_ configuration: Configuration, graph: Graph, samples: [Float], index: Int) async throws {
+            let phase = index < 0 ? "idle" : index == 0 ? "first" : "warm"
+            emit("pipeline_started_at=\(Date.now.ISO8601Format()) phase=\(phase)")
             let settings = graph.settings
             let streaming = graph.streaming
             let builder = graph.builder
             let platform = graph.platform
             let insertion = graph.insertion
+            let leadStart = ContinuousClock.now
+            if configuration.prewarmModel {
+                emit("memory_allows_prewarm=\(DictationPrewarmer.memoryPressureIsNormal())")
+                graph.prewarmer.beginRecording(intensity: settings.cleanupIntensity)
+            }
+            if configuration.recordingSeconds > 0 {
+                try await Task.sleep(for: .seconds(configuration.recordingSeconds), tolerance: .zero)
+                emit("recording_lead_seconds=\(seconds(since: leadStart))")
+                emitFootprint("before_release_\(phase)")
+            }
             if configuration.engine.isStreaming {
                 let sink = try await streaming.begin(
                     language: settings.dictationLanguage, terms: [], includeWordConfidence: false, using: configuration.engine
@@ -129,7 +183,9 @@
             guard delivered.succeeded else { throw Failure.insertion }
             let total = seconds(since: start)
             let intervals = LatencySignposts.finishRecording()
-            emit("pipeline_\(index == 0 ? "first" : "warm")_seconds=\(total)")
+            emit("pipeline_\(phase)_seconds=\(total)")
+            emit("pipeline_finished_at=\(Date.now.ISO8601Format())")
+            emitFootprint("after_pipeline")
             for interval in intervals {
                 emit("stage=\(interval.name) seconds=\(interval.seconds)")
             }
@@ -165,19 +221,24 @@
                 engines: [.appleSpeech: AppleSpeechStreamingTranscriptionEngine(installAssets: false), .nemotronStreaming: nemotron],
                 appState: appState, prepare: { await manager.prepare($0) }
             )
+            let vad = SileroVoiceActivityDetector(cachedModelURL: vadPath)
+            let polisher = FoundationModelsPolisher()
+            let prewarmer = DictationPrewarmer(appState: appState, polisher: polisher)
+            prewarmer.startMonitoring()
             let enhancer = DictationEnhancer(
                 dictionary: DictionaryStore(context: context), snippets: SnippetStore(context: context),
                 appCategories: AppCategoryStore(context: context), settings: settings,
-                polisher: FoundationModelsPolisher(), translator: DictationTranslator()
+                polisher: polisher, translator: DictationTranslator()
             )
             let builder = DictationOutcomeBuilder(
-                settings: settings, vad: SileroVoiceActivityDetector(cachedModelURL: vadPath), modelManager: manager,
+                settings: settings, vad: vad, modelManager: manager,
                 appOverrides: AppOverrideStore(context: context), enhancer: enhancer, streamingController: streaming,
                 vocabulary: VocabularyStore(context: context), vocabularyBoosting: VocabularyBoostingModel()
             )
             let platform = LatencyInsertionPlatform()
             return Graph(
-                settings: settings, manager: manager, streaming: streaming, builder: builder, container: container,
+                vad: vad, prewarmer: prewarmer, settings: settings, manager: manager, streaming: streaming, builder: builder,
+                container: container,
                 platform: platform, insertion: InsertionService(platform: platform)
             )
         }
@@ -207,6 +268,19 @@
         private static func seconds(since start: ContinuousClock.Instant) -> Double {
             let duration = start.duration(to: .now).components
             return Double(duration.seconds) + Double(duration.attoseconds) / 1e18
+        }
+
+        private static func emitFootprint(_ phase: String) {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) { pointer in
+                pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            if result == KERN_SUCCESS {
+                emit("footprint_phase=\(phase) bytes=\(info.phys_footprint)")
+            }
         }
 
         private static func emit(_ text: String) {

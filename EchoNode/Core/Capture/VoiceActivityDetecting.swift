@@ -8,6 +8,11 @@ nonisolated protocol VoiceActivityDetecting: Sendable {
     func speechRanges(in samples: [Float], whisperMode: Bool) async throws -> [Range<Int>]
 }
 
+/// Optional startup preparation; inference remains demand-driven after a skip or failure.
+nonisolated protocol VoiceActivityPreparing: Sendable {
+    func prepare(whisperMode: Bool) async throws
+}
+
 /// Pure trimming decisions applied to VAD output.
 nonisolated enum SpeechClipper {
     /// The span from the first detected speech to the last, clamped to the

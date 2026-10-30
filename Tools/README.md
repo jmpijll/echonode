@@ -298,12 +298,33 @@ permission service, real defaults, history, recovery spool or voice enrollment
 is constructed. It uses a unique defaults suite and an in-memory SwiftData
 store. Network access is denied; cached models must be present. It runs five
 fresh processes, each with one first and five subsequent pipelines, and waits
-in two-minute steps whenever the 1-minute load is at least 3.0. Raw engine
+in 30-second steps whenever the 1-minute load is at least 3.0. Raw engine
 values are `parakeetUltra`, `parakeet`, `whisper`, `nemotronStreaming`, and
 `appleSpeech`. Omit `--polish` to measure rules without Foundation Models.
 `SKIP_BUILD=1` reuses the current DEBUG build. The DEBUG signpost test hook
 records the same stage boundaries with a monotonic clock, without depending
 on log-store flush timing.
+
+The replay uses Standard cleanup and Keep my words for unassigned apps. It
+acquires `/tmp/echonode-heavy-bench.lock` for each series and refuses an
+existing `/tmp/echonode-heavy-bench.next` reservation. `IDLE_SECONDS=300`
+adds a five-minute gap in the first process after its initial warm calls,
+then records an `idle` pipeline and five subsequent warm calls. The same
+model graph stays alive during that gap. Other fresh processes have no gap.
+`footprint_phase=... bytes=...` records the app process's physical footprint
+through `task_info`, including before and after idle. System-model service
+memory is outside that process figure.
+
+The DEBUG flag `--prewarm-model` calls the shipping recording prewarmer
+before each measured release. It holds an empty session while
+speaking and creates the real instructions only when polish runs, matching
+Auto's unknown-at-start language constraint. `--preload-vad` loads the
+normal-sensitivity Silero manager after the engine is ready. Both use the
+shipping preparation methods. `--recording-seconds=3` adds the same speaking
+lead to controls without prewarm, so inter-call cadence is matched. Prewarm
+runs default to three seconds; controls default to zero for compatibility.
+Both idle and speaking sleeps request zero tolerance and log actual elapsed
+time, including any scheduling delay. These flags do not change saved settings.
 
 These are file-replay measurements, not physical hotkey-to-insertion latency.
 Streaming audio is queued as fast as it can be read; its engine interval

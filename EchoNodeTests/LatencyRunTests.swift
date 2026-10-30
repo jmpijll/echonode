@@ -23,6 +23,44 @@
             }
         }
 
+        @Test func readsIdleAndCandidateControls() throws {
+            let configuration = try LatencyRun.Configuration.parse(
+                [
+                    LatencyRun.argument,
+                    "parakeetUltra",
+                    "/tmp/clip.wav",
+                    "--idle-seconds=300",
+                    "--recording-seconds=3",
+                    "--prewarm-model",
+                    "--preload-vad"
+                ],
+                bundleID: "EchoNodeLatency.Tests"
+            )
+            #expect(configuration.idleSeconds == 300)
+            #expect(configuration.recordingSeconds == 3)
+            #expect(configuration.prewarmModel)
+            #expect(configuration.preloadVAD)
+        }
+
+        @Test(arguments: ["", "nan", "inf", "-1", "1801", "five"])
+        func rejectsInvalidIdleDurations(value: String) {
+            #expect(throws: LatencyRun.Failure.self) {
+                try LatencyRun.Configuration.parse(
+                    [LatencyRun.argument, "parakeetUltra", "/tmp/clip.wav", "--idle-seconds=\(value)"], bundleID: "EchoNodeLatency.Tests"
+                )
+            }
+        }
+
+        @Test(arguments: ["", "nan", "-1", "61", "five"])
+        func rejectsInvalidRecordingDurations(value: String) {
+            #expect(throws: LatencyRun.Failure.self) {
+                try LatencyRun.Configuration.parse(
+                    [LatencyRun.argument, "parakeetUltra", "/tmp/clip.wav", "--recording-seconds=\(value)"],
+                    bundleID: "EchoNodeLatency.Tests"
+                )
+            }
+        }
+
         @Test func modelsMustBeAnExistingTemporaryCopyOutsideTheRealCache() throws {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }

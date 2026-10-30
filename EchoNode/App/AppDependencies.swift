@@ -88,6 +88,8 @@ private struct Stores {
     }
 
     let foundationModelsPolisher = FoundationModelsPolisher()
+    let dictationPrewarmer: DictationPrewarmer
+    let vad = SileroVoiceActivityDetector()
     let commandSession = CommandModelSession()
     let dictation: DictationCoordinator
     let commandMode: CommandModeCoordinator
@@ -142,7 +144,6 @@ private struct Stores {
         // same OS transcriber. Nemotron shares one instance for both roles.
         let nemotronStreaming = Self.makeNemotron(vocabularyBoosting)
         let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
-        let appState = appState
         let modelManager = Self.makeModelManager(
             settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting, nemotronStreaming: nemotronStreaming
         )
@@ -159,7 +160,8 @@ private struct Stores {
         // Shared by both coordinators — one VAD model instance, one HUD
         // window, one insertion mechanism, matching AppState's shared phase
         // machine that keeps dictation and Command Mode mutually exclusive.
-        let vad = SileroVoiceActivityDetector()
+        let prewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
+        dictationPrewarmer = prewarmer
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
         let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
@@ -180,7 +182,7 @@ private struct Stores {
             history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
             soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
             voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: offers.undo,
-            correctionLearner: offers.learner, languageSuggestion: offers.suggestion
+            correctionLearner: offers.learner, languageSuggestion: offers.suggestion, prewarmer: prewarmer
         )
         commandMode = CommandModeCoordinator(
             appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
@@ -251,6 +253,7 @@ private struct Stores {
 
         // The app has exactly one composition root, created at launch — this
         // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
+        dictationPrewarmer.startMonitoring()
         dictation.activate()
         commandMode.activate()
         scratchpad.activate()
@@ -262,7 +265,10 @@ private struct Stores {
         // transcription (if any) is sequenced *after* this in the same Task,
         // not fired concurrently.
         Task {
-            await modelManager.prepare(settings.transcriptionEngine)
+            let engine = settings.transcriptionEngine
+            if await modelManager.prepare(engine), !engine.isStreaming {
+                dictationPrewarmer.preloadVAD(vad, whisperMode: settings.whisperModeEnabled)
+            }
             // With vocabulary boosting enabled, the CTC model must reload
             // every launch too: rescoring silently no-ops when the model
             // isn't loaded.
@@ -372,29 +378,5 @@ private struct Stores {
             transforms: TransformStore(context: context),
             vocabulary: VocabularyStore(context: context)
         )
-    }
-
-    private static let persistentModels: [any PersistentModel.Type] = [
-        DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
-        AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self
-    ]
-
-    /// The on-disk container, or an in-memory one when asked for or when the
-    /// store cannot be opened.
-    static func makeModelContainer(inMemory: Bool = false) -> ModelContainer {
-        let schema = Schema(persistentModels)
-        if !inMemory {
-            do {
-                return try ModelContainer(for: schema)
-            } catch {
-                // A corrupt or inaccessible on-disk store must never keep
-                // dictation itself from working; fall back to in-memory (nothing
-                // persists across launches) rather than crashing at launch.
-                Log.app.error("Falling back to an in-memory data store: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-        // An in-memory container for these simple models cannot realistically fail.
-        // swiftlint:disable:next force_try
-        return try! ModelContainer(for: schema, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }
 }
