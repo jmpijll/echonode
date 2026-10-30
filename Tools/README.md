@@ -427,7 +427,7 @@ cadence, five-second timer tolerance and 15-minute activity window, using a uniq
 disposable preferences suite. It cannot be combined with the older command/idle/trigger experiments.
 Every successful response completes an isolated dictation activity; a proxy
 records refresh timing while calling the real retained-session API. Each refresh
-logs load without adding a CPU stop condition to the shipping policy. The timed foreground responses still wait for load below 3.0. Every
+logs load without adding a CPU stop condition to the shipping policy. The timed foreground responses wait for load below 3.0 and normal memory pressure. Every
 measured idle window must have complete refresh coverage, and missing or
 ineligible refreshes invalidate that window. The controller keeps its production
 pressure checks between refreshes; inference's own transient load cannot end the

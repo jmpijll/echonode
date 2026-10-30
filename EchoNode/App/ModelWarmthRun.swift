@@ -265,9 +265,10 @@
             while true {
                 var loads = [Double](repeating: 0, count: 3)
                 let count = loads.withUnsafeMutableBufferPointer { getloadavg($0.baseAddress, 3) }
+                let normalPressure = DictationPrewarmer.memoryPressureIsNormal()
                 emitPowerState()
-                emit("loads=\(loads) pressure_normal=\(DictationPrewarmer.memoryPressureIsNormal())")
-                if count == 3, loads[0] < 3 {
+                emit("loads=\(loads) pressure_normal=\(normalPressure)")
+                if count == 3, loads[0] < 3, normalPressure {
                     return
                 }
                 try await Task.sleep(for: .seconds(30), tolerance: .zero)
