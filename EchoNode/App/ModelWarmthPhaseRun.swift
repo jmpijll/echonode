@@ -104,6 +104,7 @@
                 ModelWarmthRun.emit("phase_conditioning=\(label) index=\(index) refresh_at=\(wall)")
             }
             let event = try await events.nextWithTimeout()
+            let hintsBefore = await model.latencyRecordingPrewarmCount
             ModelWarmthRun.emit("phase_refresh=\(label) refresh_at=\(event.wall.ISO8601Format(.init(includingFractionalSeconds: true)))")
             // The 60 s observation windows suppress a second refresh and contain
             // no foreground inference until their end, so the VM fall is uncensored.
@@ -122,6 +123,8 @@
                 try await Task.sleep(until: target, tolerance: .zero)
             }
             let actual = seconds(event.clock.duration(to: .now))
+            let issued = await model.latencyRecordingPrewarmCount - hintsBefore
+            ModelWarmthRun.emit("phase_recording_hints=\(label) issued=\(issued)")
             let normal = DictationPrewarmer.memoryPressureIsNormal()
             ModelWarmthRun.emitPowerState()
             ModelWarmthRun

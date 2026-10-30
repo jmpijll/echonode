@@ -24,14 +24,15 @@ def parse_trials(text):
             refreshes = int(fields['phase_refreshes'])
         if 'phase_conditioning' in fields:
             label = fields['phase_conditioning']
-            trials.setdefault(label, {'label': label}).setdefault('conditioning', []).append({'at': at, **fields})
+            trials.setdefault(label, {'label': label}).setdefault('conditioning', []).append(
+                {'at': at, 'refresh_loads': hint_loads, **fields})
             continue
         loads = re.search(r'(?:hint_loads|load)=\[([^]]+)\]', message)
         if 'hint_loads' in fields and loads:
             hint_loads = [float(value) for value in loads[1].split(',')]
         if 'phase_response' in fields:
             last_response = at
-        for event in ('phase_wait', 'phase_refresh', 'phase_recording', 'phase_demand', 'phase_result'):
+        for event in ('phase_wait', 'phase_refresh', 'phase_recording', 'phase_recording_hints', 'phase_demand', 'phase_result'):
             if event not in fields:
                 continue
             label = fields[event]
@@ -132,9 +133,11 @@ def analyze(directories, require_complete=True):
     for directory in directories:
         log = (directory / 'probe.log').read_text()
         complete, partial = parse_trials(log)
-        rows = [(epoch(row['at']), memory_values(row)) for row in
-                (json.loads(line) for line in (directory / 'memory.jsonl').read_text().splitlines())]
+        raw_memory = [json.loads(line) for line in (directory / 'memory.jsonl').read_text().splitlines()]
+        rows = [(epoch(row['at']), memory_values(row)) for row in raw_memory]
         for trial in complete:
+            lower, upper = epoch(trial['phase_wait']['at']), epoch(trial['phase_result']['at'])
+            trial['pressure_levels'] = sorted({row['pressure_level'] for row in raw_memory if lower <= epoch(row['at']) <= upper})
             trial['memory'] = memory_window(trial, rows)
             conditioning = trial.get('conditioning', [])
             following = conditioning[1:] + [trial['phase_refresh']]
@@ -149,8 +152,7 @@ def analyze(directories, require_complete=True):
         sources.append({'directory': directory.name, 'probe_log': log,
                         'timeline_columns': ['epoch'] + columns,
                         'timeline': [[at] + [values.get(key) for key in columns] for at, values in rows],
-                        'pressure_levels': sorted({json.loads(line)['pressure_level'] for line in
-                                                  (directory / 'memory.jsonl').read_text().splitlines()})})
+                        'pressure_levels': sorted({row['pressure_level'] for row in raw_memory})})
     labels = [trial['label'] for trial in trials]
     if len(set(labels)) != len(labels):
         raise ValueError('Duplicate completed trial labels across runs')
@@ -160,21 +162,24 @@ def analyze(directories, require_complete=True):
         raise ValueError('Analyze conditioning depths separately')
     summary = {}
     low_load_summary = {}
+    eligible = [trial for trial in trials if trial['pressure_levels'] == [1]]
     for offset in OFFSETS:
-        values = [trial['seconds'] for trial in trials if trial['offset_seconds'] == offset]
+        values = [trial['seconds'] for trial in eligible if trial['offset_seconds'] == offset]
         if require_complete and len(values) < 3:
             raise ValueError(f'Incomplete offset {offset}: n={len(values)}')
         if values:
             summary[str(offset)] = stats(values)
-        eligible = [trial['seconds'] for trial in trials if trial['offset_seconds'] == offset and trial.get('load_below_3')]
-        if eligible:
-            low_load_summary[str(offset)] = stats(eligible)
+        low_load = [trial['seconds'] for trial in eligible if trial['offset_seconds'] == offset and trial.get('load_below_3')]
+        if low_load:
+            low_load_summary[str(offset)] = stats(low_load)
     return {'latency_seconds': summary, 'low_load_latency_seconds': low_load_summary,
             'recording_prewarm': any('phase_recording' in trial for trial in trials),
+            'excluded_for_pressure': [trial['label'] for trial in trials if trial['pressure_levels'] != [1]],
             'trials': trials, 'incomplete_trials': incomplete,
             'sources': sources,
             'method': 'Global wired rise >=256 MiB, return <= baseline+128 MiB for 3 samples. '
                       'Censored at foreground demand. Footprint uses fresh top snapshots only. '
+                      'Latency summaries exclude windows with non-normal sampled pressure; their trials remain in the data. '
                       'These are memory correlations, not internal service work completion or proof of eviction.'}
 
 

@@ -7,6 +7,7 @@ import Observation
 @MainActor final class PolishKeepWarm {
     static let cadence: Duration = .seconds(45)
     static let timerTolerance: Duration = .seconds(5)
+    static let recordingQuietWindow: Duration = .seconds(10)
     private static let busyRetry: Duration = .seconds(5)
     static let activityWindow: Duration = .seconds(15 * 60)
 
@@ -23,6 +24,7 @@ import Observation
     private var activityID: UUID?
     private var deadline: ContinuousClock.Instant?
     private var nextRefresh: ContinuousClock.Instant?
+    private var lastRefresh: ContinuousClock.Instant?
     private var sleeping = false
     private var screenLocked = false
     private var observations: [(NotificationCenter, NSObjectProtocol)] = []
@@ -102,6 +104,7 @@ import Observation
                 }
                 guard isIdle(), let nextRefresh, now() >= nextRefresh else { continue }
                 self.nextRefresh = now().advanced(by: Self.cadence)
+                lastRefresh = now()
                 isRefreshing = true
                 await model.refreshWarmSession(activityID: id)
                 if activityID == id {
@@ -119,6 +122,28 @@ import Observation
         if !eligible {
             stop()
         }
+    }
+
+    /// A recent idle hint replaces the recording hint; it must not start a
+    /// second load while the first is still settling. The SDK cannot recall an
+    /// issued hint. Generation continues to use its own fresh session.
+    func recordingStarted() -> Bool {
+        guard let id = activityID else { return true }
+        let current = now()
+        guard eligible, let deadline, current < deadline else {
+            stop()
+            return true
+        }
+        let recent = lastRefresh.map { current < $0.advanced(by: Self.recordingQuietWindow) } ?? false
+        let deferred = max(nextRefresh ?? current, current.advanced(by: Self.recordingQuietWindow))
+        if nextRefresh != deferred {
+            nextRefresh = deferred
+            if !isRefreshing {
+                task?.cancel()
+                schedule(activityID: id)
+            }
+        }
+        return !recent && !isRefreshing
     }
 
     private func sleepChanged(_ value: Bool) {
@@ -141,6 +166,7 @@ import Observation
         isRefreshing = false
         deadline = nil
         nextRefresh = nil
+        lastRefresh = nil
         guard let id = activityID else { return }
         activityID = nil
         let model = model

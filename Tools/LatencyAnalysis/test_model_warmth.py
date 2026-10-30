@@ -4,6 +4,19 @@ from analyze_model_warmth import parse_probe, deadline_counts, memory_values, id
 
 
 class WarmthAnalysisTests(unittest.TestCase):
+    def test_requested_hints_are_distinct_from_actual_sdk_calls(self):
+        result = parse_probe('x study=polish\n'
+                             'x recording_hints_issued=0\n'
+                             'x response_begin=guarded age_seconds=5 prewarm_requested=true\n'
+                             'x response=guarded seconds=1.5 chars=217\n'
+                             'x recording_hints_issued=1\n'
+                             'x response_begin=issued age_seconds=3 prewarm_requested=true\n'
+                             'x response=issued seconds=4.1 chars=217\n'
+                             'x response_begin=legacy age_seconds=3\n'
+                             'x response=legacy seconds=4.1 chars=217')
+        self.assertEqual([x.get('recording_hints_issued') for x in result['responses']], [0, 1, None])
+        self.assertTrue(result['responses'][0]['prewarm_requested'])
+
     def test_matches_elapsed_response_with_actual_idle_age(self):
         result = parse_probe('2026-10-30T00:00:00Z study=polish pid=10\n'
                              '2026-10-30T00:00:00Z loads=[1, 2, 3] pressure_normal=true\n'

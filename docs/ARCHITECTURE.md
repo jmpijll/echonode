@@ -90,7 +90,7 @@ prewarmer owns it and shares its pressure gating and warning/critical stop path.
 After a completed dictation with polish enabled, it refreshes one retained empty
 session every 45 seconds while idle, until 15 minutes after the latest completion.
 The refresh task sleeps until the next refresh or expiry with five seconds of
-coalescing tolerance, retrying after five seconds if busy. Availability is observed
+coalescing tolerance, retrying after five seconds if busy. Recording start defers idle hints by at least ten seconds and skips a second recording hint when an idle hint was issued in the last ten seconds or is queued. Expiry is unchanged. Availability is observed
 through Foundation Models' `Observable` model, without a polling timer.
 `SystemPowerSource` uses IOKit queries and a main-run-loop power-source observer.
 Low Power Mode stops retention only on battery; AC power honors the opt-in.

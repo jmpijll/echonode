@@ -56,7 +56,8 @@ import Foundation
 
     func beginRecording(intensity: CleanupIntensity) {
         cancelPolish()
-        guard intensity != .off, allowsPrewarming(), polisher.isAvailable else { return }
+        let shouldPrewarm = keepWarm?.recordingStarted() ?? true
+        guard intensity != .off, shouldPrewarm, allowsPrewarming(), polisher.isAvailable else { return }
         let id = UUID()
         recordingID = id
         let polisher = polisher

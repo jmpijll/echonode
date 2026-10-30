@@ -37,6 +37,7 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, Po
     #if DEBUG
         private(set) var latencyResponseCount = 0
         private(set) var latencyWarmRefreshCount = 0
+        private(set) var latencyRecordingPrewarmCount = 0
 
         func latencyRepeatPrewarm(recordingID: UUID) {
             guard !Task.isCancelled, isAvailable else { return }
@@ -81,6 +82,9 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming, Po
         // without guessing instructions; polish still creates its own session.
         let session = LanguageModelSession(instructions: "")
         session.prewarm()
+        #if DEBUG
+            latencyRecordingPrewarmCount += 1
+        #endif
         recordingWarmup = (recordingID, session)
     }
 

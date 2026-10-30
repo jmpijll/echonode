@@ -35,6 +35,7 @@ def parse_probe(text):
     speaking_lead = 0
     prewarm_recording = False
     recording_leads = []
+    recording_hints_issued = None
     for line in text.splitlines():
         timestamp, _, message = line.partition(' ')
         if not message:
@@ -44,6 +45,10 @@ def parse_probe(text):
         if message.startswith('keep_warm_ineligible'):
             ineligible_hints.append({'at': timestamp, 'reason': message})
         fields = dict(re.findall(r'([a-z_]+)=([^ ]+)', message))
+        if 'recording_hints_issued' in fields:
+            recording_hints_issued = int(fields['recording_hints_issued'])
+            if recording_hints_issued not in (0, 1):
+                raise ValueError('Unexpected recording hint count')
         if message.startswith('loads='):
             last_load = [float(value) for value in message.partition('[')[2].partition(']')[0].split(',')]
         if 'pressure_normal' in fields:
@@ -75,6 +80,9 @@ def parse_probe(text):
             if active is not None:
                 raise ValueError('Overlapping responses')
             active = {'label': fields['response_begin'], 'at': timestamp, 'age_seconds': float(fields['age_seconds']), 'load': last_load, 'pressure_normal': last_pressure_normal, 'prewarm_requested': fields.get('prewarm_requested') == 'true' if 'prewarm_requested' in fields else None}
+            if recording_hints_issued is not None:
+                active['recording_hints_issued'] = recording_hints_issued
+                recording_hints_issued = None
         if 'response' in fields:
             if active is None or active['label'] != fields['response']:
                 raise ValueError('Response without matching start')

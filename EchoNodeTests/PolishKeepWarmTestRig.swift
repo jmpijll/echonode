@@ -17,6 +17,7 @@ actor KeepWarmTestRefreshGate {
     }
 
     func resume() {
+        shouldSuspend = false
         continuation?.resume()
         continuation = nil
     }
@@ -27,6 +28,7 @@ final nonisolated class KeepWarmTestModel: PolishModelKeepingWarm, DictationMode
         var available = true
         var refreshed: [UUID] = []
         var released: [UUID] = []
+        var recordingPrewarmed: [UUID] = []
         var availabilityChanged: (@Sendable () -> Void)?
     }
 
@@ -44,7 +46,14 @@ final nonisolated class KeepWarmTestModel: PolishModelKeepingWarm, DictationMode
         state.withLock { $0.released }
     }
 
-    func prewarm(recordingID: UUID) async {}
+    var recordingPrewarmed: [UUID] {
+        state.withLock { $0.recordingPrewarmed }
+    }
+
+    func prewarm(recordingID: UUID) async {
+        state.withLock { $0.recordingPrewarmed.append(recordingID) }
+    }
+
     func discardPrewarm(recordingID: UUID) async {}
     func setAvailable(_ value: Bool) {
         let callback = state.withLock {

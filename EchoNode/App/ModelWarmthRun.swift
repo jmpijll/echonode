@@ -123,7 +123,11 @@
                 try await waitForLoad()
                 let requested = configuration.prewarmRecording && (!configuration.alternatePrewarm || responseIndex.isMultiple(of: 2))
                 responseIndex += 1
+                let hintsBefore = await polisher.latencyRecordingPrewarmCount
                 try await recordingLead(configuration, state: phase.state, warmer: phase.warmer, prewarm: requested)
+                if !configuration.command {
+                    await emit("recording_hints_issued=\(polisher.latencyRecordingPrewarmCount - hintsBefore)")
+                }
                 let age = lastResponseEnd.map { seconds(since: $0) } ?? 0
                 emit("response_begin=\(label) age_seconds=\(age) prewarm_requested=\(requested)")
                 let before = configuration.command ? await command.latencyResponseCount : await polisher.latencyResponseCount
