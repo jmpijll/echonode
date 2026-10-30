@@ -351,3 +351,208 @@ requested sleeps/tolerance, expiry, pressure release without advancing time and
 stale cancellation. Dutch had already been verified in the isolated screenshot
 run with process-scoped `-AppleLanguages "(nl)"`; its strings are unchanged.
 The PR remains draft because the valid idle measurements include regressions.
+
+## Phase sweep after orchestrator review
+
+The review of `9489ba29` asked whether foreground demand sometimes lands during
+a refresh reload. The DEBUG probe now follows verified retained-session refresh
+calls and measures demand at 2, 5, 10, 20, 30 and 40 seconds afterward, three
+interleaved blocks. It uses the same fixture, fresh generation sessions and AC
+with Low Power Mode on. The wrapper retains the bench lock and launch load check.
+Each trial checks load below 3 and normal pressure before its reset response.
+Fixed-offset demand records load without waiting, since waiting would change the
+phase. Samples above the load ceiling stay in the data and are flagged.
+
+VM sampling requests one-second intervals and fresh service footprint two-second
+intervals; sampling work makes the actual intervals longer. Refresh memory windows
+end before foreground demand. Each block also has a 60-second observation with
+the app busy to suppress a second hint. No foreground inference occurs inside
+those observation windows.
+
+### Short-gap control
+
+This first sweep waits for one controller hint after each foreground response.
+That mostly puts the hint about 50 seconds after actual inference, so it is a
+short-gap control, not proof of behavior after minutes of background-only hints.
+The first trial waited for host load after its seed and had an 82-second quiet
+age before the hint; the later probe normalizes that first interval with a reset
+response after eligibility returns.
+
+| Seconds after refresh | Model response median [min, max], s | n | Below load limit, n |
+|---:|---:|---:|---:|
+| 2 | 2.879 [1.424, 3.958] | 3 | 2 |
+| 5 | 1.487 [1.458, 1.503] | 3 | 3 |
+| 10 | 2.183 [2.059, 2.227] | 3 | 3 |
+| 20 | 2.062 [2.051, 2.271] | 3 | 3 |
+| 30 | 2.149 [2.074, 2.193] | 3 | 3 |
+| 40 | 2.254 [2.144, 2.259] | 3 | 3 |
+| 60, observation endpoint | 2.285 [2.141, 2.716] | 3 | 2 |
+
+The unhinted 45-second control was 2.816 [2.684, 7.737] seconds, n=3,
+with immediate warm calls at 1.381 [1.369, 1.767], n=12. No recording-start
+hint is present on either side. This control also demonstrates the cold curve's
+variance; it is not a matched two-, five- or ten-minute control.
+
+In the three refresh-only observations, global wired memory rose by
+1528.5 [1525.3, 1616.3] MiB. It returned within 128 MiB of the preceding
+baseline after 7.9 [6.9, 15.2] seconds, requiring three consecutive samples.
+Model-account footprint returned within 32 MiB of its baseline after
+8.9 [6.9, 9.5] seconds, requiring two fresh samples after an observed rise.
+These conservative thresholds and shared counters describe a memory wave,
+not the SDK's exact work completion or proof of full weight eviction.
+
+[The phase data](2026-10-polish-phase-sweep-data.json) retains trial timings,
+loads, conditioning, source hashes, memory timelines, the unhinted control and
+high-load observations. PR #93 stays draft.
+
+### Background-only conditioning
+
+The second sweep waits for three controller hints before each timed demand,
+with no foreground inference between them. Its last real response precedes the
+reference hint by 148.9 [148.6, 149.3] seconds. This tests repeated background
+preparation after a longer break rather than a hint shortly after inference.
+All six requested offsets have n=3 with normal sampled pressure throughout each
+trial and refresh/demand load below 3. A warning after the initial seed occurred
+before the first window; the probe waited for normal pressure before its reset.
+
+| Seconds after refresh | Model response median [min, max], s | n |
+|---:|---:|---:|
+| 2 | 1.849 [1.518, 4.019] | 3 |
+| 5 | 1.651 [1.546, 1.662] | 3 |
+| 10 | 2.303 [2.183, 2.394] | 3 |
+| 20 | 2.429 [2.242, 2.596] | 3 |
+| 30 | 2.284 [2.189, 2.793] | 3 |
+| 40 | 2.468 [2.310, 2.505] | 3 |
+| 60, observation endpoint | 2.494 [2.482, 2.722] | 3 |
+
+The third observation endpoint's load was 3.034 and remains flagged; the six
+requested phase cells all met the ceiling. Across 42 complete conditioning-hint
+windows, wired rise was 1590.2 [1306.0, 2144.2] MiB. Sustained wired return was
+8.3 [6.6, 21.0] seconds; footprint return was 8.7 [6.5, 35.8] seconds. None was
+right censored. In the three separate 60-second observations, wired rise was
+1630.5 [1382.8, 1687.4] MiB, wired return 9.5 [7.3, 12.5] seconds and footprint
+return 9.5 [8.4, 19.2] seconds. The same thresholds and fresh-snapshot rules apply.
+
+Five-second demand was consistently faster than ten- through forty-second
+demand. Two-second demand had a slow tail, but its median was faster than the
+later phases. This does not establish a deterministic early penalty window.
+The repeated memory wave shows transient allocations; it cannot by itself prove
+that each hint performs a complete weight reload or that the service remains
+busy until footprint returns. The short fully warm response window is an
+observation, not a cache-residency guarantee.
+
+A focused comparison adds the actual recording-start preparation request at two
+seconds and demands polish at five seconds, after the same three-hint
+conditioning. Its result was 1.793 [1.513, 4.101] seconds, n=3, versus raw
+five-second demand at 1.651 [1.546, 1.662]. All comparison refreshes and demands
+met the load ceiling and pressure remained normal. The wide range does not prove
+that duplicate hints alone explain the earlier five-/ten-minute regressions.
+
+### Candidate collision guard
+
+The candidate keeps the 45-second target cadence and five-second tolerance.
+Recording start defers future idle hints by at least ten seconds, while the
+existing busy-phase gate suppresses them during recording and transcription.
+An idle hint issued in the previous ten seconds, or still crossing the actor,
+replaces the normal recording-start hint. Ten seconds covers the five-second
+fast phase and the roughly eight-/nine-second median memory wave without
+suppressing recording preparation throughout the later twenty-/forty-second
+intervals. Longer memory tails are why this is a duplicate-work guard rather
+than an asserted service-completion signal.
+
+The framework cannot recall an issued prewarm. The guard does not wait before
+generation and adds no polish deadline or fallback. Generation still uses fresh
+instruction-bearing sessions. Retention off preserves recording-start preparation.
+DEBUG counters now distinguish requests from actual SDK prewarm calls. Fake
+clocks cover recent/queued suppression, its ten-second boundary, recording
+cancellation, no intervening timer wakes, unchanged expiry and the off behavior.
+
+### Matched candidate results and current blocker
+
+The matched protocol requests n=3 per condition at two, five and ten minutes,
+with the same fixture and three-second recording lead. Gap order rotates and the
+first condition alternates. That repetition set is **not complete**.
+The completed observations below are individual model-stage responses, n=1 per
+filled cell. They must not be presented as validated median gains.
+
+| Idle gap | Off, s | Ten-second duplicate-hint guard, s | Guard plus demand-entry session release, s |
+|---:|---:|---:|---:|
+| 2 min | 3.985 | 1.659 | 4.060 |
+| 5 min | 4.072 | 5.338 | 4.462 |
+| 10 min | 4.146 | 5.338 | Incomplete: worker interrupted the interval |
+
+The guard-only run had full actual refresh coverage. At five and ten minutes its
+recording-start SDK hint count was zero: suppressing that extra hint did not
+remove the regressions. All three idle ages were the requested gap plus about
+3.015 seconds, and load/pressure checks before the recording lead passed. The
+last refresh preceded five-minute recording start by about 7.9 seconds, with real
+polish about 10.9 seconds after it. Thus the earlier slow result was not solely
+a duplicate recording-start request.
+
+The next candidate releases `activityWarmup` alongside `recordingWarmup` at
+polish entry, before the fresh instruction-bearing session. This removes the
+unused idle reference during generation; later idle hints again retain one
+empty session across refreshes. It did not improve its first two-minute cell,
+and the first five-minute cell remained slower than off. This is an experimental
+handoff change, not a demonstrated performance fix.
+
+Two earlier enabled starts were censored before any timed idle cell. Startup
+warning pressure left no active window in the first, then host load rose above
+8. The retry overlapped a separate Rust build, with load reaching 14.8 and warning
+pressure during warmup. Both raw attempts are preserved. The DEBUG foreground
+gate now waits for normal pressure as well as low load before each response;
+shipping hint policy and stops did not change. The valid first control already
+had normal pressure before every response, so this additional predicate would
+not change its flow. Warm-labelled responses delayed by resource waits are not
+counted as immediate warm measurements.
+
+Global warning samples **between** enabled refreshes are retained as memory cost,
+not used to censor slower responses. Work-start guards and actual refresh
+coverage are recorded separately. A global sample is not a per-process dispatch
+notification trace, and this study cannot infer when a particular process received
+an event. The existing source handler and fake event tests still verify immediate
+client-reference release on delivered warning/critical events; issued SDK work
+cannot be recalled.
+
+| Ten-minute quiet window, MiB, n=1 window per arm | Off median [min, max] | Guard-only on median [min, max] |
+|---|---:|---:|
+| Global wired | 2966.6 [2307.2, 3482.2] | 2735.8 [2431.8, 4335.9] |
+| Global compressor occupancy | 4391.9 [4147.4, 4696.2] | 4897.5 [4392.6, 5780.3] |
+| Model-account footprint | 454.3 [453.2, 498.2] | 516.2 [455.5, 722.2] |
+
+VM/fresh-footprint sample counts were 422/211 off and 381/190 on. The observed
+compressor difference is 505.5 MiB and account-footprint difference 61.9 MiB.
+These are shared counters, with intervening external work; they are not isolated
+allocations charged to EchoNode. Wired median was lower in this pair while the
+on peak was higher. Do not add these overlapping counters together.
+
+During the demand-entry release candidate's ten-minute interval, the probe began
+reporting Low Power Mode off at **2026-10-30 14:26:02 UTC**. Read-only
+`pmset -g custom` showed AC `lowpowermode 0`, battery `lowpowermode 1`, and
+`pmset -g batt` showed AC power at 100%. The worker issued no power-setting writes.
+The worker incorrectly treated this as invalidating the comparison and stopped
+its isolated probe. The two completed cells remain recorded; the ten-minute
+cell is incomplete because of that interruption, not because AC Low Power Mode
+off is disallowed.
+
+The orchestrator clarified that both Low Power Mode states exercise the same
+shipping path on AC. Future series accept either state, record it, and match it
+within each on/off pair. Only battery power invalidates a series for power-source
+reasons. The owner's concurrent work has unknown duration and will not be paused
+or controlled by the worker.
+
+Matched n≥3 repetitions are pending a quiet window. A waiting wrapper will
+require at least five minutes of normal pressure and one-minute load below 3
+before each roughly eighteen-minute series, hold the bench lock only while
+measuring, and abort/requeue if resource conditions deteriorate. Waiting uses
+minute-scale sleeps. Completed exploratory data and all aborted attempts remain
+separate from that repeated validation. Measurement continues opportunistically,
+overnight if necessary.
+
+[The guarded-repeat artifact](2026-10-polish-guarded-repeats-data.json) preserves
+source manifests, the valid control, the guard-only failed candidate, the partial
+release candidate, recorded power transition and both censored starts. The shorter cadence
+experiment has not run; its benefit and energy/memory cost remain unresolved.
+There is no reliable five-/ten-minute gain established here. **Keep PR #93 draft;
+this evidence does not justify shipping the setting.** No deadline or fallback
+was added, and no installed app, real app state or system cache was changed.
