@@ -412,6 +412,29 @@ python3 Tools/LatencyAnalysis/analyze_model_warmth.py /tmp/model-curve /tmp/mode
 python3 -m unittest discover -s Tools/LatencyAnalysis -p 'test_*.py'
 ```
 
+For three matched repetitions during opportunistic quiet windows, compile the
+read-only resource helper once, outside a timed run, then use the supervisor:
+
+```bash
+swiftc Tools/LatencyAnalysis/resource_status.swift -o /tmp/echonode-resource-status
+python3 Tools/LatencyAnalysis/run_matched_warmth.py /tmp/echonode-matched-quiet --status-helper /tmp/echonode-resource-status
+```
+
+The supervisor observes normal pressure and load below 3 for at least five
+minutes, checking every two minutes without holding the bench lock. It starts
+only on AC with the screen unlocked. During timing, the existing memory sampler
+checks pressure/load at one-second target intervals and footprints every two
+seconds; a separate five-second check catches battery, lock and sleep. Any bad
+sample aborts and requeues the whole series, retaining its logs. These rejected
+attempts remain resource-cost evidence, rather than disappearing from the report.
+Both AC Low Power Mode states are eligible. The supervisor records changes and
+pairs identical Low Power Mode histories and primary-cell states. A mixed-state
+AC run stays saved and valid even if it has no matching counterpart yet. Orders
+rotate between 2/5/10 minutes across three pairs, with the second pair starting
+with the setting on. Only disposable child process groups are terminated.
+The output's state and event log support restart with the same source commit;
+the model build must already exist. No power settings or owner processes change.
+
 The wrapper also takes the lock for its optional build. Run a separate build
 while no other worker holds the lock. `--speaking-lead` adds the same lead before
 every response; `--prewarm-recording` uses the production `DictationPrewarmer`

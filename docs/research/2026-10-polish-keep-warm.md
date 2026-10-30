@@ -541,11 +541,14 @@ within each on/off pair. Only battery power invalidates a series for power-sourc
 reasons. The owner's concurrent work has unknown duration and will not be paused
 or controlled by the worker.
 
-Matched n≥3 repetitions are pending a quiet window. A waiting wrapper will
-require at least five minutes of normal pressure and one-minute load below 3
+Matched n≥3 repetitions are pending a quiet window. The offline-tested supervisor
+in `Tools/LatencyAnalysis/run_matched_warmth.py` requires at least five minutes
+of observed normal pressure and one-minute load below 3
 before each roughly eighteen-minute series, hold the bench lock only while
 measuring, and abort/requeue if resource conditions deteriorate. Waiting uses
-minute-scale sleeps. Completed exploratory data and all aborted attempts remain
+two-minute sleeps. It records Low Power Mode histories and primary-cell states,
+and pairs matching histories without rejecting either AC state. Completed
+exploratory data and all aborted attempts remain
 separate from that repeated validation. Measurement continues opportunistically,
 overnight if necessary.
 

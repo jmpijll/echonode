@@ -74,13 +74,15 @@ def snapshot():
     pressure = int(subprocess.check_output(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], text=True))
     return {"at": datetime.datetime.now(datetime.timezone.utc).isoformat(), "monotonic": time.monotonic(),
             "model_processes": processes, "vm_page_size": page_size, "vm_pages": pages,
-            "swap_used_bytes": swap_used, "pressure_level": pressure, "top": top_snapshot(processes)}
+            "swap_used_bytes": swap_used, "pressure_level": pressure,
+            "load_average": os.getloadavg(), "top": top_snapshot(processes)}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--stop-file", type=Path, required=True)
+    parser.add_argument("--abort-file", type=Path)
     parser.add_argument("--interval", type=float, default=5)
     parser.add_argument("--footprint-interval", type=float, default=15)
     args = parser.parse_args()
@@ -90,7 +92,11 @@ def main():
     _top_interval = args.footprint_interval
     with args.output.open("w") as output:
         while not args.stop_file.exists():
-            output.write(json.dumps(snapshot()) + "\n")
+            row = snapshot()
+            if args.abort_file and not args.abort_file.exists() and (
+                    row['pressure_level'] != 1 or row['load_average'][0] >= 3):
+                args.abort_file.write_text(json.dumps(row))
+            output.write(json.dumps(row) + "\n")
             output.flush()
             time.sleep(args.interval)
 
