@@ -6,10 +6,10 @@ import Foundation
 ///
 /// The model (~2 MB) is fetched once on first use into
 /// `~/Library/Application Support/EchoNode/Models` — the same root the model
-/// manager uses. Loading happens lazily on the first dictation so app
-/// launch never blocks, and never in unit tests or CI (which construct fakes
-/// behind `VoiceActivityDetecting` instead).
-actor SileroVoiceActivityDetector: VoiceActivityDetecting {
+/// manager uses. Launch preloads the configured sensitivity after the selected
+/// batch engine, when memory pressure allows; first use remains the fallback.
+/// Neither path runs in unit tests or CI, which use fakes behind the protocols.
+actor SileroVoiceActivityDetector: VoiceActivityDetecting, VoiceActivityPreparing {
     private let cachedModelURL: URL?
 
     init(cachedModelURL: URL? = nil) {
@@ -17,6 +17,7 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
     }
 
     private var manager: VadManager?
+    private var loadingTask: Task<VadManager, Error>?
     /// A second instance, loaded separately — `VadManager`'s speech
     /// threshold is fixed at construction (`VadConfig`, not adjustable per
     /// call), so whisper mode needs its own manager rather than a config
@@ -25,6 +26,7 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
     /// second loaded copy is cheap and only happens for someone who
     /// actually turns whisper mode on.
     private var whisperManager: VadManager?
+    private var whisperLoadingTask: Task<VadManager, Error>?
 
     /// Empirically tuned against a real whispered recording — the
     /// app's normal 0.85 threshold detected zero speech in it (raw model
@@ -46,13 +48,30 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
         }
     }
 
+    func prepare(whisperMode: Bool) async throws {
+        try Task.checkCancellation()
+        if whisperMode {
+            _ = try await loadedWhisperManager()
+        } else {
+            _ = try await loadedManager()
+        }
+    }
+
     private func loadedManager() async throws -> VadManager {
         if let manager {
             return manager
         }
         Log.audio.info("Loading Silero VAD model")
         // VadManager appends "Models" itself, so the app-support root is passed as-is.
-        let manager = try await load(config: .default)
+        let task = loadingTask ?? Task { try await load(config: .default) }
+        loadingTask = task
+        defer {
+            if loadingTask == task {
+                loadingTask = nil
+            }
+        }
+        let manager = try await task.value
+        try Task.checkCancellation()
         self.manager = manager
         return manager
     }
@@ -62,7 +81,15 @@ actor SileroVoiceActivityDetector: VoiceActivityDetecting {
             return whisperManager
         }
         Log.audio.info("Loading Silero VAD model (whisper-sensitivity instance)")
-        let manager = try await load(config: VadConfig(defaultThreshold: Self.whisperModeThreshold))
+        let task = whisperLoadingTask ?? Task { try await load(config: VadConfig(defaultThreshold: Self.whisperModeThreshold)) }
+        whisperLoadingTask = task
+        defer {
+            if whisperLoadingTask == task {
+                whisperLoadingTask = nil
+            }
+        }
+        let manager = try await task.value
+        try Task.checkCancellation()
         whisperManager = manager
         return manager
     }

@@ -50,6 +50,15 @@ private actor PreparationEngine: TranscriptionEngine, StreamingTranscriptionEngi
     func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {}
 }
 
+private struct NoPolishWarmup: DictationModelPrewarming {
+    var isAvailable: Bool {
+        false
+    }
+
+    func prewarm(recordingID _: UUID) async {}
+    func discardPrewarm(recordingID _: UUID) async {}
+}
+
 /// All storage, permission reads and capture are injected; no system capture,
 /// composition-root startup, real defaults, enrollment or AX reads are used.
 @MainActor private final class PreparationRig {
@@ -122,7 +131,8 @@ private actor PreparationEngine: TranscriptionEngine, StreamingTranscriptionEngi
                 isEnabled: { false },
                 isDisabled: { _, _ in false }
             ),
-            languageSuggestion: LanguageSuggestionOffer(appState: state, settings: settings, present: {}, dismissPill: {}, flash: { _ in })
+            languageSuggestion: LanguageSuggestionOffer(appState: state, settings: settings, present: {}, dismissPill: {}, flash: { _ in }),
+            prewarmer: DictationPrewarmer(appState: state, polisher: NoPolishWarmup())
         )
     }
 

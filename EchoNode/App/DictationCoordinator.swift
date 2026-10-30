@@ -12,6 +12,7 @@ import Observation
     let audio: AudioCaptureService
     let hud: HUDPanelController
     private let modelManager: ModelManager
+    private let prewarmer: DictationPrewarmer
     let insertion: InsertionService
     let history: HistoryStore
     let appOverrides: AppOverrideStore
@@ -102,7 +103,8 @@ import Observation
         voiceEnrollment: VoiceEnrollmentStore,
         cleanupUndo: CleanupUndoOffer,
         correctionLearner: CorrectionLearner,
-        languageSuggestion: LanguageSuggestionOffer
+        languageSuggestion: LanguageSuggestionOffer,
+        prewarmer: DictationPrewarmer
     ) {
         self.appState = appState
         self.settings = settings
@@ -111,6 +113,7 @@ import Observation
         self.audio = audio
         self.hud = hud
         self.modelManager = modelManager
+        self.prewarmer = prewarmer
         self.insertion = insertion
         self.history = history
         self.appOverrides = appOverrides
@@ -246,6 +249,13 @@ import Observation
             } catch {
                 handleBeginCaptureFailure(error)
             }
+        }
+        if isDictating, appState.phase == .recording {
+            prewarmer.beginRecording(intensity: appOverrides.cleanupIntensity(
+                forBundleID: bundleID,
+                url: url,
+                fallback: settings.cleanupIntensity
+            ))
         }
     }
 

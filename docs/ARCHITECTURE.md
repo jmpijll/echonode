@@ -75,6 +75,15 @@ Transitions are validated (`AppPhase.canTransition(to:)`) so illegal jumps (e.g.
 
 Dependencies are constructed in one place (`AppDependencies`) and handed to views via the environment — no globals, so tests can build their own graph. One deliberate, narrow exception since M30: `AppDependencies.shared`, a `private(set) static var` set once at the end of `init()`, exists solely so App Intents (below) — which run outside the SwiftUI view hierarchy and have no `@Environment` — can reach the running app's state. It is set by the live startup only (`startsServices: true`), which is also what `EchoNodeLauncher`'s two other entries leave out: under XCTest `AppInfo.isHostedByTests` makes the `@main` run an empty `TestHostApp` before any `AppDependencies` exists, and a Debug build launched with `-EchoNodeScreenshots` composes one over fixture data with no services started (`ScreenshotRun`, see `DEVELOPMENT.md`).
 
+`DictationPrewarmer` starts model-only Foundation Models prewarm after dictation
+capture starts, gated on resolved cleanup, model availability and normal memory
+pressure. It holds one empty session through recording, then releases it on polish
+entry or teardown. Inference still gets a fresh instruction-bearing session for
+each dictation. Launch also preloads the configured Silero sensitivity after the
+selected batch engine is ready. Pressure cancels speculative work; demand loading
+and the selected ASR engine's existing retention policy remain unchanged. There is
+no idle keep-warm timer or additional resident ASR model.
+
 ## Meeting notes from a file
 
 `MeetingNotesCoordinator` reserves `.transcribingFile`, then uses the selected engine with timings, releases speech models, runs FluidAudio offline diarization, merges words with speaker turns, and optionally makes draft notes with `SystemLanguageModel`. The stages run sequentially and cancellation is checked between them; the coordinator keeps the shared phase until cleanup finishes. Offline models load into a meeting-specific cache, so FluidAudio's failure recovery cannot purge voice lock's repository. `MeetingNotesGenerator` keeps each chunk's notes as a section so a final model reduction cannot discard an entire chunk. `MeetingNotesWindowController` saves a Markdown sibling and records the text in the existing Library; its window allows speaker labels to be renamed. No capture or permission is added.

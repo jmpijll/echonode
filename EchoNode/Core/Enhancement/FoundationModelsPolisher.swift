@@ -9,6 +9,13 @@ nonisolated protocol DictationPolishing: Sendable {
     func polish(_ text: String, context: String?, configuration: PolishPromptBuilder.Configuration) async -> String
 }
 
+/// Recording-scoped warming, separate from inference so lifecycle tests need no model.
+nonisolated protocol DictationModelPrewarming: Sendable {
+    var isAvailable: Bool { get }
+    func prewarm(recordingID: UUID) async
+    func discardPrewarm(recordingID: UUID) async
+}
+
 /// AI-grade polish layered on top of the rule pipeline's output, using
 /// Apple's on-device Foundation Models framework (macOS 26+).
 ///
@@ -17,7 +24,23 @@ nonisolated protocol DictationPolishing: Sendable {
 /// unavailable, guardrail refusal, rate limit, anything) falls back to the
 /// input text unchanged. A fresh `LanguageModelSession` is created per call
 /// since each dictation is an independent rewrite, not a conversation.
-actor FoundationModelsPolisher: DictationPolishing {
+actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
+    private var recordingWarmup: (id: UUID, session: LanguageModelSession)?
+
+    func prewarm(recordingID: UUID) {
+        guard !Task.isCancelled, isAvailable else { return }
+        // Auto's detected language is unknown while speaking. Warm the model
+        // without guessing instructions; polish still creates its own session.
+        let session = LanguageModelSession(instructions: "")
+        session.prewarm()
+        recordingWarmup = (recordingID, session)
+    }
+
+    func discardPrewarm(recordingID: UUID) {
+        guard recordingWarmup?.id == recordingID else { return }
+        recordingWarmup = nil
+    }
+
     /// `nonisolated` — see `CommandModelSession.isAvailable`.
     nonisolated var isAvailable: Bool {
         SystemLanguageModel.default.availability == .available
@@ -31,13 +54,13 @@ actor FoundationModelsPolisher: DictationPolishing {
         context: String?,
         configuration: PolishPromptBuilder.Configuration
     ) async -> String {
+        // Release the speculative session on every demand path, including skips.
+        recordingWarmup = nil
         guard PolishPromptBuilder.shouldAttempt(isAvailable: isAvailable, intensity: configuration.intensity, text: text) else {
             return text
         }
         do {
-            let session = LanguageModelSession(
-                instructions: PolishPromptBuilder.instructions(configuration: configuration)
-            )
+            let session = LanguageModelSession(instructions: PolishPromptBuilder.instructions(configuration: configuration))
             let prompt = PolishPromptBuilder.prompt(text: text, context: context, tone: configuration.tone)
             var options = GenerationOptions()
             if configuration.tone == .keepMyWords {
