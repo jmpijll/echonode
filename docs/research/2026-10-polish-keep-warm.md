@@ -283,3 +283,37 @@ unavailability and stale-ID behavior. Probe configuration/isolation tests need
 no models. Ten Python analysis/parser tests and `bash -n` pass. No test requires TCC,
 real models or a particular locale. `make validate` was not rerun: no speech
 engine, SDK, decoding, VAD or quality behavior changes in this follow-up.
+
+## Opt-in "Keep AI polish ready" setting: rejected (2026-10-31)
+
+After this report, the owner asked for the idle cadence as an opt-in setting and ruled out a polish
+deadline. PR #93 built it: one retained empty session refreshed every 45 seconds for up to
+15 minutes after a dictation, with these stops:
+
+- memory pressure (immediate);
+- battery plus Low Power Mode;
+- sleep or lock;
+- polish off.
+
+It also avoided preparing twice around recording start. It was closed without merging. The branch
+`feat/keep-polish-warm` keeps the code, the probes and all raw data.
+
+Three matched on/off pairs, run while the owner was away, measured the model stage, in seconds,
+median [min, max], n=3 per arm:
+
+| After idle | Off | On |
+|---|---:|---:|
+| 2 min | 0.988 [0.911, 1.008] | 1.003 [0.990, 2.141] |
+| 5 min | 2.123 [0.950, 2.139] | 2.410 [1.347, 2.790] |
+| 10 min | 2.145 [1.001, 2.152] | 2.728 [0.991, 2.788] |
+
+Eight of nine paired cells were slower with the setting on. The median within-pair difference was
++0.40 s at 5 min and +0.58 s at 10 min. Immediate warm calls were unchanged at 0.88 s (n=36).
+
+Separately, 25 of 31 measurement starts aborted, 16 of them at warning pressure. Loading the polish
+model alone routinely put this 16 GB Mac at warning under the owner's normal daytime workload, and
+the setting pauses itself at that level.
+
+Do not reopen periodic idle preparation without a new mechanism that can be shown to keep the model
+resident without reloading it. The shipped fix remains recording-start preparation (#91 for polish,
+#92 for Command Mode).
