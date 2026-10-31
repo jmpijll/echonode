@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-10-30 (recording-start model preparation and idle-memory measurements).
+**Last updated:** 2026-10-31 (opt-in keep-warm setting measured and rejected).
 
 ## Where things stand
 
@@ -47,7 +47,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 - **Releases:** never tag, run `make release-local`, notarize or publish without the owner's explicit go.
 - **Polish guard limits:** Keep my words is now the default for unset prose categories. The final candidate measured WER +0.48 points against rules with a +0.03 to +1.01 paired interval, and 14/15 grammar cases. The guard also rejected five legitimate copy-edits in the 405-item run, so it remains a heuristic rather than a semantic guarantee. See the [follow-up and full manual review](research/2026-10-keep-my-words.md). Further model runs must hold `/tmp/echonode-heavy-bench.lock` per series, release it promptly, honor the other worker's `/tmp/echonode-heavy-bench.next` reservation and alternate one series each. Still start below one-minute load 3.0; the [tool instructions](../Tools/PolishBench/README.md) show the wrapper.
-- **Cold-model limits:** #91's five-minute-idle replay still took 4.63 seconds after release. A fixed Foundation Models cold threshold was not reproducible; idle hints have a material transient memory cost. See the [idle report](research/2026-10-polish-keep-warm.md) before adding timers. A polish deadline remains an owner product decision: long warm dictations can exceed it too. Command Mode's physical recording/insertion check remains owner-run.
+- **Cold-model limits:** #91's five-minute-idle replay still took 4.63 seconds after release. A fixed Foundation Models cold threshold was not reproducible; idle hints have a material transient memory cost. An opt-in keep-warm setting (#93) was built and rejected: matched owner-away runs made 5- and 10-minute-idle responses slower (+0.4 to +0.6 s), and model loads routinely hit warning pressure on this 16 GB Mac. See the [idle report](research/2026-10-polish-keep-warm.md) before adding timers. The owner declined a polish deadline (2026-10-30). Command Mode's physical recording/insertion check remains owner-run.
 - **Owner-run checks:** physical microphone-start timing and external-app AX/paste insertion timing using
   the steps in [`DEVELOPMENT.md`](DEVELOPMENT.md) from #78; a real meeting recording end-to-end through
   Meeting Notes, including the Dutch window; a live VoiceOver pass on the HUD; and the ⓘ popovers with
