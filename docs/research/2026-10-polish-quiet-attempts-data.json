@@ -1,5 +1,5 @@
 {
-  "status": "bounded away-only collection pending",
+  "status": "complete: three matched pairs, no reliable benefit",
   "app_source_commit": "758fc98ac70975a2c9d8b96193880b2081e77aa9",
   "initial_attempt_summary": {
     "attempts": 14,
@@ -5984,5 +5984,179 @@
       "driver_log": "eligible_loads= (1.74853515625, 1.9521484375, 1.982421875) pressure= 1\nTerminated: 15\n",
       "resources_log": "{\"ac\": true, \"at\": \"2026-10-30T18:55:44.910Z\", \"load\": [1.70361328125, 1.951171875, 1.982421875], \"locked\": false, \"low_power_mode\": false, \"pressure\": 1, \"source\": \"AC Power\"}\n{\"ac\": true, \"at\": \"2026-10-30T18:55:49.933Z\", \"load\": [1.72705078125, 1.95166015625, 1.982421875], \"locked\": false, \"low_power_mode\": false, \"pressure\": 1, \"source\": \"AC Power\"}\n{\"ac\": true, \"at\": \"2026-10-30T18:55:54.958Z\", \"load\": [1.74853515625, 1.9521484375, 1.982421875], \"locked\": false, \"low_power_mode\": false, \"pressure\": 1, \"source\": \"AC Power\"}\n{\"ac\": true, \"at\": \"2026-10-30T18:55:59.985Z\", \"load\": [1.6884765625, 1.93603515625, 1.9765625], \"locked\": false, \"low_power_mode\": false, \"pressure\": 1, \"source\": \"AC Power\"}\n{\"ac\": true, \"at\": \"2026-10-30T18:56:05.010Z\", \"load\": [1.71337890625, 1.93701171875, 1.9765625], \"locked\": false, \"low_power_mode\": false, \"pressure\": 2, \"source\": \"AC Power\"}\n"
     }
-  ]
+  ],
+  "bounded_collection": {
+    "artifact": "2026-10-polish-bounded-matched-data.json",
+    "finished_at": "2026-10-31T03:28:01.318526+00:00",
+    "attempt_summary": {
+      "total": 31,
+      "complete": 6,
+      "aborted": 25,
+      "abort_reasons": {
+        "pressure": 16,
+        "load": 4,
+        "owner_present_or_idle_unknown": 5
+      },
+      "abort_pressure_counts": {
+        "2": 16,
+        "1": 9
+      },
+      "bounded": {
+        "attempts": 17,
+        "complete": 6,
+        "aborted": 11,
+        "abort_reasons": {
+          "pressure": 3,
+          "owner_present_or_idle_unknown": 5,
+          "load": 3
+        },
+        "abort_pressure_counts": {
+          "2": 3,
+          "1": 8
+        }
+      }
+    },
+    "terminal_outcome": "complete",
+    "limits": {
+      "stop_at": 1793430000.0,
+      "stop_at_local": "2026-10-31T08:00:00+01:00",
+      "abort_baseline": 14,
+      "additional_abort_limit": 12,
+      "cooldown_until": 1793394335.499285
+    },
+    "source_manifest": {
+      "measurement_commit": "593bd937ebbb4e40be1a426867e9ee07f93aee78",
+      "app_tree": "dad08691fabfb6074c584c741543f4bd30751770",
+      "unchanged_measured_paths_since": "758fc98ac70975a2c9d8b96193880b2081e77aa9",
+      "sha256": {
+        "EchoNode/App/ModelWarmthRun.swift": "d037acbfd76fd41db33c21eae21e22d0ee9a533e9b3eddf49cf7d0273bc3c1f6",
+        "EchoNode/App/ModelWarmthActivity.swift": "2c217671afc8195d658b695565e04fadf6fbf48b0e6ba8a0b39a4ffe173e21cf",
+        "EchoNode/App/DictationPrewarmer.swift": "d06fc7935e9543a4f297c7f3f8fa6a857628b1a394a0d0c1bc59157314f75043",
+        "EchoNode/App/PolishKeepWarm.swift": "5d5adb5118c425df5bf6acd8af16fb70b652dc2986a4bf53aeab6caf4afffd0f",
+        "scripts/measure-model-warmth.sh": "eeedbc425075d0e51bbfade6126dfd438d2a5c191646711903f8143b3176ca2f",
+        "Tools/LatencyAnalysis/sample_model_memory.py": "fa0120985d47adc9655380237cf76a5d5efc17469a5c2c1821daaad70f5bd3eb",
+        "Tools/LatencyAnalysis/analyze_model_warmth.py": "d189239c9ffe03c51672c295e05897c2ecdf1b8d96797beae95200598fc4201d",
+        "Tools/LatencyAnalysis/run_matched_warmth.py": "3c18e481205b4c6da32b8170b07f52e5a34054560caba085650f695996f30455",
+        "Tools/LatencyAnalysis/matched_warmth_policy.py": "a9f2312aaf44304a35946604437e2ca582871bbd1734e6e9bbf793c60c80fd95",
+        "EchoNode/Core/Enhancement/FoundationModelsPolisher.swift": "83bc046dcb1ad0c5e27ea298497e70a5416619e33254adb82e0f3df0f02d422f"
+      },
+      "exporter_sha256": "ca9ca01588ca0a4262002d8ab2f115259c8ed5bb9356e36a828611e800a184d4"
+    },
+    "latency": {
+      "120": {
+        "off": {
+          "n": 3,
+          "median": 0.987874709,
+          "min": 0.911228791,
+          "max": 1.008367583
+        },
+        "on": {
+          "n": 3,
+          "median": 1.00261125,
+          "min": 0.990320708,
+          "max": 2.140883334
+        }
+      },
+      "300": {
+        "off": {
+          "n": 3,
+          "median": 2.122960666,
+          "min": 0.949673708,
+          "max": 2.139248791
+        },
+        "on": {
+          "n": 3,
+          "median": 2.410046667,
+          "min": 1.347092666,
+          "max": 2.790475292
+        }
+      },
+      "600": {
+        "off": {
+          "n": 3,
+          "median": 2.144888583,
+          "min": 1.000725125,
+          "max": 2.152061583
+        },
+        "on": {
+          "n": 3,
+          "median": 2.72754225,
+          "min": 0.990613209,
+          "max": 2.787620541
+        }
+      }
+    },
+    "memory": {
+      "off": {
+        "system_wired_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 2734.96875,
+            "min": 2703.59375,
+            "max": 2829.53125
+          },
+          "minimum_sample": 2647.359375,
+          "maximum_sample": 3018.140625,
+          "samples": 1468
+        },
+        "system_compressor_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 3009.515625,
+            "min": 2910.109375,
+            "max": 3023.5234375
+          },
+          "minimum_sample": 2769.359375,
+          "maximum_sample": 3495.96875,
+          "samples": 1468
+        },
+        "model_account_footprint_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 455.28125,
+            "min": 453.140625,
+            "max": 461.96875
+          },
+          "minimum_sample": 453.0625,
+          "maximum_sample": 495.125,
+          "samples": 734
+        }
+      },
+      "on": {
+        "system_wired_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 2672.328125,
+            "min": 2333.859375,
+            "max": 2885.34375
+          },
+          "minimum_sample": 2235.484375,
+          "maximum_sample": 4709.625,
+          "samples": 1471
+        },
+        "system_compressor_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 2983.1015625,
+            "min": 2964.8125,
+            "max": 3028.484375
+          },
+          "minimum_sample": 2852.296875,
+          "maximum_sample": 3167.015625,
+          "samples": 1471
+        },
+        "model_account_footprint_mib": {
+          "window_medians": {
+            "n": 3,
+            "median": 472.953125,
+            "min": 471.25,
+            "max": 472.953125
+          },
+          "minimum_sample": 453.25,
+          "maximum_sample": 661.421875,
+          "samples": 736
+        }
+      }
+    }
+  }
 }

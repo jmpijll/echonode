@@ -26,7 +26,7 @@ restarts, artificial pressure, real sleep or unlock operations.
 Each series owns `/tmp/echonode-heavy-bench.lock`, including idle and memory
 sampling, and honors `.next`. The wrapper starts below one-minute load 3.0; every
 actual model response (or its speaking lead) checks the same load ceiling and records actual elapsed
-idle age. All recorded pressure samples were normal (kernel value 1). These runs
+idle age. All pressure samples in those initial curve/trigger runs were normal (kernel value 1); later startup aborts below explicitly include warning pressure. Those runs
 postdate the contaminated 00:40–00:44 CET period excluded from PR #91. The shared
 system service and owner's running apps remain external sources of variation.
 
@@ -541,7 +541,7 @@ within each on/off pair. Only battery power invalidates a series for power-sourc
 reasons. The owner's concurrent work has unknown duration and will not be paused
 or controlled by the worker.
 
-Matched n≥3 repetitions are pending a quiet window. The offline-tested supervisor
+The initial matched repetitions awaited quiet windows. The offline-tested supervisor
 in `Tools/LatencyAnalysis/run_matched_warmth.py` requires at least five minutes
 of observed normal pressure and one-minute load below 3
 before each roughly eighteen-minute series, holds the bench lock only while
@@ -587,8 +587,129 @@ supervisor. A start requires HID idle time of at least ten minutes from
 low-load, AC and unlocked-screen gates. An idle-counter reset during timing
 aborts and requeues the whole series. A pressure abort imposes at least thirty
 minutes of backoff, persisted across restarts. Waiting still uses two-minute
-sleeps outside the bench lock. Collection ends at **08:00 CET on 2026-10-31**
+sleeps outside the bench lock. The collection policy capped work at **08:00 CET on 2026-10-31**
 (**07:00 UTC**) or after **twelve additional aborted attempts**, whichever comes
-first. Completed work and the attempt count/reasons/pressure samples must then
-be published even if three matched pairs remain unavailable. The app source,
+first, with publication of completed work and attempt outcomes even if three
+matched pairs remained unavailable. The collection completed before either cap. The app source,
 measurement protocol, power policy and shipping stop conditions are unchanged.
+
+
+## Bounded overnight matched result, October 31
+
+**The setting did not produce a reliable gain. Keep PR #93 draft; these results
+do not justify shipping it.** Three full on/off pairs completed at 03:28 UTC,
+before the 08:00 CET deadline and with eleven of twelve additional aborts used.
+The supervisor exited and released the bench lock. Automatic retrying ended.
+App source, shell probe and memory sampling protocol were unchanged throughout;
+only supervision gained away, backoff and safety caps.
+
+All six completed series ran on AC with **Low Power Mode off throughout**, matched
+within every pair. The owner changed that setting; the worker never did. On AC,
+either Low Power Mode state exercises the same shipping retention path. Normal
+sampled pressure, one-minute load below 3, unlocked screen and at least ten
+minutes of HID idle were verified throughout each retained series. Before each
+start, the supervisor observed normal pressure/load for at least five minutes,
+checking every two minutes. It held the bench lock only during timing and
+aborted/requeued on resource deterioration or owner return.
+
+Pairs ran off/on, on/off, off/on, rotating idle orders 2/5/10, 10/2/5 and 5/10/2
+minutes. Every response used the same 217-character English fixture, actual
+recording-start preparation and a three-second recording lead. Primary ages were
+123.016–123.024, 303.011–303.024 and 603.014–603.024 seconds. Each of the three
+on-series issued twenty verified retained-session hints, with full refresh
+coverage; off issued none. Successful model-response counters validated 114
+calls across the six full series. No unavailable-model or rules-only fallback
+was counted as model work.
+
+| Model response, s | Off median [min, max] | On median [min, max] | n per arm |
+|---|---:|---:|---:|
+| First after 2 min idle | 0.988 [0.911, 1.008] | 1.003 [0.990, 2.141] | 3 |
+| First after 5 min idle | 2.123 [0.950, 2.139] | 2.410 [1.347, 2.790] | 3 |
+| First after 10 min idle | 2.145 [1.001, 2.152] | 2.728 [0.991, 2.788] | 3 |
+| Immediate warm | 0.888 [0.826, 0.947] | 0.882 [0.832, 0.961] | 36 |
+
+The median within-pair on-minus-off differences were +0.079 [0.015, 1.133] seconds
+at two minutes, +0.397 [0.287, 0.651] at five, and +0.583 [-0.010, 0.636] at ten,
+n=3 differences each. This differs from subtracting the two arms’ medians.
+Eight of nine paired idle cells were slower on; the remaining ten-minute cell
+was only 10 ms faster. All three five-minute cells regressed. Immediate warm
+series medians were 0.891 [0.869, 0.896] off and 0.883 [0.882, 0.887] on, n=3.
+All 72 warm-labelled calls met the immediate-age limit of lead plus one second;
+none was delayed by a resource wait. These ranges are observed extremes, not
+confidence intervals. Overnight controls were faster than the earlier daytime
+controls; the datasets are not pooled, and n=3 does not establish tail percentiles.
+
+At five minutes, all on-series suppressed the recording-start SDK hint; demand
+landed 6.12–9.54 seconds after the latest background hint. At ten minutes, two
+on-series suppressed that hint and demand landed 8.88–9.29 seconds after refresh;
+both were slower. The third issued a recording hint, with demand 14.07 seconds
+after background refresh, and was essentially tied with off. Suppressing duplicate
+hints and releasing preparation references at demand therefore did not establish
+a fix. The phase sweep’s memory fall times remain proxies; these observations
+do not prove an exact backend busy interval or eviction rule. The 45-second
+cadence remains unchanged. A shorter cadence has not been validated and would
+increase the frequency of the observed memory bursts; no further tuning or
+polish deadline/fallback was added.
+
+### Memory over the completed ten-minute episodes
+
+Each quiet window excludes its first fifteen seconds and the recording lead.
+The first table reports the median of three window medians, with the range of
+those three medians. The second retains individual sample extremes across those
+windows. VM/fresh-footprint sample counts were 1468/734 off and 1471/736 on.
+
+| MiB, three windows per arm | Off window medians: median [min, max] | On window medians: median [min, max] |
+|---|---:|---:|
+| Global wired | 2735.0 [2703.6, 2829.5] | 2672.3 [2333.9, 2885.3] |
+| Global compressor occupancy | 3009.5 [2910.1, 3023.5] | 2983.1 [2964.8, 3028.5] |
+| Model-account physical footprint | 455.3 [453.1, 462.0] | 473.0 [471.2, 473.0] |
+
+| MiB, individual sample [min, max] | Off | On |
+|---|---:|---:|
+| Global wired | [2647.4, 3018.1] | [2235.5, 4709.6] |
+| Global compressor occupancy | [2769.4, 3496.0] | [2852.3, 3167.0] |
+| Model-account physical footprint | [453.1, 495.1] | [453.2, 661.4] |
+
+The footprint median was 17.7 MiB higher on, with a 661.4 MiB peak versus 495.1
+MiB off. Global wired peaks were about 1.65 GiB higher on, despite a lower
+across-window median. The median compressor occupancy was not higher in these
+successful quiet runs; that does not erase the earlier daytime pressure aborts
+or isolate any memory saving. The per-series median hint-correlated wired rises
+were 1525.4, 1600.1 and 1554.9 MiB, using the existing twelve-second pre-hint
+baseline/fifteen-second post-hint peak method. All counters are shared with other
+system work. Account footprint, global wired and global compression overlap and
+must not be summed or treated as exact incremental app allocations. Energy was
+not measured directly.
+
+### Complete attempt outcome log
+
+| Collection phase | Starts | Full series | Pressure aborts | Load aborts | Owner-return aborts |
+|---|---:|---:|---:|---:|---:|
+| Initial daytime quiet-qualified starts | 14 | 0 | 13 | 1 | 0 |
+| Bounded away-only collection | 17 | 6 | 3 | 3 | 5 |
+| Total | 31 | 6 | 16 | 4 | 5 |
+
+All sixteen pressure aborts recorded kernel level 2; the four load and five
+owner-return aborts recorded level 1. The pressure aborts were off-arm startup
+loads, not periodic on-refresh windows. The bounded pressure retries respected
+the thirty-minute backoff, and owner-return aborts followed a reset HID counter.
+Partial successful responses from abandoned series remain recorded separately;
+they are not substituted into the three matched pairs. These counts describe
+observed resource outcomes and cannot be hidden as latency successes.
+
+Loading polish routinely tipped the 16 GB working Mac into warning pressure
+under the owner’s normal workload, where retention pauses by design. Overnight
+quiet runs eventually succeeded, but still did not establish a five-/ten-minute
+latency benefit. The [full bounded artifact](2026-10-polish-bounded-matched-data.json)
+preserves every attempt’s logs, successful partial responses, abort reasons and
+pressure, compact VM/footprint timelines, qualification/backoff/HID events, source
+hashes, all six independently rechecked summaries and all pair assignments.
+The [initial-start artifact](2026-10-polish-quiet-attempts-data.json) preserves the
+first fourteen raw starts and links the completed bounded result. Earlier phase
+n=3 and exploratory n=1 evidence remain separate. No owner process, system power
+setting, installed app, real app state or system cache was changed.
+
+Publication verification passed `make generate && make build && make test &&
+make lint`, 1,370 hosted tests in 150 suites and strict lint, plus 34 offline
+analysis/supervision tests. The shipping strings were unchanged from the accepted
+isolated Dutch look. PR #93 remains draft for the orchestrator/owner decision.
