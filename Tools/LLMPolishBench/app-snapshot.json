@@ -1,0 +1,16 @@
+{
+  "EchoNode/Core/Enhancement/PolishPromptBuilder.swift": "5980dcb7ba3482cd6d9d0914268de9999200d63adf3fa765c6a0380aa1cde0e8",
+  "EchoNode/Core/Enhancement/PolishSafetyCheck.swift": "23be782c200145630c99e8761af1b73029d7c508c3ab5a955d919cfcc5440862",
+  "EchoNode/Core/Enhancement/CleanupIntensity.swift": "355bccc630f6a083d5c6acb873ea2ad3521d27fb031e2453bbac9b6e3db26ba6",
+  "EchoNode/Core/Enhancement/ToneStyle.swift": "2930c7e709dbf955e886de495989fa76312573f3a3e7fdc46d849bbb2fcc958f",
+  "EchoNode/Core/Enhancement/EnhancementPipeline.swift": "4ae30230a3a420f357708e4ad0a5e9396833258eb3280a02210f6166a893deb1",
+  "EchoNode/Core/Enhancement/EnhancementLanguage.swift": "b56abf28260780c5c3ff5455cb05d6172f0a77cb3d187060d6d79cc739263dc0",
+  "EchoNode/Core/Enhancement/TranscriptLanguageDetector.swift": "22cf063aef817d2f27cbc7000fc82380025b8e999f089d6febb2c85cb560df35",
+  "EchoNode/Core/Enhancement/SelfCorrectionResolver.swift": "099df0039c66ee6b68ba9267ff398593ed788bef1057ad7f34d8470893a6fbfb",
+  "EchoNode/Core/Enhancement/FillerWordRemover.swift": "8c4983c271ce83bc815af2de2481da5e6ec9d0e32cb0a986934c3d860ba1dfc2",
+  "EchoNode/Core/Enhancement/EnterCommandDetector.swift": "18d0b2a0612c5f72d28db385e56d15a7ab0864e140ca294213405ca08b56daee",
+  "EchoNode/Core/Enhancement/PhraseReplacer.swift": "fa362ab8cf609f2d098b39f3051e0af41fa5f2660c5e4dd0bdc387d1d120cb00",
+  "EchoNode/Core/Enhancement/TextNormalizer.swift": "6f830cbb5aafbf7e4a6443df60d00f4dc94d972668f6a5788569462d8d83e97b",
+  "EchoNode/Core/Enhancement/ListFormatter.swift": "713ea727be43fefa1b49acf2d2bde1a2fad0edab71cc69743f8f3c98ace7a9bf",
+  "Tools/ValidationHarness/Sources/HarnessCore/WER.swift": "133c17d04033401624f48f558f139affb4a8f46a504628af7104dc04fd67512f"
+}
