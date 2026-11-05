@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Rule cleanup keeps earlier sentences and long run-on openings when a dictation contains a spoken self-correction. The destructive correction rule is present in 4.1.0 and dates back to 0.5.0, with Dutch support from 0.12.0. Short, single-sentence corrections keep their existing behavior.
+- AI polish checks for missing sentence content, accepts word-preserving sentence breaks and budgets the model context. AI cleanup in releases 0.6.0–4.1.0 had no omission guard. A rejected long-block result can recover in separate groups, keeping rule cleanup for an unsafe group and successful edits elsewhere. Ordinary dictations keep the single-call path.
 - A safety check stops polish from answering questions, following instructions or translating dictation when it spots these changes, by falling back to rule cleanup. It also checks for added content and reordered correction details. It applies to every tone. All 12 literal question/command fixtures were retained with the check in the measured copy-edit and Casual modes.
 - Parakeet and Parakeet Ultra use corrected word timings around long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
 

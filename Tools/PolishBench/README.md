@@ -38,9 +38,10 @@ and the harness's `WER.swift` directly. Only the logger and language wrapper
 are stand-ins. Each record runs deterministic cleanup first with an empty
 dictionary/snippets, resolved rule language, ordinary prose casing, variant-selected tone (casual for historical variants),
 no field context, and no standing instruction. `aggressive` is the app's name
-for strong cleanup. The baseline calls the shipping polisher itself. Its
-fallback errors and pre-stripping model output are opaque; its `raw` field is
-therefore the returned text, and its error count is not a model-failure count.
+for strong cleanup. The baseline calls the app polisher itself. Tool builds define `POLISH_BENCH`,
+which exposes per-call raw output, caught errors, token counts and the response
+cap without retaining such traces in normal app builds. Historical reports
+without `calls` retain opaque wrapper error counts.
 Experimental variants call a fresh framework session with the shipping
 response postprocessing and record raw responses and caught failures. On macOS 27, alternate calls also record actual model input
 and generated-token counts. The sentinel candidate returns the input on an
@@ -154,8 +155,9 @@ The CLI automatically runs `polish-bench --self-test` before the timed process.
 That offline check deliberately gives Dutch text an English corpus label and
 verifies that detected mode selects Dutch rules with an uncertain Dutch hint.
 `polish-bench --describe` prints the actual instruction/framing lengths without
-model inference. The baseline wrapper hides its framework failures; summary
-error cells are `opaque`/JSON null, never a claim of zero model failures.
+model inference. Historical baseline reports hide framework failures; their summary
+error cells remain `opaque`/JSON null. New instrumented builds report caught
+failures explicitly.
 
 `decision-strict` and `decision-strict-greedy-cap` add an explicit written-grammar,
 repetition, correction and list audit before allowing unchanged. `structuredResponse`
@@ -172,7 +174,7 @@ length-relative token cap. `casual-guarded` keeps the existing casual prompt
 and generation defaults. Both apply the app's `PolishSafetyCheck` after the
 `DictationPolishing` seam, exactly as `DictationEnhancer` does. `baseline`
 retains the old casual behavior without the safety check. All three call the
-same polisher wrapper; errors remain opaque. `uncheckedOutput` retains the
+same polisher wrapper; new `POLISH_BENCH` builds expose its per-call diagnostics. `uncheckedOutput` retains the
 candidate before the check, and `safetyRejection` records a fallback's reason.
 
 ```bash
@@ -220,3 +222,87 @@ Honor the other worker's `/tmp/echonode-heavy-bench.next` reservation before
 each acquire. Alternate one series each; reserve a polish turn with
 `echo polish > /tmp/echonode-heavy-bench.next` only after the other worker's
 reserved series has run.
+
+
+## November long-dictation investigation
+
+`long-fixtures.json` adds English/Dutch 3-, 5-, 8-, 12- and 20-sentence blocks,
+matching run-ons, explicit correction cues and six shorter owner-duration
+fixtures around 80–134 words. They are synthetic, independently authored inputs.
+The existing 90 fixtures and 15 grammar expectations remain unchanged.
+
+`long_run.py` runs one reservation-aware locked series per invocation. It checks
+load before and after warm-up, records kernel pressure throughout, waits above
+load 3.0 or at critical pressure, and records warning pressure rather than
+calling those timings quiet-machine measurements. It honors an existing peer
+reservation and reserves a polish turn only after the peer owns the lock.
+The lock is released on success, error or interruption. Do not start compilation
+alongside a timed series.
+
+The investigation preserved an instrumented pre-fix executable at
+`results/long-dictation/before`. The control uses main `1db5b88`; its `baseline`
+variant is also the verified 4.1.0 default-Casual equivalent. The tag's Casual
+prompt, intensity description, default `GenerationOptions`, rules and response
+postprocessing are unchanged at that revision. This is a release-configuration
+control on the current OS/model, not a claim to run the other Mac's model.
+`build-control.sh [OUTPUT]` reconstructs that exact instrumented control from
+`1db5b88` in a temporary source tree using the committed `control-trace.patch`.
+It performs no inference, refuses an existing output, and never changes the
+current checkout. The default destination is `results/long-dictation/before-rebuilt`.
+The trace/main sources match the frozen control's recorded hashes.
+
+Freeze a control executable before applying a candidate, then remeasure both
+in paired processes, rotating call order:
+
+```bash
+Tools/PolishBench/build.sh
+python3 -m unittest discover -s Tools/PolishBench -p 'test_*.py'
+python3 Tools/PolishBench/long_run.py \
+  --executable Tools/PolishBench/.build/polish-bench \
+  --control Tools/PolishBench/results/long-dictation/before \
+  --release Tools/PolishBench/results/long-dictation/before \
+  --cohort sentences \
+  --output Tools/PolishBench/results/long-dictation/paired-sentences.json
+```
+
+Other cohorts are `runon`, `long` (both punctuation forms), `owner`, `cues`, `instructions`, `fixtures` and `context`. `--ids`
+selects a named exploratory screen; `--variants` restricts a context probe;
+`--repeats` repeats items in the same series. Acquire separately for each cohort,
+and alternate with the peer. `--release` sends unguarded `baseline` Casual once
+per item; `--control` measures the pre-fix Keep my words, Casual and Formal
+policies. A release row is therefore never mislabeled as Keep my words.
+
+Candidate guarded variants call the same `PolishChunks` orchestration as
+`DictationEnhancer`, including whole-block checks, recovery and per-group
+fallback. `calls` includes every attempted generation. `safetyRejection` may
+include an initial rejection followed by successful group recovery, and need
+not mean the entire delivered block reverted. `uncheckedOutput` joins each
+call's cleaned raw response for inspection; use per-call inputs for coverage
+and cap analysis, rather than treating retries as one generated document.
+
+`long_analyze.py` summarizes latency, rule/model/delivered omissions, token caps,
+errors and unchanged earlier sentences. Coverage is an anchor-overlap proxy;
+normalized lexical equality does not measure punctuation-only cleanup.
+Inspect low-overlap and literal-request cases manually. Check the
+[research note](../../docs/research/2026-11-long-dictation-polish.md) for the
+measured decision, source/binary hashes and limits.
+
+
+`safety_replay.py REPORT --before CONTROL --after CANDIDATE --output AUDIT`
+compares old/new guard decisions on identical short-fixture generations and all
+105 authored expectations in Keep my words, Casual and Formal. It separates
+new guard rejections from the default sampler's variation between calls.
+The long analyzer's exported `classifications` lists each result's rule-stage,
+model-stage and delivered anchor omissions, untouched earlier units, last-only
+cleanup, response cap, budget fallback and framework errors. Run-on equality
+has no automatic sentence alignment; a changed first clause can disprove
+last-only cleanup, and unresolved cases are marked null for manual review.
+
+The `instructions` cohort preserves the exact 18 long blocks generated by PR #95
+(`f2b613a`), plus two natural final reader instructions. Its JSON also records
+three delivered Apple outputs accepted by the old guard, with source artifact
+hashes; model-free Swift tests replay their safety decisions and recovery.
+Literal-request phrase retention and standalone `Pineapple.` answers are separate
+from lexical anchor coverage. Explicit tone paraphrases still need manual review.
+Benchmark timing ends before the diagnostic rejection replay; generation, the
+actual guard and any recovery calls remain inside the measured stage.

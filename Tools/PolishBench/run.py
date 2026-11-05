@@ -14,7 +14,7 @@ import time
 
 ROOT = Path(__file__).resolve().parent
 LANGUAGES = ('en', 'nl', 'de', 'fr', 'es')
-VARIANTS = ('baseline', 'keep-guarded', 'casual-guarded', 'gate', 'short', 'greedy', 'cap', 'edits', 'short-greedy-cap', 'short-edits-greedy-cap', 'short-gate-greedy-cap', 'short-language', 'short-language-greedy-cap', 'short-language-edits-greedy-cap', 'gate2', 'short-language-gate2-greedy-cap', 'sentinel', 'sentinel-greedy-cap', 'compact', 'compact-greedy-cap', 'decision', 'decision-greedy-cap', 'decision-strict', 'decision-strict-greedy-cap')
+VARIANTS = ('baseline', 'keep-guarded', 'casual-guarded', 'formal-guarded', 'gate', 'short', 'greedy', 'cap', 'edits', 'short-greedy-cap', 'short-edits-greedy-cap', 'short-gate-greedy-cap', 'short-language', 'short-language-greedy-cap', 'short-language-edits-greedy-cap', 'gate2', 'short-language-gate2-greedy-cap', 'sentinel', 'sentinel-greedy-cap', 'compact', 'compact-greedy-cap', 'decision', 'decision-greedy-cap', 'decision-strict', 'decision-strict-greedy-cap')
 
 
 def tokens(text):
@@ -92,7 +92,7 @@ def summarize(records):
             rows.append(dict(intensity=intensity, variant=variant, latency=stats([r['seconds'] for r in group]),
                              safetyRejects=dict(Counter(r.get('safetyRejection') for r in group if r.get('safetyRejection'))),
                              skipped=sum(r['skipped'] for r in group), modelNoChange=sum(r.get('modelNoChange', False) for r in group),
-                             errors=None if variant in ('baseline', 'keep-guarded', 'casual-guarded') else sum(r.get('error') is not None for r in group),
+                             errors=None if variant in ('baseline', 'keep-guarded', 'casual-guarded', 'formal-guarded') and any('calls' not in r for r in group) else sum(r.get('error') is not None for r in group),
                              speechN=len(speech), rulesWER=statistics.mean(r['rulesWER'] for r in speech) if speech else None,
                              polishWER=statistics.mean(r['outputWER'] for r in speech) if speech else None,
                              fixtureScores=rates, hardFailureCases=sum(bool(x['hardFailures']) for x in q),

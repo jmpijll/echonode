@@ -88,12 +88,9 @@ final class DictationEnhancer {
         #if DEBUG
             let polishInterval = LatencySignposts.begin(.polish)
         #endif
-        let candidate = await polisher.polish(textToPolish, context: context, configuration: configuration)
-        let decision = PolishSafetyCheck.check(input: textToPolish, output: candidate, tone: configuration.tone)
-        if let rejection = decision.rejection {
-            Log.ai.notice("Polish rejected (\(rejection.rawValue, privacy: .public)); using pre-polish text")
+        let polished = await PolishChunks.polish(textToPolish, tone: configuration.tone) { text, first in
+            await self.polisher.polish(text, context: first ? context : nil, configuration: configuration)
         }
-        let polished = decision.text
         #if DEBUG
             LatencySignposts.end(.polish, polishInterval)
         #endif
