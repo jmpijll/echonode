@@ -14,6 +14,17 @@ nonisolated struct DictationLanguage {
     }
 }
 
+struct PolishBenchCall: Codable, Sendable {
+    let input: String
+    var raw: String?
+    var error: String?
+    var seconds: Double = 0
+    var estimatedInputTokens: Int?
+    var inputTokens: Int?
+    var outputTokens: Int?
+    var maximumResponseTokens: Int?
+}
+
 struct Request: Decodable {
     let id: String
     let text: String
@@ -53,6 +64,7 @@ struct Result: Encodable {
     let safetyRejection: String?
     let uncheckedOutput: String
     let error: String?
+    let calls: [PolishBenchCall]
     let rulesWER: Double
     let outputWER: Double
     let expectedTokens: [String]
@@ -162,7 +174,7 @@ struct Result: Encodable {
         let rules = EnhancementPipeline.process(request.text, dictionary: [], snippets: [], language: language).text
         let configuration = PolishPromptBuilder.Configuration(
             intensity: CleanupIntensity(rawValue: request.intensity) ?? .standard,
-            tone: request.variant == "keep-guarded" ? .keepMyWords : .casual,
+            tone: request.variant == "keep-guarded" ? .keepMyWords : request.variant == "formal-guarded" ? .formal : .casual,
             languageHint: hintMode == "none" || hintMode == "auto"
                 ? nil : PolishPromptBuilder.languageHint(selected: selected, detectedCode: detected),
             standingInstruction: ""
@@ -206,6 +218,7 @@ struct Result: Encodable {
         let rules = prepared.rules
         let configuration = prepared.configuration
         let start = ContinuousClock.now
+        var calls: [PolishBenchCall] = []
         var raw = rules
         var output = rules
         var error: String?
@@ -221,9 +234,20 @@ struct Result: Encodable {
             if request.variant == "rules" || skipped {
                 generationProtocol = "rules"
                 // Deterministic control, and the candidate skip decision itself.
-            } else if ["baseline", "keep-guarded", "casual-guarded"].contains(request.variant) {
-                output = await FoundationModelsPolisher().polish(rules, context: nil, configuration: configuration)
-                raw = output // Shipping wrapper intentionally hides raw output and fallback errors.
+            } else if ["baseline", "keep-guarded", "casual-guarded", "formal-guarded"].contains(request.variant) {
+                let polisher = FoundationModelsPolisher()
+                if request.variant == "baseline" {
+                    output = await polisher.polish(rules, context: nil, configuration: configuration)
+                } else {
+                    output = await PolishChunks.polish(rules, tone: configuration.tone) { text, _ in
+                        await polisher.polish(text, context: nil, configuration: configuration)
+                    }
+                }
+                calls = await polisher.benchCalls
+                raw = calls.compactMap(\.raw).joined(separator: "\n")
+                error = calls.compactMap(\.error).first
+                inputTokens = calls.compactMap(\.inputTokens).reduce(0, +)
+                outputTokens = calls.compactMap(\.outputTokens).reduce(0, +)
             } else {
                 let short = request.variant.contains("short")
                 var instructions = short ? shortInstructions(configuration) : PolishPromptBuilder.instructions(configuration: configuration)
@@ -315,14 +339,19 @@ struct Result: Encodable {
             error = String(describing: failure)
             output = rules
         }
-        let uncheckedOutput = output
-        var safetyRejection: String?
-        if request.variant == "keep-guarded" || request.variant == "casual-guarded" {
-            let decision = PolishSafetyCheck.check(input: rules, output: output, tone: configuration.tone)
-            output = decision.text
-            safetyRejection = decision.rejection?.rawValue
-        }
         let duration = start.duration(to: .now).components
+        let uncheckedOutput = calls.isEmpty ? output : calls.map { call in
+            let trimmed = (call.raw ?? call.input).trimmingCharacters(in: .whitespacesAndNewlines)
+            return PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
+        }.joined(separator: "\n")
+        let rejections = calls.compactMap { call -> String? in
+            guard request.variant != "baseline", let raw = call.raw else { return nil }
+            let cleaned = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(
+                raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            ))
+            return PolishSafetyCheck.check(input: call.input, output: cleaned, tone: configuration.tone).rejection?.rawValue
+        }
+        let safetyRejection = rejections.isEmpty ? nil : rejections.joined(separator: ",")
         return Result(
             id: request.id, variant: request.variant, intensity: request.intensity, generationProtocol: generationProtocol,
             rules: rules, output: output, raw: raw,
@@ -338,6 +367,7 @@ struct Result: Encodable {
             modelHint: configuration.languageHint?.text, modelHintCertain: configuration.languageHint?.isCertain,
             structuredResponse: structuredResponse,
             safetyRejection: safetyRejection, uncheckedOutput: uncheckedOutput, error: error,
+            calls: calls,
             rulesWER: WER.compute(reference: request.reference, hypothesis: rules),
             outputWER: WER.compute(reference: request.reference, hypothesis: output),
             expectedTokens: WER.tokens(request.reference), outputTokens: WER.tokens(output)

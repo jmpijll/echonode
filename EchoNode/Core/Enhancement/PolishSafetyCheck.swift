@@ -5,7 +5,7 @@ import NaturalLanguage
 /// immediately before polish, including an explicitly requested translation.
 nonisolated enum PolishSafetyCheck {
     enum Rejection: String {
-        case empty, questionChanged, addedSentences, addedLines, languageChanged, lengthRatio, newContent, wordOrder
+        case empty, questionChanged, addedSentences, addedLines, languageChanged, lengthRatio, newContent, wordOrder, sentenceCoverage
     }
 
     struct Decision {
@@ -33,7 +33,8 @@ nonisolated enum PolishSafetyCheck {
         }
         guard !output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return reject(.empty) }
         guard input != output else { return Decision(text: output, rejection: nil) }
-        if questionCount(input) != questionCount(output) {
+        let questions = questionCount(input)
+        if questions != questionCount(output) {
             return reject(.questionChanged)
         }
         let listItems = spokenListItems(input)
@@ -42,7 +43,11 @@ nonisolated enum PolishSafetyCheck {
         if nonemptyLines(output) > max(nonemptyLines(input), listItems) {
             return reject(.addedLines)
         }
-        if sentenceCount(outputWords) > max(sentenceCount(input), listItems) {
+        let before = words(input)
+        let after = words(outputWords)
+        let inputSentences = sentenceRanges(input)
+        if sentenceRanges(outputWords).count > max(inputSentences.count, listItems),
+           questions > 0 || !permitsSentenceSplits(before: before, after: after) {
             return reject(.addedSentences)
         }
         if let inputLanguage, let outputLanguage,
@@ -50,8 +55,6 @@ nonisolated enum PolishSafetyCheck {
            inputLanguage.languageCode != outputLanguage.languageCode {
             return reject(.languageChanged)
         }
-        let before = words(input)
-        let after = words(outputWords)
         let ratio = Double(after.count) / Double(max(1, before.count))
         let copyEdit = tone == .keepMyWords || tone == .literal
         // Deletions have much more room than additions: fillers, repetitions and
@@ -69,7 +72,66 @@ nonisolated enum PolishSafetyCheck {
             allAdditions > max(copyEdit ? 2 : 3, Int(Double(before.count) * (copyEdit ? 0.25 : 0.4))) {
             return reject(.newContent)
         }
+        if !preservesSentenceCoverage(input: input, sentences: inputSentences, after: Set(after), copyEdit: copyEdit) {
+            return reject(.sentenceCoverage)
+        }
         return Decision(text: output, rejection: nil)
+    }
+
+    /// Global length and subsequence checks cannot notice a missing sentence.
+    /// Ignore filler-only fragments and recognized abandoned corrections.
+    /// Copy-edit also checks single-sentence groups: isolating a command during
+    /// recovery must not make its content exempt. Explicit tones have more room
+    /// for lexical movement and retain their existing single-sentence policy.
+    private static func preservesSentenceCoverage(
+        input: String, sentences: [Range<String.Index>], after: Set<String>, copyEdit: Bool
+    ) -> Bool {
+        guard copyEdit || sentences.count > 1 else { return true }
+        for range in sentences {
+            var sentence = String(input[range])
+            // Spoken paragraph/line prefixes are formatting instructions, not
+            // content that must remain as words in the formatted result.
+            sentence = sentence.replacingOccurrences(
+                of: #"^\s*(?:new paragraph|new line|nieuwe alinea|nieuwe regel)\b[,:.]?\s*"#,
+                with: "", options: [.regularExpression, .caseInsensitive]
+            )
+            for language in [EnhancementLanguage.english, .dutch, .german, .french, .spanish] {
+                sentence = SelfCorrectionResolver.resolve(sentence, language: language)
+                sentence = FillerWordRemover.remove(from: sentence, language: language)
+            }
+            let content = Set(words(sentence)).subtracting(functionWords)
+            guard !content.isEmpty else { continue }
+            let retained = content.intersection(after).count
+            if Double(retained) / Double(content.count) < (copyEdit ? 0.5 : 0.34) {
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Permit punctuation-only splitting plus the observed English/Dutch
+    /// agreement repairs. All other words, including names, numbers, negation
+    /// and commands, must keep their counts and order. A few modal inflections
+    /// may move for Dutch word order. Auxiliaries/conjunctions may disappear but
+    /// never increase. Questions retain the stricter rule at the call site.
+    private static func permitsSentenceSplits(before: [String], after: [String]) -> Bool {
+        let be = Set("am is are was were be been being ben bent zijn waren".split(whereSeparator: \.isWhitespace).map(String.init))
+        let have = Set("have has had heb hebt heeft hebben hadden".split(whereSeparator: \.isWhitespace).map(String.init))
+        let conjunctions: Set = ["and", "en"]
+        let omitted = be.union(have).union(conjunctions)
+        for family in [be, have, Set(["and"]), Set(["en"])]
+            where after.filter({ family.contains($0) }).count > before.filter({ family.contains($0) }).count {
+            return false
+        }
+        let inflections = [
+            "needs": "need", "wants": "want", "wilt": "wil", "willen": "wil", "moeten": "moet"
+        ]
+        let original = before.filter { !omitted.contains($0) }.map { inflections[$0] ?? $0 }
+        let edited = after.filter { !omitted.contains($0) }.map { inflections[$0] ?? $0 }
+        let counts = { (words: [String]) in Dictionary(words.map { ($0, 1) }, uniquingKeysWith: +) }
+        guard counts(original) == counts(edited) else { return false }
+        let modals: Set = ["need", "want", "wil", "moet"]
+        return original.filter { !modals.contains($0) } == edited.filter { !modals.contains($0) }
     }
 
     /// Ignore newly inflected grammar words when comparing order, and allow
@@ -134,10 +196,10 @@ nonisolated enum PolishSafetyCheck {
         text.split(whereSeparator: \.isNewline).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
     }
 
-    private static func sentenceCount(_ text: String) -> Int {
+    private static func sentenceRanges(_ text: String) -> [Range<String.Index>] {
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = text
-        return tokenizer.tokens(for: text.startIndex ..< text.endIndex).count
+        return tokenizer.tokens(for: text.startIndex ..< text.endIndex)
     }
 
     /// Closed-class grammar words in the five measured languages. Inflection of

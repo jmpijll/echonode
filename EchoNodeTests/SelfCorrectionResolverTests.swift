@@ -66,9 +66,9 @@ struct SelfCorrectionResolverTests {
         #expect(result == "das muss nicht sein")
     }
 
-    @Test func germanCueFiresRightAfterASentenceBoundary() {
+    @Test func germanCueAfterASentenceBoundaryRetainsBothSentences() {
         let result = SelfCorrectionResolver.resolve("Ruf Tom an. Ich meine, ruf Emma an", language: .german)
-        #expect(result == "ruf Emma an")
+        #expect(result == "Ruf Tom an. Ich meine, ruf Emma an")
     }
 
     @Test func germanCueDoesNotFireOnThePossessiveMeineMidClause() {

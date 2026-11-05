@@ -1,0 +1,81 @@
+--- a/EchoNode/Core/Enhancement/FoundationModelsPolisher.swift
++++ b/EchoNode/Core/Enhancement/FoundationModelsPolisher.swift
+@@ -41,0 +42,4 @@
++    #if POLISH_BENCH
++        var benchCalls: [PolishBenchCall] = []
++    #endif
++
+@@ -75,0 +80,9 @@
++        #if POLISH_BENCH
++            var trace = PolishBenchCall(input: text)
++            let traceStart = ContinuousClock.now
++            defer {
++                trace.seconds = Double(traceStart.duration(to: .now).components.attoseconds) / 1e18
++                    + Double(traceStart.duration(to: .now).components.seconds)
++                benchCalls.append(trace)
++            }
++        #endif
+@@ -83,0 +97,8 @@
++            #if POLISH_BENCH
++                trace.maximumResponseTokens = options.maximumResponseTokens
++                if #available(macOS 26.4, *) {
++                    trace.estimatedInputTokens = try? await SystemLanguageModel.default.tokenCount(
++                        for: PolishPromptBuilder.instructions(configuration: configuration) + "\n" + prompt
++                    )
++                }
++            #endif
+@@ -86,0 +108,7 @@
++            #endif
++            #if POLISH_BENCH
++                trace.raw = response.content
++                if #available(macOS 27, *) {
++                    trace.inputTokens = response.usage.input.totalTokenCount
++                    trace.outputTokens = response.usage.output.totalTokenCount
++                }
+@@ -91,0 +120,3 @@
++            #if POLISH_BENCH
++                trace.error = String(describing: error)
++            #endif
+--- a/Tools/PolishBench/build.sh
++++ b/Tools/PolishBench/build.sh
+@@ -5 +5 @@
+-swiftc -O -swift-version 6 -parse-as-library -o Tools/PolishBench/.build/polish-bench \
++swiftc -O -D POLISH_BENCH -swift-version 6 -parse-as-library -o Tools/PolishBench/.build/polish-bench \
+--- a/Tools/PolishBench/main.swift
++++ b/Tools/PolishBench/main.swift
+@@ -14,0 +15,11 @@
++}
++
++struct PolishBenchCall: Codable, Sendable {
++    let input: String
++    var raw: String?
++    var error: String?
++    var seconds: Double = 0
++    var estimatedInputTokens: Int?
++    var inputTokens: Int?
++    var outputTokens: Int?
++    var maximumResponseTokens: Int?
+@@ -55,0 +67 @@
++    let calls: [PolishBenchCall]
+@@ -165 +177 @@
+-            tone: request.variant == "keep-guarded" ? .keepMyWords : .casual,
++            tone: request.variant == "keep-guarded" ? .keepMyWords : request.variant == "formal-guarded" ? .formal : .casual,
+@@ -208,0 +221 @@
++        var calls: [PolishBenchCall] = []
+@@ -224,3 +237,8 @@
+-            } else if ["baseline", "keep-guarded", "casual-guarded"].contains(request.variant) {
+-                output = await FoundationModelsPolisher().polish(rules, context: nil, configuration: configuration)
+-                raw = output // Shipping wrapper intentionally hides raw output and fallback errors.
++            } else if ["baseline", "keep-guarded", "casual-guarded", "formal-guarded"].contains(request.variant) {
++                let polisher = FoundationModelsPolisher()
++                output = await polisher.polish(rules, context: nil, configuration: configuration)
++                calls = await polisher.benchCalls
++                raw = calls.compactMap(\.raw).joined(separator: "\n")
++                error = calls.compactMap(\.error).first
++                inputTokens = calls.compactMap(\.inputTokens).reduce(0, +)
++                outputTokens = calls.compactMap(\.outputTokens).reduce(0, +)
+@@ -320 +338 @@
+-        if request.variant == "keep-guarded" || request.variant == "casual-guarded" {
++        if request.variant == "keep-guarded" || request.variant == "casual-guarded" || request.variant == "formal-guarded" {
+@@ -340,0 +359 @@
++            calls: calls,

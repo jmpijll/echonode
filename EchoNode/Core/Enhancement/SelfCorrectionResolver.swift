@@ -1,8 +1,9 @@
 import Foundation
+import NaturalLanguage
 
-/// Resolves spoken self-corrections ("no wait, I mean…") by keeping only
-/// what follows the last correction cue phrase. Language-aware: each language has its own natural correction cues, not
-/// literal translations of the English ones.
+/// Resolves short, single-sentence corrections ("no wait, I mean…") by keeping
+/// what follows the last cue. Longer text stays intact for optional AI cleanup.
+/// Each language has its own natural cues rather than literal translations.
 ///
 /// Deliberately excludes ambiguous discourse words like "actually"/"eigenlijk"
 /// that frequently appear mid-sentence without signaling a correction — a
@@ -61,6 +62,14 @@ nonisolated enum SelfCorrectionResolver {
         else {
             return text
         }
+        // A correction inside a longer dictation must never erase unrelated
+        // completed sentences, or the opening of a long unpunctuated run-on.
+        // Leave its scope to polish, or retain the words when polish is off.
+        // The old short, single-utterance rule remains unchanged.
+        let tokenizer = NLTokenizer(unit: .sentence)
+        tokenizer.string = text
+        guard text.split(whereSeparator: \.isWhitespace).count <= 40,
+              tokenizer.tokens(for: text.startIndex ..< text.endIndex).count <= 1 else { return text }
 
         let trimSet = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
         let remainder = text[matchRange.upperBound...].trimmingCharacters(in: trimSet)
@@ -68,6 +77,23 @@ nonisolated enum SelfCorrectionResolver {
         // was the last thing said) is more likely a false positive than an
         // intentional "correct to nothing" — leave the text untouched.
         return remainder.isEmpty ? text : remainder
+    }
+
+    /// A chunk boundary must not separate a correction from the sentence it
+    /// refers to. Bare apologies are protected here without making them
+    /// destructive correction cues in the deterministic rule pipeline.
+    static func startsCorrection(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.range(
+            of: #"^(?:sorry|pardon|entschuldigung|perdón)\b"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil {
+            return true
+        }
+        let range = NSRange(trimmed.startIndex..., in: trimmed)
+        return [englishRegex, dutchRegex, germanRegex, frenchRegex, spanishRegex].contains {
+            $0.firstMatch(in: trimmed, range: range)?.range.location == 0
+        }
     }
 
     /// For the Dictation Coach: the word immediately before each correction
