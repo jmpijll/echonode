@@ -3,7 +3,8 @@
 Standalone verification and research tools. Nothing here is part of the app
 target or of `make build`/`make test`; each package is built and run on its
 own. Generated audio, logs and reports under these directories are gitignored
-(only `baseline.json` and the source are checked in).
+(raw results stay local; curated synthetic evidence may accompany research
+reports under `docs/research/artifacts/`).
 
 ## ValidationHarness/ — the standing gauntlet and release gate
 
@@ -432,3 +433,13 @@ services shared with other apps, not memory uniquely attributable to EchoNode.
 Do not add RSS, compressed memory, footprint and global wired memory together.
 Results and the limits of the comparison are in
 [`2026-10-polish-keep-warm.md`](../docs/research/2026-10-polish-keep-warm.md).
+
+## LLMPolishBench/ — small local cleanup models
+
+Separately pinned MLX Swift / Foundation Models comparison, outside the app and
+ValidationHarness graphs. Reuses exact app prompt, rules and safety snapshots,
+all 105 PolishBench fixtures and 18 English/Dutch long blocks. It coordinates
+the shared benchmark lock, normal-pressure starts, owner-away warning runs and
+RSS/physical-footprint/MLX memory limits. Downloads stay outside the repo, one
+candidate at a time. See [its README](LLMPolishBench/README.md) and the
+[November research report](../docs/research/2026-11-local-llm-polish.md).
