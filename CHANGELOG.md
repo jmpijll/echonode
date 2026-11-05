@@ -7,25 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- AI polish now uses **Keep my words** by default. It cleans up fillers, repeats, self-corrections, grammar and punctuation while keeping your phrasing. Tones still reword when you pick one, and a tone you picked yourself is kept. Code still defaults to Literal.
-- Polish was about 24% faster at the median in a paired 405-item run on a shared Mac. On clean read speech it changes far less, with word error rate falling from 27.8% to 6.1%, compared with 5.6% for rule cleanup alone.
-
-### Changed
-
-- Command Mode warms its model while you speak after an idle break, skipping speculative work under memory pressure or after a recent response. Commands still use independent sessions.
-- Dictation warms the polish model while you speak and preloads voice detection after the selected Speech Engine at launch. Speculative preparation skips memory pressure, and turning cleanup off skips polish warm-up.
-- More accurate experimental Nemotron live text with Unified 0.6B, still at 1.12-second streaming latency. Mean word error fell from 10.15% to 6.86% on 300 real-speech FLEURS clips across English, Dutch, German, French and Spanish. The model covers 25 European languages and needs a new download of about 0.62 GB; the name and experimental opt-in stay the same.
-- Nemotron now supplies real confidence scores for uncertain-word highlighting and insertion prompts. Language advice recommends an explicit language, especially for short or uncertain openings. Belarusian, Bosnian and Serbian use Auto, and the picker explains that fallback.
-- More accurate Nemotron Auto dictation without rewriting live text: mean FLEURS word error falls from 8.00% to 7.11% on 300 clips, with no language worse in the five-language sample. Confident English, French and Spanish openings improve the final transcript; short or uncertain openings keep Auto. This uses extra decoding work, and selecting a language remains the reliable choice for the empty French edge case.
+## [4.2.0] - 2026-11-05
 
 ### Fixed
 
-- Rule cleanup keeps earlier sentences and long run-on openings when a dictation contains a spoken self-correction. The destructive correction rule is present in 4.1.0 and dates back to 0.5.0, with Dutch support from 0.12.0. Short, single-sentence corrections keep their existing behavior.
-- AI polish checks for missing sentence content, accepts word-preserving sentence breaks and budgets the model context. AI cleanup in releases 0.6.0–4.1.0 had no omission guard. A rejected long-block result can recover in separate groups, keeping rule cleanup for an unsafe group and successful edits elsewhere. Ordinary dictations keep the single-call path.
-- A safety check stops polish from answering questions, following instructions or translating dictation when it spots these changes, by falling back to rule cleanup. It also checks for added content and reordered correction details. It applies to every tone. All 12 literal question/command fixtures were retained with the check in the measured copy-edit and Casual modes.
-- Parakeet and Parakeet Ultra use corrected word timings around long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
+- Long dictations no longer lose earlier sentences or long run-on openings when you say a self-correction such as "no wait, I mean". Short, single-sentence corrections keep their existing behavior. The destructive rule was present in 4.1.0 and dates back to 0.5.0, with Dutch support from 0.12.0.
+- AI polish now checks for missing sentence content, accepts sentence breaks that preserve your words and checks that text fits the model's context. AI cleanup in 0.6.0–4.1.0 had no omission guard. If a long result fails the check, EchoNode retries in separate groups, keeping rule cleanup for unsafe groups and successful edits elsewhere. Ordinary dictations still use one call.
+- A safety check for every tone falls back to rule cleanup when it detects answers, followed instructions, translations, added content or reordered correction details. All 12 literal question/command fixtures were retained in the measured Keep my words and Casual modes. The check is a heuristic and can reject legitimate edits.
+- Parakeet and Parakeet Ultra have corrected word timings at long-recording seams. Vocabulary boosting zeroes CTC audio padding and uses less keyword-scoring memory and CPU work through FluidAudio 0.18.0.
+
+### Changed
+
+- **Keep my words** is now the default AI polish style for categories without a saved tone. It removes fillers, repeats and self-corrections and fixes grammar and punctuation while keeping your phrasing. Tones you pick can still reword; saved tones are kept, and Code still defaults to Literal.
+- Polish was about 24% faster at the median in a paired 405-item run on a shared Mac. On clean read speech, word error rate fell from 27.8% to 6.1%, compared with 5.6% for rule cleanup alone.
+- Dictation warms the polish model while you speak and preloads voice detection after the selected Speech Engine at launch. Warm-up skips memory pressure, and turning cleanup off skips polish warm-up.
+- Command Mode warms its model while you speak after an idle break. It skips warm-up under memory pressure or after a recent response, and each command still uses an independent session.
+- Experimental Nemotron now uses **Unified 0.6B**, covering 25 European languages at the same 1.12-second streaming latency. Mean word error fell from 10.15% to 6.86% on 300 FLEURS real-speech clips in English, Dutch, German, French and Spanish. It needs a new download of about 0.62 GB; the name and experimental opt-in stay the same.
+- Nemotron supplies real confidence scores for uncertain-word highlighting and insertion prompts. Language advice recommends selecting a language, especially for short or uncertain openings. Belarusian, Bosnian and Serbian use Auto, and the picker explains that fallback.
+- Nemotron Auto improves the final transcript without rewriting live text. Mean word error fell from 8.00% to 7.11% on the same 300 FLEURS clips, with no language worse in that sample. Confident English, French and Spanish openings can trigger a final replay; short or uncertain openings keep Auto. This uses extra decoding work. Selecting a language remains the reliable choice for the empty French edge case.
 
 ## [4.1.0] - 2026-10-28
 
@@ -691,6 +690,7 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/jmpijll/echonode/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/jmpijll/echonode/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/jmpijll/echonode/compare/v3.1.0...v4.0.0
