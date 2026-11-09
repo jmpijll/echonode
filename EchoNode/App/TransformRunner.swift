@@ -38,11 +38,15 @@ final class TransformRunner {
     /// `TranscriptionEngineKind`, so `HistoryRow`'s
     /// `TranscriptionEngineKind(rawValue:)` lookup already handles either
     /// gracefully (no badge shown).
-    func insertAndRecord(_ text: String, rawText: String, targeting bundleID: String?, element: AXUIElement?, engineTag: String) async {
-        let method = await insertion.insert(text, targeting: bundleID, element: element)
-        if method == nil {
+    @discardableResult
+    func insertAndRecord(
+        _ text: String, rawText: String, targeting bundleID: String?, element: AXUIElement?, engineTag: String
+    ) async -> HUDFlash? {
+        let delivery = await insertion.insert(text, targeting: bundleID, element: element)
+        if !delivery.succeeded {
             Log.insertion.warning("Could not insert Transform result into the focused app")
         }
         history.record(text: text, rawText: rawText, targetAppBundleID: bundleID, duration: 0, engine: engineTag)
+        return delivery == .copiedToClipboard ? .copiedToClipboard : nil
     }
 }

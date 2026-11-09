@@ -316,7 +316,7 @@ import Observation
     private func insertAndRecord(
         _ result: CommandResult, selection: String?, targeting bundleID: String?, element: AXUIElement?
     ) async -> HUDFlash? {
-        let delivery = await InsertionDelivery(insertedVia: insertion.insert(result.text, targeting: bundleID, element: element))
+        let delivery = await insertion.insert(result.text, targeting: bundleID, element: element)
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert Command Mode result into the focused app")
         }
@@ -351,13 +351,17 @@ import Observation
         let outcome = await transformRunner.presetOutcome(preset, selection: selection, commandSession: commandSession)
         setOutcome(outcome)
 
+        var flash: HUDFlash?
         if case let .transformCompleted(_, text) = outcome {
             appState.transition(to: .inserting)
-            await transformRunner.insertAndRecord(
+            flash = await transformRunner.insertAndRecord(
                 text, rawText: preset.instruction, targeting: bundleID, element: element, engineTag: "transform"
             )
         }
         appState.transition(to: .idle)
+        if let flash {
+            hud.flash(flash)
+        }
     }
 
     /// Deterministic casing conversion, the menu-triggered counterpart
@@ -380,19 +384,13 @@ import Observation
         let text = CasingConverter.convert(selection, to: style)
         setOutcome(.transformCompleted(presetName: style.displayName, text: text))
         appState.transition(to: .inserting)
-        await transformRunner.insertAndRecord(
+        let flash = await transformRunner.insertAndRecord(
             text, rawText: "casing:\(style.rawValue)", targeting: bundleID, element: element, engineTag: "casing"
         )
 
         appState.transition(to: .idle)
-    }
-}
-
-#if DEBUG
-    extension CommandModeCoordinator {
-        /// Lets the screenshot run show a status line without running a command.
-        func showOutcomeForScreenshot(_ outcome: CommandOutcome) {
-            setOutcome(outcome)
+        if let flash {
+            hud.flash(flash)
         }
     }
-#endif
+}

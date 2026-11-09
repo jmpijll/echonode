@@ -6,10 +6,10 @@ import Foundation
 nonisolated enum AccessibilityWriteResult: Equatable {
     case inserted, unavailable, uncertain
 
-    init(error: AXError) {
+    init(error: AXError, elapsed: Duration, budget: Duration) {
         switch error {
         case .success: self = .inserted
-        case .cannotComplete: self = .uncertain
+        case .cannotComplete: self = elapsed < budget / 2 ? .unavailable : .uncertain
         default: self = .unavailable
         }
     }
@@ -21,7 +21,25 @@ nonisolated enum AccessibilityWriteResult: Equatable {
 /// for a system-wide reference and reference-local otherwise; restore them.
 @MainActor struct AccessibilityRequest {
     static let readLimit: Duration = .milliseconds(100)
-    static let writeLimit: Duration = .milliseconds(200)
+    static let capabilityLimit: Duration = .seconds(2)
+    static let writeLimit: Duration = .seconds(2)
+
+    /// Capability queries cannot consume the setter's budget. Only a reply
+    /// well under half that budget is treated as a fast, non-timeout failure.
+    static func attemptWrite(
+        element: AXUIElement,
+        now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
+        configure: @escaping @MainActor (AXUIElement, Float) -> AXError = AXUIElementSetMessagingTimeout,
+        isSettable: (inout DarwinBoolean) -> AXError, set: () -> AXError
+    ) -> AccessibilityWriteResult {
+        let query = Self(element: element, timeout: capabilityLimit, now: now, configure: configure)
+        var settable: DarwinBoolean = false
+        guard query.perform({ isSettable(&settable) }) == .success, settable.boolValue else { return .unavailable }
+        let start = now()
+        let setter = Self(element: element, timeout: writeLimit, now: now, configure: configure)
+        let error = setter.perform(set)
+        return AccessibilityWriteResult(error: error, elapsed: start.duration(to: now()), budget: writeLimit)
+    }
 
     private let element: AXUIElement
     private let deadline: ContinuousClock.Instant?

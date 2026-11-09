@@ -246,11 +246,14 @@ owner-app access or new idle timer was involved.
 
 - Rebased onto main's public-launch docs and FluidAudio 0.18.3 update.
 - `make generate`, `make build`, `make test`, `make lint`, in order: pass;
-  **1,396 tests in 156 suites**. One worktree DerivedData/scratch root was used.
+  **1,400 tests in 156 suites**. One worktree DerivedData/scratch root was used.
 - The 0.18.3 standalone harness was rebuilt before running the final gate.
   After timing, a final command-only focus-pin
   timeout preservation was added and the ordered app gates repeated; plain
-  dictation code and the standalone engine gate are unchanged.
+  recognition and the standalone engine gate are unchanged. The insertion-only
+  review follow-up separates generous delivery budgets from context reads and
+  verifies uncertain writes or copies them for manual paste. App gates were
+  repeated; the unchanged recognition gate did not need another run.
 - `make validate` against unchanged `baseline.json`: **PASS, 35/35 cells,
   58/58 items, 406 results, zero errors**.
 - Three Python replay-analysis tests pass. The model-free app tests cover
@@ -293,18 +296,23 @@ it. There is no finite worst-case bound for the complete physical path.
 | Voice lock | Off for owner. When enabled, embedding inference plus mismatch review up to 20 s | Unchanged; timeout discards rather than inserts. No enrollment read or mutation. |
 | Low-confidence review | Owner's Highlight in History does not pause. Review-before-insert may wait 20 s | Unchanged; timeout discards. New `review` signpost includes both pre-insertion gates. |
 | Undo pre-insertion snapshot | If raw differs from delivered: security read, then security/value/range snapshot; no explicit timeout | Two shared 100 ms request budgets (0.2 s), no polling/retry. Word-learning is off for owner. New `readback` signpost. |
-| AX insertion | Settable query then one selected-text mutation; no explicit timeouts | Shared 200 ms request budget. A timed-out mutation is ambiguous: no second paste or Return, text retained in History. Unsupported attributes can still fall back to paste. |
+| AX insertion | Settable query then one selected-text mutation; no explicit timeouts | Independent 2 s capability and 2 s setter budgets. A fast `cannotComplete` (less than half the setter budget) remains eligible for paste fallback. A late uncertain reply gets one 100 ms readback against the original bounded snapshot. Exact field/caret confirmation reports AX success; otherwise copy the transcript and show the existing copied notice, without paste/Return. |
 | Paste fallback | Clipboard save/write, one ⌘V down/up pair, 400 ms settle, conditional restore | Fixed 400 ms remains after posting the keys; text can be visible earlier. Clipboard service calls have no app deadline. Never restore over a newer user copy. |
 | Optional Return | One down/up pair, only after delivery and current-focus check | No typing delay or per-character work. Return after paste waits for the existing settle delay. |
 | Target application render | Application / OS dependent | No delivery API proves the frame became visible. Real remote AX/paste timing remains an owner check. |
 
-For approximately 600 characters in a responsive remote field, the candidate
-requests at most 0.8 s of pre-delivery AX IPC budgets on the fully polished
-path: focus 0.1 + context 0.3 + undo snapshot 0.2 + write 0.2. An unsupported
-write followed by paste adds the existing 0.4 s settle. A site rule can add
-the separate 1 s Apple Event reply budget. These are cumulative requested
-budgets, not observed end-to-end upper bounds; early failures usually skip
-later reads. String length does not multiply any of these timers.
+For approximately 600 characters, a fully polished attempt can request 0.7 s
+across independent pre-delivery read budgets: focus 0.1 + context 0.3 + undo
+snapshot 0.2 + verification's before snapshot 0.1. Capability and setter then
+each receive their own two seconds; the query cannot consume the setter's
+budget. A late uncertain write adds only one 100 ms verification read, below
+the 300 ms review limit. Confirmed delivery preserves the clipboard. Unverified
+delivery leaves the transcript on it, without an automatic keypress, delay or
+restore. Fast non-timeout failures keep the existing paste/400 ms conditional
+restore path. Site rules retain a separate 1 s Apple Event reply budget.
+These are requested IPC budgets, not observed real-time upper bounds. String
+length does not multiply any of the timers. The generous delivery budgets
+preserve slow-but-working apps; the tight budgets apply to optional reads.
 
 The comparable 4.2.0 path can make up to 16 serial AX messages: destination
 focus (1), context focus/security/value (5), undo security plus repeated

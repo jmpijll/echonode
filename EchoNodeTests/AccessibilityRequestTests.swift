@@ -71,9 +71,47 @@ import Testing
         #expect(timeouts == 0)
     }
 
-    @Test func onlyACompletedWriteIsReportedAsDelivered() {
-        #expect(AccessibilityWriteResult(error: .success) == .inserted)
-        #expect(AccessibilityWriteResult(error: .attributeUnsupported) == .unavailable)
-        #expect(AccessibilityWriteResult(error: .cannotComplete) == .uncertain)
+    @Test func setterGetsItsOwnTwoSecondsAfterTheCapabilityQuery() {
+        var now = ContinuousClock.now
+        var timeouts: [Float] = []
+        let result = AccessibilityRequest.attemptWrite(
+            element: AXUIElementCreateSystemWide(), now: { now },
+            configure: { _, timeout in timeouts.append(timeout)
+                return .success
+            },
+            isSettable: { settable in
+                now = now.advanced(by: .milliseconds(1500))
+                settable = true
+                return .success
+            }, set: {
+                now = now.advanced(by: .milliseconds(1500))
+                return .success
+            }
+        )
+        #expect(result == .inserted)
+        #expect(timeouts.count == 4)
+        #expect(abs(timeouts[0] - 2) < 0.001)
+        #expect(abs(timeouts[2] - 2) < 0.001, "The setter cannot inherit the query's remaining time")
+        #expect(timeouts.last == 0)
+    }
+
+    @Test func fastCannotCompleteFallsBackButATimeoutRemainsUncertain() {
+        let cases: [(Duration, AccessibilityWriteResult)] = [
+            (.milliseconds(10), .unavailable), (.milliseconds(1950), .uncertain), (.seconds(2), .uncertain)
+        ]
+        for (elapsed, expected) in cases {
+            var now = ContinuousClock.now
+            let result = AccessibilityRequest.attemptWrite(
+                element: AXUIElementCreateSystemWide(), now: { now }, configure: { _, _ in .success },
+                isSettable: { settable in settable = true
+                    now = now.advanced(by: .milliseconds(1500))
+                    return .success
+                },
+                set: { now = now.advanced(by: elapsed)
+                    return .cannotComplete
+                }
+            )
+            #expect(result == expected)
+        }
     }
 }

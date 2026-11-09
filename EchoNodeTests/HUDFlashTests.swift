@@ -43,8 +43,8 @@ struct HUDFlashTests {
         #expect(InsertionDelivery.delivered(via: .clipboardPaste).hudFlash == .pastedViaClipboard)
         #expect(InsertionDelivery.delivered(via: .accessibility).hudFlash == nil)
         #expect(InsertionDelivery.delivered(via: nil).hudFlash == nil, "an enter-only dictation inserted nothing to report")
-        #expect(InsertionDelivery(insertedVia: nil) == .failed)
-        #expect(InsertionDelivery(insertedVia: .clipboardPaste) == .delivered(via: .clipboardPaste))
+        #expect(!InsertionDelivery.copiedToClipboard.succeeded)
+        #expect(InsertionDelivery.copiedToClipboard.hudFlash == .copiedToClipboard)
     }
 
     @Test func problemsStayUpLongerThanNotices() {

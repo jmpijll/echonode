@@ -62,12 +62,10 @@ import ApplicationServices
         case nil:
             break
         }
-        var method: InsertionMethod?
+        var delivery = InsertionDelivery.delivered(via: nil)
         if !text.isEmpty {
-            method = await insert(text, targeting: bundleID, element: element)
-            if method == nil {
-                return .failed
-            }
+            delivery = await insert(text, targeting: bundleID, element: element)
+            guard delivery.succeeded else { return delivery }
         }
         if pressReturn {
             if canSendKeystrokes(to: bundleID) {
@@ -78,7 +76,7 @@ import ApplicationServices
                 Log.insertion.warning("Skipping Return — the frontmost app changed, or EchoNode is in front")
             }
         }
-        return .delivered(via: method)
+        return delivery
     }
 
     /// `element` — the focused UI element as of when the dictation/rewrite
@@ -89,16 +87,12 @@ import ApplicationServices
     /// slow AI-polish/rewrite call gives the user time to switch windows
     /// before insertion actually happens (a wrong-app paste).
     @discardableResult
-    func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionMethod? {
+    func insert(_ text: String, targeting bundleID: String?, element: AXUIElement?) async -> InsertionDelivery {
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
             switch strategy {
             case .accessibility:
-                switch insertViaAccessibility(text, into: element) {
-                case .inserted: return .accessibility
-                case .unavailable: break
-                case .uncertain:
-                    Log.insertion.notice("AX write timed out; skipping paste and Return to avoid duplicate delivery")
-                    return nil
+                if let delivery = insertViaAccessibility(text, into: element) {
+                    return delivery
                 }
             case .clipboardPaste:
                 // Unlike the AX strategy above, a synthesized ⌘V has no way
@@ -114,11 +108,11 @@ import ApplicationServices
                     continue
                 }
                 if await insertViaClipboardPaste(text) {
-                    return .clipboardPaste
+                    return .delivered(via: .clipboardPaste)
                 }
             }
         }
-        return nil
+        return .failed
     }
 
     /// Decides, once and as the recording starts, where a dictation that
@@ -138,9 +132,31 @@ import ApplicationServices
     /// caller never had one to pin (e.g. nothing was focused at capture
     /// time), in which case this strategy has nothing to target and is
     /// skipped, falling through to the paste strategy.
-    private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> AccessibilityWriteResult {
-        guard let element else { return .unavailable }
-        return platform.setSelectedText(text, on: element)
+    private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> InsertionDelivery? {
+        guard let element else { return nil }
+        let before = platform.fieldSnapshot(of: element, timeout: AccessibilityRequest.readLimit)
+        switch platform.setSelectedText(text, on: element) {
+        case .inserted: return .delivered(via: .accessibility)
+        case .unavailable: return nil
+        case .uncertain:
+            if confirmsInsertion(text, into: element, before: before) {
+                return .delivered(via: .accessibility)
+            }
+            Log.insertion.notice("AX delivery unverified; copying text without posting paste or Return")
+            platform.replacePasteboard(with: text)
+            return .copiedToClipboard
+        }
+    }
+
+    private func confirmsInsertion(_ text: String, into element: AXUIElement, before: FieldSnapshot?) -> Bool {
+        guard let before, before.hasValidSelection,
+              let after = platform.fieldSnapshot(of: element, timeout: AccessibilityRequest.readLimit), after.hasValidSelection,
+              text.utf16.count <= Int.max - before.selection.location else { return false }
+        let expected = FieldSnapshot(
+            text: (before.text as NSString).replacingCharacters(in: before.selection, with: text),
+            selection: NSRange(location: before.selection.location + text.utf16.count, length: 0)
+        )
+        return after == expected
     }
 
     /// Whether a synthesized keystroke (⌘V, Return) may go out right now: the
