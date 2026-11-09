@@ -330,7 +330,7 @@ M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A r
 
 ## [2.0.0] - 2026-07-17
 
-M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/archive/REVIEW-2026-07-17.md`](docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
+M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/archive/REVIEW-2026-07-17.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
 
 ### Fixed
 
@@ -479,7 +479,7 @@ The first post-1.0 release: all four items from `docs/archive/HISTORY.md`'s "nea
 
 ## [1.0.0] - 2026-07-15
 
-The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md) for what's planned next.
+The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md) for what's planned next.
 
 ### Added
 

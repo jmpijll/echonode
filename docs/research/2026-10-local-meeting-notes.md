@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-27 · **Issue:** #48 (context: #49) · **Status:** research only. No app code changed, nothing built.
 **Machine:** Apple M4, 16 GB, macOS 27.0.1, Xcode 27.2 (the owner's machine; another job may have been using it during the timed runs).
-**Spike code:** `Tools/MeetingSpike/` (isolated package, FluidAudio 0.17.7 only, not in ValidationHarness's graph).
+**Spike code:** `Tools/MeetingSpike/`, removed before the public launch; see [tag `v4.2.0`](https://github.com/jmpijll/echonode/tree/v4.2.0/Tools/MeetingSpike) (isolated package, FluidAudio 0.17.7 only, not in ValidationHarness's graph).
 
 ## Short answer
 
@@ -156,6 +156,8 @@ Feasible only with chunking (section 4). The window differs by OS version, `toke
 - I did not read Wispr's or superwhisper's apps; their features are from their own docs and press coverage, which may be marketing.
 
 ## How to reproduce
+
+Check out tag `v4.2.0` first; the spike package is not on `main`.
 
 ```bash
 cd Tools/MeetingSpike && swift build -c release
