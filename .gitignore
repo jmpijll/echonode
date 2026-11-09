@@ -110,3 +110,4 @@ Tools/ValidationHarness/.corpus
 # PolishBench raw transcripts, per-call measurements and derived reports.
 Tools/PolishBench/results/
 Tools/PolishBench/__pycache__/
+Tools/StopLatency/__pycache__/

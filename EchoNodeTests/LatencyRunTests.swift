@@ -61,6 +61,28 @@
             }
         }
 
+        @Test func ownerReplayCanUseShortSeriesWithoutChangingDefaultProbes() throws {
+            let arguments = [LatencyRun.argument, "parakeetUltra", "/tmp/clip.wav"]
+            let ordinary = try LatencyRun.Configuration.parse(arguments, bundleID: "EchoNodeLatency.Tests")
+            #expect(!ordinary.ownerSettings)
+            #expect(ordinary.repetitions == 6)
+            let owner = try LatencyRun.Configuration.parse(
+                arguments + ["--owner-settings", "--repetitions=2"], bundleID: "EchoNodeLatency.Tests"
+            )
+            #expect(owner.ownerSettings)
+            #expect(owner.repetitions == 2)
+        }
+
+        @Test(arguments: ["", "0", "-1", "21", "2.5", "many"])
+        func rejectsInvalidRepetitions(value: String) {
+            #expect(throws: LatencyRun.Failure.self) {
+                try LatencyRun.Configuration.parse(
+                    [LatencyRun.argument, "parakeetUltra", "/tmp/clip.wav", "--repetitions=\(value)"],
+                    bundleID: "EchoNodeLatency.Tests"
+                )
+            }
+        }
+
         @Test func modelsMustBeAnExistingTemporaryCopyOutsideTheRealCache() throws {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: root) }

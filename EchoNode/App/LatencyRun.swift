@@ -20,6 +20,8 @@
             let recordingSeconds: Double
             let prewarmModel: Bool
             let preloadVAD: Bool
+            let ownerSettings: Bool
+            let repetitions: Int
 
             static func parse(_ arguments: [String], bundleID: String?) throws -> Self {
                 guard let bundleID, bundleID != "com.jmpijll.EchoNode" else { throw Failure.isolation }
@@ -38,12 +40,19 @@
                           value.isFinite, value >= 0, value <= 60 else { throw Failure.arguments }
                     return value
                 } ?? (arguments.contains("--prewarm-model") ? 3 : 0)
+                let repetitionsArgument = arguments.first(where: { $0.hasPrefix("--repetitions=") })
+                let repetitions = try repetitionsArgument.map { argument in
+                    guard let value = Int(argument.dropFirst("--repetitions=".count)), (1 ... 20).contains(value)
+                    else { throw Failure.arguments }
+                    return value
+                } ?? 6
                 return Self(
                     engine: engine, input: URL(fileURLWithPath: arguments[flag + 2]),
                     polish: arguments.contains("--polish"), reload: arguments.contains("--reload"),
                     idleSeconds: idleSeconds, recordingSeconds: recordingSeconds,
                     prewarmModel: arguments.contains("--prewarm-model"),
-                    preloadVAD: arguments.contains("--preload-vad")
+                    preloadVAD: arguments.contains("--preload-vad"),
+                    ownerSettings: arguments.contains("--owner-settings"), repetitions: repetitions
                 )
             }
         }
@@ -71,6 +80,7 @@
         private struct Graph {
             let vad: SileroVoiceActivityDetector
             let prewarmer: DictationPrewarmer
+            let polisher: FoundationModelsPolisher
             let settings: SettingsStore
             let manager: ModelManager
             let streaming: StreamingDictationController
@@ -95,8 +105,8 @@
             }
             let settings = SettingsStore(defaults: defaults)
             settings.transcriptionEngine = configuration.engine
-            settings.dictationLanguage = DictationLanguage(isoCode: "en")
-            settings.cleanupIntensity = configuration.polish ? .standard : .off
+            settings.dictationLanguage = configuration.ownerSettings ? .auto : DictationLanguage(isoCode: "en")
+            settings.cleanupIntensity = configuration.polish ? (configuration.ownerSettings ? .light : .standard) : .off
             settings.setTone(.keepMyWords, for: .other)
             settings.vocabularyBoostingEnabled = false
             settings.crossLanguageTranslationEnabled = false
@@ -115,7 +125,7 @@
                 emit("vad_preload_seconds=\(seconds(since: start))")
                 emitFootprint("vad_preloaded")
             }
-            for index in 0 ..< 6 {
+            for index in 0 ..< configuration.repetitions {
                 try await measurePipeline(configuration, graph: graph, samples: samples, index: index)
             }
             if configuration.idleSeconds > 0 {
@@ -125,7 +135,7 @@
                 emit("idle_elapsed_seconds=\(seconds(since: idleStart)) at=\(Date.now.ISO8601Format())")
                 emitFootprint("after_idle")
                 try await measurePipeline(configuration, graph: graph, samples: samples, index: -1)
-                for index in 1 ... 5 {
+                for index in 1 ..< configuration.repetitions {
                     try await measurePipeline(configuration, graph: graph, samples: samples, index: index)
                 }
             }
@@ -167,6 +177,7 @@
             }
             LatencySignposts.startRecording()
             let start = ContinuousClock.now
+            let callsBefore = await graph.polisher.latencyRequestCount
             let outcome: CaptureOutcome = if configuration.engine.isStreaming {
                 await builder.streamingOutcome(
                     samples: samples, language: settings.dictationLanguage, engine: configuration.engine, destination: .none
@@ -184,6 +195,9 @@
             let total = seconds(since: start)
             let intervals = LatencySignposts.finishRecording()
             emit("pipeline_\(phase)_seconds=\(total)")
+            await emit("polish_requests=\(graph.polisher.latencyRequestCount - callsBefore)")
+            emit("raw_transcript=\(capture.rawTranscript)")
+            emit("delivered_transcript=\(capture.transcript)")
             emit("pipeline_finished_at=\(Date.now.ISO8601Format())")
             emitFootprint("after_pipeline")
             for interval in intervals {
@@ -237,7 +251,8 @@
             )
             let platform = LatencyInsertionPlatform()
             return Graph(
-                vad: vad, prewarmer: prewarmer, settings: settings, manager: manager, streaming: streaming, builder: builder,
+                vad: vad, prewarmer: prewarmer, polisher: polisher, settings: settings, manager: manager, streaming: streaming,
+                builder: builder,
                 container: container,
                 platform: platform, insertion: InsertionService(platform: platform)
             )
