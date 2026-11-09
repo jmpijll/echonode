@@ -116,15 +116,6 @@ runs. They need Python with `torch`, `transformers`, `librosa` (and an MLX
 runtime for `py_bench.py`), plus `bench-manifest.json` from the harness's
 `export-manifest` mode.
 
-## Qwen3Bench/ — candidate-model sandbox
-
-Separate package and dependency graph on purpose: `speech-swift` depends on
-the standalone `argmaxinc/WhisperKit` repo, which SPM refuses to coexist with
-the `argmax-oss-swift` monorepo the main harness pins. Candidates audition
-here and never enter the main graph. Targets: `Qwen3Bench`, `OmniBench`
-(Meta Omnilingual ASR) and `Qwen3StreamSpike`; all read a manifest exported
-by the main harness and write their own gitignored report.
-
 `ValidationHarness nemotron-vocabulary` checks Unified's streaming configuration and the
 explicit-path CTC fallback on the standing multilingual jargon cases. Use the isolated
 `ECHONODE_VALIDATION_MODELS_DIRECTORY` override and deny network access.
@@ -132,7 +123,7 @@ explicit-path CTC fallback on the standing multilingual jargon cases. Use the is
 ## ModelWatch/ — FluidAudio candidate sandbox
 
 The standing place to audition new speech models that FluidAudio supports before the app or the
-main harness bumps. It pins its own FluidAudio version (0.18.0), reads the harness's
+main harness bumps. It pins its own FluidAudio version (0.18.3), reads the harness's
 `export-manifest` output and writes a gitignored `modelwatch-<mode>-report.json` in the bench
 record shape. Modes: `lite` (Nemotron 3.5 Transcribe Lite), `unified` (Nemotron Unified 0.6B
 offline), `legacy` (cached Nemotron 3.5 reference) and `stream-<left>_<chunk>_<right>` (its streaming encoder, fed 160 ms buffers). Pass a
@@ -178,24 +169,6 @@ tests with `python3 Tools/ModelWatch/test_analysis.py` from the repository root.
 Findings:
 [`docs/research/2026-10-nemotron-models.md`](../docs/research/2026-10-nemotron-models.md).
 
-## CohereCoreMLSpike/ — archived reference driver
-
-Not a build target. `transcribe.swift` is a from-scratch CoreML driver kept
-because the tensor shapes, prompt template and KV-cache loop were reverse
-engineered and are not documented upstream. It needs the Apache-2.0 4-bit
-conversion, compiled alongside the script; see `CohereCoreMLSpike/README.md`.
-The `fleurs` mode takes the harness's `bench-manifest.json` as a required
-argument.
-
-## MeetingSpike/ — local meeting-notes research spike
-
-Throwaway package for `docs/research/2026-10-local-meeting-notes.md` (#48): FluidAudio
-0.17.7 only, not in the main harness's graph. Modes: `fm-info` (Foundation Models context
-window), `selftest` (DER scoring-order check on synthetic cases), `asr` (Parakeet Ultra over a whole file), `diarize` (offline VBx, scored against an
-RTTM), `merge` (words + speaker turns), `summarize` (chunked Foundation Models notes).
-Takes its audio from paths you pass; the report says which AMI files it used. Run
-`swift package clean` in the directory afterwards.
-
 ## PolishBench/ — paired polish latency and quality experiments
 
 Compiles the app's real rule pipeline, Foundation Models polisher and prompt builder,
@@ -208,32 +181,7 @@ fresh baseline and candidate calls, saves per-call JSON/JSONL under ignored
 It never launches the app or loads speech models. Build/run, offline scoring checks,
 quality limitations and variant definitions are in [PolishBench/README.md](PolishBench/README.md).
 
-## PolishLatency/ — Foundation Models timing probe
-
-This standalone probe compiles the app's `FoundationModelsPolisher` and prompt
-builder directly, with minimal stand-ins for their logging and language types.
-It does not start the app or access a microphone. Run from the repository root:
-
-```bash
-swiftc -O -parse-as-library -o /tmp/echonode-polish-latency \
-  Tools/PolishLatency/main.swift EchoNode/Core/Enhancement/PolishPromptBuilder.swift \
-  EchoNode/Core/Enhancement/FoundationModelsPolisher.swift \
-  EchoNode/Core/Enhancement/ToneStyle.swift EchoNode/Core/Enhancement/CleanupIntensity.swift
-uptime
-for n in 1 2 3 4 5; do /tmp/echonode-polish-latency; done
-uptime
-```
-
-Start only when the 1-minute load is below 3.0. Each process makes six calls:
-the first after launch and five following calls, each with a new session. The
-operating system may keep its model warm across processes, so a first call is
-not necessarily a system-cold model load. Report the median, minimum, maximum
-and range, along with the loads and input length. Pass `prewarm` to compare a
-fresh session prewarmed three seconds before each response. That comparison
-calls the framework directly with the app's instructions and prompt; it does
-not measure the app's scheduling or field context. This probe uses a short
-English question, standard cleanup, casual tone, and no field context or
-standing instruction; model output and latency can vary.
+## Engine and pipeline latency measurements
 
 For isolated engine timings, build the release harness and run one engine in
 each process. Use a local, already-fetched 16 kHz FLEURS clip; the timing mode
@@ -449,3 +397,7 @@ the shared benchmark lock, normal-pressure starts, owner-away warning runs and
 RSS/physical-footprint/MLX memory limits. Downloads stay outside the repo, one
 candidate at a time. See [its README](LLMPolishBench/README.md) and the
 [November research report](../docs/research/2026-11-local-llm-polish.md).
+
+## Removed spikes
+
+One-off research packages whose findings live in `docs/research` and `docs/archive/reports` were removed before the public launch: `Qwen3Bench` (speech-swift candidates), `CohereCoreMLSpike` (Cohere Transcribe CoreML driver), `MeetingSpike` (Meeting Notes research) and `PolishLatency` (Foundation Models timing probe, superseded by `PolishBench`). They remain in git history at tag [`v4.2.0`](https://github.com/jmpijll/echonode/tree/v4.2.0/Tools).

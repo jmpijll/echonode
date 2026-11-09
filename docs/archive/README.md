@@ -4,9 +4,7 @@ Finished history, kept for the record — **not part of the day-one read**. Exis
 
 - [`HISTORY.md`](HISTORY.md) — the append-only handoff record (every "Built in Mxx" section) plus the shipped roadmap history M0–M61.
 - [`RESEARCH.md`](RESEARCH.md) — the research log, from the original landscape survey through M42.
-- [`BETA-TESTING.md`](BETA-TESTING.md) — the retired beta tester's guide (M45); kept for the day real testers exist.
-- [`AUDIT-2026-07-30.md`](AUDIT-2026-07-30.md) — the full post-`v3.0.0` codebase audit that seeded M58–M61.
-- `REVIEW-*.md` — the four full code reviews (v0.10.1, pre-1.0, M25 at v1.12.0, M57 at v3.0.0).
+- The retired beta-testing guide, the July code reviews (`REVIEW-*.md`) and the July 2026 codebase audit (`AUDIT-2026-07-30.md`) were removed before the public launch; their findings were all fixed. They remain at tag [`v4.2.0`](https://github.com/jmpijll/echonode/tree/v4.2.0/docs/archive), and links to them in the files below point there. Before the same launch, passages in `RESEARCH.md` about a competitor's review scores and third-party allegations were removed (owner's call); the rest of the archive is unchanged.
 - [`reports/`](reports/) — the per-milestone validation, benchmark, and research reports (M44–M56).
 
 Paths written inside archived documents refer to the pre-archive layout — e.g. `docs/M46-BENCH-REPORT.md` is now [`reports/M46-BENCH-REPORT.md`](reports/M46-BENCH-REPORT.md). Links between archived files were repointed when they moved; their prose was not rewritten.

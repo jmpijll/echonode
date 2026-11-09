@@ -20,7 +20,7 @@ build/
 
 # Local release script output (scripts/release-local.sh) — the DMG is
 # uploaded to a GitHub Release, never committed to the repo. `dist/` is
-# where it's written as of the M58 audit fix (docs/AUDIT-2026-07-30.md §6);
+# where it's written as of the M58 audit fix;
 # `/EchoNode-*.dmg` stays ignored too for any pre-M58 DMG left in the root.
 /EchoNode-*.dmg
 /dist/
@@ -57,14 +57,10 @@ Tools/ValidationHarness/m44-report.json
 Tools/ValidationHarness/.corpus/
 Tools/ValidationHarness/bench-report.json
 Tools/ValidationHarness/regression-report.json
-Tools/Qwen3Bench/qwen3-report.json
 Tools/ValidationHarness/bench-manifest.json
 Tools/ValidationHarness/bench.log
-Tools/Qwen3Bench/qwen3.log
-Tools/Qwen3Bench/xcodebuild.log
 Tools/ModelWatch/modelwatch-*-report.json
 Tools/ModelWatch/*.log
-Tools/Qwen3Bench/.xcodebuild/
 Tools/ValidationHarness/sensevoice-report.json
 
 # Editor and agent local state
@@ -72,26 +68,14 @@ Tools/ValidationHarness/sensevoice-report.json
 .claude/settings.local.json
 Tools/ValidationHarness/sensevoice.log
 Tools/ValidationHarness/validate.log
-Tools/Qwen3Bench/qwen3-report-*.json
 Tools/ValidationHarness/whisper-*-report.json
 Tools/ValidationHarness/parakeet-audition-*.json
 Tools/ValidationHarness/longform-*.json
 Tools/ValidationHarness/whisper-v3.log
-Tools/Qwen3Bench/omni-report*.json
-Tools/Qwen3Bench/omni.log
-Tools/Qwen3Bench/canary-report.json
-Tools/Qwen3Bench/cohere-report.json
-Tools/Qwen3Bench/cohere4-report.json
-Tools/Qwen3Bench/xcodebuild-omni.log
-Tools/Qwen3Bench/cohere-official-report.json
-Tools/Qwen3Bench/ark*.json
 Tools/ValidationHarness/whisper-turbo632.log
 Tools/ValidationHarness/whisper-shipped.log
 Tools/ValidationHarness/whisper-shortname.log
 Tools/ValidationHarness/whisper-diag.log
-Tools/Qwen3Bench/xcodebuild-stream.log
-Tools/Qwen3Bench/stream-spike.log
-Tools/Qwen3Bench/xcodebuild-stream2.log
 Tools/ValidationHarness/cohere-native.log
 # M50 second-opinion-ensemble spike — regenerate via `swift run ... ensemble`
 Tools/ValidationHarness/m50-ensemble-report.json

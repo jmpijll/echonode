@@ -812,7 +812,7 @@ public func runValidationHarness() async throws {
         try await runUnifiedVocabularyCheck()
     case "export-manifest":
         // Writes the bench task list (absolute audio paths + references)
-        // for external candidate-model columns (Tools/Qwen3Bench) to
+        // for external candidate-model columns (e.g. Tools/ModelWatch) to
         // consume — same items, same references, so WER merges honestly.
         var options = BenchOptions()
         options.regressionOnly = args.contains("--regression")

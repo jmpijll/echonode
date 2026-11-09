@@ -543,7 +543,7 @@ Checked `wisprflow.ai/whats-new` and their Featurebase changelog directly, not j
 
 - **July 9, 2026**: a repositionable Flow Bar (left/right screen edges only), a Canadian English locale variant, and "accuracy improvements addressing aggressive Auto Cleanup settings" (i.e. a bug fix on their side, not a new capability). EchoNode's own recording pill (M11-era "Repositionable recording pill") already drags to *any* position, not just two edges — ahead here, not behind.
 - **June 10, 2026**: "automatic microphone selection and clamshell-mode support" on desktop — the clamshell part doesn't apply to a menu-bar app with no dedicated open/closed-lid concept; the automatic-selection part sounds close to EchoNode's M15 "prefer built-in microphone," though Wispr's own description doesn't specify whether it's the same Bluetooth-avoidance behavior or something broader (e.g. following whatever the *system* just switched to).
-- **June 4, 2026**: "transparency on recent reliability issues, infrastructure improvements and redundancy" — a direct acknowledgment of the outage pattern noted below, not a feature.
+- **June 4, 2026**: "transparency on recent reliability issues, infrastructure improvements and redundancy" — an infrastructure note, not a feature.
 - Nothing found dated between 2026-07-09 and this check (2026-07-17) — no new desktop capability to react to.
 
 ### The one real capability gap, confirmed with real detail this time: Variable Recognition
@@ -552,17 +552,11 @@ The 2026-07-15 review already flagged "developer integrations (Cursor/VS Code fi
 
 This is a materially deeper integration than M24's shape — it reads the *editor's live buffer*, not just "which app is frontmost," and biases recognition per-symbol rather than reformatting after the fact. Confirms the roadmap's own framing was correct to call this out as intentionally out of scope for "light version first": building the EchoNode equivalent would mean AX-reading a specific IDE's editor content (a new, per-IDE research problem, not a generalization of anything already built) and feeding it into the ASR layer as a live vocabulary hint — closer in shape to M22's vocabulary boosting than to M24's category+casing approach. **Not a gap worth closing now** — EchoNode has no signal that its user base skews toward professional software engineers using Cursor/Windsurf specifically, which is the roadmap's own stated trigger for revisiting this.
 
-### Wispr Flow's trust/reliability picture: unchanged in kind, one new data point
-
-- **Trustpilot still 2.7/5** (unchanged since the 2026-07-15 entry) against a 4.8/5 iOS App Store rating — the same platform-rating divergence already documented.
-- **New since the 2026-07-15 entry: a "Delve Audit Scandal."** In March 2026, an independent investigator alleged that Delve — the compliance-automation vendor that helped produce Wispr Flow's SOC 2 Type II certification — generated near-identical, seemingly pre-populated audit reports across hundreds of customers (99.8% boilerplate-identical across 494 reports, per the investigation). TechCrunch covered it; Delve was subsequently dropped from Y Combinator's community. Wispr Flow's response was to engage a new auditor (A-LIGN) and a new compliance platform (Drata), with a fresh SOC 2 report expected within weeks of the story breaking. This doesn't change any of EchoNode's own feature decisions — it's a data point reinforcing the existing "local-only, no compliance-audit-trust-chain to reason about at all" positioning, not something to build toward.
-- **A quantified outage figure, not present in the 2026-07-15 entry**: an independent uptime monitor recorded 75+ outages for Wispr Flow since December 2025 (about six months), Dictation itself the most-affected component — consistent with, and more concrete than, the "reliability degrading after trial conversion" complaint pattern already documented.
-
 ### Competitor landscape (Superwhisper, VoiceInk, MacWhisper): no material change
 
 A fresh check found the same three-way split already documented in the 2026-07-15 entry, confirmed rather than revised: Superwhisper's custom-modes-plus-file-transcription-plus-meeting-recording breadth, VoiceInk's price/simplicity position ($25 one-time vs. Superwhisper's $249.99 lifetime), and MacWhisper's file-transcription-studio focus (batch import, speaker labels, subtitle export) as a different product category entirely. Nothing here changes any EchoNode roadmap decision.
 
-Sources: [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new), [Wispr Flow Featurebase changelog](https://wisprflow.featurebase.app/changelog), [Wispr Flow Variable Recognition docs](https://docs.wisprflow.ai/articles/8554805225-variable-recognition), [Wispr Flow IDE docs](https://docs.wisprflow.ai/articles/6434410694-use-flow-with-cursor-vs-code-and-other-ides), [Trustpilot — Wispr Flow](https://www.trustpilot.com/review/wisprflow.ai), [Voibe — Is Wispr Flow Safe? (Delve audit scandal)](https://www.getvoibe.com/resources/is-wispr-flow-safe/), [Voibe — Is Wispr Flow Reliable?](https://www.getvoibe.com/resources/is-wispr-flow-reliable/), [Voibe — Superwhisper vs VoiceInk](https://www.getvoibe.com/resources/superwhisper-vs-voiceink/), [Voibe — MacWhisper vs Superwhisper](https://www.getvoibe.com/resources/macwhisper-vs-superwhisper/).
+Sources: [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new), [Wispr Flow Featurebase changelog](https://wisprflow.featurebase.app/changelog), [Wispr Flow Variable Recognition docs](https://docs.wisprflow.ai/articles/8554805225-variable-recognition), [Wispr Flow IDE docs](https://docs.wisprflow.ai/articles/6434410694-use-flow-with-cursor-vs-code-and-other-ides), [Voibe — Superwhisper vs VoiceInk](https://www.getvoibe.com/resources/superwhisper-vs-voiceink/), [Voibe — MacWhisper vs Superwhisper](https://www.getvoibe.com/resources/macwhisper-vs-superwhisper/).
 
 ## 2026-07-17 — M23 "Apple SpeechAnalyzer as a third engine" research: the roadmap named the wrong class, and "zero download" is conditional
 
@@ -770,11 +764,9 @@ Owner-requested research pass to drive the v1.x roadmap: what are Wispr Flow use
 
 When AirPods (or any Bluetooth headset) act as the input device, macOS drops them into HFP call mode — bandwidth falls from ~256 kbps to ~64 kbps — and transcription accuracy collapses. This shows up in Apple's own support forums, Wispr Flow's help center, and every comparison review; the standard mitigation competitors ship is a **"prefer built-in microphone" option and/or an explicit input-device picker**. EchoNode records from the system-default input with no control at all — to an AirPods user this reads as "EchoNode suddenly got inaccurate," with no hint why. → New roadmap item (microphone control), highest value-per-effort finding of this pass.
 
-### Wispr Flow's trust collapse (the leader's documented weaknesses)
+### Positioning
 
-- **Screenshot scandal:** Wispr Flow was found to capture screenshots of the active window every few seconds and transmit them to cloud servers for "context awareness"; a Reddit user who posted about it was banned, the CTO publicly apologized, and AI-training data use became opt-in only after the backlash.
-- **Trustpilot 2.7/5** vs. curated 4.5+ elsewhere — organic daily-driver reviews diverge sharply from launch-window praise. Recurring themes: reliability degrading right after the trial converts to paid, mid-sentence freezes/dropped connections (fully cloud-dependent — audio goes to AWS via OpenAI/Anthropic subprocessors), and **AI cleanup over-editing** — "improving" what the user said instead of transcribing it.
-- **Implication for EchoNode:** the local-only architecture, deterministic-cleanup-first design, and raw-transcript-in-history are aimed exactly at the leader's documented failure modes. No feature response needed — the response is *not diluting this*, ever.
+- The local-only architecture, deterministic-cleanup-first design and raw-transcript-in-history are EchoNode's answer to the reliability and privacy concerns users raise about cloud dictation in general. No feature response needed — the response is *not diluting this*, ever.
 
 ### Competitor differentiators (what they have that EchoNode doesn't)
 
@@ -792,11 +784,11 @@ When AirPods (or any Bluetooth headset) act as the input device, macOS drops the
 - **v1.2 focus: streaming transcription, research phase first** — live text while speaking, per the owner's explicit choice over the alternatives offered (Transforms-first, or small-fixes-first).
 - **Explicitly rejected:** meeting transcription/diarization (a different product; MacWhisper/Granola own it), style memory (see above), anything cloud.
 
-Sources: [Voibe — Wispr Flow review](https://www.getvoibe.com/resources/wispr-flow-review/), [Voibe — Is Wispr Flow safe?](https://www.getvoibe.com/resources/is-wispr-flow-safe/), [eesel — Wispr Flow deep dive](https://www.eesel.ai/blog/wispr-flow-review), [Spokenly — Wispr Flow vs Superwhisper vs MacWhisper](https://spokenly.app/blog/wispr-flow-vs-superwhisper-vs-macwhisper), [Superwhisper — custom modes docs](https://superwhisper.com/docs/modes/custom), [VoiceInk on GitHub](https://github.com/beingpax/VoiceInk), [tryvoiceink.com](https://tryvoiceink.com/), [MacWhisper](https://www.macwhisper.com/), [Voibe — VoiceInk review](https://www.getvoibe.com/resources/voiceink-review/), [Voibe — Aqua Voice vs Wispr Flow](https://www.getvoibe.com/resources/aqua-voice-vs-wispr-flow/), [Voibe — Willow Voice review](https://www.getvoibe.com/resources/willow-voice-review/), [Wispr Flow help — AirPods audio issues](https://docs.wisprflow.ai/articles/8533503284-knwon-audio-playback-airpod-issues-ios-macos), [Apple Communities — dictation accuracy with AirPods](https://discussions.apple.com/thread/253891373).
+Sources: [Voibe — Wispr Flow review](https://www.getvoibe.com/resources/wispr-flow-review/), [eesel — Wispr Flow deep dive](https://www.eesel.ai/blog/wispr-flow-review), [Spokenly — Wispr Flow vs Superwhisper vs MacWhisper](https://spokenly.app/blog/wispr-flow-vs-superwhisper-vs-macwhisper), [Superwhisper — custom modes docs](https://superwhisper.com/docs/modes/custom), [VoiceInk on GitHub](https://github.com/beingpax/VoiceInk), [tryvoiceink.com](https://tryvoiceink.com/), [MacWhisper](https://www.macwhisper.com/), [Voibe — VoiceInk review](https://www.getvoibe.com/resources/voiceink-review/), [Voibe — Aqua Voice vs Wispr Flow](https://www.getvoibe.com/resources/aqua-voice-vs-wispr-flow/), [Voibe — Willow Voice review](https://www.getvoibe.com/resources/willow-voice-review/), [Wispr Flow help — AirPods audio issues](https://docs.wisprflow.ai/articles/8533503284-knwon-audio-playback-airpod-issues-ios-macos), [Apple Communities — dictation accuracy with AirPods](https://discussions.apple.com/thread/253891373).
 
 ## 2026-07-15 — Wispr Flow feature re-check for the final pre-1.0 review
 
-A fresh pass over Wispr Flow's advertised features and changelog for the [final pre-1.0 parity check](REVIEW-2026-07-15-FINAL.md). What's new or clarified since the 2026-07-11 entry below:
+A fresh pass over Wispr Flow's advertised features and changelog for the [final pre-1.0 parity check](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15-FINAL.md). What's new or clarified since the 2026-07-11 entry below:
 
 - **Scratchpad** shipped in beta (June 2026) — floating notepad with cross-device sync. EchoNode already has the local equivalent (M8).
 - **Transforms** (beta, June 2026) — AI text rewriting with *saved custom prompts*; the notable capability EchoNode's Command Mode doesn't cover yet (it requires speaking the instruction each time).
@@ -808,7 +800,7 @@ A fresh pass over Wispr Flow's advertised features and changelog for the [final 
 - **Platforms**: Mac, Windows, iOS, Android as of April 2026; native integrations for Cursor/Windsurf/VS Code; team/enterprise features (shared dictionaries/snippets, IT admin seats).
 - Marketing claims as of July 2026: 99.9% uptime, latency down 30% since the start of the year — a reminder that Wispr is a *cloud* product; EchoNode's zero-network story remains the structural differentiator.
 
-Parity conclusion and the resulting post-1.0 items live in [`REVIEW-2026-07-15-FINAL.md`](REVIEW-2026-07-15-FINAL.md) §4 and [`HISTORY.md`](HISTORY.md#post-10-roadmap-v200-shipped) "Post-1.0 roadmap."
+Parity conclusion and the resulting post-1.0 items live in [`REVIEW-2026-07-15-FINAL.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15-FINAL.md) §4 and [`HISTORY.md`](HISTORY.md#post-10-roadmap-v200-shipped) "Post-1.0 roadmap."
 
 Sources: [wisprflow.ai/features](https://wisprflow.ai/features), [wisprflow.ai/whats-new](https://wisprflow.ai/whats-new).
 
