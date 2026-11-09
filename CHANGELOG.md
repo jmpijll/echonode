@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Update FluidAudio to 0.18.3 for CTC vocabulary boosting on macOS 27.0.1, resumable model downloads and streaming seam repairs.
+- Remote Accessibility context, readback and insertion requests now use short message budgets, and browser site lookup has a one-second reply timeout. A timed-out write is never repeated by paste or Return. EchoNode's own key windows use the in-process path even when macOS reports another app as frontmost, avoiding blocking AX calls into its own SwiftUI fields.
 
 ### Changed
 

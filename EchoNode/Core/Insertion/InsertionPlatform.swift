@@ -7,8 +7,8 @@ import ApplicationServices
 /// and never touch the real clipboard or post real events.
 @MainActor protocol InsertionPlatform {
     var frontmostBundleID: String? { get }
-    /// Whether the string was written into `element`'s selection.
-    func setSelectedText(_ text: String, on element: AXUIElement) -> Bool
+    /// Whether the string was inserted, rejected, or its delivery is unknown after a timed-out reply.
+    func setSelectedText(_ text: String, on element: AXUIElement) -> AccessibilityWriteResult
     /// `element`'s text and selection, or `nil` when it exposes no readable
     /// value (or is a secure field).
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot?
@@ -48,30 +48,24 @@ struct SystemInsertionPlatform: InsertionPlatform {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     }
 
-    func setSelectedText(_ text: String, on element: AXUIElement) -> Bool {
+    func setSelectedText(_ text: String, on element: AXUIElement) -> AccessibilityWriteResult {
+        let request = AccessibilityRequest(element: element, timeout: AccessibilityRequest.writeLimit)
         var settable: DarwinBoolean = false
-        guard AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) == .success,
-              settable.boolValue
-        else {
-            return false
-        }
-        return AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef) == .success
+        guard request.perform({ AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) }) == .success,
+              settable.boolValue, request.hasTimeRemaining else { return .unavailable }
+        return AccessibilityWriteResult(error: request.perform {
+            AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
+        })
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
-        guard secureVerdict(of: element).allowsReading else { return nil }
-        var valueRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success,
-              let text = valueRef as? String
-        else {
-            return nil
-        }
-        var rangeRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &rangeRef) == .success,
-              let rangeRef, CFGetTypeID(rangeRef) == AXValueGetTypeID()
-        else {
-            return nil
-        }
+        let request = AccessibilityRequest(element: element)
+        guard verdict(using: request).allowsReading else { return nil }
+        let value = request.read(kAXValueAttribute)
+        guard value.error == .success, let text = value.value as? String else { return nil }
+        let selection = request.read(kAXSelectedTextRangeAttribute)
+        guard selection.error == .success, let rangeRef = selection.value, CFGetTypeID(rangeRef) == AXValueGetTypeID()
+        else { return nil }
         var range = CFRange()
         // Type checked above via CFGetTypeID, so the cast cannot fail.
         // swiftlint:disable:next force_cast
@@ -85,23 +79,21 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func secureVerdict(of element: AXUIElement) -> SecureVerdict {
-        SecureFieldClassifier.verdict { attribute in
-            var ref: CFTypeRef?
-            let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &ref)
-            return (error, ref)
-        }
+        verdict(using: AccessibilityRequest(element: element))
+    }
+
+    private func verdict(using request: AccessibilityRequest) -> SecureVerdict {
+        SecureFieldClassifier.verdict { request.read($0) }
     }
 
     func fieldText(of element: AXUIElement) -> String? {
-        var valueRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &valueRef) == .success else { return nil }
-        return valueRef as? String
+        let result = AccessibilityRequest(element: element).read(kAXValueAttribute)
+        return result.error == .success ? result.value as? String : nil
     }
 
     func selectedText(of element: AXUIElement) -> String? {
-        var valueRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXSelectedTextAttribute as CFString, &valueRef) == .success else { return nil }
-        return valueRef as? String
+        let result = AccessibilityRequest(element: element).read(kAXSelectedTextAttribute)
+        return result.error == .success ? result.value as? String : nil
     }
 
     func owningProcessID(of element: AXUIElement) -> pid_t? {
@@ -115,15 +107,17 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func setSelection(_ range: NSRange, on element: AXUIElement) -> Bool {
+        let request = AccessibilityRequest(element: element, timeout: AccessibilityRequest.writeLimit)
         var settable: DarwinBoolean = false
-        guard AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) == .success,
-              settable.boolValue
+        guard request
+            .perform({ AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) }) == .success,
+            settable.boolValue
         else {
             return false
         }
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let value = AXValueCreate(.cfRange, &cfRange) else { return false }
-        return AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) == .success
+        return request.perform { AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) } == .success
     }
 
     var pasteboardString: String? {

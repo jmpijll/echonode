@@ -113,7 +113,11 @@ nonisolated enum UndoResult: Equatable {
         if let refusal = focusRefusal(for: anchor) {
             return copy(replacement, because: refusal)
         }
-        guard platform.setSelectedText(replacement, on: anchor.element) else {
+        let write = platform.setSelectedText(replacement, on: anchor.element)
+        if write == .uncertain {
+            return copy(replacement, because: .notEditable)
+        }
+        guard write == .inserted else {
             return copy(replacement, because: .notEditable, restoringCaretTo: anchor)
         }
         return .restored

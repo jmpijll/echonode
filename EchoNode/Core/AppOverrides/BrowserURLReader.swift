@@ -53,7 +53,11 @@ nonisolated enum BrowserURLReader {
         case .safari: "current tab"
         case .chromium: "active tab"
         }
-        let script = "tell application id \"\(bundleID)\" to return URL of \(tabProperty) of front window"
+        let script = """
+        with timeout of 1 second
+            tell application id "\(bundleID)" to return URL of \(tabProperty) of front window
+        end timeout
+        """
         guard let appleScript = NSAppleScript(source: script) else { return nil }
         var error: NSDictionary?
         let result = appleScript.executeAndReturnError(&error)

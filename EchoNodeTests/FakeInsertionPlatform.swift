@@ -9,6 +9,7 @@ import Foundation
 @MainActor final class FakeInsertionPlatform: InsertionPlatform {
     var frontmostBundleID: String?
     var accessibilityAccepts = true
+    var accessibilityWriteIsUncertain = false
     var keyPressSucceeds = true
     var onSleep: (() -> Void)?
 
@@ -55,14 +56,14 @@ import Foundation
         self.pasteboardString = pasteboardString
     }
 
-    func setSelectedText(_ text: String, on _: AXUIElement) -> Bool {
-        guard accessibilityAccepts else { return false }
+    func setSelectedText(_ text: String, on _: AXUIElement) -> AccessibilityWriteResult {
+        guard accessibilityAccepts else { return .unavailable }
         accessibilityWrites.append(text)
         if let current = field, current.hasValidSelection {
             let edited = (current.text as NSString).replacingCharacters(in: current.selection, with: text)
             field = FieldSnapshot(text: edited, selection: NSRange(location: current.selection.location + text.utf16.count, length: 0))
         }
-        return true
+        return accessibilityWriteIsUncertain ? .uncertain : .inserted
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
@@ -118,7 +119,10 @@ import Foundation
         return true
     }
 
-    func sleep(milliseconds _: Int) async {
+    private(set) var sleepRequests: [Int] = []
+
+    func sleep(milliseconds: Int) async {
+        sleepRequests.append(milliseconds)
         onSleep?()
     }
 

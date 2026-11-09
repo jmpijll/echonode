@@ -33,8 +33,12 @@ extension DictationCoordinator {
     /// `audio` is kept with the entry when "Keep recordings" is on.
     func insertAndRecord(_ capture: CapturedDictation, to destination: InsertionDestination, audio: [Float]) async -> InsertionReport {
         let bundleID = destination.bundleID
+        #if DEBUG
+            let readbackInterval = LatencySignposts.begin(.readback)
+        #endif
         let target = readback.target(for: capture, to: destination)
         #if DEBUG
+            LatencySignposts.end(.readback, readbackInterval)
             let insertionInterval = LatencySignposts.begin(.insertion)
         #endif
         let delivery = await insertion.deliver(
@@ -50,6 +54,10 @@ extension DictationCoordinator {
         if !delivery.succeeded {
             Log.insertion.warning("Could not insert dictated text into the focused app")
         }
+        #if DEBUG
+            let postInterval = LatencySignposts.begin(.postInsertion)
+            defer { LatencySignposts.end(.postInsertion, postInterval) }
+        #endif
         let entry = recordOnly(capture, targeting: bundleID, audio: audio)
         let undo = readback.finish(capture, delivery: delivery, target: target, to: destination, entry: entry)
         return InsertionReport(flash: delivery.hudFlash, undo: undo, delivered: delivery.succeeded)

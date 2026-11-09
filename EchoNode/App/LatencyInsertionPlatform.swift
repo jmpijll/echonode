@@ -16,9 +16,9 @@
             0
         }
 
-        func setSelectedText(_ text: String, on _: AXUIElement) -> Bool {
+        func setSelectedText(_ text: String, on _: AXUIElement) -> AccessibilityWriteResult {
             self.text = text
-            return true
+            return .inserted
         }
 
         func fieldSnapshot(of _: AXUIElement) -> FieldSnapshot? {

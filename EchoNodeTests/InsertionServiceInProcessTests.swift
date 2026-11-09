@@ -15,6 +15,7 @@ struct InsertionServiceInProcessTests {
     private final class WindowBox {
         var key: NSWindow?
         var scratchpadIsKey = false
+        var ownWindowIsKey = false
     }
 
     /// A sink whose field is focused in `field`; `box` stands in for the key
@@ -32,7 +33,8 @@ struct InsertionServiceInProcessTests {
             let box = box
             sink = InProcessTextSink(keyWindow: { box.key })
             service = InsertionService(
-                platform: platform, inProcessSink: sink, ownBundleID: "com.echonode", scratchpadIsKey: { box.scratchpadIsKey }
+                platform: platform, inProcessSink: sink, ownBundleID: "com.echonode", scratchpadIsKey: { box.scratchpadIsKey },
+                ownWindowIsKey: { box.ownWindowIsKey }
             )
             box.key = field
             let received = received
@@ -97,6 +99,29 @@ struct InsertionServiceInProcessTests {
 
         fixture.box.scratchpadIsKey = true
         #expect(fixture.startRecording() == nil)
+    }
+
+    @Test func anAccessoryKeyWindowUsesTheSinkEvenWhenWorkspaceReportsAnotherApp() async {
+        let fixture = Fixture()
+        fixture.box.ownWindowIsKey = true
+        let destination = fixture.startRecording(in: "com.app")
+        #expect(isSink(destination))
+        let delivery = await fixture.endRecording("hello", ownApp: destination)
+        #expect(delivery == .inProcess)
+        #expect(fixture.received.texts == ["hello"])
+        #expect(fixture.platform.accessibilityWrites.isEmpty)
+        #expect(fixture.platform.keyPresses.isEmpty)
+    }
+
+    @Test func anAccessorySettingsWindowCannotFallThroughToPaste() async {
+        let fixture = Fixture()
+        fixture.box.ownWindowIsKey = true
+        fixture.box.key = fixture.settings
+        #expect(isRefused(fixture.startRecording(in: "com.app")))
+        let delivery = await fixture.endRecording("private", ownApp: nil)
+        #expect(delivery == .failed)
+        #expect(fixture.platform.keyPresses.isEmpty)
+        #expect(fixture.platform.pasteboardString == "original")
     }
 
     // MARK: Delivering what was decided

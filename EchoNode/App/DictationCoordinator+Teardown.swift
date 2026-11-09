@@ -1,6 +1,29 @@
 /// `DictationCoordinator`'s ways of abandoning a recording without
 /// transcribing it.
 extension DictationCoordinator {
+    func stopCaptureForRelease() -> [Float] {
+        #if DEBUG
+            let captureInterval = LatencySignposts.begin(.captureStop)
+        #endif
+        autoStopTimer.cancel()
+        cancelGate.end()
+        #if DEBUG
+            LatencySignposts.abandonCapture()
+        #endif
+        let samples = audio.stop()
+        finishStreamingInput()
+        #if DEBUG
+            LatencySignposts.end(.captureStop, captureInterval)
+            let restoreInterval = LatencySignposts.begin(.unmute)
+        #endif
+        systemAudioMuter.unmute()
+        #if DEBUG
+            LatencySignposts.end(.unmute, restoreInterval)
+        #endif
+        soundFeedback.playStop()
+        return samples
+    }
+
     /// Called from the Quit menu item so a recording in progress never
     /// leaves system audio muted after the app exits — discards any captured
     /// audio rather than running the full transcribe/insert pipeline, since
