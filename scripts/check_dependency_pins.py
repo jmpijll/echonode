@@ -227,21 +227,21 @@ def self_test():
 
     multiline_from = (
         '.package(\n            url: "https://github.com/FluidInference/FluidAudio",\n'
-        '            from: "0.18.0",\n            traits: ["Diarizer"]\n        )'
+        '            from: "0.18.3",\n            traits: ["Diarizer"]\n        )'
     )
-    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.0", traits: ["Diarizer"])'
+    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.3", traits: ["Diarizer"])'
     cases = {
         "project-range": ("fluidaudio is not pinned with exactVersion",
-                          dict(project=replace("exactVersion: 0.18.0", "from: 0.18.0"))),
+                          dict(project=replace("exactVersion: 0.18.3", "from: 0.18.3"))),
         "project-keyboard-range": ("keyboardshortcuts is not pinned with exactVersion",
                                    dict(project=replace("exactVersion: 3.1.0", "from: 3.1.0"))),
         "project-version-differs": ("project.yml pins 0.17.6",
-                                    dict(project=replace("exactVersion: 0.18.0", "exactVersion: 0.17.6"))),
+                                    dict(project=replace("exactVersion: 0.18.3", "exactVersion: 0.17.6"))),
         "project-traits-dropped": ("project.yml enables traits", dict(project=replace("    traits: [Diarizer]\n", ""))),
         "project-missing-fluidaudio": ("project.yml does not declare fluidaudio", dict(
             project=lambda s: re.sub(r"  FluidAudio:\n(    .*\n)+", "", s, count=1))),
         "project-unparseable": ("cannot parse",
-                                dict(project=replace("    exactVersion: 0.18.0", "   exactVersion: 0.18.0"))),
+                                dict(project=replace("    exactVersion: 0.18.3", "   exactVersion: 0.18.3"))),
         "harness-multiline-from": ("fluidaudio is not pinned with exact:",
                                    dict(package=replace(fluidaudio_declaration, multiline_from))),
         "harness-range-helper": ("argmax-oss-swift is not pinned with exact:",
@@ -253,7 +253,7 @@ def self_test():
         "harness-traits-differ": ("harness enables", dict(package=replace(', traits: ["Diarizer"]', ""))),
         "harness-unparseable": ("dump-package", dict(package=lambda s: s + "\nthis is not swift (")),
         "resolved-stale": ("Package.resolved records 0.15.5",
-                           dict(resolved=replace('"version" : "0.18.0"', '"version" : "0.15.5"'))),
+                           dict(resolved=replace('"version" : "0.18.3"', '"version" : "0.15.5"'))),
     }
     for name, (expected, mutations) in cases.items():
         ROOT = sandbox(name, **mutations)

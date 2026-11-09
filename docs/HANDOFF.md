@@ -5,7 +5,7 @@ sane, and how to verify a change. History is not here — the append-only record
 [`archive/HISTORY.md`](archive/HISTORY.md) (every "Built in Mxx" section, plus the shipped roadmap M0–M61);
 implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md).
 
-**Last updated:** 2026-11-09 (public-launch preparation).
+**Last updated:** 2026-11-09 (public-launch preparation; FluidAudio 0.18.3).
 
 ## Where things stand
 
@@ -13,7 +13,7 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 - **Verification:** local release-preparation generate/build/test/strict lint pass, with 1,362 tests in 150 suites. `make validate` passes against the unchanged checked-in baseline: 35/35 cells, 58/58 items, 406 results and zero errors. The first attempt stopped on disk exhaustion; clearing disposable build/package caches allowed the full retry to pass.
 - **4.2.0:** long dictations retain earlier sentences and long run-on openings around spoken self-corrections. AI polish checks sentence coverage and context size, with independent recovery groups and rule-cleanup fallback for unsafe results. Keep my words is the default for unset prose categories, saved tones are preserved, and Code stays Literal. The safety check applies to every tone. See the [long-dictation investigation](research/2026-11-long-dictation-polish.md) and [guarded copy-edit measurements](research/2026-10-keep-my-words.md).
 - **Responsiveness:** dictation prepares polish while speaking and preloads VAD after the selected engine at launch. Command Mode also prepares while speaking after an idle break, using a fresh session per command. Speculative work skips memory pressure. Idle timers and launch/wake model preparation remain rejected experiments; Apple Foundation Models remains the default after the [local-model comparison](research/2026-11-local-llm-polish.md). See the [idle report](research/2026-10-polish-keep-warm.md).
-- **Speech engines:** FluidAudio 0.18.0 is pinned with `Diarizer` enabled. Experimental Nemotron uses Unified 0.6B across 25 European languages at 1.12 s streaming latency, with real confidence scores. Auto keeps live text stable and can replay confident English, French or Spanish openings for the final transcript. Mean FLEURS WER is 6.86% with explicit languages and 7.11% with Auto, down from 8.00% for unassisted Auto. Short/uncertain openings and vocabulary sessions keep Auto. See the [integration](research/2026-10-nemotron-unified-integration.md), [Auto measurements](research/2026-10-nemotron-auto-lock.md) and [SDK audit](research/2026-10-fluidaudio-0.18.0.md).
+- **Speech engines:** FluidAudio 0.18.3 is pinned with `Diarizer` enabled. The synthetic regression gate passes; CTC inference and the paired old-SDK control remain pending (incomplete cache / disk limit). See the [November SDK audit](research/2026-11-sdk-bump.md). Experimental Nemotron uses Unified 0.6B across 25 European languages at 1.12 s streaming latency, with real confidence scores. Auto keeps live text stable and can replay confident English, French or Spanish openings for the final transcript. Mean FLEURS WER is 6.86% with explicit languages and 7.11% with Auto, down from 8.00% for unassisted Auto. Short/uncertain openings and vocabulary sessions keep Auto. See the [integration](research/2026-10-nemotron-unified-integration.md), [Auto measurements](research/2026-10-nemotron-auto-lock.md) and [SDK audit](research/2026-10-fluidaudio-0.18.0.md).
 - **Product:** fully local macOS menu-bar dictation (`LSUIElement`, Swift 6 / SwiftUI, macOS 26+), with five engines, language-aware cleanup, optional Foundation Models polish, AX insertion with paste fallback and searchable SwiftData history. Parakeet Ultra is the default for new installs; Nemotron is experimental. Settings has six panes. Meeting Notes, optional seven-day recordings and correction learning, undo cleanup, language suggestions and ranked microphones shipped in 4.1.0. [`FEATURES.md`](FEATURES.md) describes the full surface.
 - **Shipped arcs:** M0–M39, M44–M57, M58/M60/M61 and the v4.0.0 cleanup are done. M40–M42 were research-only; M43 is deferred; M50, M52, M53 and M56 were parked or deferred; M59 is trigger-based.
 - **Repo:** `jmpijll/echonode` must stay private until the owner flips it (#16); the preparation PR (README, docs, templates, history audit) is open for review. Conventional commits on `main`; tags through `v4.2.0`. GitHub Actions remain paused; local gates are required before pushing.
@@ -34,9 +34,9 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 
 Two upstream items to keep an eye on:
 
-- **The SDKs are pinned exactly** (FluidAudio 0.18.0, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
-  `project.yml` and `Tools/ValidationHarness/Package.swift`; `make lint` checks they agree). A bump means both
-  files, `make validate`, and a deliberate baseline review, re-recording only when measured cells change.
+- **The SDKs are pinned exactly** (FluidAudio 0.18.3, argmax-oss-swift 1.1.1, KeyboardShortcuts 3.1.0, in
+  `project.yml`, `Tools/ValidationHarness/Package.swift` and `Tools/ModelWatch/Package.swift`; `make lint` checks the app/harness agreement). A bump means updating all
+  affected files, `make validate`, and a deliberate baseline review, re-recording only when measured cells change.
   #805's `CandidateEvidence` API does not reopen M52 by itself (see `ROADMAP.md`'s M59).
 - **Whisper vocabulary hints stay disabled.** WhisperKit #514 shipped in 1.1.0 but
   `ValidationHarness whisper-prompt-matrix` still finds empty transcripts with word timestamps on and corrupted
