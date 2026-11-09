@@ -1,0 +1,64 @@
+@testable import EchoNode
+import Foundation
+import Testing
+
+@MainActor struct RecordingTranscriptionTests {
+    @Test func previewsContainTheEntireOrderedPrefixAndNeverOwnFinalAudio() async {
+        var snapshots: [[Float]] = []
+        let preview = RecordingTranscription(intervalSamples: 3) { samples in snapshots.append(samples) }
+        let sink = preview.sampleSink
+        sink([1, 2])
+        sink([3])
+        while snapshots.count < 1 {
+            await Task.yield()
+        }
+        sink([4, 5, 6])
+        while snapshots.count < 2 {
+            await Task.yield()
+        }
+        await preview.finish()
+        #expect(snapshots == [[1, 2, 3], [1, 2, 3, 4, 5, 6]])
+        // A callback already handed to a capture tap cannot revive the task.
+        sink([7, 8, 9])
+        await Task.yield()
+        #expect(snapshots.count == 2)
+    }
+
+    @Test func releaseAndCancelDiscardQueuedPreviewsInsteadOfDrainingOldAudio() async {
+        let gate = AttemptGate()
+        var snapshots: [[Float]] = []
+        let preview = RecordingTranscription(intervalSamples: 3) { samples in
+            snapshots.append(samples)
+            await gate.wait()
+        }
+        let sink = preview.sampleSink
+        sink([1, 2, 3])
+        while snapshots.isEmpty {
+            await Task.yield()
+        }
+        sink([4, 5, 6])
+        sink([7, 8, 9])
+        preview.cancel()
+        gate.release()
+        await preview.finish()
+        #expect(snapshots == [[1, 2, 3]])
+    }
+
+    @Test func aNewRecordingNeverInheritsAnOldCallbackOrSamples() async {
+        var old: [[Float]] = []
+        var fresh: [[Float]] = []
+        let first = RecordingTranscription(intervalSamples: 2) { old.append($0) }
+        let oldSink = first.sampleSink
+        oldSink([1])
+        await first.finish()
+        let second = RecordingTranscription(intervalSamples: 2) { fresh.append($0) }
+        oldSink([99, 99])
+        second.sampleSink([2, 3])
+        while fresh.isEmpty {
+            await Task.yield()
+        }
+        await second.finish()
+        #expect(old.isEmpty)
+        #expect(fresh == [[2, 3]])
+    }
+}

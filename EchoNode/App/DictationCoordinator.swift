@@ -239,16 +239,7 @@ import Observation
             beginStreamingCapture(language: language, engine: engine)
         } else {
             clearActiveStreamingSession()
-            do {
-                try audio.start()
-                hud.show()
-                soundFeedback.playStart()
-                systemAudioMuter.mute()
-                scheduleAutoStop()
-                armCancel()
-            } catch {
-                handleBeginCaptureFailure(error)
-            }
+            beginBatchCapture(engine: engine, bundleID: bundleID, url: url)
         }
         if isDictating, appState.phase == .recording {
             prewarmer.beginRecording(intensity: appOverrides.cleanupIntensity(

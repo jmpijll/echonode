@@ -1,8 +1,8 @@
 import ApplicationServices
 import Foundation
 
-/// The field a dictation will go into, fixed when the recording ends: the
-/// element, the app it belongs to, and the process that owns it.
+/// A field pinned for a polish attempt: the element, its app and owning
+/// process. Recording previews and final insertion pin independently.
 struct PinnedField {
     let element: AXUIElement
     let bundleID: String
@@ -12,8 +12,8 @@ struct PinnedField {
 /// Reads the text already in the field a dictation is going into, as context so
 /// AI polish can continue a sentence naturally. It runs on every dictation, so
 /// it is strict about what it touches:
-/// - the field is pinned when the recording ends (`pin`, which reads no content)
-///   and the read happens just before polish, so it must be the very same
+/// - final polish pins at release; eligible recording work also pins after
+///   capture starts (`pin` reads no content). Just before polish it must be the same
 ///   field, still focused, in the same app and process, or nothing is read:
 ///   polish then runs without context, and never with whatever is focused now;
 /// - never a password field, and never one whose role can't be told

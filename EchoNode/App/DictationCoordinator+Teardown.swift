@@ -19,6 +19,7 @@ extension DictationCoordinator {
         streamingBeginTask?.cancel()
         streamingBeginTask = nil
         streamingController.cancel()
+        transcriber.cancelRecordingPreview()
         _ = audio.stop()
         finishStreamingInput()
         systemAudioMuter.unmute()
@@ -64,6 +65,7 @@ extension DictationCoordinator {
         systemAudioMuter.unmute()
         soundFeedback.playStop()
         streamingController.cancel()
+        transcriber.cancelRecordingPreview()
         clearActiveStreamingSession()
         isDictating = false
         dictationID = nil

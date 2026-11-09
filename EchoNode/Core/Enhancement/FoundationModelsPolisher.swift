@@ -99,11 +99,7 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
             }
             let session = LanguageModelSession(instructions: instructions)
             let prompt = prepared.prompt
-            var options = GenerationOptions()
-            if configuration.tone == .keepMyWords {
-                options.samplingMode = .greedy
-                options.maximumResponseTokens = PolishPromptBuilder.maximumResponseTokens(text: text, tone: configuration.tone)
-            }
+            let options = generationOptions(text: text, configuration: configuration)
             #if POLISH_BENCH
                 trace.maximumResponseTokens = options.maximumResponseTokens
                 if let tokens = prepared.tokens {
@@ -139,6 +135,15 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
             Log.ai.warning("Foundation Models polish failed, using rule-pipeline output: \(error.localizedDescription, privacy: .public)")
             return text
         }
+    }
+
+    private func generationOptions(text: String, configuration: PolishPromptBuilder.Configuration) -> GenerationOptions {
+        var options = GenerationOptions()
+        if configuration.tone == .keepMyWords {
+            options.samplingMode = .greedy
+            options.maximumResponseTokens = PolishPromptBuilder.maximumResponseTokens(text: text, tone: configuration.tone)
+        }
+        return options
     }
 
     private func budgetedPrompt(

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update FluidAudio to 0.18.3 for CTC vocabulary boosting on macOS 27.0.1, resumable model downloads and streaming seam repairs.
 
+### Changed
+
+- With Parakeet Ultra and Keep my words, AI polish prepares completed prose while you speak and reuses it only when the final recognized words, settings and field context match. The complete recording remains authoritative for recognition and word timings; only unmatched prose needs demand polish. Coverage failures fall back locally, and cancellation discards background work.
+
 ## [4.2.0] - 2026-11-05
 
 ### Fixed
