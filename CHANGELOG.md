@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- With Parakeet Ultra and Keep my words, AI polish prepares completed prose while you speak and reuses it only when the final recognized words, settings and field context match. The complete recording remains authoritative for recognition and word timings; only unmatched prose needs demand polish. Coverage failures fall back locally, and cancellation discards background work.
+- With Parakeet Ultra and Keep my words, AI polish prepares completed prose while you speak and reuses it only when the final recognized words, settings and field context match. The complete recording remains authoritative for recognition and word timings; an identical completed audio preview can be reused, and slow previews coalesce instead of queueing. Only unmatched prose needs demand polish. Group edits retain the full document's existing edit allowance and still pass local coverage and the final document guard. Cancellation discards background work.
 
 ## [4.2.0] - 2026-11-05
 

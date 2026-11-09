@@ -13,11 +13,11 @@ nonisolated enum PolishSafetyCheck {
         let rejection: Rejection?
     }
 
-    static func check(input: String, output: String, tone: ToneStyle) -> Decision {
+    static func check(input: String, output: String, tone: ToneStyle, editBudgetWordCount: Int? = nil) -> Decision {
         evaluate(
             input: input, output: output, tone: tone,
             inputLanguage: TranscriptLanguageDetector.hypothesis(input),
-            outputLanguage: TranscriptLanguageDetector.hypothesis(output)
+            outputLanguage: TranscriptLanguageDetector.hypothesis(output), editBudgetWordCount: editBudgetWordCount
         )
     }
 
@@ -26,7 +26,7 @@ nonisolated enum PolishSafetyCheck {
     static func evaluate(
         input: String, output: String, tone: ToneStyle,
         inputLanguage: TranscriptLanguageDetector.Hypothesis?,
-        outputLanguage: TranscriptLanguageDetector.Hypothesis?
+        outputLanguage: TranscriptLanguageDetector.Hypothesis?, editBudgetWordCount: Int? = nil
     ) -> Decision {
         func reject(_ reason: Rejection) -> Decision {
             Decision(text: input, rejection: reason)
@@ -68,8 +68,12 @@ nonisolated enum PolishSafetyCheck {
         }
         let additions = after.filter { !original.contains($0) && !functionWords.contains($0) }.count
         let allAdditions = after.filter { !original.contains($0) }.count
-        if additions > max(copyEdit ? 1 : 3, Int(Double(before.count) * (copyEdit ? 0.12 : 0.5))) ||
-            allAdditions > max(copyEdit ? 2 : 3, Int(Double(before.count) * (copyEdit ? 0.25 : 0.4))) {
+        // Recording groups share the document's original edit allowance;
+        // coverage/order/length still use this group's own words. Delivery
+        // checks the full document again with the unchanged default budget.
+        let budgetWords = max(before.count, editBudgetWordCount ?? before.count)
+        if additions > max(copyEdit ? 1 : 3, Int(Double(budgetWords) * (copyEdit ? 0.12 : 0.5))) ||
+            allAdditions > max(copyEdit ? 2 : 3, Int(Double(budgetWords) * (copyEdit ? 0.25 : 0.4))) {
             return reject(.newContent)
         }
         if !preservesSentenceCoverage(input: input, sentences: inputSentences, after: Set(after), copyEdit: copyEdit) {

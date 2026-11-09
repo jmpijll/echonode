@@ -22,6 +22,7 @@ final class DictationOutcomeBuilder {
     var recordingPreview: RecordingTranscription?
     var recordingPolish: RecordingPolish?
     var recordingField: PinnedField?
+    var recordingRecognition: RecordingRecognition?
 
     init(
         settings: SettingsStore,
@@ -66,7 +67,7 @@ final class DictationOutcomeBuilder {
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         let (bundleID, url) = (destination.bundleID, destination.url)
         let field = contextReader.pin(destination)
-        let preparedPolish = await finishRecordingPreview()
+        let prepared = await finishRecordingPreview()
         #if DEBUG
             let vadInterval = LatencySignposts.begin(.vad)
         #endif
@@ -90,10 +91,14 @@ final class DictationOutcomeBuilder {
                     let engineInterval = LatencySignposts.begin(.engine)
                     defer { LatencySignposts.end(.engine, engineInterval) }
                 #endif
-                transcript = try await modelManager.transcribe(
-                    trimmed, language: language, using: engine, terms: terms,
-                    includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence
-                )
+                if terms.isEmpty, let recognized = prepared.recognition?.matching(trimmed, language: language, engine: engine) {
+                    transcript = recognized
+                } else {
+                    transcript = try await modelManager.transcribe(
+                        trimmed, language: language, using: engine, terms: terms,
+                        includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence
+                    )
+                }
             }
             transcript = await boosted(transcript, terms: terms, audioSamples: trimmed)
             transcript = withDetectedLanguage(transcript)
@@ -101,7 +106,7 @@ final class DictationOutcomeBuilder {
                 language: language, intensity: intensity, fieldContext: polishContext(for: field), bundleID: bundleID
             )
             let outcome = await enhancer.enhanceAndPolish(
-                transcript, resolution: resolution, duration: duration, engine: engine, recordingPolish: preparedPolish
+                transcript, resolution: resolution, duration: duration, engine: engine, recordingPolish: prepared.polish
             )
             return (outcome, trimmed)
         } catch {

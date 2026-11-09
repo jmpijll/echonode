@@ -72,9 +72,8 @@ normalization. These are small fixed samples, not a population accuracy claim.
 ## Candidate under test
 
 Ultra/Keep my words prepares guarded completed prose while recording. Every
-three seconds of captured PCM, a preview decodes the entire available prefix.
-The final release still trims and decodes the complete recording with the
-unchanged engine, preserving its word timings and avoiding a new audio seam.
+second of captured PCM, a preview decodes the entire available prefix.
+Final release still trims the complete recording. A completed preview is reused only for byte-identical trimmed PCM and the same engine/language; otherwise the unchanged engine decodes the entire clip. This retains word timings and avoids a new audio seam.
 The measured final whole-clip decode costs only about 0.28 seconds at 45 s;
 retaining it deliberately spends that cost to validate every preview word.
 There is no second ASR model or persistent decoder state.
@@ -82,7 +81,7 @@ There is no second ASR model or persistent decoder state.
 `RecordingPolish` groups at natural sentence boundaries with a 24-word target,
 never cutting an indivisible sentence/run-on or detaching a corrective
 continuation. It prepares groups followed by more prose, or a tail unchanged across two
-three-second previews, because ASR can punctuate an unfinished tail. Foundation Models generations are serial; ASR
+one-second previews, because ASR can punctuate an unfinished tail. Foundation Models generations are serial; ASR
 and polish can overlap recording. Each result passes the existing per-group
 coverage check and falls back to its exact input on failure. Final reuse
 requires exact cleaned text, instructions and first-group field context.

@@ -115,6 +115,25 @@ import Testing
         #expect(await model.inputs == [input])
     }
 
+    @Test func shortGroupsUseTheDocumentsUnchangedEditAllowanceWithoutAnotherGeneration() async {
+        let original = "Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand "
+            + "een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd."
+        let corrected = "Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand "
+            + "een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde."
+        #expect(PolishSafetyCheck.check(input: original, output: corrected, tone: .keepMyWords).rejection == .newContent)
+        let model = RecordingPolishModel(responses: [original: corrected])
+        let cache = RecordingPolish(polisher: model)
+        let input = original + " " + first + " " + second + " " + third
+        cache.offer(input, configuration: configuration, fieldContext: nil)
+        await cache.waitForPendingWork()
+        let calls = await model.inputs.count
+        let output = await cache.finish(input, context: nil, configuration: configuration)
+        #expect(output.contains(corrected))
+        #expect(output.contains(third))
+        #expect(await model.inputs.count == calls + 1)
+        #expect(PolishSafetyCheck.check(input: input, output: output, tone: .keepMyWords).rejection == nil)
+    }
+
     @Test func cancellationStopsQueuedWorkAndRejectsLateOffers() async {
         let model = RecordingPolishModel()
         let cache = RecordingPolish(polisher: model)
@@ -146,14 +165,16 @@ private actor RecordingPolishModel: DictationPolishing {
     private(set) var inputs: [String] = []
     private(set) var contexts: [String?] = []
     let answer: String?
+    let responses: [String: String]
 
-    init(answer: String? = nil) {
+    init(answer: String? = nil, responses: [String: String] = [:]) {
         self.answer = answer
+        self.responses = responses
     }
 
     func polish(_ text: String, context: String?, configuration _: PolishPromptBuilder.Configuration) async -> String {
         inputs.append(text)
         contexts.append(context)
-        return answer ?? text.replacingOccurrences(of: "reports is", with: "reports are")
+        return responses[text] ?? answer ?? text.replacingOccurrences(of: "reports is", with: "reports are")
     }
 }

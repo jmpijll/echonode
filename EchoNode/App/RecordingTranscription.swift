@@ -1,34 +1,56 @@
 import Foundation
 
-/// Feeds full-prefix previews to background polish. Final recognition still
-/// uses the complete recording, so no new audio/word seam reaches the user.
-/// Capture and the recovery spool keep their original, independent samples.
+/// Whole-prefix previews prepare polish without introducing an audio seam.
+/// Capture's accumulator/spool remain authoritative. If inference falls behind,
+/// process the newest prefix once instead of decoding every queued snapshot.
 @MainActor final class RecordingTranscription {
     private let continuation: AsyncStream<[Float]>.Continuation
-    private let task: Task<Void, Never>
+    private let intervalSamples: Int
+    private let process: @MainActor ([Float]) async -> Void
+    private var inputTask: Task<Void, Never>?
+    private var workTask: Task<Void, Never>?
+    private var samples: [Float] = []
+    private var previousCount = 0
+    private var isCancelled = false
 
-    init(
-        intervalSamples: Int = 3 * 16000,
-        process: @escaping @MainActor ([Float]) async -> Void
-    ) {
+    #if DEBUG
+        var receivedSampleCount: Int {
+            samples.count
+        }
+    #endif
+
+    init(intervalSamples: Int = 16000, process: @escaping @MainActor ([Float]) async -> Void) {
         let (input, continuation) = AsyncStream<[Float]>.makeStream()
         self.continuation = continuation
-        task = Task {
-            var samples: [Float] = []
-            var previousCount = 0
+        self.intervalSamples = intervalSamples
+        self.process = process
+        inputTask = Task { [weak self] in
             for await chunk in input {
-                guard !Task.isCancelled else { break }
+                guard let self, !Task.isCancelled, !isCancelled else { break }
                 samples.append(contentsOf: chunk)
-                guard samples.count - previousCount >= intervalSamples else { continue }
-                previousCount = samples.count
-                await process(samples)
+                if samples.count - previousCount >= intervalSamples, workTask == nil {
+                    workTask = Task { [weak self] in
+                        guard let self else { return }
+                        await processAvailable()
+                    }
+                }
             }
         }
     }
 
     isolated deinit {
         continuation.finish()
-        task.cancel()
+        inputTask?.cancel()
+        workTask?.cancel()
+    }
+
+    private func processAvailable() async {
+        while !isCancelled, !Task.isCancelled, samples.count - previousCount >= intervalSamples {
+            let snapshot = samples
+            previousCount = snapshot.count
+            await process(snapshot)
+        }
+        workTask = nil
     }
 
     var sampleSink: @Sendable ([Float]) -> Void {
@@ -37,12 +59,17 @@ import Foundation
     }
 
     func cancel() {
+        isCancelled = true
         continuation.finish()
-        task.cancel()
+        inputTask?.cancel()
+        workTask?.cancel()
     }
 
     func finish() async {
+        let input = inputTask
+        let work = workTask
         cancel()
-        await task.value
+        await input?.value
+        await work?.value
     }
 }

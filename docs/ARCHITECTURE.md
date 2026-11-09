@@ -30,14 +30,10 @@ flowchart LR
 Two more entry points reuse this same engine/enhancement machinery without a live recording: **file transcription** (M17, `FileTranscriptionCoordinator`) transcribes an existing audio file — normalization and optional vocabulary boosting, without the cleanup pipeline or AI polish — to a sibling `.txt` and the clipboard; **Transforms and Casing** (M16/M24, `CommandModeCoordinator` + `TransformRunner`) rewrite or re-case the current selection with no capture step at all.
 
 Ultra with Keep my words also does work during recording. `RecordingTranscription`
-(`App/`) feeds complete-prefix previews every three seconds of PCM to
-`DictationOutcomeBuilder+Recording`. The release path still performs the normal
-whole-clip VAD/ASR pass; previews never become the raw transcript or confidence
-source. `RecordingPolish` (`Core/Enhancement/`) prepares completed natural
+(`App/`) feeds complete-prefix previews every second of PCM to
+`DictationOutcomeBuilder+Recording`. The release path still performs whole-clip VAD; ASR is reused only when a completed preview recognized byte-identical trimmed PCM with the same engine/language. Otherwise the full clip is decoded. Preview queues coalesce instead of accumulating stale work. `RecordingPolish` (`Core/Enhancement/`) prepares completed natural
 sentence groups with serial, guarded Foundation Models calls. Final reuse needs
-exact cleaned text, instructions and first-group field context. Missing groups
-run on demand, then the joined document passes coverage again without a full
-re-polish. The original accumulator/spool and all insertion/review gates remain
+exact cleaned text, instructions and first-group field context. Missing groups run on demand. Group proposals use the document's existing new-word allowance with per-group coverage; the joined document then passes the unchanged document guard without a full re-polish. The original accumulator/spool and all insertion/review gates remain
 in place. Cancellation closes the preview input and cancels recording-owned
 work. Translation, vocabulary boosting, other engines and rewriting tones keep
 the existing path. See the [measurement report](research/2026-11-stop-to-text-latency.md).

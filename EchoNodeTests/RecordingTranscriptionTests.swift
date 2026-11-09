@@ -44,6 +44,33 @@ import Testing
         #expect(snapshots == [[1, 2, 3]])
     }
 
+    @Test func aSlowDecoderSkipsStaleSnapshotsAndProcessesTheLatestCompletePrefix() async {
+        let gate = AttemptGate()
+        var snapshots: [[Float]] = []
+        let preview = RecordingTranscription(intervalSamples: 3) { samples in
+            snapshots.append(samples)
+            if snapshots.count == 1 {
+                await gate.wait()
+            }
+        }
+        let sink = preview.sampleSink
+        sink([1, 2, 3])
+        while snapshots.isEmpty {
+            await Task.yield()
+        }
+        sink([4, 5, 6])
+        sink([7, 8, 9])
+        while preview.receivedSampleCount < 9 {
+            await Task.yield()
+        }
+        gate.release()
+        while snapshots.count < 2 {
+            await Task.yield()
+        }
+        await preview.finish()
+        #expect(snapshots == [[1, 2, 3], [1, 2, 3, 4, 5, 6, 7, 8, 9]])
+    }
+
     @Test func aNewRecordingNeverInheritsAnOldCallbackOrSamples() async {
         var old: [[Float]] = []
         var fresh: [[Float]] = []
