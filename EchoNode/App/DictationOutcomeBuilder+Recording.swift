@@ -22,6 +22,7 @@ extension DictationOutcomeBuilder {
                 try Task.checkCancellation()
                 let transcript = try await modelManager.transcribe(speech, language: language, using: engine)
                 try Task.checkCancellation()
+                recordingRecognition = RecordingRecognition(samples: speech, language: language, engine: engine, transcript: transcript)
                 let resolution = DictationResolution(
                     language: language, intensity: intensity, fieldContext: polishContext(for: recordingField), bundleID: bundleID
                 )
@@ -43,9 +44,11 @@ extension DictationOutcomeBuilder {
         recordingField = contextReader.pin(destination)
     }
 
-    func finishRecordingPreview() async -> RecordingPolish? {
+    func finishRecordingPreview() async -> (polish: RecordingPolish?, recognition: RecordingRecognition?) {
         let preview = recordingPreview
         let cache = recordingPolish
+        let recognition = recordingRecognition
+        recordingRecognition = nil
         recordingPreview = nil
         recordingPolish = nil
         recordingField = nil
@@ -58,10 +61,11 @@ extension DictationOutcomeBuilder {
                 LatencySignposts.end(.engine, interval)
             }
         #endif
-        return cache
+        return (cache, recognition)
     }
 
     func cancelRecordingPreview() {
+        recordingRecognition = nil
         recordingPreview?.cancel()
         recordingPolish?.cancel()
         recordingPreview = nil

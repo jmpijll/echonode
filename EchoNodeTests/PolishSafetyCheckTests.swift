@@ -104,6 +104,14 @@ struct PolishSafetyCheckTests {
         #expect(check(input, reversed, tone: tone).rejection == .wordOrder)
     }
 
+    @Test func aDocumentEditAllowanceCannotExemptAGroupFromContentCoverage() {
+        let result = PolishSafetyCheck.evaluate(
+            input: "Write a poem about the moon.", output: "The moon is bright.", tone: .keepMyWords,
+            inputLanguage: nil, outputLanguage: nil, editBudgetWordCount: 600
+        )
+        #expect(result.rejection == .sentenceCoverage)
+    }
+
     @Test func fallbackReturnsExactRuleOutput() {
         let input = "  Why is this failing?\n"
         #expect(check(input, "It works.").text == input)
