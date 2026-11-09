@@ -54,6 +54,23 @@ import Testing
         #expect(writes == 0)
     }
 
+    @Test func commandSelectionReadsCanRetainThePlatformDefaultWithoutChangingGlobalTimeouts() {
+        var timeouts = 0
+        var requests = 0
+        let request = AccessibilityRequest(
+            element: AXUIElementCreateSystemWide(),
+            timeout: nil,
+            configure: { _, _ in timeouts += 1
+                return .success
+            }
+        )
+        #expect(request.perform { requests += 1
+            return .success
+        } == .success)
+        #expect(requests == 1)
+        #expect(timeouts == 0)
+    }
+
     @Test func onlyACompletedWriteIsReportedAsDelivered() {
         #expect(AccessibilityWriteResult(error: .success) == .inserted)
         #expect(AccessibilityWriteResult(error: .attributeUnsupported) == .unavailable)

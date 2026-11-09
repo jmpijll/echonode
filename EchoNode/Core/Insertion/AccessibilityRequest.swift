@@ -24,26 +24,28 @@ nonisolated enum AccessibilityWriteResult: Equatable {
     static let writeLimit: Duration = .milliseconds(200)
 
     private let element: AXUIElement
-    private let deadline: ContinuousClock.Instant
+    private let deadline: ContinuousClock.Instant?
     private let now: @MainActor () -> ContinuousClock.Instant
     private let configure: @MainActor (AXUIElement, Float) -> AXError
 
     init(
-        element: AXUIElement, timeout: Duration = Self.readLimit,
+        element: AXUIElement, timeout: Duration? = Self.readLimit,
         now: @escaping @MainActor () -> ContinuousClock.Instant = { .now },
         configure: @escaping @MainActor (AXUIElement, Float) -> AXError = AXUIElementSetMessagingTimeout
     ) {
         self.element = element
         self.now = now
         self.configure = configure
-        deadline = now().advanced(by: timeout)
+        deadline = timeout.map { now().advanced(by: $0) }
     }
 
     var hasTimeRemaining: Bool {
-        now() < deadline
+        guard let deadline else { return true }
+        return now() < deadline
     }
 
     func perform(_ operation: () -> AXError) -> AXError {
+        guard let deadline else { return operation() }
         let remaining = now().duration(to: deadline).components
         let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
         guard seconds > 0 else { return .cannotComplete }

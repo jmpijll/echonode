@@ -24,7 +24,9 @@ import ApplicationServices
 
     private let platform: any InsertionPlatform
 
-    init(platform: any InsertionPlatform = SystemInsertionPlatform()) {
+    /// Preserve command/transform selection reads: a short read timeout must
+    /// not make an existing selection look like the intentional "nothing selected" case.
+    init(platform: any InsertionPlatform = SystemInsertionPlatform(readTimeout: nil)) {
         self.platform = platform
     }
 

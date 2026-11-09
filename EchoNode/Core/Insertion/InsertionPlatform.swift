@@ -44,6 +44,12 @@ import ApplicationServices
 }
 
 struct SystemInsertionPlatform: InsertionPlatform {
+    private let readTimeout: Duration?
+
+    init(readTimeout: Duration? = AccessibilityRequest.readLimit) {
+        self.readTimeout = readTimeout
+    }
+
     var frontmostBundleID: String? {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier
     }
@@ -59,7 +65,7 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
-        let request = AccessibilityRequest(element: element)
+        let request = AccessibilityRequest(element: element, timeout: readTimeout)
         guard verdict(using: request).allowsReading else { return nil }
         let value = request.read(kAXValueAttribute)
         guard value.error == .success, let text = value.value as? String else { return nil }
@@ -75,11 +81,11 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func focusedElement() -> AXUIElement? {
-        FocusedAXElement.current()
+        FocusedAXElement.current(timeout: readTimeout)
     }
 
     func secureVerdict(of element: AXUIElement) -> SecureVerdict {
-        verdict(using: AccessibilityRequest(element: element))
+        verdict(using: AccessibilityRequest(element: element, timeout: readTimeout))
     }
 
     private func verdict(using request: AccessibilityRequest) -> SecureVerdict {
@@ -87,12 +93,12 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func fieldText(of element: AXUIElement) -> String? {
-        let result = AccessibilityRequest(element: element).read(kAXValueAttribute)
+        let result = AccessibilityRequest(element: element, timeout: readTimeout).read(kAXValueAttribute)
         return result.error == .success ? result.value as? String : nil
     }
 
     func selectedText(of element: AXUIElement) -> String? {
-        let result = AccessibilityRequest(element: element).read(kAXSelectedTextAttribute)
+        let result = AccessibilityRequest(element: element, timeout: readTimeout).read(kAXSelectedTextAttribute)
         return result.error == .success ? result.value as? String : nil
     }
 
