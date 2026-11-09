@@ -28,6 +28,13 @@ func runUnifiedVocabularyCheck() async throws {
         try await NemotronUnified.reset(manager, language: language)
         let audio = try AudioLab.synthesizedWAV(id: item.id, text: item.text, voice: item.voice)
         let samples = try loadSamples(from: audio)
+        let spot = try await ctc.spotter.spotKeywordsWithLogProbs(
+            audioSamples: samples, customVocabulary: CustomVocabularyContext(terms: encoded, minSimilarity: 0.70)
+        )
+        let nonBlankFrames = spot.logProbs.filter { row in
+            row.indices.max(by: { row[$0] < row[$1] }) != ctc.models.vocabulary.count
+        }.count
+        print("\(item.id): CTC nonblank=\(nonBlankFrames)/\(spot.logProbs.count)")
         try await NemotronUnified.append(samples, to: manager)
         let text = try await manager.finish()
         let timings = await NemotronUnified.audioTimings(manager.consumeTokenTimings(), language: language)

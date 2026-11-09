@@ -1,4 +1,4 @@
-// swift-tools-version: 5.10
+// swift-tools-version: 6.2
 import PackageDescription
 
 /// Standing candidate-model sandbox for FluidAudio-backed speech models
@@ -14,7 +14,7 @@ let package = Package(
     name: "ModelWatch",
     platforms: [.macOS("15.0")],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.0")
+        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.3", traits: ["Diarizer"])
     ],
     targets: [
         .executableTarget(

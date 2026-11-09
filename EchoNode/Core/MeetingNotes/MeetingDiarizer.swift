@@ -18,7 +18,8 @@ actor MeetingDiarizer {
             try await OfflineDiarizerModels.load(from: directory)
         }
         try Task.checkCancellation()
-        let manager = OfflineDiarizerManager(config: .default)
+        // Preserve EchoNode's pre-0.18.2 speaker assignment policy.
+        let manager = OfflineDiarizerManager(config: OfflineDiarizerConfig(exclusiveSegments: true))
         manager.initialize(models: models)
         let audio = try await AudioFileDecoder.decode(fileURL: fileURL)
         try Task.checkCancellation()

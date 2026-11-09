@@ -129,8 +129,8 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
                 vocabularyConfigured = true
                 vocabularyApplied = true
             } catch {
-                // FluidAudio 0.18.0 hardcodes its default CTC tokenizer path.
-                // EchoNode's existing post-hoc rescorer uses our explicit path.
+                // Keep dictation usable if streaming configuration fails.
+                // The post-hoc rescorer uses the same loaded CTC directory.
                 Log.asr
                     .info("Streaming vocabulary unavailable; using app-path CTC rescoring: \(error.localizedDescription, privacy: .public)")
             }

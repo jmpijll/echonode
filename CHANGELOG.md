@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Update FluidAudio to 0.18.3 for CTC vocabulary boosting on macOS 27.0.1, resumable model downloads and streaming seam repairs.
+
 ## [4.2.0] - 2026-11-05
 
 ### Fixed
