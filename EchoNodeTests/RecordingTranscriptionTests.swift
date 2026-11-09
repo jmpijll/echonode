@@ -71,6 +71,37 @@ import Testing
         #expect(snapshots == [[1, 2, 3], [1, 2, 3, 4, 5, 6, 7, 8, 9]])
     }
 
+    @Test func releaseKeepsTheActivePredictionButDoesNotDecodeQueuedPrefixes() async {
+        let gate = AttemptGate()
+        var snapshots: [[Float]] = []
+        var predictionCompleted = false
+        let preview = RecordingTranscription(intervalSamples: 3) { samples in
+            snapshots.append(samples)
+            await gate.wait()
+            predictionCompleted = !Task.isCancelled
+        }
+        preview.sampleSink([1, 2, 3])
+        while snapshots.isEmpty {
+            await Task.yield()
+        }
+        preview.sampleSink([4, 5, 6])
+        while preview.receivedSampleCount < 6 {
+            await Task.yield()
+        }
+        var releaseBegan = false
+        let release = Task {
+            releaseBegan = true
+            await preview.finish()
+        }
+        while !releaseBegan {
+            await Task.yield()
+        }
+        gate.release()
+        await release.value
+        #expect(predictionCompleted, "A non-cancellable prediction can still supply exact final recognition")
+        #expect(snapshots == [[1, 2, 3]])
+    }
+
     @Test func aNewRecordingNeverInheritsAnOldCallbackOrSamples() async {
         var old: [[Float]] = []
         var fresh: [[Float]] = []

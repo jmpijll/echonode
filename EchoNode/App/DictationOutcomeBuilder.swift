@@ -6,7 +6,7 @@ import Foundation
 /// `audio.stop()` and having a finished outcome in hand.
 ///
 /// `DictationCoordinator` owns the begin/end lifecycle, insertion, and
-/// history; this type is stateless between calls.
+/// history; previews and prepared polish belong only to the active recording.
 @MainActor
 final class DictationOutcomeBuilder {
     let settings: SettingsStore
