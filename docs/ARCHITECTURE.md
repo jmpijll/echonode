@@ -6,6 +6,14 @@ Two independent hotkey-driven loops share one phase machine (`AppState`) so only
 
 ## Pipeline (plain dictation)
 
+Dictation's remote AX reads share a 100 ms budget per operation, and the
+settable/write pair shares 200 ms (`AccessibilityRequest`). A timed-out
+mutation never falls back to paste or Return. These are IPC timeouts, not
+real-time deadlines. Own non-scratchpad key windows use in-process delivery,
+even when accessory-app frontmost reporting differs. Command/Transform/Casing
+selected-text reads keep the platform default. Site lookup requests a one-second
+Apple Event reply timeout. History persistence follows the insertion attempt.
+
 The core of the app is a dictation pipeline with four processing layers, driven end-to-end by `DictationCoordinator` (begin/end lifecycle) and `DictationOutcomeBuilder` (`App/`, M25 — everything from captured samples to a finished `CaptureOutcome`):
 
 1. **Capture** — hotkey detection (Fn hold via CGEventTap, an extra mouse button, or a configurable combo, M15) starts an `AVAudioEngine` capture session at 16 kHz on the highest-ranked connected microphone (`SettingsStore.microphoneRanking`, `MicrophoneRanking`), moving to the next one if it disappears mid-recording; Silero VAD (via FluidAudio) trims silence, with an opt-in far-more-permissive threshold for whispered speech ("Whisper mode," M20). Every chunk is also spooled to disk for crash recovery (M15). `AudioTapProcessor` also supports an optional live-sample callback (v1.2) that tees each converted chunk to a streaming or recording-preview consumer as it arrives, alongside the normal accumulate-and-return-on-`stop()` behavior — purely additive, so the original audio accumulator and recovery spool are preserved.
