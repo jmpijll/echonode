@@ -246,7 +246,7 @@ import Observation
         // gives the user time to switch windows/fields before the result is
         // actually inserted — see `InsertionService.insert(_:targeting:element:)`.
         let selectionRead = selectionReader.read()
-        let element = FocusedAXElement.current()
+        let element = FocusedAXElement.current(timeout: nil)
         let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
         // A protected field is neither read nor written to: no spoken
@@ -345,7 +345,7 @@ import Observation
         // Pinned alongside `selection` — the AI rewrite call below can
         // take a moment, and insertion should still land in the field the
         // selection came from even if focus has since moved on.
-        let element = FocusedAXElement.current()
+        let element = FocusedAXElement.current(timeout: nil)
         guard appState.transition(to: .generating) else { return }
 
         let outcome = await transformRunner.presetOutcome(preset, selection: selection, commandSession: commandSession)
@@ -374,7 +374,7 @@ import Observation
         // Pinned alongside `selection` — same reasoning as `runTransform`,
         // even though `CasingConverter` itself is synchronous/instant: keeps
         // both menu-triggered rewrite paths consistent.
-        let element = FocusedAXElement.current()
+        let element = FocusedAXElement.current(timeout: nil)
         guard appState.transition(to: .generating) else { return }
 
         let text = CasingConverter.convert(selection, to: style)
