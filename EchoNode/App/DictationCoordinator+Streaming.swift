@@ -63,6 +63,7 @@ extension DictationCoordinator {
         streamingBeginTask?.cancel()
         streamingBeginTask = nil
         streamingController.cancel()
+        transcriber.cancelRecordingPreview()
         // A model that couldn't be prepared is a different problem from a
         // microphone that wouldn't start; say which.
         let message = (error as? TranscriptionError)?.errorDescription ?? CaptureFailureStatus.couldNotStartRecording

@@ -9,15 +9,19 @@ import Foundation
 /// history; this type is stateless between calls.
 @MainActor
 final class DictationOutcomeBuilder {
-    private let settings: SettingsStore
-    private let vad: any VoiceActivityDetecting
-    private let modelManager: ModelManager
-    private let appOverrides: AppOverrideStore
-    private let enhancer: DictationEnhancer
-    private let streamingController: StreamingDictationController
-    private let vocabulary: VocabularyStore
-    private let vocabularyBoosting: VocabularyBoostingModel
-    private let contextReader: FieldContextReader
+    let settings: SettingsStore
+    let vad: any VoiceActivityDetecting
+    let modelManager: ModelManager
+    let appOverrides: AppOverrideStore
+    let enhancer: DictationEnhancer
+    let streamingController: StreamingDictationController
+    let vocabulary: VocabularyStore
+    let vocabularyBoosting: VocabularyBoostingModel
+    let contextReader: FieldContextReader
+
+    var recordingPreview: RecordingTranscription?
+    var recordingPolish: RecordingPolish?
+    var recordingField: PinnedField?
 
     init(
         settings: SettingsStore,
@@ -43,7 +47,7 @@ final class DictationOutcomeBuilder {
 
     /// A closure that reads `field`'s text for polish when the enhancer calls
     /// it, or `nil` when there is no field to read (see `FieldContextReader`).
-    private func polishContext(for field: PinnedField?) -> (@MainActor () -> String?)? {
+    func polishContext(for field: PinnedField?) -> (@MainActor () -> String?)? {
         guard let field else { return nil }
         return { [contextReader] in contextReader.contextForPolish(in: field) }
     }
@@ -62,6 +66,7 @@ final class DictationOutcomeBuilder {
     ) async -> (outcome: CaptureOutcome, trimmedSamples: [Float]?) {
         let (bundleID, url) = (destination.bundleID, destination.url)
         let field = contextReader.pin(destination)
+        let preparedPolish = await finishRecordingPreview()
         #if DEBUG
             let vadInterval = LatencySignposts.begin(.vad)
         #endif
@@ -95,7 +100,9 @@ final class DictationOutcomeBuilder {
             let resolution = DictationResolution(
                 language: language, intensity: intensity, fieldContext: polishContext(for: field), bundleID: bundleID
             )
-            let outcome = await enhancer.enhanceAndPolish(transcript, resolution: resolution, duration: duration, engine: engine)
+            let outcome = await enhancer.enhanceAndPolish(
+                transcript, resolution: resolution, duration: duration, engine: engine, recordingPolish: preparedPolish
+            )
             return (outcome, trimmed)
         } catch {
             Log.asr.error("Transcription failed: \(error.localizedDescription, privacy: .public)")
@@ -207,7 +214,7 @@ final class DictationOutcomeBuilder {
     /// set one) `transcript.detectedLanguageCode` already carried. Falls
     /// back to that engine-specific value only if the universal detector
     /// itself has nothing confident to say (very short/empty text).
-    private func withDetectedLanguage(_ transcript: Transcript) -> Transcript {
+    func withDetectedLanguage(_ transcript: Transcript) -> Transcript {
         let detected = TranscriptLanguageDetector.detect(transcript.text) ?? transcript.detectedLanguageCode
         guard detected != transcript.detectedLanguageCode else { return transcript }
         var result = transcript

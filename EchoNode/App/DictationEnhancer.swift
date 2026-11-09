@@ -5,11 +5,11 @@ import Foundation
 /// then build the outcome.
 @MainActor
 final class DictationEnhancer {
-    private let dictionary: DictionaryStore
-    private let snippets: SnippetStore
-    private let appCategories: AppCategoryStore
-    private let settings: SettingsStore
-    private let polisher: any DictationPolishing
+    let dictionary: DictionaryStore
+    let snippets: SnippetStore
+    let appCategories: AppCategoryStore
+    let settings: SettingsStore
+    let polisher: any DictationPolishing
     private let translator: any DictationTranslating
 
     init(
@@ -32,7 +32,8 @@ final class DictationEnhancer {
         _ transcript: Transcript,
         resolution: DictationResolution,
         duration: TimeInterval,
-        engine: TranscriptionEngineKind
+        engine: TranscriptionEngineKind,
+        recordingPolish: RecordingPolish? = nil
     ) async -> CaptureOutcome {
         let language = resolution.language
         let category = appCategories.category(forBundleID: resolution.bundleID)
@@ -84,13 +85,13 @@ final class DictationEnhancer {
         let attemptsPolish = PolishPromptBuilder.shouldAttempt(
             isAvailable: polisher.isAvailable, intensity: resolution.intensity, text: textToPolish
         )
-        let context = attemptsPolish ? resolution.fieldContext?() : nil
         #if DEBUG
             let polishInterval = LatencySignposts.begin(.polish)
         #endif
-        let polished = await PolishChunks.polish(textToPolish, tone: configuration.tone) { text, first in
-            await self.polisher.polish(text, context: first ? context : nil, configuration: configuration)
-        }
+        let context = attemptsPolish ? resolution.fieldContext?() : nil
+        let polished = await polishPrepared(
+            textToPolish, context: context, configuration: configuration, recordingPolish: recordingPolish
+        )
         #if DEBUG
             LatencySignposts.end(.polish, polishInterval)
         #endif
@@ -104,6 +105,18 @@ final class DictationEnhancer {
                 tokenTimings: transcript.tokenTimings
             )
         )
+    }
+
+    private func polishPrepared(
+        _ text: String, context: String?, configuration: PolishPromptBuilder.Configuration, recordingPolish: RecordingPolish?
+    ) async -> String {
+        if let recordingPolish, !settings.crossLanguageTranslationEnabled {
+            return await recordingPolish.finish(text, context: context, configuration: configuration)
+        }
+        recordingPolish?.cancel()
+        return await PolishChunks.polish(text, tone: configuration.tone) { input, first in
+            await self.polisher.polish(input, context: first ? context : nil, configuration: configuration)
+        }
     }
 
     /// Translates `text` into `target` and returns it with the language it is
