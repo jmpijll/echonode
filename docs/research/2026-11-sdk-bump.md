@@ -1,6 +1,6 @@
 # November SDK and model audit
 
-Checked 2026-11-09 against GitHub releases and Hugging Face model APIs. No model weights downloaded. Measurements use APFS clones of cached models, network denied and real app-directory writes denied.
+Checked 2026-11-09 against GitHub releases and Hugging Face model APIs. Only the approved ~106 MB auxiliary CTC repository was downloaded, into temporary storage and deleted after verification; primary ASR weights were reused from cloned caches. Measurements use APFS clones of cached models, network denied and real app-directory writes denied.
 
 ## Model repositories
 
@@ -31,13 +31,13 @@ CTC CPU mel (#1079), resumable downloads (#1090), custom CTC tokenizer directory
 
 [#1134](https://github.com/FluidInference/FluidAudio/pull/1134) merged November 8, after 0.18.3 was tagged November 7; URL/samples parity is not in this release. No unreleased commit is pinned.
 
-## Local validation and baseline review
+## Validation and baseline review
 
-`make generate`, `make build`, `make test` (1,362 tests / 150 suites) and `make lint` passed. Direct Xcode builds used worktree-local DerivedData. `make validate VALIDATION_SWIFT_FLAGS=--disable-sandbox` passed inside the outer network-denied / real-app-write-denied sandbox: 35/35 cells, 58/58 items, 406 results, no errors. The SwiftPM inner sandbox had to be disabled because nested sandbox application was denied; the outer restrictions remained enabled.
+`make generate`, `make build`, `make test` (1,362 tests / 150 suites), and strict `make lint` pass. The candidate also passes `make validate VALIDATION_SWIFT_FLAGS=--disable-sandbox` inside the outer network-denied / real-app-write-denied sandbox: 35/35 cells, 58/58 items, 406 results, zero errors. The SwiftPM inner sandbox was disabled because nested sandbox application was denied; outer restrictions remained enabled. Worktree-local DerivedData was used and deleted after verification. GitHub Actions remain paused.
 
-The baseline is byte-for-byte unchanged. 24 clean cells are identical; the 11 changed cells below include unchanged Whisper and Apple engines. Values are mean per-item WER percentages. These are comparisons against the historical baseline, not a successful paired SDK experiment. Modest Dutch Parakeet/Nemotron increases are within the standing gate tolerance, but cannot be attributed or dismissed without the paired control.
+The baseline is byte-for-byte unchanged. Twenty-four clean cells are identical; all 11 historical-baseline changes are shown below. These values alone are confounded by changes in unchanged engines; the completed paired control in the next section resolves the required English/Dutch Parakeet/Nemotron/Whisper cells. No cells were re-recorded and no gate tolerance/coverage changed.
 
-| Cell | Baseline WER | 0.18.3 WER | Change (points) |
+| Historical baseline cell | Baseline WER | Candidate WER | Change (points) |
 | --- | ---: | ---: | ---: |
 | Apple Speech (Streaming) / en / clean | 17.3397% | 15.0353% | -2.3044 |
 | Apple Speech (Streaming) / nl / clean | 21.8268% | 18.3486% | -3.4782 |
@@ -51,11 +51,69 @@ The baseline is byte-for-byte unchanged. 24 clean cells are identical; the 11 ch
 | Whisper / es / clean | 66.5541% | 64.6310% | -1.9231 |
 | Whisper / nl / clean | 22.5846% | 26.3243% | +3.7397 |
 
-No cells were re-recorded: doing so would hide unresolved changes, including changes in engines whose SDK did not change. A retained 0.18.0 executable was run against the same isolated inputs as a control, but terminated with exit 137 before producing scores; free disk had fallen to approximately 100 MB. Its cause is not established. No paired no-regression claim is made. Disposable worktree build outputs and cloned models were cleaned afterward.
+## Paired SDK verification (2026-11-09)
 
-## Required follow-up before marking ready
+The required control is complete. Two fresh-process runs per SDK used identical cached synthetic inputs and cloned model files, with order **0.18.0 → 0.18.3 → 0.18.3 → 0.18.0** for each engine. The temporary harness entry point reused `buildBenchTasks(regressionOnly: true)`, the existing engine loaders, `runParakeet`, `runNemotron`, `runWhisper` and `WER.compute`; it selected the 19 English and 15 Dutch items and loaded only one engine at a time. No recognition wrapper or decoding setting changed between SDKs. WhisperKit stayed at 1.1.1. All six requested/adjacent cells, all 102 engine/item combinations and all 408 scored outputs had identical transcripts and WER across both SDKs and repeats. Observed repeat variation was zero. This verifies the minimum requested English/Dutch scope, not a new paired FLEURS or long-form study.
 
-- The existing CTC cache is incomplete: its mel model has no `coremldata.bin` (and the cache lacks the tokenizer). The 0.18.0 vocabulary check failed before inference; denied networking prevented automatic repair. This does **not** establish that 0.18.0 currently produces all blanks here, nor that 0.18.3 fixes measured output on this machine. Replacing the CTC repository is about 106 MB, above the owner's limit; approval was requested and no weights were downloaded.
-- `nemotron-vocabulary` now prints CTC nonblank/total frame counts for a reproducible before/after check. Verify all eight jargon cases with complete isolated models and inspect streaming configuration, false replacements and fallback output. The tokenizer-path defect is fixed in upstream source, but the app's post-hoc fallback is intentionally retained pending that check.
-- Repeat the paired 0.18.0/0.18.3 control when disk and the shared lock permit, especially the changed Dutch cells. The passing tolerance gate alone is not evidence of strictly unchanged accuracy.
-- Physical microphone and real Meeting Notes checks remain owner-run. No installed/running app was launched, TCC changed, or enrollment/defaults/store/spool touched.
+Mean per-item WER percentages (two identical repeats per SDK):
+
+| Engine / language | Items per run | 0.18.0 | 0.18.3 | Paired change (points) |
+| --- | ---: | ---: | ---: | ---: |
+| Parakeet / en | 19 | 6.8571% | 6.8571% | +0.0000 |
+| Parakeet / nl | 15 | 24.7370% | 24.7370% | +0.0000 |
+| Nemotron / en | 19 | 11.1407% | 11.1407% | +0.0000 |
+| Nemotron / nl | 15 | 25.3353% | 25.3353% | +0.0000 |
+| Whisper / en | 19 | 26.4523% | 26.4523% | +0.0000 |
+| Whisper / nl | 15 | 26.3243% | 26.3243% | +0.0000 |
+
+The changed historical Parakeet/Nemotron/Whisper cells also occur on 0.18.0 today. They are not caused by the SDK bump on these fixed inputs. Their historical cause was not investigated. The unchanged Apple paths were not part of this focused control. The checked-in baseline stays byte-for-byte unchanged; no tolerance or coverage was relaxed.
+
+## CTC and eight vocabulary cases
+
+The approved CTC repository (~106 MB, revision `accdafd8cf8a2ff1cabe3c11e54416b405d409aa`) was downloaded into an isolated temporary directory. Both SDKs loaded exactly these files. Network access and writes to the real EchoNode/FluidAudio cache roots were denied during inference. SDK offline mode was also enabled. The real incomplete cache was never repaired or used for CTC inference.
+
+0.18.0 returned **zero nonblank argmax frames in all eight cases** on this M4/macOS 27.0.1; 0.18.3 returned nonblank frames in every case, verifying #1079 with complete models. This establishes broken acoustic CTC output on 0.18.0, not that its entire rescoring pipeline does nothing: its bias/string-matching path still changed seven transcripts despite the all-blank evidence.
+
+0.18.0 streaming vocabulary configuration failed for every case because it read the absent default-cache tokenizer. Its explicit-path post-hoc fallback ran. On 0.18.3 configuration succeeded for every case using the tokenizer next to the loaded CTC models, verifying #1126. The normal successful path no longer needs the post-hoc tokenizer workaround. **Keep the fallback in this PR** as error recovery; removal is a separate change.
+
+| Case | 0.18.0 nonblank/total | 0.18.3 nonblank/total | Final WER 0.18.0 | Final WER 0.18.3 |
+| --- | ---: | ---: | ---: | ---: |
+| en-jargon-1 | 0/81 | 47/81 | 5.5556% | 0.0000% |
+| en-jargon-2 | 0/68 | 40/68 | 15.3846% | 15.3846% |
+| en-jargon-3 | 0/78 | 44/78 | 0.0000% | 0.0000% |
+| nl-jargon-1 | 0/83 | 21/83 | 0.0000% | 0.0000% |
+| nl-jargon-2 | 0/70 | 27/70 | 7.1429% | 7.1429% |
+| de-jargon-1 | 0/82 | 32/82 | 0.0000% | 0.0000% |
+| fr-jargon-1 | 0/75 | 13/75 | 18.7500% | 18.7500% |
+| es-jargon-1 | 0/91 | 33/91 | 47.0588% | 47.0588% |
+
+Final text is unchanged in six cases. `en-jargon-1` improves by preserving the possessive in "EchoNode's" (WER 5.5556% → 0%). `en-jargon-2` restores the final period (normalized WER unchanged). No case regresses. Nemotron/Nemetron and the French/Spanish errors remain; eight synthetic cases do not establish broad vocabulary accuracy. The app's 0.70 similarity floor and disabled spotter rescue were preserved. In the harness log, 0.18.3's `raw` field is already streaming-rescored; its `changed=false` only means no additional post-hoc pass, not that streaming boosting did nothing. Vocabulary WER above uses the canonical corpus references and the harness's punctuation/case-insensitive word edit-distance normalization.
+
+<details><summary>Final vocabulary text (all eight cases)</summary>
+
+- **en-jargon-1** — 0.18.0: I'm testing whether EchoNode FluidAudio engine can run inside a Kubernetes cluster using CoreML for inference.
+
+  0.18.3: I'm testing whether EchoNode's FluidAudio engine can run inside a Kubernetes cluster using CoreML for inference.
+- **en-jargon-2** — 0.18.0: The NVIDIA Nemetron model uses a TDT decoder architecture similar to Parakeet
+
+  0.18.3: The NVIDIA Nemetron model uses a TDT decoder architecture similar to Parakeet.
+- **en-jargon-3** — both: Can you check if the WhisperKit Large V3 turbo checkpoint supports metal acceleration on Apple Silicon?
+- **nl-jargon-1** — both: Ik test of de FluidAudio engine van EchoNode kan draaien in een Kubernetes cluster met CoreML voor inferentie.
+- **nl-jargon-2** — both: Het nemotro model van Nvidia gebruikt een TDT-decoder, vergelijkbaar met die van Parakeet.
+- **de-jargon-1** — both: Ich teste, ob die FluidAudio Engine von EchoNode in einem Kubernetes Cluster mit CoreML laufen kann.
+- **fr-jargon-1** — both: Je teste si le moteur FluidAudio des show notes peut fonctionner dans un cluster Kubernetes avec CoreML.
+- **es-jargon-1** — both: Estoy probando CL motor FluidAudio de EchoNode pure de Ecutarse en un cluster de Kubernetes Concor ML.
+
+</details>
+
+## Real CTC cache: code-only finding
+
+The real cache's missing `coremldata.bin` / tokenizer is a separate finding from the macOS CTC inference bug. No app was launched and that cache was not repaired or changed.
+
+`VocabularyBoostingModel.downloadAndLoad()` calls `CtcModels.downloadAndLoad(to: modelDirectory)` and then `CtcTokenizer.load(from: modelDirectory)`. `runPrepare()` only sets `loaded` / `.ready` after the whole operation succeeds. Failure is logged and shown as `.failed` in the Vocabulary pane. Startup (when boosting is enabled), the enable toggle and pane `.task` call `prepare()`. Thus the observed incomplete cache does **not** silently become a ready model that boosts nothing. In 0.18.3, `ModelHub.loadModelsOnce` calls `ModelCache.incompleteFiles` and downloads missing/incomplete bundles; it also validates compiled layout before loading. The absent mel `coremldata.bin` triggers repair on a normal online prepare. If repair fails, dictation continues without boosting and the Vocabulary pane reports failure.
+
+There is a narrower repair gap: FluidAudio's CTC `requiredModels` contains only the mel and encoder bundles, not `tokenizer.json` / `vocab.json`. If both bundles are complete but only a sidecar is missing, the SDK can skip downloading; the app detects the tokenizer load error and reports failure, but retry can repeat it. A separate fix should validate both sidecars before declaring the cache complete, fetch missing/invalid sidecars into staging from the model's intended revision, then atomically install and reload them. Keep the existing all-or-nothing `Loaded` publication, failure UI, cancellation and concurrent-prepare deduplication. Do not implement that repair in this SDK PR.
+
+## Resource discipline and limits
+
+The resource guard waited in five-minute background intervals until ≥3 GiB free and the shared lock were available, and rechecked before heavy phases. Builds/series held the shared lock and released it between phases. Each Swift package build output was deleted after its executable/resource bundle was retained; there was no parallel DerivedData. The isolated CTC download, cloned model files, temporary package, both executables and their resource bundles have all been deleted. No installed app launch, TCC change, real defaults/store/recovery/enrollment mutation, merge or tag. Physical microphone and real Meeting Notes checks remain owner-run.
