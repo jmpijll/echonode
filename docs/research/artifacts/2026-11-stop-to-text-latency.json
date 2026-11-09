@@ -1,0 +1,925 @@
+{
+  "date": "2026-11-09",
+  "host": "M4, 16 GB, macOS 27.0.1",
+  "settings": "Ultra, Auto, Light, Keep my words, vocabulary/translation off",
+  "delivery": "in-memory; excludes physical capture/unmute and remote AX/paste",
+  "cases": [
+    {
+      "id": "en-10",
+      "language": "en",
+      "seconds": 9.9,
+      "reference": "as light pollution in their heyday was not the kind of problem it is today they are usually located in cities or at campuses easier to reach than those built in modern times",
+      "segments": [
+        {
+          "id": "en_us_0009",
+          "start": 0,
+          "seconds": 9.9,
+          "reference": "as light pollution in their heyday was not the kind of problem it is today they are usually located in cities or at campuses easier to reach than those built in modern times"
+        }
+      ],
+      "audioSHA256": "2a0467cc88c9f7e30a2817a229366eaefc49e1619be8e3f50c3e2117b5a81cd6"
+    },
+    {
+      "id": "en-45",
+      "language": "en",
+      "seconds": 45.0,
+      "reference": "however due to the slow communication channels styles in the west could lag behind by 25 to 30 year all nouns alongside the word sie for you always begin with a capital letter even in the middle of a sentence the other nominations include best picture director cinematography costume design film-editing original score production design sound editing sound mixing and original screenplay in the north the region is bounded by the sahel and in the south and west by the atlantic ocean",
+      "segments": [
+        {
+          "id": "en_us_0000",
+          "start": 0,
+          "seconds": 10.56,
+          "reference": "however due to the slow communication channels styles in the west could lag behind by 25 to 30 year"
+        },
+        {
+          "id": "en_us_0001",
+          "start": 11.06,
+          "seconds": 8.76,
+          "reference": "all nouns alongside the word sie for you always begin with a capital letter even in the middle of a sentence"
+        },
+        {
+          "id": "en_us_0029",
+          "start": 20.32,
+          "seconds": 14.6,
+          "reference": "the other nominations include best picture director cinematography costume design film-editing original score production design sound editing sound mixing and original screenplay"
+        },
+        {
+          "id": "en_us_0031",
+          "start": 35.42,
+          "seconds": 9.58,
+          "reference": "in the north the region is bounded by the sahel and in the south and west by the atlantic ocean"
+        }
+      ],
+      "audioSHA256": "fe3308796cf581a9fbda959a85ac2db6b3cb0ff8934f5e6d2d34a92e8894ab40"
+    },
+    {
+      "id": "nl-10",
+      "language": "nl",
+      "seconds": 10.08,
+      "reference": "oliver sacks beschreef in zijn essay the president's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten",
+      "segments": [
+        {
+          "id": "nl_nl_0007",
+          "start": 0,
+          "seconds": 10.08,
+          "reference": "oliver sacks beschreef in zijn essay the president's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten"
+        }
+      ],
+      "audioSHA256": "b00d306353cae0576e182ded65a79ff6ea7fc350b2abdd31b6df45369a5a61f4"
+    },
+    {
+      "id": "nl-45",
+      "language": "nl",
+      "seconds": 45.0,
+      "reference": "volgens angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continu\u00fcmmodel het kan ook handig zijn om een wild card te kopen deze bieden of toegang tot bepaalde delen van parken in zuid-afrika of tot alle nationale parken in zuid-afrika cuomo 53 werd eerder dit jaar ingehuldigd als gouverneur en ondertekende afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseert wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan ze willen vooral graag weten hoe de aarde is ontstaan gezien het feit dat het al heel lang is geleden dat kometen met de aarde in botsing zijn gekomen",
+      "segments": [
+        {
+          "id": "nl_nl_0000",
+          "start": 0,
+          "seconds": 6.48,
+          "reference": "volgens angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continu\u00fcmmodel"
+        },
+        {
+          "id": "nl_nl_0008",
+          "start": 6.98,
+          "seconds": 8.52,
+          "reference": "het kan ook handig zijn om een wild card te kopen deze bieden of toegang tot bepaalde delen van parken in zuid-afrika of tot alle nationale parken in zuid-afrika"
+        },
+        {
+          "id": "nl_nl_0014",
+          "start": 16.0,
+          "seconds": 10.32,
+          "reference": "cuomo 53 werd eerder dit jaar ingehuldigd als gouverneur en ondertekende afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseert"
+        },
+        {
+          "id": "nl_nl_0028",
+          "start": 26.82,
+          "seconds": 18.18,
+          "reference": "wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan ze willen vooral graag weten hoe de aarde is ontstaan gezien het feit dat het al heel lang is geleden dat kometen met de aarde in botsing zijn gekomen"
+        }
+      ],
+      "audioSHA256": "ff1918c422d55f38a94cd00181b2235036e265f81e81112a687c585d04854ff9"
+    }
+  ],
+  "series": {
+    "before": {
+      "builtDebugDylibSHA256BeforeIsolationSigning": "376a7f59568b067d36510e586077ca266cc7ef74d9c81b4f006de2afcb6d9f39",
+      "sdk": "0.18.0",
+      "source": "8e70b72 with isolated DEBUG tracing",
+      "pcmClock": "speaking-duration wait without previews",
+      "cases": {
+        "en-10": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "vad": 0.019306334,
+                "engine": 0.104237208,
+                "cleanup": 0.000678458,
+                "polish": 2.521850583,
+                "insertion": 1.6292e-05
+              },
+              "seconds": 2.649760416,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.0108765,
+                "engine": 0.101673375,
+                "cleanup": 0.000216084,
+                "polish": 1.2172886250000001,
+                "insertion": 6.458e-06
+              },
+              "seconds": 1.332283667,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "vad": 0.019124417,
+                "engine": 0.757885416,
+                "cleanup": 0.000221667,
+                "polish": 2.559869042,
+                "insertion": 6.833e-06
+              },
+              "seconds": 3.3390779999999998,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.019610708,
+                "engine": 0.112432625,
+                "cleanup": 0.000240667,
+                "polish": 1.36740575,
+                "insertion": 6.667e-06
+              },
+              "seconds": 1.501905166,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            9.910756958,
+            9.910511458,
+            9.912802875,
+            9.909798709
+          ],
+          "prepareSeconds": 14.889279125
+        },
+        "en-45": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "vad": 0.053576709,
+                "engine": 0.27671575,
+                "cleanup": 0.000666875,
+                "polish": 3.869713375,
+                "insertion": 2.1208e-05
+              },
+              "seconds": 4.2097795,
+              "polish_requests": 1,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.04819277108433735
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.055171875,
+                "engine": 0.275292375,
+                "cleanup": 0.00024525,
+                "polish": 2.540477708,
+                "insertion": 5.542e-06
+              },
+              "seconds": 2.873376958,
+              "polish_requests": 1,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.04819277108433735
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "vad": 0.055365958,
+                "engine": 0.278486833,
+                "cleanup": 0.000270875,
+                "polish": 3.692079292,
+                "insertion": 6.958e-06
+              },
+              "seconds": 4.028463708,
+              "polish_requests": 1,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.04819277108433735
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.041093708,
+                "engine": 0.274179209,
+                "cleanup": 0.000270042,
+                "polish": 2.511163292,
+                "insertion": 2.1958e-05
+              },
+              "seconds": 2.828644375,
+              "polish_requests": 1,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.04819277108433735
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            45.004487459,
+            45.005553958,
+            45.008419459,
+            45.007450291
+          ],
+          "prepareSeconds": 15.559142167
+        },
+        "nl-10": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "vad": 0.020023833,
+                "engine": 0.146120709,
+                "cleanup": 0.001156291,
+                "polish": 1.541045541,
+                "insertion": 2.3375e-05
+              },
+              "seconds": 1.715324292,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.012386792,
+                "engine": 0.113057292,
+                "cleanup": 0.000248584,
+                "polish": 1.6133102080000001,
+                "insertion": 8.834e-06
+              },
+              "seconds": 1.7409626249999999,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "vad": 0.020041375,
+                "engine": 0.124264208,
+                "cleanup": 0.000215584,
+                "polish": 1.50384425,
+                "insertion": 8.458e-06
+              },
+              "seconds": 1.6504535420000002,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.020211667,
+                "engine": 0.122445708,
+                "cleanup": 0.000240125,
+                "polish": 1.535251375,
+                "insertion": 1e-05
+              },
+              "seconds": 1.6802305,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            10.090617875,
+            10.088613,
+            10.091083958,
+            10.088979625
+          ],
+          "prepareSeconds": 0.10320175
+        },
+        "nl-45": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "vad": 0.055586958,
+                "engine": 0.507744084,
+                "cleanup": 0.000648291,
+                "polish": 3.641083083,
+                "insertion": 1.4708e-05
+              },
+              "seconds": 4.21014125,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.048444542,
+                "engine": 0.509397375,
+                "cleanup": 0.000287084,
+                "polish": 3.3338995000000002,
+                "insertion": 5.958e-06
+              },
+              "seconds": 3.893889708,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "vad": 0.05539425,
+                "engine": 0.491182541,
+                "cleanup": 0.000258125,
+                "polish": 3.384366666,
+                "insertion": 5.375e-06
+              },
+              "seconds": 3.933056583,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.042711041,
+                "engine": 0.492873666,
+                "cleanup": 0.0002735,
+                "polish": 3.728009541,
+                "insertion": 7.084e-06
+              },
+              "seconds": 4.26602775,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            45.00318075,
+            45.003567167,
+            45.012453084,
+            45.0077885
+          ],
+          "prepareSeconds": 11.779463
+        }
+      }
+    },
+    "after": {
+      "builtDebugDylibSHA256BeforeIsolationSigning": "b876e7cea3325e5406c5c7e19e5ab87583a9f5bfc59580a2cf269ab3dfd81e51",
+      "sdk": "0.18.3",
+      "source": "8903c24",
+      "pcmClock": "absolute 200 ms packet end",
+      "cases": {
+        "en-10": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "engine": 0.09811808400000001,
+                "vad": 0.020099666,
+                "cleanup": 0.000207125,
+                "modelResponse": 1.329655458,
+                "polish": 1.333721458,
+                "insertion": 1.5792e-05
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.454672958,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.088869666,
+                "vad": 0.010350458,
+                "cleanup": 0.000210292,
+                "modelResponse": 1.2384565,
+                "polish": 1.242240791,
+                "insertion": 5.333e-06
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.343726542,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "engine": 0.07727175,
+                "vad": 0.007029625,
+                "cleanup": 0.000250708,
+                "modelResponse": 1.62242775,
+                "polish": 1.626384125,
+                "insertion": 5.959e-06
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.713291167,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.080858334,
+                "vad": 0.00642175,
+                "cleanup": 0.00020825,
+                "modelResponse": 1.318677125,
+                "polish": 1.3225455,
+                "insertion": 3.75e-06
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.411933917,
+              "polish_requests": 1,
+              "raw_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "delivered_transcript": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+              "rawWER": 0.0,
+              "deliveredWER": 0.0
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            9.907946667000001,
+            9.910129916,
+            9.901828791,
+            9.900469583
+          ],
+          "prepareSeconds": 0.092993166
+        },
+        "en-45": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "engine": 0.321601542,
+                "vad": 0.030644042,
+                "cleanup": 0.000162833,
+                "polish": 0.013238709,
+                "insertion": 1.1625e-05
+              },
+              "background_polish_requests": 6,
+              "seconds": 0.367188084,
+              "polish_requests": 0,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.03614457831325301
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.315904167,
+                "vad": 0.030362959,
+                "cleanup": 0.000238166,
+                "polish": 0.014224375,
+                "insertion": 3.458e-06
+              },
+              "background_polish_requests": 6,
+              "seconds": 0.36273275,
+              "polish_requests": 0,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.03614457831325301
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "engine": 0.369668542,
+                "vad": 0.028258834,
+                "cleanup": 0.0002835,
+                "polish": 0.01461075,
+                "insertion": 4.25e-06
+              },
+              "background_polish_requests": 6,
+              "seconds": 0.41473625,
+              "polish_requests": 0,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.03614457831325301
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.319580666,
+                "vad": 0.030635417,
+                "cleanup": 0.00025,
+                "polish": 0.013944583,
+                "insertion": 3.917e-06
+              },
+              "background_polish_requests": 6,
+              "seconds": 0.366285792,
+              "polish_requests": 0,
+              "raw_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the world say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "delivered_transcript": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, Cosmic design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+              "rawWER": 0.04819277108433735,
+              "deliveredWER": 0.03614457831325301
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            45.005136958,
+            45.005141791,
+            45.005050875,
+            45.010070625
+          ],
+          "prepareSeconds": 0.093786
+        },
+        "nl-10": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "engine": 0.145816209,
+                "vad": 0.006335417,
+                "cleanup": 0.00019725,
+                "modelResponse": 1.506674708,
+                "polish": 1.5112355,
+                "insertion": 2.1e-05
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.6655054580000002,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.144499,
+                "vad": 0.006522333,
+                "cleanup": 0.0001775,
+                "modelResponse": 1.533577292,
+                "polish": 1.5380379579999999,
+                "insertion": 8.625e-06
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.691595708,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "engine": 0.146036541,
+                "vad": 0.006280375,
+                "cleanup": 0.000218916,
+                "modelResponse": 1.661033458,
+                "polish": 1.6657434580000001,
+                "insertion": 1.1542e-05
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.8205082080000001,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.130877792,
+                "vad": 0.006555583,
+                "cleanup": 0.000193125,
+                "modelResponse": 1.60942675,
+                "polish": 1.613290041,
+                "insertion": 8.5e-06
+              },
+              "background_polish_requests": 0,
+              "seconds": 1.752842791,
+              "polish_requests": 1,
+              "raw_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "delivered_transcript": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+              "rawWER": 0.034482758620689655,
+              "deliveredWER": 0.034482758620689655
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            10.086334666,
+            10.085873917,
+            10.090082,
+            10.08410525
+          ],
+          "prepareSeconds": 0.096982792
+        },
+        "nl-45": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "engine": 0.639707375,
+                "vad": 0.025730833,
+                "cleanup": 0.000312792,
+                "polish": 0.434617708,
+                "insertion": 1.9041e-05
+              },
+              "background_polish_requests": 7,
+              "seconds": 1.102496542,
+              "polish_requests": 0,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.7550801260000001,
+                "vad": 0.028089042,
+                "cleanup": 0.000332833,
+                "polish": 0.268960167,
+                "insertion": 4.583e-06
+              },
+              "background_polish_requests": 7,
+              "seconds": 1.054751208,
+              "polish_requests": 0,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "engine": 0.780429624,
+                "vad": 0.027268,
+                "cleanup": 0.000305958,
+                "polish": 0.23367775,
+                "insertion": 4.541e-06
+              },
+              "background_polish_requests": 7,
+              "seconds": 1.04364675,
+              "polish_requests": 0,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "engine": 0.7433375,
+                "vad": 0.026856083,
+                "cleanup": 0.000357,
+                "polish": 0.232336708,
+                "insertion": 4.375e-06
+              },
+              "background_polish_requests": 7,
+              "seconds": 1.005230542,
+              "polish_requests": 0,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            45.009884375,
+            45.005078834,
+            45.005070042,
+            45.005064
+          ],
+          "prepareSeconds": 10.798705625
+        }
+      }
+    },
+    "stress": {
+      "builtDebugDylibSHA256BeforeIsolationSigning": "376a7f59568b067d36510e586077ca266cc7ef74d9c81b4f006de2afcb6d9f39",
+      "sdk": "0.18.0",
+      "source": "8e70b72 with isolated DEBUG tracing",
+      "pcmClock": "speaking-duration wait without previews",
+      "cases": {
+        "nl-45": {
+          "runs": [
+            {
+              "phase": "first",
+              "stages": {
+                "vad": 0.045085583,
+                "engine": 2.750379417,
+                "cleanup": 0.000807834,
+                "polish": 6.393675875,
+                "insertion": 1.9709e-05
+              },
+              "seconds": 9.201287042,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.054665666,
+                "engine": 2.48424025,
+                "cleanup": 0.000339417,
+                "polish": 3.6737780840000003,
+                "insertion": 5.209e-06
+              },
+              "seconds": 6.215039958,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "idle",
+              "stages": {
+                "vad": 0.043041167,
+                "engine": 2.527175209,
+                "cleanup": 0.000308416,
+                "polish": 4.582256416,
+                "insertion": 5e-06
+              },
+              "seconds": 7.154776334,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            },
+            {
+              "phase": "warm",
+              "stages": {
+                "vad": 0.054924041,
+                "engine": 2.424781959,
+                "cleanup": 0.000276542,
+                "polish": 3.578852917,
+                "insertion": 6.125e-06
+              },
+              "seconds": 6.060825917,
+              "polish_requests": 1,
+              "raw_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "delivered_transcript": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewijd als gouverneur en ondertekende de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerde. Wetenschappers hopen inzicht te krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+              "rawWER": 0.09090909090909091,
+              "deliveredWER": 0.09090909090909091
+            }
+          ],
+          "pressureLevels": [
+            "1"
+          ],
+          "recordingLeadSeconds": [
+            45.004734834,
+            45.003526542,
+            45.01240375,
+            45.010510291
+          ],
+          "prepareSeconds": 114.237028916
+        }
+      }
+    }
+  },
+  "qualityChecks": {
+    "requiredCasesComplete": true,
+    "rawTokensUnchanged": true,
+    "noDeliveredWERRegression": true
+  },
+  "boundaries": [
+    {
+      "segmented": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+      "words": 33,
+      "wholeWER": 0,
+      "whole": "As light pollution in their heyday was not the kind of problem it is today, they are usually located in cities or at campuses easier to reach than those built in modern times.",
+      "boundaries": 0,
+      "segmentedWER": 0,
+      "language": "en",
+      "id": "en-10"
+    },
+    {
+      "segmented": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director of Cinematography, Costume Design, Film Editing, Original Score, Production Design, Sound Editing, Soundmixing and Original Screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+      "words": 83,
+      "wholeWER": 0.024096385542168676,
+      "whole": "However, due to the slow communication channels, styles in the West could lag behind by 25 to 30 years. All nouns alongside the word say for you always begin with a capital letter, even in the middle of a sentence. The other nominations include Best Picture, Director, Cinematography, costume design, film editing, original score, production design, sound editing, sound mixing, and original screenplay. In the north, the region is bounded by the Sahel, and in the south and west by the Atlantic Ocean.",
+      "boundaries": 3,
+      "segmentedWER": 0.060240963855421686,
+      "language": "en",
+      "id": "en-45"
+    },
+    {
+      "segmented": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging, de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+      "words": 29,
+      "wholeWER": 0.034482758620689655,
+      "whole": "Oliver Sachs beschreef in zijn essay The President's speech hoe het kan dat mensen die spraak niet kunnen begrijpen vanwege hersenbeschadiging, de oprechtheid ervan toch nauwkeurig kunnen inschatten.",
+      "boundaries": 0,
+      "segmentedWER": 0.034482758620689655,
+      "language": "nl",
+      "id": "nl-10"
+    },
+    {
+      "segmented": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuummodel. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot alle nationale parken in Zuid-Afrika. Cuomo, 53, werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht legaliseerd. Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+      "words": 110,
+      "wholeWER": 0.1,
+      "whole": "Volgens Angel 2006 kunnen organisaties beter presteren met een aanpak op basis van het continuum model. Het kan ook handig zijn om een wildcard te kopen. Deze bieden of toegang tot bepaalde delen van parken in Zuid-Afrika of tot allerlei nationale parken in Zuid-Afrika. Cuomo 53 werd eerder dit jaar ingewuldigd als gouverneur en onderteekde de afgelopen maand een wet die huwelijken tussen mensen van hetzelfde geslacht leeftijd Wetenschappers hopen inzicht te kunnen krijgen in de manier waarop planeten ontstaan. Ze willen vooral graag weten hoe de aarde is ontstaan, gezien het feit dat het al heel lang geleden is dat kometen met de aarde in botsing zijn gekomen.",
+      "boundaries": 3,
+      "segmentedWER": 0.08181818181818182,
+      "language": "nl",
+      "id": "nl-45"
+    }
+  ],
+  "boundaryPressureLevels": [
+    "1"
+  ],
+  "longIdle": [
+    "boundary_model_load_seconds=12.06515896320343",
+    "boundary_idle_begin_seconds=1200.0 at=2026-11-09T13:30:29Z",
+    "boundary_after_idle_asr_seconds=0.397781292 at=2026-11-09T13:50:29Z",
+    "boundary_after_idle_wer=0.1"
+  ],
+  "verification": {
+    "fluidAudio": "0.18.3",
+    "appTests": 1396,
+    "appSuites": 156,
+    "regressionCells": 35,
+    "regressionItems": 58,
+    "regressionResults": 406,
+    "regressionErrors": 0,
+    "baselineSHA256": "4d36e1089265dd572f9080bece8bc43c472b704b777789d745db0ca02f2980a5",
+    "regressionGeneratedAt": "2026-11-09T14:28:51Z",
+    "regressionGate": "PASS; unchanged baseline",
+    "postTimingChange": "Restore default command/transform/casing focus pin timeouts only; repeat app gates. Dictation benchmark code unchanged."
+  }
+}
