@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Update FluidAudio to 0.18.3 for CTC vocabulary boosting on macOS 27.0.1, resumable model downloads and streaming seam repairs.
-- Remote Accessibility context, readback and insertion requests now use short message budgets, and browser site lookup has a one-second reply timeout. A timed-out write is never repeated by paste or Return. EchoNode's own key windows use the in-process path even when macOS reports another app as frontmost, avoiding blocking AX calls into its own SwiftUI fields. Command Mode, Transforms and Casing retain their existing selection and target-focus timeouts.
+- Accessibility context/security/readback requests keep 100 ms message budgets. Capability checks and text writes each get a separate two-second budget, so a slow working editor can still receive text. Fast non-timeout AX failures retain paste fallback. A late uncertain write is checked against its original selection; confirmed text counts as delivered, otherwise it stays on the clipboard with “Copied to clipboard” and no automatic paste or Return. Browser site lookup has a one-second reply timeout. EchoNode's own key windows use the in-process path even when macOS reports another app as frontmost. Command Mode, Transforms and Casing retain their existing selection and target-focus timeouts.
 
 ### Changed
 

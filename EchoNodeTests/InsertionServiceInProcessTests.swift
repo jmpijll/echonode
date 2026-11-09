@@ -277,6 +277,6 @@ struct InsertionServiceInProcessTests {
 
         let method = await fixture.service.insert("hello", targeting: "com.echonode", element: nil)
 
-        #expect(method == .clipboardPaste)
+        #expect(method == .delivered(via: .clipboardPaste))
     }
 }

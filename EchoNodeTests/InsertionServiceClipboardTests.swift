@@ -14,7 +14,7 @@ struct InsertionServiceClipboardTests {
         let platform = FakeInsertionPlatform(frontmostBundleID: "com.app", pasteboardString: "original")
         let method = await pasteOnly(platform).insert("dictated", targeting: "com.app", element: nil)
 
-        #expect(method == .clipboardPaste)
+        #expect(method == .delivered(via: .clipboardPaste))
         #expect(platform.keyPresses == [KeyCodes.vKey])
         #expect(platform.pasteboardString == "original")
     }
@@ -35,7 +35,7 @@ struct InsertionServiceClipboardTests {
 
         let method = await pasteOnly(platform).insert("dictated", targeting: "com.app", element: nil)
 
-        #expect(method == nil)
+        #expect(method == .failed)
         #expect(platform.pasteboardString == "original")
     }
 
@@ -54,7 +54,7 @@ struct InsertionServiceClipboardTests {
 
         let method = await pasteOnly(platform).insert("dictated", targeting: "com.app", element: nil)
 
-        #expect(method == .clipboardPaste)
+        #expect(method == .delivered(via: .clipboardPaste))
         #expect(platform.pasteboardString == "copied meanwhile")
     }
 
@@ -64,7 +64,7 @@ struct InsertionServiceClipboardTests {
 
         let method = await pasteOnly(platform).insert("dictated", targeting: "com.app", element: nil)
 
-        #expect(method == nil)
+        #expect(method == .failed)
         #expect(platform.keyPresses.isEmpty)
         #expect(platform.pasteboardChangeCount == startingChangeCount)
         #expect(platform.pasteboardString == "original")
@@ -77,7 +77,7 @@ struct InsertionServiceClipboardTests {
         let method = await InsertionService(platform: platform)
             .insert("dictated", targeting: "com.app", element: AXUIElementCreateSystemWide())
 
-        #expect(method == .accessibility)
+        #expect(method == .delivered(via: .accessibility))
         #expect(platform.accessibilityWrites == ["dictated"])
         #expect(platform.pasteboardChangeCount == startingChangeCount)
     }
@@ -89,7 +89,7 @@ struct InsertionServiceClipboardTests {
         let method = await InsertionService(platform: platform)
             .insert("dictated", targeting: "com.app", element: AXUIElementCreateSystemWide())
 
-        #expect(method == .clipboardPaste)
+        #expect(method == .delivered(via: .clipboardPaste))
         #expect(platform.pasteboardString == "original")
     }
 }

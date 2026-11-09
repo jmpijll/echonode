@@ -10,6 +10,8 @@ import Foundation
     var frontmostBundleID: String?
     var accessibilityAccepts = true
     var accessibilityWriteIsUncertain = false
+    var accessibilityWriteResultOverride: AccessibilityWriteResult?
+    var uncertainWriteApplies = true
     var keyPressSucceeds = true
     var onSleep: (() -> Void)?
 
@@ -43,6 +45,7 @@ import Foundation
     private(set) var selectionRequests: [NSRange] = []
     /// Every element whose text was read, in order.
     private(set) var snapshotRequests: [AXUIElement] = []
+    private(set) var snapshotTimeouts: [Duration] = []
 
     func resetReadLog() {
         snapshotRequests.removeAll()
@@ -59,17 +62,23 @@ import Foundation
     func setSelectedText(_ text: String, on _: AXUIElement) -> AccessibilityWriteResult {
         guard accessibilityAccepts else { return .unavailable }
         accessibilityWrites.append(text)
-        if let current = field, current.hasValidSelection {
+        let result = accessibilityWriteResultOverride ?? (accessibilityWriteIsUncertain ? .uncertain : .inserted)
+        if result == .inserted || (result == .uncertain && uncertainWriteApplies), let current = field, current.hasValidSelection {
             let edited = (current.text as NSString).replacingCharacters(in: current.selection, with: text)
             field = FieldSnapshot(text: edited, selection: NSRange(location: current.selection.location + text.utf16.count, length: 0))
         }
-        return accessibilityWriteIsUncertain ? .uncertain : .inserted
+        return result
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
         snapshotRequests.append(element)
         readLog.append("snapshot")
-        return field
+        return secureAnswer.allowsReading ? field : nil
+    }
+
+    func fieldSnapshot(of element: AXUIElement, timeout: Duration) -> FieldSnapshot? {
+        snapshotTimeouts.append(timeout)
+        return fieldSnapshot(of: element)
     }
 
     func focusedElement() -> AXUIElement? {

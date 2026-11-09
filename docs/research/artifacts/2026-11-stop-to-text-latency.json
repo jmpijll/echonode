@@ -911,7 +911,7 @@
   ],
   "verification": {
     "fluidAudio": "0.18.3",
-    "appTests": 1396,
+    "appTests": 1400,
     "appSuites": 156,
     "regressionCells": 35,
     "regressionItems": 58,
@@ -920,6 +920,16 @@
     "baselineSHA256": "4d36e1089265dd572f9080bece8bc43c472b704b777789d745db0ca02f2980a5",
     "regressionGeneratedAt": "2026-11-09T14:28:51Z",
     "regressionGate": "PASS; unchanged baseline",
-    "postTimingChange": "Restore default command/transform/casing focus pin timeouts only; repeat app gates. Dictation benchmark code unchanged."
+    "postTimingChange": "Command focus defaults preserved; insertion-only review adds independent delivery budgets, exact bounded verification and manual clipboard fallback. App gates repeated. Recognition and its baseline gate unchanged.",
+    "timingBinaryAppTests": 1396,
+    "insertionReview": {
+      "capabilityBudgetSeconds": 2,
+      "setterBudgetSeconds": 2,
+      "optionalReadBudgetMilliseconds": 100,
+      "confirmationBudgetMilliseconds": 100,
+      "fastFailureBudgetFraction": 0.5,
+      "unverifiedOutcome": "copiedToClipboard without synthetic paste or Return",
+      "recognitionChanged": false
+    }
   }
 }

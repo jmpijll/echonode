@@ -12,6 +12,8 @@ import ApplicationServices
     /// `element`'s text and selection, or `nil` when it exposes no readable
     /// value (or is a secure field).
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot?
+    /// One bounded security/value/selection operation, for uncertain-delivery verification.
+    func fieldSnapshot(of element: AXUIElement, timeout: Duration) -> FieldSnapshot?
     /// The system-wide focused element, or `nil` when none is readable or EchoNode
     /// itself is in front (except for the scratchpad).
     func focusedElement() -> AXUIElement?
@@ -43,6 +45,12 @@ import ApplicationServices
     func sleep(milliseconds: Int) async
 }
 
+extension InsertionPlatform {
+    func fieldSnapshot(of element: AXUIElement, timeout _: Duration) -> FieldSnapshot? {
+        fieldSnapshot(of: element)
+    }
+}
+
 struct SystemInsertionPlatform: InsertionPlatform {
     private let readTimeout: Duration?
 
@@ -55,17 +63,23 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func setSelectedText(_ text: String, on element: AXUIElement) -> AccessibilityWriteResult {
-        let request = AccessibilityRequest(element: element, timeout: AccessibilityRequest.writeLimit)
-        var settable: DarwinBoolean = false
-        guard request.perform({ AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &settable) }) == .success,
-              settable.boolValue, request.hasTimeRemaining else { return .unavailable }
-        return AccessibilityWriteResult(error: request.perform {
+        AccessibilityRequest.attemptWrite(element: element, isSettable: {
+            AXUIElementIsAttributeSettable(element, kAXSelectedTextAttribute as CFString, &$0)
+        }, set: {
             AXUIElementSetAttributeValue(element, kAXSelectedTextAttribute as CFString, text as CFTypeRef)
         })
     }
 
     func fieldSnapshot(of element: AXUIElement) -> FieldSnapshot? {
-        let request = AccessibilityRequest(element: element, timeout: readTimeout)
+        snapshot(of: element, timeout: readTimeout)
+    }
+
+    func fieldSnapshot(of element: AXUIElement, timeout: Duration) -> FieldSnapshot? {
+        snapshot(of: element, timeout: timeout)
+    }
+
+    private func snapshot(of element: AXUIElement, timeout: Duration?) -> FieldSnapshot? {
+        let request = AccessibilityRequest(element: element, timeout: timeout)
         guard verdict(using: request).allowsReading else { return nil }
         let value = request.read(kAXValueAttribute)
         guard value.error == .success, let text = value.value as? String else { return nil }
@@ -113,17 +127,13 @@ struct SystemInsertionPlatform: InsertionPlatform {
     }
 
     func setSelection(_ range: NSRange, on element: AXUIElement) -> Bool {
-        let request = AccessibilityRequest(element: element, timeout: AccessibilityRequest.writeLimit)
-        var settable: DarwinBoolean = false
-        guard request
-            .perform({ AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &settable) }) == .success,
-            settable.boolValue
-        else {
-            return false
-        }
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let value = AXValueCreate(.cfRange, &cfRange) else { return false }
-        return request.perform { AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value) } == .success
+        return AccessibilityRequest.attemptWrite(element: element, isSettable: {
+            AXUIElementIsAttributeSettable(element, kAXSelectedTextRangeAttribute as CFString, &$0)
+        }, set: {
+            AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value)
+        }) == .inserted
     }
 
     var pasteboardString: String? {

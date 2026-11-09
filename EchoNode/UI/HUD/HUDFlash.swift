@@ -146,6 +146,7 @@ extension InsertionDelivery {
     var hudFlash: HUDFlash? {
         switch self {
         case .failed: .insertionFailed
+        case .copiedToClipboard: .copiedToClipboard
         case .delivered(via: .clipboardPaste): .pastedViaClipboard
         case .delivered, .inProcess: nil
         }

@@ -6,13 +6,17 @@ Two independent hotkey-driven loops share one phase machine (`AppState`) so only
 
 ## Pipeline (plain dictation)
 
-Dictation's remote AX reads share a 100 ms budget per operation, and the
-settable/write pair shares 200 ms (`AccessibilityRequest`). A timed-out
-mutation never falls back to paste or Return. These are IPC timeouts, not
-real-time deadlines. Own non-scratchpad key windows use in-process delivery,
-even when accessory-app frontmost reporting differs. Command/Transform/Casing
-selection and target-focus reads keep the platform default. Site lookup requests a one-second
-Apple Event reply timeout. History persistence follows the insertion attempt.
+Dictation's context/security/readback operations share a 100 ms message budget.
+Capability queries and mutations each have an independent two-second budget
+(`AccessibilityRequest`). Fast non-timeout `cannotComplete` replies keep paste
+fallback. Late uncertain writes receive one 100 ms verification snapshot: only
+an exact expected field/selection change counts as delivered; otherwise the
+transcript is copied with the existing HUD notice, without posting paste or
+Return. These are IPC timeouts, not real-time deadlines. Own non-scratchpad key
+windows use in-process delivery, even when accessory-app frontmost reporting
+differs. Command/Transform/Casing selection and target-focus reads keep the
+platform default. Site lookup requests a one-second Apple Event reply timeout.
+History persistence follows the insertion attempt.
 
 The core of the app is a dictation pipeline with four processing layers, driven end-to-end by `DictationCoordinator` (begin/end lifecycle) and `DictationOutcomeBuilder` (`App/`, M25 — everything from captured samples to a finished `CaptureOutcome`):
 
