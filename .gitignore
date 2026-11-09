@@ -38,6 +38,10 @@ Models/
 
 # Secrets & local config
 *.p12
+*.p8
+*.cer
+*.pem
+*.certSigningRequest
 *.mobileprovision
 .env
 .env.*
@@ -63,8 +67,9 @@ Tools/ModelWatch/*.log
 Tools/Qwen3Bench/.xcodebuild/
 Tools/ValidationHarness/sensevoice-report.json
 
-# Cursor local state — the original plan is preserved at docs/ORIGINAL_PLAN.md
+# Editor and agent local state
 .cursor/
+.claude/settings.local.json
 Tools/ValidationHarness/sensevoice.log
 Tools/ValidationHarness/validate.log
 Tools/Qwen3Bench/qwen3-report-*.json
