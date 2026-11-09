@@ -7,11 +7,12 @@
     /// Timing intervals contain no dictated text or field data.
     nonisolated enum LatencySignposts {
         enum Stage {
-            case captureStop, unmute, destination, review, readback, postInsertion
+            case captureStop, unmute, destination, review, readback, postInsertion, modelResponse
             case vad, engine, cleanup, polish, insertion, releaseToInsertion
 
             var signpostName: StaticString {
                 switch self {
+                case .modelResponse: "Model response"
                 case .captureStop: "Capture stop"
                 case .unmute: "Audio restore"
                 case .destination: "Destination resolution"

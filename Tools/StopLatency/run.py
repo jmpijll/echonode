@@ -35,18 +35,20 @@ def run(args):
         for clip in manifest:
             if args.ids and clip['id'] not in args.ids:
                 continue
-            while RESERVATION.exists() or os.getloadavg()[0] >= 3 or LOCK.exists():
+            while (RESERVATION.exists() and RESERVATION.read_text().strip() != 'polish') or os.getloadavg()[0] >= 3 or LOCK.exists():
                 print(f"waiting: load={os.getloadavg()} lock={LOCK.exists()} reservation={RESERVATION.exists()}", flush=True)
                 time.sleep(30)
             LOCK.mkdir()
             owner = LOCK / 'owner'
             owner.write_text(f'stop-latency pid={os.getpid()} clip={clip["id"]}\n')
+            if RESERVATION.exists() and RESERVATION.read_text().strip() == 'polish':
+                RESERVATION.unlink()
             try:
                 command = ['sandbox-exec', '-p', '(version 1)(allow default)(deny network*)',
                            str(root / 'EchoNode.app/Contents/MacOS/EchoNode'), '-EchoNodeLatency', 'parakeetUltra',
-                           clip['audio'], '--owner-settings', '--polish', '--prewarm-model', '--preload-vad',
+                           clip['audio'], '--owner-settings', '--preload-vad',
                            f'--recording-seconds={clip["seconds"]}', '--repetitions=2',
-                           f'--idle-seconds={args.idle}', *args.flags]
+                           f'--idle-seconds={args.idle}', '--polish', '--prewarm-model', *args.flags]
                 print(f'starting {clip["id"]} at load={os.getloadavg()}', flush=True)
                 with (args.output / f'{clip["id"]}.log').open('w') as log, \
                      (args.output / f'{clip["id"]}-pressure.jsonl').open('w') as pressure:

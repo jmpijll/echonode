@@ -11,52 +11,6 @@
     @MainActor enum LatencyRun {
         static let argument = "-EchoNodeLatency"
 
-        struct Configuration {
-            let engine: TranscriptionEngineKind
-            let input: URL
-            let polish: Bool
-            let reload: Bool
-            let idleSeconds: Double
-            let recordingSeconds: Double
-            let prewarmModel: Bool
-            let preloadVAD: Bool
-            let ownerSettings: Bool
-            let repetitions: Int
-
-            static func parse(_ arguments: [String], bundleID: String?) throws -> Self {
-                guard let bundleID, bundleID != "com.jmpijll.EchoNode" else { throw Failure.isolation }
-                guard let flag = arguments.firstIndex(of: LatencyRun.argument), arguments.count > flag + 2,
-                      let engine = TranscriptionEngineKind(rawValue: arguments[flag + 1])
-                else { throw Failure.arguments }
-                let idleArgument = arguments.first(where: { $0.hasPrefix("--idle-seconds=") })
-                let idleSeconds = try idleArgument.map { argument in
-                    guard let value = Double(argument.dropFirst("--idle-seconds=".count)),
-                          value.isFinite, value >= 0, value <= 1800 else { throw Failure.arguments }
-                    return value
-                } ?? 0
-                let recordingArgument = arguments.first(where: { $0.hasPrefix("--recording-seconds=") })
-                let recordingSeconds = try recordingArgument.map { argument in
-                    guard let value = Double(argument.dropFirst("--recording-seconds=".count)),
-                          value.isFinite, value >= 0, value <= 60 else { throw Failure.arguments }
-                    return value
-                } ?? (arguments.contains("--prewarm-model") ? 3 : 0)
-                let repetitionsArgument = arguments.first(where: { $0.hasPrefix("--repetitions=") })
-                let repetitions = try repetitionsArgument.map { argument in
-                    guard let value = Int(argument.dropFirst("--repetitions=".count)), (1 ... 20).contains(value)
-                    else { throw Failure.arguments }
-                    return value
-                } ?? 6
-                return Self(
-                    engine: engine, input: URL(fileURLWithPath: arguments[flag + 2]),
-                    polish: arguments.contains("--polish"), reload: arguments.contains("--reload"),
-                    idleSeconds: idleSeconds, recordingSeconds: recordingSeconds,
-                    prewarmModel: arguments.contains("--prewarm-model"),
-                    preloadVAD: arguments.contains("--preload-vad"),
-                    ownerSettings: arguments.contains("--owner-settings"), repetitions: repetitions
-                )
-            }
-        }
-
         enum Failure: Error {
             case isolation, arguments, modelMissing, preparation, noTranscript, insertion, polishUnavailable
         }
@@ -157,16 +111,8 @@
             let builder = graph.builder
             let platform = graph.platform
             let insertion = graph.insertion
-            let leadStart = ContinuousClock.now
-            if configuration.prewarmModel {
-                emit("memory_allows_prewarm=\(DictationPrewarmer.memoryPressureIsNormal())")
-                graph.prewarmer.beginRecording(intensity: settings.cleanupIntensity)
-            }
-            if configuration.recordingSeconds > 0 {
-                try await Task.sleep(for: .seconds(configuration.recordingSeconds), tolerance: .zero)
-                emit("recording_lead_seconds=\(seconds(since: leadStart))")
-                emitFootprint("before_release_\(phase)")
-            }
+            let requestsBeforeRecording = await graph.polisher.latencyRequestCount
+            try await recordingLead(configuration, graph: graph, samples: samples, phase: phase)
             if configuration.engine.isStreaming {
                 let sink = try await streaming.begin(
                     language: settings.dictationLanguage, terms: [], includeWordConfidence: false, using: configuration.engine
@@ -175,6 +121,7 @@
                     sink(Array(samples[offset ..< min(samples.count, offset + 1360)]))
                 }
             }
+            await emit("background_polish_requests=\(graph.polisher.latencyRequestCount - requestsBeforeRecording)")
             LatencySignposts.startRecording()
             let start = ContinuousClock.now
             let callsBefore = await graph.polisher.latencyRequestCount
@@ -202,6 +149,37 @@
             emitFootprint("after_pipeline")
             for interval in intervals {
                 emit("stage=\(interval.name) seconds=\(interval.seconds)")
+            }
+        }
+
+        private static func recordingLead(
+            _ configuration: Configuration, graph: Graph, samples: [Float], phase: String
+        ) async throws {
+            let leadStart = ContinuousClock.now
+            if configuration.prewarmModel {
+                emit("memory_allows_prewarm=\(DictationPrewarmer.memoryPressureIsNormal())")
+                graph.prewarmer.beginRecording(intensity: graph.settings.cleanupIntensity)
+            }
+            if configuration.recordingSeconds > 0 {
+                if configuration.recordingWork {
+                    let sink = graph.builder.beginRecordingPreview(
+                        engine: configuration.engine, language: graph.settings.dictationLanguage,
+                        intensity: graph.settings.cleanupIntensity, bundleID: nil
+                    )
+                    for offset in stride(from: 0, to: samples.count, by: 3200) {
+                        let end = min(samples.count, offset + 3200)
+                        // PCM becomes available after its recording time, not
+                        // one packet early. Absolute deadlines avoid clock drift.
+                        try await ContinuousClock().sleep(
+                            until: leadStart.advanced(by: .seconds(Double(end) / 16000)), tolerance: .zero
+                        )
+                        sink?(Array(samples[offset ..< end]))
+                    }
+                } else {
+                    try await Task.sleep(for: .seconds(configuration.recordingSeconds), tolerance: .zero)
+                }
+                emit("recording_lead_seconds=\(seconds(since: leadStart))")
+                emitFootprint("before_release_\(phase)")
             }
         }
 

@@ -853,6 +853,8 @@ public func runValidationHarness() async throws {
         try await runStreamingStartupLatency(arguments: Array(args.dropFirst()))
     case "latency":
         try await runLatency(arguments: Array(args.dropFirst()))
+    case "release-boundaries":
+        try await runReleaseBoundaryReplay(arguments: Array(args.dropFirst()))
     case "regression":
         var options = BenchOptions()
         options.regressionOnly = true

@@ -37,9 +37,9 @@ def records(path):
             elif line.startswith('stage='):
                 name, seconds = line.removeprefix('stage=').split(' seconds=')
                 row['stages'][name] = row['stages'].get(name, 0) + float(seconds)
-            elif line.startswith(('raw_transcript=', 'delivered_transcript=', 'polish_requests=')):
+            elif line.startswith(('raw_transcript=', 'delivered_transcript=', 'polish_requests=', 'background_polish_requests=')):
                 key, value = line.split('=', 1)
-                row[key] = int(value) if key == 'polish_requests' else value
+                row[key] = int(value) if key.endswith('requests') else value
     if row is not None:
         rows.append(row)
     for row in rows:
@@ -63,6 +63,7 @@ def main(args):
                                 seconds=statistics.median(r['seconds'] for r in group),
                                 stages={s: statistics.median(r['stages'][s] for r in group) for s in STAGES},
                                 requests=[r['polish_requests'] for r in group],
+                                backgroundRequests=[r.get('background_polish_requests', 0) for r in group],
                                 rawWER=[wer(clip['reference'], r['raw_transcript']) for r in group],
                                 deliveredWER=[wer(clip['reference'], r['delivered_transcript']) for r in group],
                                 pressureLevels=sorted(set(p['level'] for p in pressure))))

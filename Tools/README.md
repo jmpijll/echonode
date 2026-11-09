@@ -8,6 +8,12 @@ reports under `docs/research/artifacts/`).
 
 ## ValidationHarness/ — the standing gauntlet and release gate
 
+The joined bilingual stop-to-text investigation lives in
+[`StopLatency/`](StopLatency/README.md): paced DEBUG recording replay,
+per-stage/attempt counts, a `release-boundaries` harness control with optional
+20-minute idle, and own-process AX/read-only output-device probes. See its
+isolation, disk-space and shared-lock requirements before running it.
+
 `Swift package` linking the exact FluidAudio/WhisperKit revisions the app
 ships. It reuses this machine's already-downloaded models (never downloads
 models for CI, never modifies them) and needs real audio synthesis via `say`.
