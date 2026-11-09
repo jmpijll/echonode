@@ -54,6 +54,7 @@ Automation cannot drive a real microphone or the Neural Engine from a background
 
 ```bash
 scripts/retake-screenshots.sh        # writes docs/images/{menu-bar,settings-*}.png
+SCREENSHOT_SCENES=hud scripts/retake-screenshots.sh /tmp/hud   # the pill states; the README uses hud-recording-live.png and hud-undo-offer.png (copied to docs/images as hud-recording.png and hud-undo.png)
 ```
 
 Builds the Debug app, then runs a copy of it under a throwaway bundle ID with `-EchoNodeScreenshots <dir>` (`EchoNode/App/ScreenshotRun.swift`, `#if DEBUG` only). That mode skips the real startup like the test host does: sample data in an in-memory store, fake "ready" models and granted permissions, no audio, shortcuts, recovery or network. It opens each Settings pane and the menu bar menu, saves their windows as @2x PNGs (light appearance, English) and quits. It needs no permission, but the window briefly takes focus while it runs, so leave the Mac alone for about 20 seconds. Never launch the installed app with that flag: the run erases its own defaults domain, so it refuses to start as `com.jmpijll.EchoNode`. Edit the sample data in `EchoNode/App/ScreenshotFixture.swift`. `SKIP_BUILD=1` reuses the last build; Pillow, if installed, recompresses the PNGs losslessly.
@@ -72,7 +73,7 @@ The HUD is shot over a fake document with the real `HUDPanelController`; onboard
 
 - **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`.
 - **One logical change per commit.** Write a body when the rationale isn't obvious from the diff.
-- Update `CHANGELOG.md` (and the README/ROADMAP status when a milestone completes) in the same commit as the user-facing change.
+- Update `CHANGELOG.md` (and `docs/MILESTONES.md` and the ROADMAP status when a milestone completes) in the same commit as the user-facing change.
 - **Push in batches** at the end of a work phase, not per-commit — every push burns 10x-billed macOS CI minutes.
 - Before pushing, everything in the next section must pass locally.
 

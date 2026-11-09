@@ -6,9 +6,9 @@ Since M45, `.claude/settings.json` pre-approves the safe read-only/build command
 
 ## Commits
 
-- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`, plus two repo-specific types — `release:` (a release commit: version bump, CHANGELOG, README status, HANDOFF state) and `roadmap:` (planning-only changes). Write a body when the rationale is not obvious from the diff.
+- **Conventional Commits**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`, plus two repo-specific types — `release:` (a release commit: version bump, CHANGELOG, HANDOFF state) and `roadmap:` (planning-only changes). Write a body when the rationale is not obvious from the diff.
 - **One logical change per commit.** Do not bundle unrelated edits.
-- Every user-facing change updates `CHANGELOG.md` (Keep a Changelog, under `[Unreleased]`) **in the same commit**. When a commit completes a milestone, also update the README status table and `docs/ROADMAP.md` checkboxes.
+- Every user-facing change updates `CHANGELOG.md` (Keep a Changelog, under `[Unreleased]`) **in the same commit**. When a commit completes a milestone, also update `docs/MILESTONES.md` and the `docs/ROADMAP.md` checkboxes.
 - **Every release commit also updates `docs/HANDOFF.md`'s "Where things stand" and "What is open"** in the same commit — `v3.1.0` skipped that and the handoff was stale within hours.
 - Keep docs truthful continuously — `docs/ARCHITECTURE.md` must match the code that exists, not the code that is planned (planned parts are marked with their milestone). Finished history belongs in `docs/archive/` — its existing entries are frozen and never rewritten, though `docs/archive/HISTORY.md` does accept new appended "Built in Mxx" sections. `docs/HANDOFF.md` is rewritten for the current state, never appended to.
 
