@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Update FluidAudio to 0.18.3 for CTC vocabulary boosting on macOS 27.0.1, resumable model downloads and streaming seam repairs.
-- Accessibility context/security/readback requests keep 100 ms message budgets. Capability checks and text writes each get a separate two-second budget, so a slow working editor can still receive text. Fast non-timeout AX failures retain paste fallback. A late uncertain write is checked against its original selection; confirmed text counts as delivered, otherwise it stays on the clipboard with “Copied to clipboard” and no automatic paste or Return. Browser site lookup has a one-second reply timeout. EchoNode's own key windows use the in-process path even when macOS reports another app as frontmost. Command Mode, Transforms and Casing retain their existing selection and target-focus timeouts.
+## [4.3.0] - 2026-11-09
 
 ### Changed
 
-- With Parakeet Ultra and Keep my words, AI polish prepares completed prose while you speak and reuses it only when the final recognized words, settings and field context match. The complete recording remains authoritative for recognition and word timings; an identical completed audio preview, including one that finishes during release, can be reused, and slow previews coalesce instead of queueing. Only unmatched prose needs demand polish. Group edits retain the full document's existing edit allowance and still pass local coverage and the final document guard. Cancellation discards background work.
+- **Text appears much sooner after long dictations.** With Parakeet Ultra and Keep my words, AI polish now works on finished sentences while you are still speaking, so letting go of the key only has to handle the last bit. In replays of 45-second dictations on an M4, the wait from release to text fell from 2.9 s to 0.4 s in English and from 4.1 s to 1.0 s in Dutch. Short dictations are unchanged. The whole recording is still transcribed for the final text, so accuracy is the same, and every polished sentence still passes the safety and coverage checks.
+
+### Fixed
+
+- Slow or busy apps can no longer stall insertion for many seconds. Each Accessibility request now has a time limit, instead of macOS's default of about six seconds per request, which could add up when an app was slow to answer. Typing the text itself still gets up to two seconds, so slow editors still receive it. If EchoNode cannot confirm that the text arrived, it puts the text on the clipboard and shows "Copied to clipboard" rather than risk pasting it twice.
+- Vocabulary boosting works again on Apple silicon Macs running macOS 27.0.1, where the CTC model produced no output. FluidAudio is updated to 0.18.3, which also resumes interrupted model downloads and fixes repeated words where live-text windows meet. Transcripts on the English and Dutch test set are identical to 0.18.0.
+- Dictating into one of EchoNode's own windows no longer waits on the Accessibility API.
 
 ## [4.2.0] - 2026-11-05
 
@@ -699,7 +702,8 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/jmpijll/echonode/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/jmpijll/echonode/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/jmpijll/echonode/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/jmpijll/echonode/compare/v3.1.0...v4.0.0
