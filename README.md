@@ -134,12 +134,10 @@ You need an Apple silicon Mac, macOS 26 or newer, Xcode 26.6 or newer and Homebr
 git clone https://github.com/jmpijll/echonode.git
 cd echonode
 ./scripts/bootstrap.sh   # installs xcodegen, swiftlint, swiftformat and create-dmg, then generates the project
-make generate
-xcodebuild build -project EchoNode.xcodeproj -scheme EchoNode \
-  -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO
+make build
 ```
 
-`EchoNode.xcodeproj` is generated from `project.yml` and not checked in. `make build` and `make test` sign with the maintainer's Developer ID certificate; without it, add `CODE_SIGNING_ALLOWED=NO` as above. An unsigned build is ad-hoc signed by Xcode, so macOS treats each rebuild as a new app and asks for Microphone and Accessibility again. The setup window walks you through it.
+`EchoNode.xcodeproj` is generated from `project.yml` and not checked in. `make build` and `make test` sign with the maintainer's Developer ID certificate when it is in your keychain and otherwise build unsigned automatically. An unsigned build is ad-hoc signed by Xcode, so macOS treats each rebuild as a new app and asks for Microphone and Accessibility again. The setup window walks you through it.
 
 The app is Swift 6 and SwiftUI. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together, [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the full development workflow and [docs/SIGNING.md](docs/SIGNING.md) for release signing.
 

@@ -16,7 +16,7 @@ cd echonode
 
 `EchoNode.xcodeproj` is generated from `project.yml` and is not committed. Run `make generate` after adding, removing or renaming files. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for the details.
 
-`make build` and `make test` sign with the maintainer's Developer ID certificate. Without it, run the same `xcodebuild` command with `CODE_SIGNING_ALLOWED=NO`, as shown in the [README](README.md#build-from-source).
+`make build` and `make test` sign with the maintainer's Developer ID certificate when it is in your keychain. Without it they build unsigned automatically, so macOS asks for Microphone and Accessibility again after each rebuild.
 
 ## Before opening a pull request
 
