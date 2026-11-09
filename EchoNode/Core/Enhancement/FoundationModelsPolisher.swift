@@ -113,6 +113,8 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
             guard !Task.isCancelled else { return text }
             #if DEBUG
                 latencyRequestCount += 1
+                let responseInterval = LatencySignposts.begin(.modelResponse)
+                defer { LatencySignposts.end(.modelResponse, responseInterval) }
             #endif
             let response = try await session.respond(to: prompt, options: options)
             #if DEBUG
@@ -125,9 +127,7 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
                     trace.outputTokens = response.usage.output.totalTokenCount
                 }
             #endif
-            let trimmed = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
-            let polished = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
-            return polished.isEmpty ? text : polished
+            return cleanedResponse(response.content, fallback: text)
         } catch {
             #if POLISH_BENCH
                 trace.error = String(describing: error)
@@ -135,6 +135,12 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
             Log.ai.warning("Foundation Models polish failed, using rule-pipeline output: \(error.localizedDescription, privacy: .public)")
             return text
         }
+    }
+
+    private func cleanedResponse(_ content: String, fallback: String) -> String {
+        let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let polished = PolishPromptBuilder.stripMarkdownArtifacts(PolishPromptBuilder.stripLeakedPreamble(trimmed))
+        return polished.isEmpty ? fallback : polished
     }
 
     private func generationOptions(text: String, configuration: PolishPromptBuilder.Configuration) -> GenerationOptions {

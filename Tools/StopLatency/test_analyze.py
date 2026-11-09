@@ -17,12 +17,13 @@ class ReplayAnalysisTests(unittest.TestCase):
             rows = []
             for phase in ['first', 'warm', 'idle', 'warm']:
                 rows.append(f'pipeline_started_at=now phase={phase}\npipeline_{phase}_seconds=2\n'
-                            'polish_requests=3\nraw_transcript=hello\ndelivered_transcript=hello\n' +
+                            'background_polish_requests=5\npolish_requests=3\nraw_transcript=hello\ndelivered_transcript=hello\n' +
                             ''.join(f'stage={stage} seconds=.1\n' for stage in analyze.STAGES))
             path.write_text(''.join(rows))
             records = analyze.records(path)
             self.assertEqual([r['phase'] for r in records], ['first', 'warm', 'idle', 'warm'])
             self.assertEqual(records[2]['polish_requests'], 3)
+            self.assertEqual(records[2]['background_polish_requests'], 5)
 
     def test_incomplete_measurement_fails(self):
         with tempfile.TemporaryDirectory() as root:
