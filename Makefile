@@ -7,15 +7,17 @@ generate:
 	scripts/generate-project.sh
 
 # Local builds sign with the Developer ID identity from project.yml (ADR
-# 0008) so TCC grants survive rebuilds. Building on a machine without the
-# certificate: pass the old overrides manually —
-#   make build XCODEBUILD_FLAGS="$(XCODEBUILD_FLAGS) CODE_SIGNING_ALLOWED=NO"
-# (CI does its own equivalent in ci.yml and is unaffected by this default.)
+# 0008) so TCC grants survive rebuilds. Without that certificate in the
+# keychain (contributors), build and test fall back to an unsigned, ad-hoc
+# build automatically. Force either way with SIGNING_FLAGS=... on the command line.
+SIGNING_TEAM := $(shell sed -n 's/^ *DEVELOPMENT_TEAM: *//p' project.yml | head -1)
+SIGNING_FLAGS ?= $(shell security find-identity -v -p codesigning 2>/dev/null | grep -q '($(SIGNING_TEAM))' || echo CODE_SIGNING_ALLOWED=NO)
+
 build: generate
-	xcodebuild build $(XCODEBUILD_FLAGS)
+	xcodebuild build $(XCODEBUILD_FLAGS) $(SIGNING_FLAGS)
 
 test: generate
-	xcodebuild test $(XCODEBUILD_FLAGS)
+	xcodebuild test $(XCODEBUILD_FLAGS) $(SIGNING_FLAGS)
 
 # App (project.yml) and validation harness must pin the same SDK versions
 # exactly, so the release gate measures what the app ships.

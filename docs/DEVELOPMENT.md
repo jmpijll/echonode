@@ -23,7 +23,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | Target | What it does |
 | --- | --- |
 | `make generate` | Regenerate `EchoNode.xcodeproj` from `project.yml` via `scripts/generate-project.sh`, which refuses XcodeGen older than 2.46.0 and fails unless the generated project carries the package traits `project.yml` declares |
-| `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if present, ADR 0008 — otherwise pass `CODE_SIGNING_ALLOWED=NO` for an ad-hoc build, see below) |
+| `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if it is in the keychain, ADR 0008; otherwise falls back to an unsigned ad-hoc build automatically, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make lint` | `check-pins`, then `swiftlint --strict` + `swiftformat --lint .` |
 | `make check-pins` | Offline pin check (`scripts/check_dependency_pins.py`, fails closed): `project.yml` and `Tools/ValidationHarness/Package.swift` (read through `swift package dump-package`, so multi-line declarations count) must both declare FluidAudio and argmax-oss-swift with the same exact version and traits, `project.yml` must pin KeyboardShortcuts exactly, and the harness `Package.resolved` must record them. It also runs the checker's own negative probes against mutated copies. |
@@ -92,7 +92,7 @@ CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner, usin
 
 `make build` products land in Xcode's default DerivedData. Easiest during development: open the project in Xcode and run the `EchoNode` scheme. The app is menu-bar-only (`LSUIElement`) — look for the waveform icon in the menu bar, not the Dock.
 
-Local builds sign with the owner's Developer ID certificate (ADR 0008), so Microphone/Accessibility grants persist across rebuilds. On a machine without that certificate, build with `xcodebuild … CODE_SIGNING_ALLOWED=NO` (the ad-hoc path CI uses) — then grants drop on every rebuild; re-run onboarding from the menu ("Setup & Permissions…") after rebuilding. See [SIGNING.md](SIGNING.md).
+Local builds sign with the owner's Developer ID certificate (ADR 0008), so Microphone/Accessibility grants persist across rebuilds. On a machine without that certificate, `make build`/`make test` add `CODE_SIGNING_ALLOWED=NO` automatically (the ad-hoc path CI uses; override with `SIGNING_FLAGS=`) — then grants drop on every rebuild; re-run onboarding from the menu ("Setup & Permissions…") after rebuilding. See [SIGNING.md](SIGNING.md).
 
 ## Testing
 
