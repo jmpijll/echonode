@@ -12,6 +12,7 @@ import Foundation
     private var samples: [Float] = []
     private var previousCount = 0
     private var isCancelled = false
+    private var isFinishing = false
 
     #if DEBUG
         var receivedSampleCount: Int {
@@ -26,7 +27,7 @@ import Foundation
         self.process = process
         inputTask = Task { [weak self] in
             for await chunk in input {
-                guard let self, !Task.isCancelled, !isCancelled else { break }
+                guard let self, !Task.isCancelled, !isCancelled, !isFinishing else { break }
                 samples.append(contentsOf: chunk)
                 if samples.count - previousCount >= intervalSamples, workTask == nil {
                     workTask = Task { [weak self] in
@@ -45,7 +46,7 @@ import Foundation
     }
 
     private func processAvailable() async {
-        while !isCancelled, !Task.isCancelled, samples.count - previousCount >= intervalSamples {
+        while !isCancelled, !isFinishing, !Task.isCancelled, samples.count - previousCount >= intervalSamples {
             let snapshot = samples
             previousCount = snapshot.count
             await process(snapshot)
@@ -66,9 +67,11 @@ import Foundation
     }
 
     func finish() async {
+        isFinishing = true
         let input = inputTask
         let work = workTask
-        cancel()
+        continuation.finish()
+        input?.cancel()
         await input?.value
         await work?.value
     }

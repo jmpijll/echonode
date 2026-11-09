@@ -47,11 +47,6 @@ extension DictationOutcomeBuilder {
     func finishRecordingPreview() async -> (polish: RecordingPolish?, recognition: RecordingRecognition?) {
         let preview = recordingPreview
         let cache = recordingPolish
-        let recognition = recordingRecognition
-        recordingRecognition = nil
-        recordingPreview = nil
-        recordingPolish = nil
-        recordingField = nil
         #if DEBUG
             let interval = preview == nil ? nil : LatencySignposts.begin(.engine)
         #endif
@@ -61,6 +56,15 @@ extension DictationOutcomeBuilder {
                 LatencySignposts.end(.engine, interval)
             }
         #endif
+        guard recordingPreview === preview else {
+            cache?.cancel()
+            return (nil, nil)
+        }
+        let recognition = recordingRecognition
+        recordingRecognition = nil
+        recordingPreview = nil
+        recordingPolish = nil
+        recordingField = nil
         return (cache, recognition)
     }
 
