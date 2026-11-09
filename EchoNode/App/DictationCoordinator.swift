@@ -277,15 +277,7 @@ import Observation
             LatencySignposts.beginRelease()
             defer { LatencySignposts.abandonRelease() }
         #endif
-        autoStopTimer.cancel()
-        cancelGate.end()
-        #if DEBUG
-            LatencySignposts.abandonCapture()
-        #endif
-        let samples = audio.stop()
-        finishStreamingInput()
-        systemAudioMuter.unmute()
-        soundFeedback.playStop()
+        let samples = stopCaptureForRelease()
         // Read once, here, and thread through — not re-read after
         // transcription/polish complete, which can take long enough for the
         // user to have switched apps by then. A single read keeps the
@@ -297,10 +289,7 @@ import Observation
         // slow AI-polish call can't make it land in a different field/app.
         // A dictation that started in an EchoNode window pins none: its
         // destination was fixed at the start (`ownAppDestination`).
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        let url = appOverrides.resolutionURL(forBundleID: bundleID)
-        let focusedElement = ownAppDestination == nil ? FocusedAXElement.current() : nil
-        let destination = InsertionDestination(bundleID: bundleID, url: url, element: focusedElement, ownApp: ownAppDestination)
+        let destination = destinationAtRelease()
 
         // Preparation may still be running, but capture is already stopped.
         appState.transition(to: .transcribing)

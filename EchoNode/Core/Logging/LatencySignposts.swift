@@ -7,7 +7,25 @@
     /// Timing intervals contain no dictated text or field data.
     nonisolated enum LatencySignposts {
         enum Stage {
+            case captureStop, unmute, destination, review, readback, postInsertion
             case vad, engine, cleanup, polish, insertion, releaseToInsertion
+
+            var signpostName: StaticString {
+                switch self {
+                case .captureStop: "Capture stop"
+                case .unmute: "Audio restore"
+                case .destination: "Destination resolution"
+                case .review: "Insertion review"
+                case .readback: "Pre-insertion readback"
+                case .postInsertion: "Post-insertion work"
+                case .vad: "VAD trim"
+                case .engine: "Engine"
+                case .cleanup: "Cleanup"
+                case .polish: "Polish"
+                case .insertion: "Insertion"
+                case .releaseToInsertion: "Release to insertion"
+                }
+            }
         }
 
         private static let log = OSLog(subsystem: "com.jmpijll.EchoNode", category: "latency")
@@ -124,27 +142,13 @@
         static func begin(_ stage: Stage) -> OSSignpostID {
             let id = OSSignpostID(log: log)
             noteBegin(String(describing: stage), id: id)
-            switch stage {
-            case .vad: os_signpost(.begin, log: log, name: "VAD trim", signpostID: id)
-            case .engine: os_signpost(.begin, log: log, name: "Engine", signpostID: id)
-            case .cleanup: os_signpost(.begin, log: log, name: "Cleanup", signpostID: id)
-            case .polish: os_signpost(.begin, log: log, name: "Polish", signpostID: id)
-            case .insertion: os_signpost(.begin, log: log, name: "Insertion", signpostID: id)
-            case .releaseToInsertion: os_signpost(.begin, log: log, name: "Release to insertion", signpostID: id)
-            }
+            os_signpost(.begin, log: log, name: stage.signpostName, signpostID: id)
             return id
         }
 
         static func end(_ stage: Stage, _ id: OSSignpostID) {
             noteEnd(id: id)
-            switch stage {
-            case .vad: os_signpost(.end, log: log, name: "VAD trim", signpostID: id)
-            case .engine: os_signpost(.end, log: log, name: "Engine", signpostID: id)
-            case .cleanup: os_signpost(.end, log: log, name: "Cleanup", signpostID: id)
-            case .polish: os_signpost(.end, log: log, name: "Polish", signpostID: id)
-            case .insertion: os_signpost(.end, log: log, name: "Insertion", signpostID: id)
-            case .releaseToInsertion: os_signpost(.end, log: log, name: "Release to insertion", signpostID: id)
-            }
+            os_signpost(.end, log: log, name: stage.signpostName, signpostID: id)
         }
     }
 #endif

@@ -10,17 +10,20 @@ import ApplicationServices
     private let inProcessSink: InProcessTextSink
     private let ownBundleID: String?
     private let scratchpadIsKey: () -> Bool
+    private let ownWindowIsKey: () -> Bool
 
     init(
         platform: any InsertionPlatform = SystemInsertionPlatform(),
         inProcessSink: InProcessTextSink = InProcessTextSink(),
         ownBundleID: String? = Bundle.main.bundleIdentifier,
-        scratchpadIsKey: @escaping () -> Bool = { NSApp.keyWindow is ScratchpadPanel }
+        scratchpadIsKey: @escaping () -> Bool = { NSApp.keyWindow is ScratchpadPanel },
+        ownWindowIsKey: @escaping () -> Bool = { NSApp.keyWindow?.isKeyWindow == true }
     ) {
         self.platform = platform
         self.inProcessSink = inProcessSink
         self.ownBundleID = ownBundleID
         self.scratchpadIsKey = scratchpadIsKey
+        self.ownWindowIsKey = ownWindowIsKey
     }
 
     /// Physical key positions on an ANSI keyboard — stable across layouts
@@ -90,8 +93,12 @@ import ApplicationServices
         for strategy in InsertionStrategySelector.strategies(forBundleID: bundleID) {
             switch strategy {
             case .accessibility:
-                if insertViaAccessibility(text, into: element) {
-                    return .accessibility
+                switch insertViaAccessibility(text, into: element) {
+                case .inserted: return .accessibility
+                case .unavailable: break
+                case .uncertain:
+                    Log.insertion.notice("AX write timed out; skipping paste and Return to avoid duplicate delivery")
+                    return nil
                 }
             case .clipboardPaste:
                 // Unlike the AX strategy above, a synthesized ⌘V has no way
@@ -119,7 +126,7 @@ import ApplicationServices
     /// field, or nowhere. `nil` when it begins in another app or in the
     /// scratchpad, which take the normal Accessibility/paste path.
     func ownAppDestination(frontmostBundleID bundleID: String?) -> OwnAppDestination? {
-        guard let bundleID, bundleID == ownBundleID, !scratchpadIsKey() else { return nil }
+        guard !scratchpadIsKey(), ownWindowIsKey() || (ownBundleID != nil && bundleID == ownBundleID) else { return nil }
         return inProcessSink.captureTarget().map(OwnAppDestination.sink) ?? .refused
     }
 
@@ -131,8 +138,8 @@ import ApplicationServices
     /// caller never had one to pin (e.g. nothing was focused at capture
     /// time), in which case this strategy has nothing to target and is
     /// skipped, falling through to the paste strategy.
-    private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> Bool {
-        guard let element else { return false }
+    private func insertViaAccessibility(_ text: String, into element: AXUIElement?) -> AccessibilityWriteResult {
+        guard let element else { return .unavailable }
         return platform.setSelectedText(text, on: element)
     }
 
@@ -142,7 +149,7 @@ import ApplicationServices
     /// receive typing. Checked immediately before every keystroke, including
     /// the Return after a paste's settle delay.
     private func canSendKeystrokes(to bundleID: String?) -> Bool {
-        guard frontmostAppStillMatches(bundleID) else { return false }
+        guard frontmostAppStillMatches(bundleID), !ownWindowIsKey() || scratchpadIsKey() else { return false }
         return ownBundleID == nil || platform.frontmostBundleID != ownBundleID || scratchpadIsKey()
     }
 

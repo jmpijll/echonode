@@ -17,9 +17,16 @@ extension DictationCoordinator {
             // back to the raw recording only for streaming, which never
             // trims. See `DictationOutcomeBuilder.transcribeOutcome`'s doc
             // comment for the real accuracy cost untrimmed audio had.
-            let shouldInsert = await resolveShouldInsert(
-                capture: capture, samples: trimmedSamples ?? samples, hasLowConfidence: hasLowConfidence
-            )
+            let shouldInsert: Bool
+            do {
+                #if DEBUG
+                    let interval = LatencySignposts.begin(.review)
+                    defer { LatencySignposts.end(.review, interval) }
+                #endif
+                shouldInsert = await resolveShouldInsert(
+                    capture: capture, samples: trimmedSamples ?? samples, hasLowConfidence: hasLowConfidence
+                )
+            }
 
             if shouldInsert {
                 appState.transition(to: .inserting)

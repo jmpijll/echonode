@@ -1,6 +1,18 @@
+import AppKit
 import Foundation
 
 extension DictationCoordinator {
+    func destinationAtRelease() -> InsertionDestination {
+        #if DEBUG
+            let interval = LatencySignposts.begin(.destination)
+            defer { LatencySignposts.end(.destination, interval) }
+        #endif
+        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let url = appOverrides.resolutionURL(forBundleID: bundleID)
+        let focused = ownAppDestination == nil ? FocusedAXElement.current() : nil
+        return InsertionDestination(bundleID: bundleID, url: url, element: focused, ownApp: ownAppDestination)
+    }
+
     func beginBatchCapture(engine: TranscriptionEngineKind, bundleID: String?, url: String?) {
         let language = appOverrides.language(forBundleID: bundleID, url: url, fallback: settings.dictationLanguage)
         let intensity = appOverrides.cleanupIntensity(forBundleID: bundleID, url: url, fallback: settings.cleanupIntensity)

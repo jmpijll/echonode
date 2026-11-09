@@ -10,16 +10,14 @@ import ApplicationServices
     /// built to be dictated into (`ScratchpadPanel`); the onboarding field
     /// gets its text in-process (`InProcessTextSink`).
     static func current() -> AXUIElement? {
-        if NSRunningApplication.current.isActive, !(NSApp.keyWindow is ScratchpadPanel) {
+        if NSRunningApplication.current.isActive || NSApp.keyWindow?.isKeyWindow == true,
+           !(NSApp.keyWindow is ScratchpadPanel) {
             return nil
         }
         let systemWide = AXUIElementCreateSystemWide()
-        var focusedRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(systemWide, kAXFocusedUIElementAttribute as CFString, &focusedRef) == .success,
-              let focusedRef, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
-        else {
-            return nil
-        }
+        let result = AccessibilityRequest(element: systemWide).read(kAXFocusedUIElementAttribute)
+        guard result.error == .success, let focusedRef = result.value, CFGetTypeID(focusedRef) == AXUIElementGetTypeID()
+        else { return nil }
         // Type checked above via CFGetTypeID, so the cast cannot fail.
         return (focusedRef as! AXUIElement) // swiftlint:disable:this force_cast
     }
