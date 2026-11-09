@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest a change or something EchoNode should do.
+title: "[Request] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. EchoNode is a spare-time project with a narrow scope: on-device dictation, cleanup and insertion. [docs/ROADMAP.md](https://github.com/jmpijll/echonode/blob/main/docs/ROADMAP.md) lists what is open, parked or deliberately out of scope, so check it first. Anything that would send audio or text off the Mac is out of scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation, not the solution. What is slow, missing or annoying today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like EchoNode to do?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+  - type: input
+    id: version
+    attributes:
+      label: EchoNode version
+      description: Menu bar icon → Settings → General → About.
+      placeholder: "e.g. 4.2.0"

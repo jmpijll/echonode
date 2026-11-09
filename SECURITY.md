@@ -5,12 +5,7 @@ language-pack downloads.
 
 ## Reporting a vulnerability
 
-Report privately to the maintainer via the contact options on their [GitHub profile](https://github.com/jmpijll).
-Please don't open a public issue for security problems. Include what you did, what happened, and the macOS and
-EchoNode versions from the menu bar's About window. This is a spare-time solo project — expect a first reply within
-about a week, not within hours.
-
-GitHub private vulnerability reporting will be enabled if this repository becomes public.
+Please report privately, not in a public issue. Use GitHub's private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability**. Include what you did, what happened, and the macOS and EchoNode versions from Settings → General → About. This is a spare-time solo project: expect a first reply within about a week, not within hours.
 
 ## What EchoNode does with your data
 

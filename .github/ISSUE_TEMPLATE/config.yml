@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Read the README first
-    url: https://github.com/jmpijll/echonode/blob/main/README.md#faq
-    about: What each feature does, the FAQ, and the privacy statement — most "is this supposed to happen?" questions are answered there.
-  - name: Build, sign, or release it yourself
-    url: https://github.com/jmpijll/echonode/blob/main/docs/SIGNING.md
-    about: Local Developer ID signing, notarization, and the release process.
+  - name: Read the FAQ first
+    url: https://github.com/jmpijll/echonode/blob/main/docs/FAQ.md
+    about: Offline use, languages, permissions and per-site rules. Most "is this supposed to happen?" questions are answered there.
+  - name: Report a security problem privately
+    url: https://github.com/jmpijll/echonode/security/advisories/new
+    about: Please do not open a public issue for security problems. See SECURITY.md.
