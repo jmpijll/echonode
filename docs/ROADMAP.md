@@ -1,6 +1,6 @@
 # Roadmap
 
-Milestones are completed in order; each ends with a tag. Status is kept current here and in the README table.
+Milestones are completed in order; each ends with a tag. Status is kept current here and in [`MILESTONES.md`](MILESTONES.md).
 
 **Shipped milestone history (M0–M61) lives in [`archive/HISTORY.md`](archive/HISTORY.md)** — one section per milestone, frozen as written. This file is forward-looking only: what is open, what is parked, and what is deliberately out of scope.
 
@@ -8,8 +8,8 @@ The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settin
 
 ## 4.1 feature plan complete (#49)
 
-Release notes are dated 2026-10-28. No 4.1 tag or publication yet. All planned implementation
-is integrated, including PR #78. Release approval and the owner checks below remain.
+`v4.1.0` shipped on 2026-10-28 and `v4.2.0` on 2026-11-05 (see the [CHANGELOG](../CHANGELOG.md)). The 4.1
+plan below is fully integrated, including PR #78. The owner checks listed further down remain.
 
 - [x] #41 Silent-microphone warning
 - [x] #42 Ranked microphones and fallback
