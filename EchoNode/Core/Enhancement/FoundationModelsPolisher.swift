@@ -27,6 +27,7 @@ nonisolated protocol DictationModelPrewarming: Sendable {
 actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
     #if DEBUG
         private(set) var latencyResponseCount = 0
+        private(set) var latencyRequestCount = 0
 
         /// Study whether refreshing one held session avoids repeated allocation.
         func latencyRepeatPrewarm(recordingID: UUID) {
@@ -114,6 +115,9 @@ actor FoundationModelsPolisher: DictationPolishing, DictationModelPrewarming {
                 }
             #endif
             guard !Task.isCancelled else { return text }
+            #if DEBUG
+                latencyRequestCount += 1
+            #endif
             let response = try await session.respond(to: prompt, options: options)
             #if DEBUG
                 latencyResponseCount += 1
