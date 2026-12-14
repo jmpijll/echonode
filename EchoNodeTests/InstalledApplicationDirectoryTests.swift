@@ -253,6 +253,25 @@ struct InstalledApplicationDirectoryTests {
         #expect(matchingAfterRestore == [alternateMail])
     }
 
+    @Test func appsWithTheSameDisplayNameSortByBundleIDAcrossRefreshes() async {
+        let generation = OSAllocatedUnfairLock(initialState: 0)
+        let alphaMail = Self.app("Mail", bundleID: "com.example.mail.alpha", path: "/Applications/Mail Alpha.app")
+        let betaMail = Self.app("Mail", bundleID: "com.example.mail.beta", path: "/Applications/Mail Beta.app")
+        let directory = InstalledApplicationDirectory {
+            let step = generation.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            return step.isMultiple(of: 2) ? [alphaMail, betaMail] : [betaMail, alphaMail]
+        }
+
+        let firstLoad = await directory.loadAll()
+        let refreshed = await directory.refresh()
+
+        #expect(firstLoad.map(\.bundleID) == ["com.example.mail.alpha", "com.example.mail.beta"])
+        #expect(refreshed.map(\.bundleID) == firstLoad.map(\.bundleID))
+    }
+
     @Test func refreshPicksUpNewAppsAndPreservesRegisteredOnes() async {
         let generation = OSAllocatedUnfairLock(initialState: 0)
         let directory = InstalledApplicationDirectory {
