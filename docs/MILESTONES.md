@@ -82,6 +82,7 @@ What each milestone and release added, oldest first. The [CHANGELOG](../CHANGELO
 | **4.2.0** | Preserve long dictation through self-corrections and AI polish, Keep my words by default with a safety check, polish and Command Mode warm-up, Nemotron Unified 0.6B and Auto final replay, FluidAudio 0.18.0 | ✅ Released (2026-11-05) |
 | **4.3.0** | Recording-time AI polish for much faster text after long dictations, bounded Accessibility waits with a clipboard fallback, FluidAudio 0.18.3 (vocabulary boosting fix on macOS 27.0.1) | ✅ Released (2026-11-09) |
 | **4.3.1** | FluidAudio 0.18.7, short Unified reply recovery, custom vocabulary cache repair and model-specific language suggestions | ✅ Released (2026-12-14) |
+| **4.4.0** | Spoken languages in Settings → Dictation, crash-safe two-phase off-main recovery with 3-attempt quarantine, durable History with surfaced failure alerts, truthful Command Mode & Meeting Notes outcomes, HUD/event-tap/audio-decoder hardening, async icon & insights caches, and localization/anchor/coverage gates | ✅ Released (2026-12-14) |
 
 The rows above name Settings as it was when each shipped. Since v4.0.0 Insights is part of Library; since the 4.1 Settings restructure the Experimental tab's features live in Dictation (next to the Speech Engines, uncertain words, translation and voice lock), and Models and the other former tabs live in Dictation, Cleanup and Words.
 
