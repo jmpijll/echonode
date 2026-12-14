@@ -1,4 +1,4 @@
-.PHONY: generate build test lint check-pins format release-local validate
+.PHONY: generate build test lint check-pins format release-local validate coverage
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 VALIDATION_SWIFT_FLAGS ?=
@@ -18,6 +18,20 @@ build: generate
 
 test: generate
 	xcodebuild test $(XCODEBUILD_FLAGS) $(SIGNING_FLAGS)
+
+# Optional code-coverage report — never part of `make test`, because coverage
+# instrumentation slows the suite down. Runs the tests into a throwaway result
+# bundle, prints per-layer line coverage (Core/, App/, UI/) and, when given,
+# enforces MIN_CORE / MIN_APP (percent): `make coverage MIN_CORE=80 MIN_APP=70`.
+coverage: generate
+	@set -e; \
+	workdir="$$(mktemp -d)"; \
+	trap 'rm -rf "$$workdir"' EXIT; \
+	result_bundle="$$workdir/coverage.xcresult"; \
+	xcodebuild test $(XCODEBUILD_FLAGS) $(SIGNING_FLAGS) -enableCodeCoverage YES \
+		-resultBundlePath "$$result_bundle" -quiet; \
+	python3 -I scripts/check_coverage.py --xcresult "$$result_bundle" \
+		$(if $(MIN_CORE),--min-core $(MIN_CORE),) $(if $(MIN_APP),--min-app $(MIN_APP),)
 
 # App (project.yml) and validation harness must pin the same SDK versions
 # exactly, so the release gate measures what the app ships.
