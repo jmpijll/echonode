@@ -143,7 +143,7 @@ private struct NoPolishWarmup: DictationModelPrewarming {
         coordinator.activeStreamingEngine = .nemotronStreaming
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
         coordinator.streamingInput = continuation
-        coordinator.prepareStreamingSession(language: .auto, engine: .nemotronStreaming, input: stream)
+        coordinator.prepareStreamingSession(language: .auto, engine: .nemotronStreaming, input: stream, continuation: continuation)
         return coordinator.streamingBeginTask!
     }
 

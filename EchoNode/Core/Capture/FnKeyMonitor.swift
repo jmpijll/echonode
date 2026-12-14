@@ -61,16 +61,19 @@ import CoreGraphics
     }
 
     func stop() {
-        guard let tap else { return }
-        CGEvent.tapEnable(tap: tap, enable: false)
-        if let runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            if let runLoopSource {
+                CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+            }
+            CFMachPortInvalidate(tap)
+            self.tap = nil
+            runLoopSource = nil
+            Log.audio.info("Fn event tap stopped")
         }
-        CFMachPortInvalidate(tap)
-        self.tap = nil
-        runLoopSource = nil
-        edges.reset()
-        Log.audio.info("Fn event tap stopped")
+        // A press that was in progress is over as far as this monitor is
+        // concerned; report its release so hold-to-talk isn't stranded.
+        endHeldPress()
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
@@ -98,11 +101,21 @@ import CoreGraphics
         }
     }
 
-    /// Re-syncs with live Fn state after the system re-enabled the tap,
-    /// reporting the edge that was missed while it was disabled.
+    /// Re-syncs with live Fn state after the system re-enabled the tap. This is
+    /// release-only: a missed release ends the held press, and a press that
+    /// began while the tap was off is ignored until it is released.
     func reconcileEdgeState() {
-        if let edge = edges.reconcile(liveIsDown: currentFnIsDown()) {
+        if let edge = edges.reconcileAfterReenable(isCurrentlyDown: currentFnIsDown()) {
             onEdge?(edge)
+        }
+    }
+
+    /// Forgets a held press, reporting its release when one was tracked.
+    private func endHeldPress() {
+        let wasDown = edges.isDown
+        edges.reset()
+        if wasDown {
+            onEdge?(.up)
         }
     }
 }
