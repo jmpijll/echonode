@@ -70,6 +70,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private static let maximumRetries = 20
     /// Crash-recovery spool — see `RecordingRecovery`'s doc comment.
     @ObservationIgnored let recovery: RecordingRecovery
+    /// Removed in `deinit`, so short-lived instances (tests) don't leak observers.
+    @ObservationIgnored private var terminationObserver: (any NSObjectProtocol)?
 
     /// - Parameters:
     ///   - devices: the connected input devices.
@@ -99,12 +101,18 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
         // brief, bounded chance to finish before the process exits so a quit
         // right after dictating doesn't read as a crash on next launch.
         let recovery = recovery
-        _ = NotificationCenter.default.addObserver(
+        terminationObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: nil
         ) { _ in
             _ = recovery.waitUntilIdle(timeout: 1)
         }
         devices.onChange = { [weak self] in self?.deviceListChanged() }
+    }
+
+    isolated deinit {
+        if let terminationObserver {
+            NotificationCenter.default.removeObserver(terminationObserver)
+        }
     }
 
     /// `onSamples`: live consumer for streaming transcription —

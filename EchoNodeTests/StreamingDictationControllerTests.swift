@@ -2,6 +2,10 @@
 import Foundation
 import Testing
 
+/// A chunk that the fake engine refuses, standing in for an SDK that stopped
+/// accepting audio mid-session.
+private struct FakeChunkError: Error {}
+
 /// A streaming engine that, like Nemotron after a relaunch, cannot begin a
 /// session until `prepare` has loaded it, and records every call.
 private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
@@ -11,11 +15,14 @@ private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEn
     private let failPrepare: Bool
     private let failBegin: Bool
     private let appendGate: AttemptGate?
+    private let failingAppendCall: Int?
+    private var appendCalls = 0
 
-    init(failPrepare: Bool = false, failBegin: Bool = false, appendGate: AttemptGate? = nil) {
+    init(failPrepare: Bool = false, failBegin: Bool = false, appendGate: AttemptGate? = nil, failingAppendCall: Int? = nil) {
         self.failPrepare = failPrepare
         self.failBegin = failBegin
         self.appendGate = appendGate
+        self.failingAppendCall = failingAppendCall
     }
 
     var isReady: Bool {
@@ -39,7 +46,11 @@ private actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEn
 
     func appendSamples(_ samples: [Float]) async throws {
         events.append("append")
+        appendCalls += 1
         capturedSamples.append(samples)
+        if appendCalls == failingAppendCall {
+            throw FakeChunkError()
+        }
         await appendGate?.wait()
     }
 
@@ -250,5 +261,92 @@ struct StreamingDictationControllerTests {
         let events = await engine.events
         #expect(events.filter { $0 == "finish" }.count == 1)
         #expect(events.last == "finish")
+    }
+
+    @Test func aChunkErrorFailsFinishAndStopsFeedingLaterChunks() async throws {
+        let engine = FakeStreamingEngine(failingAppendCall: 2)
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        continuation.yield([1])
+        continuation.yield([2])
+        continuation.yield([3])
+        continuation.finish()
+
+        await #expect(throws: FakeChunkError.self) { _ = try await controller.finish() }
+
+        #expect(await engine.capturedSamples == [[1], [2]])
+        let events = await engine.events
+        #expect(events.filter { $0 == "finish" }.count == 1)
+        #expect(!EngineSessionGate.shared(for: engine).isInUse)
+    }
+
+    @Test func aFailedStreamReleasesTheSessionGateForTheNextRecording() async throws {
+        let engine = FakeStreamingEngine(failingAppendCall: 1)
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        continuation.yield([1])
+        continuation.finish()
+        _ = try? await controller.finish()
+
+        try #require(!EngineSessionGate.shared(for: engine).isInUse)
+
+        let onSamples = try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming
+        )
+        onSamples([2])
+        let transcript = try await controller.finish()
+        #expect(transcript.text == "done")
+    }
+
+    @Test func abortAfterAChunkErrorStillClosesTheSessionAndReleasesTheGate() async throws {
+        let engine = FakeStreamingEngine(failingAppendCall: 1)
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        continuation.yield([1])
+        continuation.yield([2])
+        while await engine.capturedSamples.isEmpty {
+            await Task.yield()
+        }
+
+        await controller.abort()
+
+        #expect(await engine.capturedSamples == [[1]])
+        let events = await engine.events
+        #expect(events.filter { $0 == "finish" }.count == 1)
+        #expect(!EngineSessionGate.shared(for: engine).isInUse)
+    }
+
+    @Test func cancelAfterAChunkErrorStillClosesTheSession() async throws {
+        let engine = FakeStreamingEngine(failingAppendCall: 1)
+        let (controller, _) = makeController(nemotron: engine)
+        let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        try await controller.begin(
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+        )
+        continuation.yield([1])
+        continuation.yield([2])
+        while await engine.capturedSamples.isEmpty {
+            await Task.yield()
+        }
+
+        controller.cancel()
+        await #expect(throws: TranscriptionError.self) { _ = try await controller.finish() }
+
+        let gate = EngineSessionGate.shared(for: engine)
+        for _ in 0 ..< 1000 where gate.isInUse {
+            await Task.yield()
+        }
+        #expect(!gate.isInUse)
+        let events = await engine.events
+        #expect(events.filter { $0 == "finish" }.count == 1)
     }
 }

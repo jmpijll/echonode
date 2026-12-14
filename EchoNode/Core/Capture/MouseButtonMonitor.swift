@@ -18,11 +18,30 @@ import CoreGraphics
     /// of `CGEvent` on every callback, so a setting change mid-session
     /// (rare, but possible while the tap is already running) takes effect on
     /// the very next click rather than needing a restart.
-    var buttonNumber: Int = 3
+    var buttonNumber: Int = 3 {
+        didSet {
+            guard oldValue != buttonNumber else { return }
+            // The release belongs to the old button and will never match the
+            // new number, so end a held press here rather than leaving the
+            // next click read as a release (or ignored).
+            applyButtonState(isDown: false)
+        }
+    }
+
+    /// Reads whether the watched button is physically held right now, or `nil`
+    /// when the system cannot report it. Replaceable so tests can drive the
+    /// re-enable reconciliation without a real mouse event.
+    var currentButtonIsDown: (Int) -> Bool? = { button in
+        // `CGEventSource` names only left/right/center; the extra buttons this
+        // monitor offers have no readable live state, so a held press is
+        // treated as released on re-enable instead.
+        guard (0 ... 2).contains(button), let mouseButton = CGMouseButton(rawValue: UInt32(button)) else { return nil }
+        return CGEventSource.buttonState(.combinedSessionState, button: mouseButton)
+    }
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var buttonIsDown = false
+    private var edges = EventTapEdgeState()
 
     /// Creates and enables the event tap. Returns `false` when macOS refuses
     /// the tap (missing Accessibility trust), mirroring `FnKeyMonitor.start()`.
@@ -73,7 +92,7 @@ import CoreGraphics
         CFMachPortInvalidate(tap)
         self.tap = nil
         runLoopSource = nil
-        buttonIsDown = false
+        edges.reset()
         Log.audio.info("Mouse button event tap stopped")
     }
 
@@ -81,18 +100,33 @@ import CoreGraphics
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system disables taps that stall; re-enable to keep dictation alive.
-            if let tap {
-                CGEvent.tapEnable(tap: tap, enable: true)
-                Log.audio.warning("Mouse button event tap was disabled by the system — re-enabled")
-            }
+            guard let tap else { return }
+            CGEvent.tapEnable(tap: tap, enable: true)
+            // A release that happened while the tap was off never reached us:
+            // re-sync so a held press can't stay inverted.
+            reconcileEdgeState()
+            Log.audio.warning("Mouse button event tap was disabled by the system — re-enabled")
         case .otherMouseDown, .otherMouseUp:
             guard event.getIntegerValueField(.mouseEventButtonNumber) == buttonNumber else { return }
-            let isDown = type == .otherMouseDown
-            guard isDown != buttonIsDown else { return }
-            buttonIsDown = isDown
-            onEdge?(isDown ? .down : .up)
+            applyButtonState(isDown: type == .otherMouseDown)
         default:
             break
+        }
+    }
+
+    /// Applies one button reading, reporting an edge only when it flips the
+    /// state. The tap callback's body, split out so tests can drive it directly.
+    func applyButtonState(isDown: Bool) {
+        if let edge = edges.observe(isDown: isDown) {
+            onEdge?(edge)
+        }
+    }
+
+    /// Re-syncs with live button state after the system re-enabled the tap,
+    /// reporting the edge that was missed while it was disabled.
+    func reconcileEdgeState() {
+        if let edge = edges.reconcile(liveIsDown: currentButtonIsDown(buttonNumber)) {
+            onEdge?(edge)
         }
     }
 }

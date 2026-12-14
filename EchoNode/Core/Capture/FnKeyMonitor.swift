@@ -11,9 +11,15 @@ import CoreGraphics
     /// Called on the main actor for every Fn press (`.down`) and release (`.up`).
     var onEdge: ((HotkeyEdge) -> Void)?
 
+    /// Reads whether Fn is physically held right now. Replaceable so tests can
+    /// drive the re-enable reconciliation without a real keyboard event.
+    var currentFnIsDown: () -> Bool = {
+        CGEventSource.flagsState(.combinedSessionState).contains(.maskSecondaryFn)
+    }
+
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var fnIsDown = false
+    private var edges = EventTapEdgeState()
 
     /// Creates and enables the event tap. Returns `false` when macOS refuses
     /// the tap (missing Accessibility trust) so callers can surface that state.
@@ -63,7 +69,7 @@ import CoreGraphics
         CFMachPortInvalidate(tap)
         self.tap = nil
         runLoopSource = nil
-        fnIsDown = false
+        edges.reset()
         Log.audio.info("Fn event tap stopped")
     }
 
@@ -71,17 +77,32 @@ import CoreGraphics
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // The system disables taps that stall; re-enable to keep dictation alive.
-            if let tap {
-                CGEvent.tapEnable(tap: tap, enable: true)
-                Log.audio.warning("Fn event tap was disabled by the system — re-enabled")
-            }
+            guard let tap else { return }
+            CGEvent.tapEnable(tap: tap, enable: true)
+            // A release that happened while the tap was off never reached us:
+            // re-sync so a held press can't stay inverted.
+            reconcileEdgeState()
+            Log.audio.warning("Fn event tap was disabled by the system — re-enabled")
         case .flagsChanged:
-            let isDown = event.flags.contains(.maskSecondaryFn)
-            guard isDown != fnIsDown else { return }
-            fnIsDown = isDown
-            onEdge?(isDown ? .down : .up)
+            applyFnState(isDown: event.flags.contains(.maskSecondaryFn))
         default:
             break
+        }
+    }
+
+    /// Applies one Fn reading, reporting an edge only when it flips the state.
+    /// The tap callback's body, split out so tests can drive it directly.
+    func applyFnState(isDown: Bool) {
+        if let edge = edges.observe(isDown: isDown) {
+            onEdge?(edge)
+        }
+    }
+
+    /// Re-syncs with live Fn state after the system re-enabled the tap,
+    /// reporting the edge that was missed while it was disabled.
+    func reconcileEdgeState() {
+        if let edge = edges.reconcile(liveIsDown: currentFnIsDown()) {
+            onEdge?(edge)
         }
     }
 }
