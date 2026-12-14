@@ -236,11 +236,11 @@ import SwiftUI
     /// external display can never push the pill off-screen. `size` is
     /// the pill's current size.
     private func position(_ panel: DraggableHUDPanel, size: CGSize) {
+        panel.cancelUserDrag()
         guard let visible = visibleFrame() else { return }
         let frame = HUDPanelGeometry.frame(
             for: size, in: visible, offset: CGPoint(x: settings.hudOffsetX, y: settings.hudOffsetY)
         )
-        panel.cancelUserDrag()
         isPositioning = true
         defer { isPositioning = false }
         // Redrawn at once: the Liquid Glass shape otherwise keeps the old width until the next repaint.
