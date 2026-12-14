@@ -23,6 +23,7 @@ import SwiftUI
     private var announcer: HUDAnnouncer?
     private var isPositioning = false
     private var lastContentSize: CGSize?
+    private(set) var orderFrontFrames: [NSRect] = []
     private lazy var flashPresenter = HUDFlashPresenter(
         appState: appState,
         present: { [weak self] in self?.showPanel() },
@@ -35,6 +36,10 @@ import SwiftUI
 
     var panelFrame: NSRect? {
         panel?.frame
+    }
+
+    func performUserDragForTesting(to origin: NSPoint) {
+        panel?.performUserDragForTesting(to: origin)
     }
 
     /// Right-click menu actions; wired by `AppDependencies`, which owns the
@@ -185,6 +190,7 @@ import SwiftUI
         panel.delegate = self
         panel.onDoubleClick = { [weak self] in self?.resetPosition() }
         panel.onRightClick = { [weak self] event in self?.showContextMenu(for: event) }
+        panel.onOrderFront = { [weak self] frame in self?.orderFrontFrames.append(frame) }
         let hosting = NSHostingView(
             rootView: RecordingHUDView(
                 appState: appState, audio: audio, design: design,
@@ -274,10 +280,11 @@ import SwiftUI
     }
 
     /// Persists a user drag as an offset from the default position (see
-    /// `position(_:)`) whenever the user moves the panel. Programmatic
-    /// repositions and screen-edge clamping are ignored via `isPositioning`.
+    /// `position(_:)`) only during a confirmed user drag. Programmatic
+    /// repositions, screen-edge clamping, and AppKit display relocations are
+    /// ignored so they never overwrite the user's saved offset.
     func windowDidMove(_ notification: Notification) {
-        guard !isPositioning, let panel, let visible = visibleFrame() else { return }
+        guard !isPositioning, let panel, panel.isUserDragging, let visible = visibleFrame() else { return }
         let offset = HUDPanelGeometry.offset(for: panel.frame.origin, size: panel.frame.size, in: visible)
         settings.hudOffsetX = offset.x
         settings.hudOffsetY = offset.y
@@ -325,6 +332,39 @@ private extension CGSize {
 private final class DraggableHUDPanel: NSPanel {
     var onDoubleClick: (() -> Void)?
     var onRightClick: ((NSEvent) -> Void)?
+    var onOrderFront: ((NSRect) -> Void)?
+    private var activeDragDepth = 0
+
+    var isUserDragging: Bool {
+        activeDragDepth > 0
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .leftMouseDragged {
+            activeDragDepth += 1
+            defer { activeDragDepth -= 1 }
+            super.sendEvent(event)
+            return
+        }
+        super.sendEvent(event)
+    }
+
+    override func performDrag(with event: NSEvent) {
+        activeDragDepth += 1
+        defer { activeDragDepth -= 1 }
+        super.performDrag(with: event)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        activeDragDepth += 1
+        defer { activeDragDepth -= 1 }
+        super.mouseDown(with: event)
+    }
+
+    override func orderFrontRegardless() {
+        onOrderFront?(frame)
+        super.orderFrontRegardless()
+    }
 
     override func rightMouseDown(with event: NSEvent) {
         onRightClick?(event)
@@ -335,5 +375,11 @@ private final class DraggableHUDPanel: NSPanel {
         if event.clickCount == 2 {
             onDoubleClick?()
         }
+    }
+
+    func performUserDragForTesting(to origin: NSPoint) {
+        activeDragDepth += 1
+        defer { activeDragDepth -= 1 }
+        setFrameOrigin(origin)
     }
 }

@@ -71,14 +71,24 @@ struct CommandModeTransformHUDTests {
         let platform: FakeInsertionPlatform
         let coordinator: CommandModeCoordinator
         let container: ModelContainer
+        private let suiteName: String
+        private let defaults: UserDefaults
+        private let tempDirectory: URL
 
         init(selectedText: String = "hello world", modelOutput: String? = "Rewritten text") throws {
-            let suiteName = "CommandModeTransformHUDTests.\(UUID().uuidString)"
-            let defaults = try #require(UserDefaults(suiteName: suiteName))
+            suiteName = "CommandModeTransformHUDTests.\(UUID().uuidString)"
+            defaults = try #require(UserDefaults(suiteName: suiteName))
             defaults.removePersistentDomain(forName: suiteName)
             let settings = SettingsStore(defaults: defaults)
             appState = AppState()
-            let audio = AudioCaptureService(settings: settings)
+            tempDirectory = FileManager.default.temporaryDirectory
+                .appending(path: "CommandModeTransformHUDTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
+            let audio = AudioCaptureService(
+                settings: settings,
+                devices: AudioInputDeviceMonitor(listing: { [] }, defaultListing: { nil }),
+                recovery: RecordingRecovery(baseDirectory: tempDirectory)
+            )
             let hud = HUDPanelController(
                 appState: appState, audio: audio, settings: settings, visibleFrame: { CommandModeTransformHUDTests.screenFrame }
             )
@@ -127,6 +137,13 @@ struct CommandModeTransformHUDTests {
                 focusedElement: { element }, frontmostBundleID: { "com.example.editor" }
             )
         }
+
+        func cleanup() {
+            hud.hide()
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: tempDirectory)
+            withExtendedLifetime(container) {}
+        }
     }
 
     private func makeHarness(
@@ -144,10 +161,7 @@ struct CommandModeTransformHUDTests {
 
     @Test func runTransformHidesHUDWhenAnUndoOfferWasVisibleAndNoFlashFollows() async throws {
         let harness = try makeHarness()
-        defer {
-            harness.hud.hide()
-            withExtendedLifetime(harness.container) {}
-        }
+        defer { harness.cleanup() }
         showActiveUndoOffer(in: harness)
 
         let preset = TransformPreset(name: "Polish", instruction: "Improve clarity", sortOrder: 0)
@@ -161,10 +175,7 @@ struct CommandModeTransformHUDTests {
 
     @Test func runCasingHidesHUDWhenAnUndoOfferWasVisibleAndNoFlashFollows() async throws {
         let harness = try makeHarness(selectedText: "hello world")
-        defer {
-            harness.hud.hide()
-            withExtendedLifetime(harness.container) {}
-        }
+        defer { harness.cleanup() }
         showActiveUndoOffer(in: harness)
 
         await harness.coordinator.runCasing(.camelCase)
@@ -178,10 +189,7 @@ struct CommandModeTransformHUDTests {
 
     @Test func runTransformFlashesCopiedNoticeWhenWriteIsUncertain() async throws {
         let harness = try makeHarness()
-        defer {
-            harness.hud.hide()
-            withExtendedLifetime(harness.container) {}
-        }
+        defer { harness.cleanup() }
         harness.platform.accessibilityWriteIsUncertain = true
         harness.platform.uncertainWriteApplies = false
         showActiveUndoOffer(in: harness)
@@ -197,10 +205,7 @@ struct CommandModeTransformHUDTests {
 
     @Test func runTransformHidesHUDWhenModelReturnsNilAfterEnteringGenerating() async throws {
         let harness = try makeHarness(modelOutput: nil)
-        defer {
-            harness.hud.hide()
-            withExtendedLifetime(harness.container) {}
-        }
+        defer { harness.cleanup() }
         showActiveUndoOffer(in: harness)
 
         let preset = TransformPreset(name: "Polish", instruction: "Improve clarity", sortOrder: 0)
