@@ -64,8 +64,9 @@ actor FakeEngine: TranscriptionEngine {
             await withCheckedContinuation { prepareWaiter = $0 }
             prepareIsSuspended = false
         }
-        // Long enough that a second caller reliably arrives while this one
-        // is still in flight — what the dedup test below depends on.
+        // Keeps an ordinary prepare in flight long enough for callers that
+        // inspect concurrent state; tests that need an exact point gate it
+        // with `blockPrepare` instead of relying on this delay.
         try await Task.sleep(for: prepareDelay)
         ready = true
         filesOnDisk = true
@@ -230,11 +231,18 @@ struct ModelManagerTests {
     /// must join the existing download, never start a second concurrent
     /// `engine.prepare()` for the same files.
     @Test func concurrentPreparesJoinIntoOneEnginePrepare() async {
-        let engine = FakeEngine()
+        let engine = FakeEngine(blockPrepare: true)
         let manager = makeManager(parakeet: engine)
 
         async let first = manager.prepare(.parakeet)
+        #expect(await waitUntil { await engine.prepareIsSuspended })
         async let second = manager.prepare(.parakeet)
+        // `prepare` registers its in-flight entry before its first suspension,
+        // so both callers attach to the same preparation with no timing
+        // assumption; wait until both waiters are registered before releasing.
+        #expect(await waitUntil { manager.inFlightPrepares[.parakeet]?.waiterCount == 2 })
+
+        await engine.finishPrepare()
         let results = await (first, second)
 
         #expect(results.0)
