@@ -8,17 +8,23 @@ nonisolated enum TextNormalizer {
     // swiftlint:disable force_try
     private static let collapseWhitespaceRegex = try! NSRegularExpression(pattern: "\\s{2,}")
     private static let spaceBeforePunctuationRegex = try! NSRegularExpression(pattern: "\\s+([,.!?])")
-    /// Matches a leading run of stray separator/closing punctuation and
-    /// whitespace — the ASR engine occasionally emits a stray leading fragment
-    /// (observed live: Parakeet transcribing a leading noise segment as ". "),
-    /// which nothing else in the pipeline strips. Deliberately narrow: a
-    /// blanket `\p{P}` also ate meaningful openers that must survive, such as
-    /// Spanish "¿"/"¡", quotes, parentheses and symbol-prefixed snippet
-    /// expansions ("@jamie", "#tag", "/Users/jamie"). Runs before
-    /// `ListFormatter` (which hasn't added any numbering yet at this point in
-    /// `EnhancementPipeline`), so there's no risk of eating a list marker.
-    private static let leadingPunctuationRegex = try! NSRegularExpression(pattern: "^[.,;:!?\\-—–\\s]+")
     // swiftlint:enable force_try
+
+    /// The ASR engine occasionally emits a stray leading fragment (observed
+    /// live: Parakeet transcribing a leading noise segment as ". "), which
+    /// nothing else in the pipeline strips. Deliberately narrow: a blanket
+    /// `\p{P}` also ate meaningful openers that must survive, such as Spanish
+    /// "¿"/"¡", quotes, parentheses and symbol-prefixed snippet expansions
+    /// ("@jamie", "#tag", "/Users/jamie"). Only separator/closing punctuation
+    /// that is *detached* from the text counts as stray; a period attached to
+    /// a token (".NET", ".env", "./script", "../foo") is meaningful.
+    private static let strayLeadingPunctuation: Set<Character> = [".", ",", ";", ":", "!", "?", "-", "—", "–"]
+    /// Openers skipped when capitalizing the first letter inside a paired
+    /// delimiter ("¿cómo estás?" → "¿Cómo estás?").
+    private static let openingDelimiters: Set<Character> = ["¿", "¡", "\"", "“", "'", "‘", "("]
+    /// Closers looked past when deciding whether the text already ends in
+    /// terminal punctuation ("“hello!”" must not become "“Hello!”.").
+    private static let closingDelimiters: Set<Character> = ["\"", "”", "'", "’", ")"]
 
     /// `applySentenceCasing` gates capitalizing the first letter and adding
     /// terminal punctuation — the two rules that turn dictated prose
@@ -48,20 +54,39 @@ nonisolated enum TextNormalizer {
         return result
     }
 
-    /// Fail-safe like the rest of the pipeline's stages: a transcript that
-    /// is *entirely* punctuation would strip to nothing, which is more
-    /// likely a regex edge case than an intentional empty result — leave
-    /// the original text untouched rather than losing it.
+    /// Repeatedly drops a leading run of stray punctuation that is followed by
+    /// whitespace (". hello", ", hi", "— hi"), so a second stray fragment
+    /// behind the first is removed too. A run attached to the next character
+    /// is left alone: ".NET", ".env", "./script" and "../foo" are tokens.
+    ///
+    /// Fail-safe like the rest of the pipeline's stages: a transcript that is
+    /// *entirely* punctuation would strip to nothing, which is more likely a
+    /// regex edge case than an intentional empty result — leave the original
+    /// text untouched rather than losing it.
     private static func strippingLeadingPunctuation(_ text: String) -> String {
-        let stripped = replacing(leadingPunctuationRegex, in: text, template: "")
-        return stripped.isEmpty ? text : stripped
+        var result = text
+        while let stripped = strippingOneStrayRun(result) {
+            result = stripped
+        }
+        return result.isEmpty ? text : result
+    }
+
+    private static func strippingOneStrayRun(_ text: String) -> String? {
+        var end = text.startIndex
+        while end < text.endIndex, strayLeadingPunctuation.contains(text[end]) {
+            end = text.index(after: end)
+        }
+        guard end > text.startIndex, end < text.endIndex, text[end].isWhitespace else { return nil }
+        let stripped = String(text[end...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return stripped.isEmpty ? nil : stripped
     }
 
     private static func looksLikeBareToken(_ text: String) -> Bool {
         guard !text.contains(where: \.isWhitespace) else { return false }
-        // Snippet expansions can be a handle, hashtag or path rather than an
-        // address; "jamie" becomes "@jamie" and must not become "@jamie.".
-        if let first = text.first, "@#/".contains(first) {
+        // Snippet expansions can be a handle, hashtag, path or dot-prefixed
+        // token rather than an address; "jamie" becomes "@jamie" and ".net"
+        // becomes ".NET", neither of which may gain a terminal period.
+        if let first = text.first, "@#/.".contains(first) {
             return true
         }
         if text.contains("@"), text.contains(".") {
@@ -76,13 +101,19 @@ nonisolated enum TextNormalizer {
         return regex.stringByReplacingMatches(in: text, range: range, withTemplate: template)
     }
 
+    /// Skips a leading opening delimiter so the letter inside it is
+    /// capitalized: "¿cómo estás?" → "¿Cómo estás?", "“hello”" → "“Hello”".
     private static func capitalizingFirstLetter(_ text: String) -> String {
-        guard let first = text.first else { return text }
-        return first.uppercased() + text.dropFirst()
+        guard let index = text.firstIndex(where: { !openingDelimiters.contains($0) }) else { return text }
+        let first = text[index]
+        return text[..<index] + first.uppercased() + text[text.index(after: index)...]
     }
 
+    /// Looks past trailing closing delimiters before checking for terminal
+    /// punctuation, so a quote around an exclamation does not earn a period:
+    /// "“hello!”" → "“Hello!”".
     private static func ensuringTerminalPunctuation(_ text: String) -> String {
-        guard let last = text.last, !".!?".contains(last) else { return text }
-        return text + "."
+        guard let contentEnd = text.lastIndex(where: { !closingDelimiters.contains($0) }) else { return text }
+        return ".!?".contains(text[contentEnd]) ? text : text + "."
     }
 }

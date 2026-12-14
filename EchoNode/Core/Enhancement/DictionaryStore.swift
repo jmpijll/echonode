@@ -34,7 +34,12 @@ import SwiftData
         let correction = correction.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !phrase.isEmpty, !correction.isEmpty else { return nil }
         let entries = (try? context.fetch(FetchDescriptor<DictionaryEntry>())) ?? []
-        if let existing = entries.first(where: { $0.phrase.caseInsensitiveCompare(phrase) == .orderedSame }) {
+        if let existing = entries.first(where: { storedMatches($0, phrase: phrase) }) {
+            // A row learned before trimming existed may still carry the
+            // selection's trailing space; repair it when it is reinforced.
+            if existing.isLearned {
+                existing.phrase = phrase
+            }
             existing.correction = correction
             existing.isLearned = true
             save()
@@ -48,9 +53,30 @@ import SwiftData
 
     /// Current entries as pipeline-ready replacements, for
     /// `EnhancementPipeline.process(_:dictionary:snippets:language:)`.
+    /// Auto-learned rows are trimmed on read too, so a row stored before
+    /// learning trimmed its input ("jimmy ") cannot swallow the following
+    /// space at every later match. Manual rows are handed over untouched.
     func allReplacements() -> [PhraseReplacement] {
         let entries = (try? context.fetch(FetchDescriptor<DictionaryEntry>())) ?? []
-        return entries.map { PhraseReplacement(phrase: $0.phrase, replacement: $0.correction) }
+        return entries.compactMap { entry in
+            guard entry.isLearned else {
+                return PhraseReplacement(phrase: entry.phrase, replacement: entry.correction)
+            }
+            let phrase = entry.phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !phrase.isEmpty else { return nil }
+            return PhraseReplacement(
+                phrase: phrase, replacement: entry.correction.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+    }
+
+    /// Learned rows are compared trimmed (they may predate trimming); manual
+    /// rows keep their exact text, since the user typed it deliberately.
+    private func storedMatches(_ entry: DictionaryEntry, phrase: String) -> Bool {
+        let stored = entry.isLearned
+            ? entry.phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+            : entry.phrase
+        return stored.caseInsensitiveCompare(phrase) == .orderedSame
     }
 
     private func save() {

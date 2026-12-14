@@ -6,12 +6,8 @@ import NaturalLanguage
 struct SystemWordLexicon: WordLexicon {
     func isKnownWord(_ word: String, languageCode: String?) -> Bool {
         let checker = NSSpellChecker.shared
-        // The exact code or its own `_`/`-` locale variant, never a bare
-        // prefix: "e" must not silently stand in for "en_GB" (or "en").
         guard let languageCode,
-              let language = checker.availableLanguages.first(where: {
-                  $0 == languageCode || $0.hasPrefix("\(languageCode)_") || $0.hasPrefix("\(languageCode)-")
-              })
+              let language = Self.availableLanguage(for: languageCode, among: checker.availableLanguages)
         else {
             return true
         }
@@ -19,6 +15,19 @@ struct SystemWordLexicon: WordLexicon {
             of: word, startingAt: 0, language: language, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
         )
         return misspelled.location == NSNotFound
+    }
+
+    /// An exact code wins over its own locale variants, and only the code's
+    /// own `_`/`-` variants are acceptable fallbacks — never a bare prefix:
+    /// "e" must not silently stand in for "en_GB" (or "en"). Pure so the
+    /// priority can be tested against a fixed identifier list.
+    static func availableLanguage(for languageCode: String, among languages: [String]) -> String? {
+        if languages.contains(languageCode) {
+            return languageCode
+        }
+        return languages.first {
+            $0.hasPrefix("\(languageCode)_") || $0.hasPrefix("\(languageCode)-")
+        }
     }
 
     func isName(_ word: String, at range: NSRange, in context: String, languageCode: String?) -> Bool {

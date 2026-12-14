@@ -155,6 +155,27 @@ import Testing
         #expect(RecordingPolish.groupContext(nil, isFirst: true) == nil)
     }
 
+    /// A group larger than `PolishChunks`' recovery threshold whose first
+    /// answer is rejected is retried as independent recovery sub-chunks. Only
+    /// the first of those may see the field context.
+    @Test func recoverySubChunksDoNotInheritTheFieldContext() async {
+        let model = RecordingPolishModel(answer: "Pineapple.")
+        // A larger prepared group keeps the whole text in one `offer` chunk,
+        // so `PolishChunks` itself performs the recovery split.
+        let cache = RecordingPolish(polisher: model, chunkTargetWords: 1000)
+        let input = [first, second, third, first, second, third].joined(separator: " ")
+        cache.offer(input, configuration: configuration) { "Original field" }
+        await cache.waitForPendingWork()
+        cache.offer(input, configuration: configuration) { "Original field" }
+        await cache.waitForPendingWork()
+
+        let contexts = await model.contexts
+        #expect(contexts.count > 2)
+        // The whole-group attempt and the first recovery sub-chunk.
+        #expect(contexts.prefix(2).allSatisfy { $0 == "Original field" })
+        #expect(contexts.dropFirst(2).allSatisfy { $0 == nil })
+    }
+
     @Test func aShortDictationRetainsTheOriginalSingleCall() async {
         let model = RecordingPolishModel()
         let cache = RecordingPolish(polisher: model)

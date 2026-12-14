@@ -47,6 +47,20 @@ struct TextNormalizerTests {
         #expect(TextNormalizer.normalize("- hello") == "Hello.")
     }
 
+    @Test func stripsSeveralDetachedStrayRuns() {
+        #expect(TextNormalizer.normalize(".. . hello") == "Hello.")
+        #expect(TextNormalizer.normalize("— — hello") == "Hello.")
+    }
+
+    /// A period attached to the next token is a meaningful prefix, not a
+    /// stray fragment: ".NET", ".env", "./script" and "../foo".
+    @Test func keepsDotPrefixedTokensAttachedToTheirText() {
+        #expect(TextNormalizer.normalize(".NET") == ".NET")
+        #expect(TextNormalizer.normalize(".env") == ".env")
+        #expect(TextNormalizer.normalize("./script") == "./script")
+        #expect(TextNormalizer.normalize("../foo") == "../foo")
+    }
+
     /// Fail-safe: punctuation-only input strips to nothing, which is more
     /// likely a regex edge case than an intended empty result.
     @Test func punctuationOnlyTextIsLeftUntouched() {
@@ -56,16 +70,26 @@ struct TextNormalizerTests {
     // MARK: - Meaningful leading punctuation is preserved
 
     /// The old blanket `\p{P}` ate these openers; each carries meaning and
-    /// must survive the stray-punctuation pass.
-    @Test func keepsSpanishInvertedPunctuation() {
+    /// must survive the stray-punctuation pass. Capitalization also skips the
+    /// opener so the letter inside it gets the capital.
+    @Test func keepsAndCapitalizesInsideSpanishInvertedPunctuation() {
         #expect(TextNormalizer.normalize("¿Cómo estás?") == "¿Cómo estás?")
-        #expect(TextNormalizer.normalize("¡Hola!") == "¡Hola!")
+        #expect(TextNormalizer.normalize("¿cómo estás?") == "¿Cómo estás?")
+        #expect(TextNormalizer.normalize("¡hola!") == "¡Hola!")
     }
 
-    @Test func keepsLeadingQuotesAndParentheses() {
-        #expect(TextNormalizer.normalize("\"hello\"").hasPrefix("\""))
-        #expect(TextNormalizer.normalize("“hello”").hasPrefix("“"))
-        #expect(TextNormalizer.normalize("(note)") == "(note).")
+    @Test func keepsLeadingQuotesAndParenthesesAndCapitalizesInsideThem() {
+        #expect(TextNormalizer.normalize("\"hello\"") == "\"Hello\".")
+        #expect(TextNormalizer.normalize("“hello”") == "“Hello”.")
+        #expect(TextNormalizer.normalize("(note)") == "(Note).")
+    }
+
+    /// The closing quote hides the exclamation from the terminal-punctuation
+    /// check; without looking past it, "“Hello!”" gained a spurious period.
+    @Test func doesNotAddTerminalPunctuationPastAClosingDelimiter() {
+        #expect(TextNormalizer.normalize("“hello!”") == "“Hello!”")
+        #expect(TextNormalizer.normalize("\"hello!\"") == "\"Hello!\"")
+        #expect(TextNormalizer.normalize("(done!)") == "(Done!)")
     }
 
     /// A dictation that was only a snippet cue can expand to a handle,

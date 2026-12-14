@@ -16,6 +16,14 @@ nonisolated struct PhraseReplacement {
 /// application would let one replacement's *output* text get matched and
 /// mangled by a later phrase's trigger.
 nonisolated enum PhraseReplacer {
+    // ICU's own word classification, not Swift's `Character` properties: they
+    // disagree on characters such as "²" (a number to Swift, a non-word
+    // character to ICU), which would otherwise pick the wrong boundary.
+    // swiftlint:disable force_try
+    private static let startsWithWordCharacter = try! NSRegularExpression(pattern: "^\\w")
+    private static let endsWithWordCharacter = try! NSRegularExpression(pattern: "\\w$")
+    // swiftlint:enable force_try
+
     static func apply(_ replacements: [PhraseReplacement], to text: String) -> String {
         let candidates = replacements
             .filter { !$0.phrase.isEmpty }
@@ -54,20 +62,26 @@ nonisolated enum PhraseReplacer {
 
     /// `\b` only forms a boundary next to a word character, so a bare
     /// `\b...\b` can never match a phrase that starts or ends with `+`, `#`,
-    /// `.` or `@` ("c++", "c#", ".net", "@work") — the entries existed only on
-    /// paper. Each edge gets the guard its own character class needs: a word
-    /// edge keeps `\b`; a non-word edge only has to avoid being swallowed by a
-    /// longer word, which still keeps "york" out of "newyork".
+    /// `.`, `@` or `²` ("c++", "c#", ".net", "@work") — the entries existed
+    /// only on paper. Each edge gets the guard its own ICU character class
+    /// needs: a word edge keeps `\b`; a non-word edge only has to avoid being
+    /// swallowed by a longer word, which still keeps "york" out of "newyork"
+    /// and ".net" out of "foo.net".
     private static func leadingBoundary(for phrase: String) -> String {
-        isWordEdge(phrase.first) ? "\\b" : "(?<!\\w)"
+        isWordEdge(phrase, atStart: true) ? "\\b" : "(?<!\\w)"
     }
 
     private static func trailingBoundary(for phrase: String) -> String {
-        isWordEdge(phrase.last) ? "\\b" : "(?!\\w)"
+        isWordEdge(phrase, atStart: false) ? "\\b" : "(?!\\w)"
     }
 
-    private static func isWordEdge(_ character: Character?) -> Bool {
-        guard let character else { return true }
-        return character.isLetter || character.isNumber || character == "_"
+    /// Composed first so an NFD "é" still classifies as a letter, then asks
+    /// ICU whether the edge character is one of its `\w` characters.
+    private static func isWordEdge(_ phrase: String, atStart: Bool) -> Bool {
+        let composed = phrase.precomposedStringWithCanonicalMapping
+        let edge = String(atStart ? composed.prefix(1) : composed.suffix(1))
+        let range = NSRange(edge.startIndex..., in: edge)
+        let regex = atStart ? startsWithWordCharacter : endsWithWordCharacter
+        return regex.firstMatch(in: edge, range: range) != nil
     }
 }

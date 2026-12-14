@@ -252,25 +252,38 @@ struct CorrectionCandidateFilter {
         return []
     }
 
-    /// Letters (with inner apostrophes and hyphens) only, 3 to 32 of them,
+    /// Letters (with inner apostrophes and hyphens) only, 3 to 32 graphemes,
     /// starting or containing a capital: a lower-case word is never learned.
     static func looksLikeNameOrTerm(_ word: String) -> Bool {
         // A decomposed (NFD) "René" ends in a combining accent scalar, which
         // is not a letter; composed first so it passes exactly like the NFC
         // spelling. macOS field text is not guaranteed to be composed.
-        let word = word.precomposedStringWithCanonicalMapping
-        let scalars = Array(word.unicodeScalars)
-        guard (3 ... 32).contains(scalars.count), let first = scalars.first, let last = scalars.last,
-              CharacterSet.letters.contains(first), CharacterSet.letters.contains(last)
-        else {
-            return false
+        let characters = Array(word.precomposedStringWithCanonicalMapping)
+        guard (3 ... 32).contains(characters.count) else { return false }
+
+        let inner: Set<Character> = ["'", "\u{2019}", "-"]
+        var hasUppercase = false
+        for (index, character) in characters.enumerated() {
+            if inner.contains(character) {
+                guard index > 0, index < characters.count - 1 else { return false }
+                continue
+            }
+            // Count graphemes, not scalars: CharacterSet.letters also matches
+            // combining marks, so "A\u{20DD}\u{20DD}" would otherwise pass as
+            // three letters even though it is one grapheme. A letter grapheme
+            // has a letter base and only combining marks after it.
+            let scalars = Array(character.unicodeScalars)
+            guard let base = scalars.first,
+                  CharacterSet.letters.contains(base), !CharacterSet.nonBaseCharacters.contains(base),
+                  scalars.dropFirst().allSatisfy({ CharacterSet.nonBaseCharacters.contains($0) })
+            else {
+                return false
+            }
+            if CharacterSet.uppercaseLetters.contains(base), !CharacterSet.nonBaseCharacters.contains(base) {
+                hasUppercase = true
+            }
         }
-        let inner: Set<Unicode.Scalar> = ["'", "\u{2019}", "-"]
-        guard scalars.allSatisfy({ CharacterSet.letters.contains($0) || CharacterSet.nonBaseCharacters.contains($0) || inner.contains($0) })
-        else {
-            return false
-        }
-        return CharacterSet.uppercaseLetters.contains(first) || scalars.dropFirst().contains { CharacterSet.uppercaseLetters.contains($0) }
+        return hasUppercase
     }
 
     /// The corrected word differs from what was heard, and not so much that it

@@ -52,4 +52,22 @@ struct PhraseReplacerTests {
         #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "the c+++ variant") == "the C+++ variant")
         #expect(PhraseReplacer.apply([.init(phrase: "york", replacement: "York")], to: "york, new york") == "York, new York")
     }
+
+    /// Swift treats "²" as a number and ICU treats it as a non-word
+    /// character; classification must follow ICU or the guards disagree
+    /// with the regex engine that actually runs them.
+    @Test func classifiesEdgesWithICUWordRules() {
+        #expect(PhraseReplacer.apply([.init(phrase: "²", replacement: "squared")], to: "use ² today") == "use squared today")
+        #expect(PhraseReplacer.apply([.init(phrase: "²", replacement: "squared")], to: "x²y") == "x²y")
+    }
+
+    @Test func nonWordPhrasesMatchBesidePunctuation() {
+        #expect(PhraseReplacer.apply([.init(phrase: "@work", replacement: "Work")], to: "(@work)") == "(Work)")
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "I like c++.") == "I like C++.")
+    }
+
+    @Test func accentedWordEdgesStillUseWholeWordBoundaries() {
+        #expect(PhraseReplacer.apply([.init(phrase: "café", replacement: "Café")], to: "the CAFÉ here") == "the Café here")
+        #expect(PhraseReplacer.apply([.init(phrase: "café", replacement: "Café")], to: "cafés") == "cafés")
+    }
 }
