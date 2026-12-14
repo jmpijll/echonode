@@ -9,12 +9,18 @@ extension CommandModeCoordinator {
     static func learnCorrection(
         from result: CommandResult, replacing selection: String?, inserted: Bool, into dictionary: DictionaryStore
     ) -> Bool {
-        guard inserted, let selection,
-              CorrectionHeuristic.isLikelyCorrection(selection: selection, result: result.text)
+        guard inserted, let selection else { return false }
+        // A double-click selection can include the following space; storing it
+        // verbatim would make `PhraseReplacer` consume that space at every
+        // later match ("I saw jimmy today" → "I saw Jamietoday").
+        let phrase = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        let correction = result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty, !correction.isEmpty,
+              CorrectionHeuristic.isLikelyCorrection(selection: phrase, result: correction),
+              dictionary.learn(phrase: phrase, correction: correction) != nil
         else {
             return false
         }
-        dictionary.learn(phrase: selection, correction: result.text)
         Log.ai.info("Learned a personal dictionary correction from Command Mode")
         return true
     }

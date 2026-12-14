@@ -62,7 +62,9 @@ import Foundation
                 let context = index == 0 ? fieldContext?() : nil
                 var proposal: String?
                 let output = await PolishChunks.polish(chunk.text, tone: configuration.tone) { input, first in
-                    let candidate = await polisher.polish(input, context: context, configuration: configuration)
+                    let candidate = await polisher.polish(
+                        input, context: Self.groupContext(context, isFirst: first), configuration: configuration
+                    )
                     if first, input == chunk.text {
                         proposal = candidate
                     }
@@ -118,6 +120,14 @@ import Foundation
         return PolishSafetyCheck.check(input: text, output: result, tone: configuration.tone).text
     }
 
+    /// Target-field context is only meaningful for the first group of a
+    /// polish attempt. `PolishChunks` may retry a rejected group as several
+    /// independent recovery sub-chunks; none of those may inherit it, or the
+    /// model would see field text that belongs to a different segment.
+    nonisolated static func groupContext(_ context: String?, isFirst: Bool) -> String? {
+        isFirst ? context : nil
+    }
+
     private func validatedProposal(_ prepared: Prepared, input: String, tone: ToneStyle, editBudget: Int) -> String {
         guard let proposal = prepared.proposal else { return prepared.text }
         let decision = PolishSafetyCheck.check(input: input, output: proposal, tone: tone, editBudgetWordCount: editBudget)
@@ -129,7 +139,9 @@ import Foundation
     ) async -> String {
         var proposal: String?
         let output = await PolishChunks.polish(text, tone: configuration.tone) { input, first in
-            let candidate = await self.polisher.polish(input, context: first ? context : nil, configuration: configuration)
+            let candidate = await self.polisher.polish(
+                input, context: Self.groupContext(context, isFirst: first), configuration: configuration
+            )
             if first, input == text {
                 proposal = candidate
             }

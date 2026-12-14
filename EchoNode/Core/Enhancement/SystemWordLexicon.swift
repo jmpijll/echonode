@@ -6,8 +6,12 @@ import NaturalLanguage
 struct SystemWordLexicon: WordLexicon {
     func isKnownWord(_ word: String, languageCode: String?) -> Bool {
         let checker = NSSpellChecker.shared
+        // The exact code or its own `_`/`-` locale variant, never a bare
+        // prefix: "e" must not silently stand in for "en_GB" (or "en").
         guard let languageCode,
-              let language = checker.availableLanguages.first(where: { $0.hasPrefix(languageCode) })
+              let language = checker.availableLanguages.first(where: {
+                  $0 == languageCode || $0.hasPrefix("\(languageCode)_") || $0.hasPrefix("\(languageCode)-")
+              })
         else {
             return true
         }

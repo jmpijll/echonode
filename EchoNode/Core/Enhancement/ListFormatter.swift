@@ -52,28 +52,37 @@ nonisolated enum ListFormatter {
         return try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
     }()
 
+    private struct Clause {
+        let text: String
+        /// The `,` or `.` that ended this clause in the original text, if any.
+        let separator: Character?
+    }
+
     static func format(_ text: String, language: EnhancementLanguage) -> String {
-        let clauses = text
-            .split(whereSeparator: { $0 == "," || $0 == "." })
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
+        let clauses = clauses(in: text)
         guard clauses.count >= 2 else { return text }
 
         var leadIn: [String] = []
         var items: [String] = []
         var currentItem: String?
+        var previousSeparator: Character?
 
         for clause in clauses {
-            if let remainder = matchOrdinal(in: clause, language: language) {
+            if let remainder = matchOrdinal(in: clause.text, language: language) {
                 if let currentItem {
                     items.append(currentItem)
                 }
                 currentItem = remainder
             } else if let existing = currentItem {
-                currentItem = existing.isEmpty ? clause : existing + " " + clause
+                // A continuation clause keeps the punctuation that introduced
+                // it; dropping it would merge unrelated clauses into a run-on.
+                currentItem = existing.isEmpty
+                    ? clause.text
+                    : existing + successor(of: previousSeparator) + clause.text
             } else {
-                leadIn.append(clause)
+                leadIn.append(clause.text)
             }
+            previousSeparator = clause.separator
         }
         if let currentItem {
             items.append(currentItem)
@@ -86,6 +95,42 @@ nonisolated enum ListFormatter {
             "\(index + 1). \(item.isEmpty ? item : capitalizingFirstLetter(item))"
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// Splits at `,` or `.` only when whitespace or the end of the text
+    /// follows, so a decimal ("3.50") or a domain ("mail.google.com") stays
+    /// inside its clause instead of being torn apart. The separator is kept
+    /// with the clause so re-joined continuations can restore it.
+    private static func clauses(in text: String) -> [Clause] {
+        var result: [Clause] = []
+        var current = ""
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
+            if character == "," || character == ".", next == text.endIndex || text[next].isWhitespace {
+                let trimmed = current.trimmingCharacters(in: .whitespaces)
+                if !trimmed.isEmpty {
+                    result.append(Clause(text: trimmed, separator: character))
+                }
+                current = ""
+            } else {
+                current.append(character)
+            }
+            index = next
+        }
+        let trimmed = current.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty {
+            result.append(Clause(text: trimmed, separator: nil))
+        }
+        return result
+    }
+
+    /// The text that replaces a clause's original separator when a
+    /// continuation clause is folded back into its item.
+    private static func successor(of separator: Character?) -> String {
+        guard let separator else { return " " }
+        return separator == "." ? ". " : ", "
     }
 
     private static func matchOrdinal(in clause: String, language: EnhancementLanguage) -> String? {

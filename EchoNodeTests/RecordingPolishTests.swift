@@ -146,6 +146,15 @@ import Testing
         #expect(await model.inputs.isEmpty)
     }
 
+    /// `PolishChunks` retries a rejected group as independent recovery
+    /// sub-chunks. Only the first one may see the target field's context; the
+    /// others belong to another segment of the dictation.
+    @Test func fieldContextBelongsToTheFirstGroupOnly() {
+        #expect(RecordingPolish.groupContext("Original field", isFirst: true) == "Original field")
+        #expect(RecordingPolish.groupContext("Original field", isFirst: false) == nil)
+        #expect(RecordingPolish.groupContext(nil, isFirst: true) == nil)
+    }
+
     @Test func aShortDictationRetainsTheOriginalSingleCall() async {
         let model = RecordingPolishModel()
         let cache = RecordingPolish(polisher: model)

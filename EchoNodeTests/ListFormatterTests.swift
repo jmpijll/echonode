@@ -33,6 +33,33 @@ struct ListFormatterTests {
         #expect(result == "1. Open the app\n2. Sign in\n3. Start dictating")
     }
 
+    // MARK: - Decimals, domains and intra-item punctuation
+
+    /// A `.` or `,` is only a clause boundary when whitespace or the end of
+    /// the text follows it; otherwise "3.50" and "mail.google.com" were torn
+    /// into "3 50" and "mail google com".
+    @Test func preservesDecimalsAndDomainNames() {
+        let result = ListFormatter.format(
+            "First, pay 3.50 euros, second, visit mail.google.com.", language: .english
+        )
+        #expect(result == "1. Pay 3.50 euros\n2. Visit mail.google.com")
+    }
+
+    @Test func keepsAnIntraItemCommaWhenAContinuationClauseIsFoldedIn() {
+        let result = ListFormatter.format("first, buy milk, it is cheap, second, get eggs", language: .english)
+        #expect(result == "1. Buy milk, it is cheap\n2. Get eggs")
+    }
+
+    @Test func keepsASentencePeriodWhenAContinuationClauseIsFoldedIn() {
+        let result = ListFormatter.format("First, buy milk. It is cheap. Second, get eggs", language: .english)
+        #expect(result == "1. Buy milk. It is cheap\n2. Get eggs")
+    }
+
+    @Test func aDecimalInsideTheLeadInDoesNotCreateAClause() {
+        let text = "The price is 3.50, but that is not a list"
+        #expect(ListFormatter.format(text, language: .english) == text)
+    }
+
     // MARK: - Dutch ordinal words (M12)
 
     @Test func formatsDutchOrdinalWords() {

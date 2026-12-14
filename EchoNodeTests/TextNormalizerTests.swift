@@ -39,10 +39,41 @@ struct TextNormalizerTests {
         #expect(TextNormalizer.normalize("hello, world") == "Hello, world.")
     }
 
+    @Test func stripsLeadingColonSemicolonAndDashes() {
+        #expect(TextNormalizer.normalize("; hello") == "Hello.")
+        #expect(TextNormalizer.normalize(": hello") == "Hello.")
+        #expect(TextNormalizer.normalize("— hello") == "Hello.")
+        #expect(TextNormalizer.normalize("– hello") == "Hello.")
+        #expect(TextNormalizer.normalize("- hello") == "Hello.")
+    }
+
     /// Fail-safe: punctuation-only input strips to nothing, which is more
     /// likely a regex edge case than an intended empty result.
     @Test func punctuationOnlyTextIsLeftUntouched() {
         #expect(TextNormalizer.normalize("...") == "...")
+    }
+
+    // MARK: - Meaningful leading punctuation is preserved
+
+    /// The old blanket `\p{P}` ate these openers; each carries meaning and
+    /// must survive the stray-punctuation pass.
+    @Test func keepsSpanishInvertedPunctuation() {
+        #expect(TextNormalizer.normalize("¿Cómo estás?") == "¿Cómo estás?")
+        #expect(TextNormalizer.normalize("¡Hola!") == "¡Hola!")
+    }
+
+    @Test func keepsLeadingQuotesAndParentheses() {
+        #expect(TextNormalizer.normalize("\"hello\"").hasPrefix("\""))
+        #expect(TextNormalizer.normalize("“hello”").hasPrefix("“"))
+        #expect(TextNormalizer.normalize("(note)") == "(note).")
+    }
+
+    /// A dictation that was only a snippet cue can expand to a handle,
+    /// hashtag or path — not just an address — and must stay untouched.
+    @Test func keepsSymbolPrefixedSnippetExpansionsVerbatim() {
+        #expect(TextNormalizer.normalize("@jamie") == "@jamie")
+        #expect(TextNormalizer.normalize("#tag") == "#tag")
+        #expect(TextNormalizer.normalize("/Users/jamie") == "/Users/jamie")
     }
 
     // MARK: - Bare email/URL guard (M12)

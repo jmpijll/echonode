@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The floating HUD pill now hides cleanly after running a Transform or Casing action while an undo or language-suggestion pill is visible, and never lingers as an empty transparent panel.
 - The HUD pill now preserves your saved drag offset across temporary edge clamping and display/system window moves, and positions itself before appearing so it never flashes at the corner or on a stale display.
 - The HUD waveform resets to a clean baseline at the start of each new recording instead of showing the tail of the previous recording.
+- Spoken lists keep numbers and web addresses intact: a clause break is now taken only at a comma or period followed by a space or the end of the text, so "3.50" and "mail.google.com" survive and commas inside an item stay where they were.
+- Final cleanup no longer eats meaningful opening punctuation. Spanish "¿Cómo estás?" and "¡Hola!", quotes, parentheses and snippet expansions such as "@jamie", "#tag" and "/Users/jamie" are left alone, while stray leading punctuation from a noisy start is still removed.
+- Personal dictionary entries can replace terms that begin or end with a symbol, including "c++", "c#", ".net" and "@work". They still never match inside a longer word.
+- A correction learned in Command Mode no longer keeps the trailing space that double-clicking a word selects. That space used to swallow the following space in later dictations ("I saw Jamietoday").
+- Names written with a decomposed accent, such as "René" and "José", are now learned from corrections exactly like their composed spelling.
+- Recording-time polish no longer passes target-field context to the later recovery groups of a long dictation.
+- Language checking for learned words now matches the exact language code or its `_`/`-` locale variant instead of a bare prefix, so a short code can no longer select an unrelated language.
 
 ## [4.3.1] - 2026-12-14
 
