@@ -18,8 +18,16 @@ nonisolated enum CommandOutcome {
     /// to transcribe meaningfully.
     case silence
     /// Foundation Models is unavailable — Command Mode has no rule-based
-    /// fallback for open-ended rewrite/generation.
+    /// fallback for open-ended rewrite/generation. Reported only when Apple
+    /// Intelligence is genuinely unavailable, never for a failed generation.
     case unavailable
+    /// The instruction and selection did not fit Apple Intelligence's context
+    /// window — the selection was too long, not the model unavailable.
+    case contextTooLong
+    /// Apple Intelligence answered with nothing usable.
+    case emptyOutput
+    /// The request was cancelled before it produced a result.
+    case cancelled
     /// The frontmost app is disabled for Command Mode (Settings → Apps) — surfaced so the hotkey doesn't look silently broken.
     case disabled
     /// The transcription model isn't downloaded/loaded yet — surfaced
@@ -58,6 +66,12 @@ nonisolated enum CommandOutcome {
             String(localized: "Last command: no instruction heard")
         case .unavailable:
             String(localized: "Command Mode needs Apple Intelligence, which is unavailable right now.")
+        case .contextTooLong:
+            String(localized: "That selection is too long for Apple Intelligence — try a shorter passage.")
+        case .emptyOutput:
+            String(localized: "Apple Intelligence couldn\u{2019}t finish that command — try again.")
+        case .cancelled:
+            String(localized: "Command Mode was cancelled.")
         case .disabled:
             String(localized: "Command Mode is turned off for this app (Settings → Apps).")
         case let .modelPreparing(progress):
@@ -70,8 +84,10 @@ nonisolated enum CommandOutcome {
                 String(localized: "Command Mode did not start — a recovered recording was still being transcribed.")
             }
         case let .failed(message):
-            // `message` is a system/engine error description — not translated.
-            String(localized: "Command failed: \(message)")
+            // `message` is a system/engine error description — not translated,
+            // and bounded so a multi-paragraph framework error can't blow up
+            // the menu bar row or its help text.
+            String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
         case let .transformCompleted(presetName, _):
             // Deliberately no result preview here — same reasoning as
             // `CaptureOutcome.recovered`'s status message: the result is

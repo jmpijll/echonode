@@ -42,10 +42,15 @@ nonisolated enum MeetingDocument {
     }
 
     /// Stage the complete document beside the source, then publish it without overwriting.
+    ///
+    /// `@concurrent` because staging and linking touch the disk (which may be a
+    /// slow or network volume): awaited from the main actor, the write must not
+    /// run on it. `write` stays injectable so a failing volume can be tested.
+    @concurrent
     static func writeNew(
         _ text: String, beside source: URL,
-        write: (Data, FileHandle) throws -> Void = { try $1.write(contentsOf: $0) }
-    ) throws -> URL {
+        write: @Sendable (Data, FileHandle) throws -> Void = { try $1.write(contentsOf: $0) }
+    ) async throws -> URL {
         let base = source.deletingPathExtension()
         let temporary = base.deletingLastPathComponent().appendingPathComponent(".meeting-\(UUID().uuidString).tmp")
         let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
@@ -70,5 +75,12 @@ nonisolated enum MeetingDocument {
                 suffix += 1
             }
         }
+    }
+
+    /// Overwrite an already published Markdown file — see `writeNew` for why
+    /// this runs on the concurrent pool.
+    @concurrent
+    static func write(_ text: String, to destination: URL) async throws {
+        try Data(text.utf8).write(to: destination, options: .atomic)
     }
 }

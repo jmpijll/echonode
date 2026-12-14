@@ -25,14 +25,14 @@ struct MeetingDocumentTests {
         #expect(!MeetingDocument.render(lines: [unknown, tenKnown], notes: [], names: [:]).contains(warning))
     }
 
-    @Test func failedWriteLeavesNoPartialExportOrTemporaryFile() throws {
+    @Test func failedWriteLeavesNoPartialExportOrTemporaryFile() async throws {
         enum Failure: Error, Equatable { case write }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = directory.appendingPathComponent("meeting.wav")
-        #expect(throws: Failure.write) {
-            try MeetingDocument.writeNew("long output", beside: source) { _, handle in
+        await #expect(throws: Failure.write) {
+            try await MeetingDocument.writeNew("long output", beside: source) { _, handle in
                 try handle.write(contentsOf: Data("partial".utf8))
                 throw Failure.write
             }
@@ -40,16 +40,26 @@ struct MeetingDocumentTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path).isEmpty)
     }
 
-    @Test func choosesANewSiblingInsteadOfOverwriting() throws {
+    @Test func choosesANewSiblingInsteadOfOverwriting() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let source = directory.appendingPathComponent("meeting.wav")
         let existing = directory.appendingPathComponent("meeting.md")
         try "old".write(to: existing, atomically: true, encoding: .utf8)
-        let saved = try MeetingDocument.writeNew("new", beside: source)
+        let saved = try await MeetingDocument.writeNew("new", beside: source)
         #expect(saved.lastPathComponent == "meeting (1).md")
         #expect(try String(contentsOf: existing, encoding: .utf8) == "old")
         #expect(try String(contentsOf: saved, encoding: .utf8) == "new")
+    }
+
+    @Test func overwritingAnExistingSiblingReplacesItsContents() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let destination = directory.appendingPathComponent("meeting.md")
+        try await MeetingDocument.write("first", to: destination)
+        try await MeetingDocument.write("second", to: destination)
+        #expect(try String(contentsOf: destination, encoding: .utf8) == "second")
     }
 }

@@ -20,6 +20,11 @@ nonisolated enum MeetingNotesStage: Equatable {
 }
 
 /// Owns the app phase from the first stage until every stage has stopped.
+///
+/// Every run is tagged with its own `runID`. Progress callbacks and the
+/// terminal state are only published while that run is still the active one, so
+/// a callback arriving after a run was cancelled or replaced can never land in a
+/// newer run's UI.
 @MainActor @Observable final class MeetingNotesCoordinator {
     typealias Transcribe = @MainActor (URL) async throws -> MeetingTranscriptionResult
     typealias Release = @MainActor () async throws -> Void
@@ -35,8 +40,13 @@ nonisolated enum MeetingNotesStage: Equatable {
     private let finish: @MainActor () async -> Void
     private let cancelPreparation: @MainActor () -> Void
     private var task: Task<Void, Never>?
+    /// The run currently allowed to publish; `nil` between runs.
+    private var activeRunID: UUID?
     private(set) var stage: MeetingNotesStage = .idle
     private(set) var result: MeetingNotesResult?
+    /// The stage that threw, kept after `stage` becomes `.failed` so a
+    /// diagnostic can name it instead of only "failed".
+    private(set) var failedStage: MeetingNotesStage?
     private(set) var progress: Double?
     private(set) var error: (any Error)?
 
@@ -60,11 +70,14 @@ nonisolated enum MeetingNotesStage: Equatable {
     @discardableResult
     func start(fileURL: URL, includeNotes: Bool) -> Bool {
         guard task == nil, appState.phase == .idle, canStart(), appState.transition(to: .transcribingFile) else { return false }
+        let runID = UUID()
+        activeRunID = runID
         result = nil
         error = nil
+        failedStage = nil
         progress = nil
         stage = .transcribing
-        task = Task { await run(fileURL: fileURL, includeNotes: includeNotes) }
+        task = Task { await run(fileURL: fileURL, includeNotes: includeNotes, runID: runID) }
         return true
     }
 
@@ -74,8 +87,10 @@ nonisolated enum MeetingNotesStage: Equatable {
 
     func reset() {
         guard task == nil else { return }
+        activeRunID = nil
         result = nil
         error = nil
+        failedStage = nil
         progress = nil
         stage = .idle
     }
@@ -89,27 +104,37 @@ nonisolated enum MeetingNotesStage: Equatable {
         cancelPreparation()
     }
 
-    private func transcriptLines(fileURL: URL) async throws -> ([MeetingTranscriptLine], TimeInterval) {
+    /// A progress callback that only publishes for `runID` while it is still
+    /// `stage`. The stage check alone would let a late callback from a previous
+    /// run write into a newer run that happens to hold the same stage.
+    private func progressCallback(runID: UUID, stage expected: MeetingNotesStage) -> @Sendable (Int, Int) -> Void {
+        { [weak self] completed, total in
+            Task { @MainActor [weak self] in
+                guard let self, activeRunID == runID, stage == expected, total > 0 else { return }
+                progress = Double(completed) / Double(total)
+            }
+        }
+    }
+
+    private func transcriptLines(fileURL: URL, runID: UUID) async throws -> ([MeetingTranscriptLine], TimeInterval) {
         let transcript = try await transcribe(fileURL)
         try Task.checkCancellation()
         stage = .releasingSpeechModel
         try await releaseSpeechModel()
         try Task.checkCancellation()
         stage = .diarizing
-        let turns = try await diarize(fileURL) { [weak self] completed, total in
-            Task { @MainActor [weak self] in
-                guard self?.stage == .diarizing, total > 0 else { return }
-                self?.progress = Double(completed) / Double(total)
-            }
-        }
+        let turns = try await diarize(fileURL, progressCallback(runID: runID, stage: .diarizing))
         try Task.checkCancellation()
         let lines = SpeakerTranscript.merge(words: transcript.words, turns: SpeakerTranscript.anonymousLabels(turns))
         return (lines, transcript.duration)
     }
 
-    private func run(fileURL: URL, includeNotes: Bool) async {
+    private func run(fileURL: URL, includeNotes: Bool, runID: UUID) async {
+        var completed: MeetingNotesResult?
+        var thrown: (any Error)?
+        var thrownDuring: MeetingNotesStage?
         do {
-            let (lines, duration) = try await transcriptLines(fileURL: fileURL)
+            let (lines, duration) = try await transcriptLines(fileURL: fileURL, runID: runID)
             var notes: [String] = []
             var notesFailed = false
             if includeNotes {
@@ -118,12 +143,7 @@ nonisolated enum MeetingNotesStage: Equatable {
                 let text = lines.map { "\($0.speaker ?? String(localized: "Unknown speaker")): \($0.words.joined(separator: " "))" }
                     .joined(separator: "\n")
                 do {
-                    notes = try await summarize(text) { [weak self] completed, total in
-                        Task { @MainActor [weak self] in
-                            guard self?.stage == .summarizing, total > 0 else { return }
-                            self?.progress = Double(completed) / Double(total)
-                        }
-                    }
+                    notes = try await summarize(text, progressCallback(runID: runID, stage: .summarizing))
                     try Task.checkCancellation()
                 } catch is CancellationError {
                     throw CancellationError()
@@ -132,24 +152,34 @@ nonisolated enum MeetingNotesStage: Equatable {
                     notesFailed = true
                 }
             }
-            result = MeetingNotesResult(lines: lines, notes: notes, duration: duration, notesFailed: notesFailed)
-            stage = .completed
-        } catch is CancellationError {
-            stage = .cancelled
+            completed = MeetingNotesResult(lines: lines, notes: notes, duration: duration, notesFailed: notesFailed)
         } catch {
-            if Task.isCancelled {
-                stage = .cancelled
-            } else {
-                self.error = error
-                stage = .failed
-            }
+            thrown = error
+            thrownDuring = stage
         }
         progress = nil
+        // Final cleanup runs before any terminal state is published: the run can
+        // still be cancelled while it finishes, so a `.completed` published
+        // first would have to be retracted right after.
         await finish()
-        if Task.isCancelled {
-            result = nil
+        progress = nil
+        if Task.isCancelled || activeRunID != runID {
             stage = .cancelled
+        } else if let completed {
+            result = completed
+            stage = .completed
+        } else {
+            error = thrown
+            failedStage = thrownDuring
+            stage = .failed
+            if let thrown, let thrownDuring {
+                let stageName = String(describing: thrownDuring)
+                Log.app.error(
+                    "Meeting notes failed during \(stageName, privacy: .public): \(thrown.localizedDescription, privacy: .public)"
+                )
+            }
         }
+        activeRunID = nil
         appState.transition(to: .idle)
         task = nil
     }

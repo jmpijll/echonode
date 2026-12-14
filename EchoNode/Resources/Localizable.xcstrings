@@ -449,6 +449,22 @@
         }
       }
     },
+    "Apple Intelligence couldn’t finish that command — try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence couldn’t finish that command — try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Intelligence kon die opdracht niet afmaken — probeer het opnieuw."
+          }
+        }
+      }
+    },
     "Apple Intelligence is ready": {
       "localizations": {
         "en": {
@@ -1441,6 +1457,22 @@
         }
       }
     },
+    "Command Mode was cancelled.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode was cancelled."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De opdrachtmodus is geannuleerd."
+          }
+        }
+      }
+    },
     "Confidence signal": {
       "localizations": {
         "en": {
@@ -1597,22 +1629,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kon dit niet als audiobestand lezen. Controleer of het een ondersteund formaat is en probeer het opnieuw."
-          }
-        }
-      }
-    },
-    "Could not save the meeting notes beside the file.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Could not save the meeting notes beside the file."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De vergadernotities konden niet naast het bestand worden opgeslagen."
           }
         }
       }
@@ -2141,6 +2157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bezig met downloaden…"
+          }
+        }
+      }
+    },
+    "Draft notes could not be generated, and the Markdown file could not be saved. Copy the transcript below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft notes could not be generated, and the Markdown file could not be saved. Copy the transcript below."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De conceptnotities konden niet worden gemaakt en het Markdown-bestand kon niet worden opgeslagen. Kopieer het transcript hieronder."
           }
         }
       }
@@ -2897,6 +2929,22 @@
         }
       }
     },
+    "Identifying speakers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identifying speakers"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprekers herkennen"
+          }
+        }
+      }
+    },
     "Identifying speakers…": {
       "localizations": {
         "en": {
@@ -3377,6 +3425,22 @@
         }
       }
     },
+    "Meeting notes progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meeting notes progress"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voortgang van de vergadernotities"
+          }
+        }
+      }
+    },
     "Meeting Notes…": {
       "localizations": {
         "en": {
@@ -3581,6 +3645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Naam (bijv. “Samenvatten”)"
+          }
+        }
+      }
+    },
+    "Name for %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name for %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naam voor %@"
           }
         }
       }
@@ -4577,6 +4657,22 @@
         }
       }
     },
+    "Releasing speech models": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Releasing speech models"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geheugen vrijmaken"
+          }
+        }
+      }
+    },
     "Remove": {
       "localizations": {
         "en": {
@@ -4733,6 +4829,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een probleem melden"
+          }
+        }
+      }
+    },
+    "Retry Save": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry Save"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw opslaan"
+          }
+        }
+      }
+    },
+    "Save Markdown…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save Markdown…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown opslaan…"
           }
         }
       }
@@ -5745,6 +5873,22 @@
         }
       }
     },
+    "That selection is too long for Apple Intelligence — try a shorter passage.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That selection is too long for Apple Intelligence — try a shorter passage."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die selectie is te lang voor Apple Intelligence — probeer een korter stuk tekst."
+          }
+        }
+      }
+    },
     "The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again with another Speech Engine. It never leaves your device.": {
       "localizations": {
         "en": {
@@ -5757,6 +5901,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "De audio van elk dictaat blijft 7 dagen op deze Mac staan, zodat je het kunt terugluisteren of opnieuw kunt laten transcriberen met een andere spraakengine. Het verlaat je apparaat nooit."
+          }
+        }
+      }
+    },
+    "The speaker transcript is ready, but the Markdown file could not be saved.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speaker transcript is ready, but the Markdown file could not be saved."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het transcript met sprekers is klaar, maar het Markdown-bestand kon niet worden opgeslagen."
           }
         }
       }
@@ -6221,6 +6381,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bestand transcriberen…"
+          }
+        }
+      }
+    },
+    "Transcribing the recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing the recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De opname transcriberen"
           }
         }
       }
@@ -6797,6 +6973,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Werkt ook zonder toegankelijkheidstoegang."
+          }
+        }
+      }
+    },
+    "Writing draft notes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing draft notes"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceptnotities schrijven"
           }
         }
       }
