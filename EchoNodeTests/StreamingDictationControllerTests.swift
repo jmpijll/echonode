@@ -211,17 +211,20 @@ struct StreamingDictationControllerTests {
     }
 
     @Test func abortAfterAChunkErrorStillClosesTheSessionAndReleasesTheGate() async throws {
-        let (appends, appendsContinuation) = AsyncStream<Void>.makeStream()
-        let engine = FakeStreamingEngine(failingAppendCall: 1, onAppend: { _ in appendsContinuation.yield(()) })
+        let engine = FakeStreamingEngine(failingAppendCall: 1)
         let (controller, _) = makeController(nemotron: engine)
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        let (terminated, terminatedContinuation) = AsyncStream<Void>.makeStream()
+        continuation.onTermination = { _ in terminatedContinuation.yield(()) }
         try await controller.begin(
-            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream,
+            ownedContinuation: continuation
         )
         continuation.yield([1])
         continuation.yield([2])
-        var appended = appends.makeAsyncIterator()
-        _ = await appended.next()
+        var terminations = terminated.makeAsyncIterator()
+        // Termination proves the feed's catch block recorded its error first.
+        _ = await terminations.next()
 
         await controller.abort()
 
@@ -232,17 +235,20 @@ struct StreamingDictationControllerTests {
     }
 
     @Test func cancelAfterAChunkErrorStillClosesTheSession() async throws {
-        let (appends, appendsContinuation) = AsyncStream<Void>.makeStream()
-        let engine = FakeStreamingEngine(failingAppendCall: 1, onAppend: { _ in appendsContinuation.yield(()) })
+        let engine = FakeStreamingEngine(failingAppendCall: 1)
         let (controller, _) = makeController(nemotron: engine)
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
+        let (terminated, terminatedContinuation) = AsyncStream<Void>.makeStream()
+        continuation.onTermination = { _ in terminatedContinuation.yield(()) }
         try await controller.begin(
-            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream
+            language: .auto, terms: [], includeWordConfidence: false, using: .nemotronStreaming, input: stream,
+            ownedContinuation: continuation
         )
         continuation.yield([1])
         continuation.yield([2])
-        var appended = appends.makeAsyncIterator()
-        _ = await appended.next()
+        var terminations = terminated.makeAsyncIterator()
+        // Termination proves the feed's catch block recorded its error first.
+        _ = await terminations.next()
 
         await controller.cancel()?.value
         await #expect(throws: TranscriptionError.self) { _ = try await controller.finish() }
@@ -296,8 +302,9 @@ struct StreamingDictationControllerTests {
     }
 
     @Test func callerCancellationWhileFinishingStillClosesTheSession() async throws {
-        let gate = AttemptGate()
-        let engine = FakeStreamingEngine(appendGate: gate)
+        let appendGate = AttemptGate()
+        let finishGate = AttemptGate()
+        let engine = FakeStreamingEngine(appendGate: appendGate, finishGate: finishGate)
         let (controller, _) = makeController(nemotron: engine)
         let (stream, continuation) = AsyncStream<[Float]>.makeStream()
         try await controller.begin(
@@ -305,11 +312,14 @@ struct StreamingDictationControllerTests {
             ownedContinuation: continuation
         )
         continuation.yield([1])
-        await gate.waitUntilWaiting()
+        await appendGate.waitUntilWaiting()
 
         let finishing = Task { try await controller.finish() }
+        appendGate.release()
+        // finish() drains the feed before entering the engine's finishSession.
+        await finishGate.waitUntilWaiting()
         finishing.cancel()
-        gate.release()
+        finishGate.release()
 
         // Cancelling the caller must not abandon the session half-closed.
         let transcript = try await finishing.value

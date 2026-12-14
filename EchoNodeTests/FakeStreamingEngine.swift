@@ -14,22 +14,22 @@ actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
     private let failPrepare: Bool
     private let failBegin: Bool
     private let appendGate: AttemptGate?
+    private let finishGate: AttemptGate?
     private let failingAppendCall: Int?
     private let failAppendWithCancellation: Bool
-    private let onAppend: (@Sendable (Int) -> Void)?
     private var appendCalls = 0
 
     init(
         failPrepare: Bool = false, failBegin: Bool = false, appendGate: AttemptGate? = nil,
-        failingAppendCall: Int? = nil, failAppendWithCancellation: Bool = false,
-        onAppend: (@Sendable (Int) -> Void)? = nil
+        finishGate: AttemptGate? = nil, failingAppendCall: Int? = nil,
+        failAppendWithCancellation: Bool = false
     ) {
         self.failPrepare = failPrepare
         self.failBegin = failBegin
         self.appendGate = appendGate
+        self.finishGate = finishGate
         self.failingAppendCall = failingAppendCall
         self.failAppendWithCancellation = failAppendWithCancellation
-        self.onAppend = onAppend
     }
 
     var isReady: Bool {
@@ -55,7 +55,6 @@ actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
         events.append("append")
         appendCalls += 1
         capturedSamples.append(samples)
-        onAppend?(appendCalls)
         if appendCalls == failingAppendCall {
             throw failAppendWithCancellation ? CancellationError() : FakeChunkError()
         }
@@ -64,6 +63,7 @@ actor FakeStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine {
 
     func finishSession() async throws -> Transcript {
         events.append("finish")
+        await finishGate?.wait()
         return Transcript(text: "done")
     }
 
