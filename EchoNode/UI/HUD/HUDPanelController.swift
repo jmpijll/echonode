@@ -18,13 +18,24 @@ import SwiftUI
     private let audio: AudioCaptureService
     private let settings: SettingsStore
     private let design: HUDDesign
+    private let visibleFrame: () -> NSRect?
     private var panel: DraggableHUDPanel?
     private var announcer: HUDAnnouncer?
+    private var isPositioning = false
+    private var lastContentSize: CGSize?
     private lazy var flashPresenter = HUDFlashPresenter(
         appState: appState,
         present: { [weak self] in self?.showPanel() },
         dismiss: { [weak self] in self?.panel?.orderOut(nil) }
     )
+
+    var isPanelVisible: Bool {
+        panel?.isVisible ?? false
+    }
+
+    var panelFrame: NSRect? {
+        panel?.frame
+    }
 
     /// Right-click menu actions; wired by `AppDependencies`, which owns the
     /// windows they open.
@@ -37,21 +48,32 @@ import SwiftUI
     /// hides the panel, so the offer can end with it.
     var onTakeover: (() -> Void)?
 
-    init(appState: AppState, audio: AudioCaptureService, settings: SettingsStore, design: HUDDesign = .standard) {
+    init(
+        appState: AppState,
+        audio: AudioCaptureService,
+        settings: SettingsStore,
+        design: HUDDesign = .standard,
+        visibleFrame: @escaping () -> NSRect? = { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame }
+    ) {
         self.appState = appState
         self.audio = audio
         self.settings = settings
         self.design = design
+        self.visibleFrame = visibleFrame
         super.init()
         announcer = HUDAnnouncer(content: { [appState, audio] in
-            HUDPillContent.resolve(HUDPillContent.Inputs(
-                phase: appState.phase, mode: appState.hudMode, cancelConfirmationPending: appState.cancelConfirmationPending,
-                hasLiveTranscript: !appState.liveTranscript.isEmpty, inputIsSilent: audio.inputIsSilent,
-                inputDeviceName: audio.inputDeviceName, flaggedLowConfidence: appState.lastInsertionFlaggedLowConfidence,
-                flash: appState.hudFlash, undoOffered: appState.requestCleanupUndo != nil,
-                suggestedLanguageName: appState.languageSuggestion?.languageName
-            ))
+            Self.resolvedContent(appState: appState, audio: audio)
         })
+    }
+
+    private static func resolvedContent(appState: AppState, audio: AudioCaptureService) -> HUDPillContent? {
+        HUDPillContent.resolve(HUDPillContent.Inputs(
+            phase: appState.phase, mode: appState.hudMode, cancelConfirmationPending: appState.cancelConfirmationPending,
+            hasLiveTranscript: !appState.liveTranscript.isEmpty, inputIsSilent: audio.inputIsSilent,
+            inputDeviceName: audio.inputDeviceName, flaggedLowConfidence: appState.lastInsertionFlaggedLowConfidence,
+            flash: appState.hudFlash, undoOffered: appState.requestCleanupUndo != nil,
+            suggestedLanguageName: appState.languageSuggestion?.languageName
+        ))
     }
 
     func show() {
@@ -104,14 +126,28 @@ import SwiftUI
 
     private func showPanel() {
         let panel = panel ?? makePanel()
+        position(panel, size: lastContentSize ?? panel.frame.size)
         panel.orderFrontRegardless()
     }
 
     /// The pill drew itself at a new size (a longer message, the timer
     /// appearing); the panel grows or shrinks around the same centre.
-    private func pillResized(to size: CGSize) {
-        let size = size.roundedUp
-        guard let panel, panel.isVisible, size.width > 0, size.height > 0, panel.frame.size != size else { return }
+    ///
+    /// Positive sizes are recorded even while hidden so the next `showPanel()`
+    /// positions the panel at its latest size before ordering it front. A zero
+    /// size means `RecordingHUDView` rendered `EmptyView()`; if the panel is
+    /// still visible with nothing to display, order it out so an empty
+    /// transparent panel never lingers at `.statusBar` level.
+    func pillResized(to rawSize: CGSize) {
+        guard rawSize.width > 0, rawSize.height > 0 else {
+            if let panel, panel.isVisible, Self.resolvedContent(appState: appState, audio: audio) == nil {
+                panel.orderOut(nil)
+            }
+            return
+        }
+        let size = rawSize.roundedUp
+        lastContentSize = size
+        guard let panel, panel.isVisible, panel.frame.size != size else { return }
         position(panel, size: size)
     }
 
@@ -178,21 +214,14 @@ import SwiftUI
     /// external display can never push the pill off-screen. `size` is
     /// the pill's current size.
     private func position(_ panel: NSPanel, size: CGSize) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let visible = screen.visibleFrame
-        let offsetOrigin = defaultOrigin(in: visible, size: size).applying(
-            CGAffineTransform(translationX: settings.hudOffsetX, y: settings.hudOffsetY)
+        guard let visible = visibleFrame() else { return }
+        let frame = HUDPanelGeometry.frame(
+            for: size, in: visible, offset: CGPoint(x: settings.hudOffsetX, y: settings.hudOffsetY)
         )
-        let clampedOrigin = NSPoint(
-            x: min(max(offsetOrigin.x, visible.minX), visible.maxX - size.width),
-            y: min(max(offsetOrigin.y, visible.minY), visible.maxY - size.height)
-        )
+        isPositioning = true
+        defer { isPositioning = false }
         // Redrawn at once: the Liquid Glass shape otherwise keeps the old width until the next repaint.
-        panel.setFrame(NSRect(origin: clampedOrigin, size: size), display: panel.isVisible)
-    }
-
-    private func defaultOrigin(in visibleFrame: NSRect, size: CGSize) -> NSPoint {
-        NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.minY + 24)
+        panel.setFrame(frame, display: panel.isVisible)
     }
 
     /// Double-clicking the pill puts it back at the default bottom-center
@@ -245,12 +274,39 @@ import SwiftUI
     }
 
     /// Persists a user drag as an offset from the default position (see
-    /// `position(_:)`) whenever the panel's frame changes.
+    /// `position(_:)`) whenever the user moves the panel. Programmatic
+    /// repositions and screen-edge clamping are ignored via `isPositioning`.
     func windowDidMove(_ notification: Notification) {
-        guard let panel, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let defaultOrigin = defaultOrigin(in: screen.visibleFrame, size: panel.frame.size)
-        settings.hudOffsetX = panel.frame.origin.x - defaultOrigin.x
-        settings.hudOffsetY = panel.frame.origin.y - defaultOrigin.y
+        guard !isPositioning, let panel, let visible = visibleFrame() else { return }
+        let offset = HUDPanelGeometry.offset(for: panel.frame.origin, size: panel.frame.size, in: visible)
+        settings.hudOffsetX = offset.x
+        settings.hudOffsetY = offset.y
+    }
+}
+
+/// Pure positioning and clamping math for the floating HUD panel.
+nonisolated enum HUDPanelGeometry {
+    static let bottomMargin: CGFloat = 24
+
+    static func defaultOrigin(in visibleFrame: NSRect, size: CGSize) -> NSPoint {
+        NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.minY + bottomMargin)
+    }
+
+    static func frame(for size: CGSize, in visibleFrame: NSRect, offset: CGPoint) -> NSRect {
+        let origin = defaultOrigin(in: visibleFrame, size: size)
+        let offsetOrigin = NSPoint(x: origin.x + offset.x, y: origin.y + offset.y)
+        let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
+        let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
+        let clampedOrigin = NSPoint(
+            x: min(max(offsetOrigin.x, visibleFrame.minX), maxX),
+            y: min(max(offsetOrigin.y, visibleFrame.minY), maxY)
+        )
+        return NSRect(origin: clampedOrigin, size: size)
+    }
+
+    static func offset(for origin: NSPoint, size: CGSize, in visibleFrame: NSRect) -> CGPoint {
+        let defaultOrigin = defaultOrigin(in: visibleFrame, size: size)
+        return CGPoint(x: origin.x - defaultOrigin.x, y: origin.y - defaultOrigin.y)
     }
 }
 

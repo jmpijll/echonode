@@ -1,6 +1,13 @@
 import Foundation
 import FoundationModels
 
+/// Abstraction over `CommandModelSession` so `CommandModeCoordinator` and
+/// `TransformRunner` can be tested without Apple Intelligence.
+nonisolated protocol CommandModelRunning: Sendable {
+    var isAvailable: Bool { get }
+    func run(instruction: String, selectedText: String?) async -> String?
+}
+
 /// Runs a single Command Mode instruction through Apple's on-device
 /// Foundation Models framework.
 ///
@@ -10,7 +17,7 @@ import FoundationModels
 /// Intelligence" rather than silently doing something else. A fresh
 /// `LanguageModelSession` is created per command, optionally at recording start;
 /// each prepared session is consumed once and commands remain independent.
-actor CommandModelSession: DictationModelPrewarming {
+actor CommandModelSession: DictationModelPrewarming, CommandModelRunning {
     private var recordingWarmup: (id: UUID, session: LanguageModelSession)?
     private var lastResponseAt: ContinuousClock.Instant?
     #if DEBUG

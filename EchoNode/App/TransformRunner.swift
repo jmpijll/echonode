@@ -21,7 +21,7 @@ final class TransformRunner {
     /// Runs a saved Transform preset's instruction via Foundation Models.
     /// Does not insert/record — the caller decides whether/when to, since
     /// that only happens for a successful `.transformCompleted` outcome.
-    func presetOutcome(_ preset: TransformPreset, selection: String, commandSession: CommandModelSession) async -> CommandOutcome {
+    func presetOutcome(_ preset: TransformPreset, selection: String, commandSession: any CommandModelRunning) async -> CommandOutcome {
         guard let result = await commandSession.run(instruction: preset.instruction, selectedText: selection) else {
             return .unavailable
         }
