@@ -2209,6 +2209,22 @@
         }
       }
     },
+    "EchoNode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode"
+          }
+        }
+      }
+    },
     "EchoNode didn’t read that field because it is protected or couldn’t be checked.": {
       "localizations": {
         "en": {

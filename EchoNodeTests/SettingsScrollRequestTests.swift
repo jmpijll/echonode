@@ -37,12 +37,14 @@ struct SettingsScrollRequestTests {
         #expect(request.appBundleID == nil)
     }
 
-    @Test func delayedDestinationAcknowledgesThePendingRequest() async throws {
+    @Test func delayedDestinationAcknowledgesThePendingRequest() {
         let request = SettingsScrollRequest()
         let target = SettingsAnchor(tab: .library, label: "Pace")
         request.request(target)
         let count = request.count
-        try await Task.sleep(for: .milliseconds(800))
+        // Nothing expires on a timer: only `expire(_:)` or `consume()` clears
+        // a pending request, so a destination that appears later can still
+        // acknowledge it. No wall-clock wait is part of that contract.
         #expect(request.isPending)
         #expect(request.readyCount != count)
         request.acknowledge(SettingsAnchor(tab: .library, label: "Coach"))

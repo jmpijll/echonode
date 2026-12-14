@@ -82,10 +82,12 @@ struct InsightsStoreTests {
         return Rig(store: store, clock: clock, recorder: recorder, gate: gate, sleeper: sleeper)
     }
 
+    /// Yields until `condition` holds. The monotonic deadline is a failure
+    /// bound only — no sleep length is a timing assumption.
     private func waitUntil(_ condition: () -> Bool) async {
-        for _ in 0 ..< 2000 where !condition() {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !condition(), ContinuousClock.now < deadline {
             await Task.yield()
-            try? await Task.sleep(for: .milliseconds(1))
         }
     }
 
@@ -249,11 +251,11 @@ struct InsightsStoreTests {
         await waitUntil { rig.sleeper.pendingCount == 1 }
 
         rig.store.stop()
-        await waitUntil { rig.sleeper.pendingCount == 0 }
+        await rig.store.waitForWork()
         #expect(rig.sleeper.pendingCount == 0, "the sleep was cancelled")
         rig.clock.advance(by: 100)
         rig.sleeper.fire()
-        try? await Task.sleep(for: .milliseconds(30))
+        await rig.store.waitForWork()
         #expect(rig.recorder.summaryCount == 1)
     }
 
@@ -266,7 +268,6 @@ struct InsightsStoreTests {
         rig.store.stop()
         await rig.gate.release(Self.summaryName(key(3)))
         await rig.store.waitForWork()
-        try? await Task.sleep(for: .milliseconds(30))
 
         #expect(rig.recorder.cancellationsSeen == [true], "the computation finished after being cancelled")
         #expect(rig.store.snapshot == nil, "…and its result was dropped")

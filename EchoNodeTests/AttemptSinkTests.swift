@@ -98,21 +98,27 @@ struct AttemptSinkTests {
 
     @Test func aChunkThatArrivesDuringTheReplayIsReplayedOnceAtTheEnd() {
         let received = Received()
-        nonisolated(unsafe) var tap: FakeTap?
         let injected = Mutex(false)
+        // The sink needs the tap, and the tap needs the sink: the box breaks
+        // the cycle without an unsafe cross-thread variable.
+        let tapBox = Mutex<FakeTap?>(nil)
         let sink: @Sendable ([Float]) -> Void = { chunk in
             received.sink(chunk)
-            if injected.withLock({ let first = !$0
-                $0 = true
-                return first }) {
-                tap?.hear([999])
+            let isFirst = injected.withLock { alreadyInjected -> Bool in
+                let first = !alreadyInjected
+                alreadyInjected = true
+                return first
+            }
+            if isFirst, let tap = tapBox.withLock({ $0 }) {
+                tap.hear([999])
             }
         }
-        tap = FakeTap(door: AttemptSink(target: sink, phase: .staging))
-        tap?.hear(ramp(0 ..< 10))
+        let tap = FakeTap(door: AttemptSink(target: sink, phase: .staging))
+        tapBox.withLock { $0 = tap }
+        tap.hear(ramp(0 ..< 10))
 
-        tap?.adopt()
-        tap?.hear([1000])
+        tap.adopt()
+        tap.hear([1000])
 
         let expected: [Float] = ramp(0 ..< 10) + [999, 1000]
         #expect(received.samples == expected)

@@ -3,31 +3,31 @@ import Foundation
 /// One synthetic test utterance. `say`-generated at run time (never
 /// committed as audio — matching this project's standing practice of never
 /// checking in generated test audio), text and metadata only.
-struct CorpusItem {
-    enum Category: String, Codable {
+public struct CorpusItem: Sendable {
+    public enum Category: String, Codable, Sendable {
         case clean, disfluent, jargon, numbersAndDates, multiSentence, veryShort, edgeCase
     }
 
-    let id: String
-    let language: String // ISO 639-1
-    let voice: String // real installed `say` voice
-    let category: Category
-    let text: String
+    public let id: String
+    public let language: String // ISO 639-1
+    public let voice: String // real installed `say` voice
+    public let category: Category
+    public let text: String
     /// Present only for `.jargon` items — run twice per capable engine
     /// (once with no vocabulary terms, once with these) to measure the
     /// real delta each engine's own boosting mechanism produces.
-    let vocabularyTerms: [String]?
+    public let vocabularyTerms: [String]?
     /// Extra trailing silence to append after synthesis, in seconds — used
     /// by the hallucination-guard probe (M31) to reproduce a long quiet
     /// stretch without a much longer spoken sentence.
-    let trailingSilenceSeconds: Double
+    public let trailingSilenceSeconds: Double
     /// Marks items chosen for the streaming-chunked-delivery comparison
     /// (Nemotron / Apple Speech Streaming only): run once as one whole
     /// buffer, once fed in ~85ms chunks matching real capture cadence
     /// (M41's own method), and the two transcripts compared for consistency.
-    let testChunkedStreaming: Bool
+    public let testChunkedStreaming: Bool
 
-    init(
+    public init(
         _ id: String, _ language: String, _ voice: String, _ category: Category, _ text: String,
         vocabularyTerms: [String]? = nil, trailingSilenceSeconds: Double = 0, testChunkedStreaming: Bool = false
     ) {
@@ -47,7 +47,7 @@ struct CorpusItem {
 /// research (M22/M38/M40/M41/M42) has repeatedly found every engine mangles.
 let sharedVocabularyTerms = ["EchoNode", "FluidAudio", "Kubernetes", "CoreML", "NVIDIA", "Parakeet", "WhisperKit"]
 
-let corpus: [CorpusItem] = [
+public let corpus: [CorpusItem] = [
     // MARK: English (en_US, Samantha) — the fully-verified control language
 
     .init("en-clean-1", "en", "Samantha", .clean, "The weather has been really nice this week, so I've been going for walks in the park."),
