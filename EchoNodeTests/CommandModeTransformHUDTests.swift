@@ -241,8 +241,13 @@ struct CommandModeTransformHUDTests {
         case (.unavailable, .unavailable), (.contextTooLong, .contextTooLong),
              (.cancelled, .cancelled), (.emptyOutput, .emptyOutput):
             break
-        case let (.failed(expected), .failed(actual)):
+        case let (.failed(expected), .generationFailed(actual)):
             #expect(actual == expected)
+            let description = try #require(harness.coordinator.lastOutcome?.statusDescription)
+            #expect(!description.isEmpty)
+            #expect(!description.contains(expected))
+            #expect(description != CommandOutcome.unavailable.statusDescription)
+            #expect(description != CommandOutcome.contextTooLong.statusDescription)
         default:
             Issue.record("Outcome \(String(describing: harness.coordinator.lastOutcome)) does not match \(result)")
         }

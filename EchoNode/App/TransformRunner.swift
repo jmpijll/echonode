@@ -30,7 +30,7 @@ final class TransformRunner {
         case .contextTooLong: .contextTooLong
         case .cancelled: .cancelled
         case .emptyOutput: .emptyOutput
-        case let .failed(message): .failed(message)
+        case let .failed(detail): .generationFailed(detail)
         }
     }
 
@@ -53,6 +53,9 @@ final class TransformRunner {
             Log.insertion.warning("Could not insert Transform result into the focused app")
         }
         history.record(text: text, rawText: rawText, targetAppBundleID: bundleID, duration: 0, engine: engineTag)
+        if !history.lastSaveSucceeded {
+            return delivery == .failed ? .insertionAndHistorySaveFailed : .historySaveFailed
+        }
         return delivery == .copiedToClipboard ? .copiedToClipboard : nil
     }
 }

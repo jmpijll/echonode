@@ -129,18 +129,23 @@
         }
 
         static func slug(_ flash: HUDFlash) -> String {
-            switch flash {
-            case .noSpeech: "no-speech"
-            case .pastedViaClipboard: "pasted"
-            case .microphoneAccessNeeded: "microphone-access"
-            case .insertionFailed: "insertion-failed"
-            case .cleanupUndone: "cleanup-undone"
-            case .undoCopiedToClipboard: "undo-copied"
-            case .languageSwitched: "language-switched"
-            case .languageSuggestionsOff: "language-suggestions-off"
-            case .protectedFieldNotRead: "protected-field"
-            case .copiedToClipboard: "copied"
+            let map: [HUDFlash: String] = [
+                .noSpeech: "no-speech",
+                .pastedViaClipboard: "pasted",
+                .microphoneAccessNeeded: "microphone-access",
+                .insertionFailed: "insertion-failed",
+                .historySaveFailed: "history-save-failed",
+                .insertionAndHistorySaveFailed: "insertion-and-history-save-failed",
+                .cleanupUndone: "cleanup-undone",
+                .undoCopiedToClipboard: "undo-copied",
+                .languageSuggestionsOff: "language-suggestions-off",
+                .protectedFieldNotRead: "protected-field",
+                .copiedToClipboard: "copied"
+            ]
+            if let value = map[flash] {
+                return value
             }
+            return "language-switched"
         }
 
         /// Puts the pill in a state, shows it and photographs it.

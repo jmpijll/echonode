@@ -44,6 +44,9 @@ extension DictationCoordinator {
                 // in History so it isn't lost — same reasoning as an
                 // insertion-failure path already uses.
                 recordOnly(capture, targeting: bundleID)
+                if !capture.transcript.isEmpty, !history.lastSaveSucceeded {
+                    flash = .historySaveFailed
+                }
             }
         }
 

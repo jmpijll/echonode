@@ -277,4 +277,48 @@ struct RecordingRecoveryTests {
         let spooled = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         #expect(spooled == [0.4, 0.4])
     }
+
+    @Test func phaseOneClaimsReferencesWithoutReadingAndQuarantinesUnreadableSymlinkOnce() throws {
+        let directory = try makeTempDirectory()
+        let outside = try makeTempDirectory().appending(path: "outside.raw")
+        try transcribableSamples().withUnsafeBytes { raw in
+            try Data(raw).write(to: outside)
+        }
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        try FileManager.default.createSymbolicLink(at: recovery.spoolURL, withDestinationURL: outside)
+
+        let firstBatch = recovery.claimPendingSpoolReferences()
+        #expect(firstBatch.promotionErrors.isEmpty)
+        let reference = try #require(firstBatch.references.first)
+
+        let result = recovery.readClaimedSpool(reference)
+        if case .unreadable = result {
+            // Expected: symlink rejected and quarantined without touching target.
+        } else {
+            Issue.record("Expected .unreadable for symlink, got \(result)")
+        }
+        #expect(FileManager.default.fileExists(atPath: outside.path))
+        #expect(try claimedFileNames(in: directory).isEmpty)
+        let quarantined = try FileManager.default.contentsOfDirectory(atPath: recovery.quarantineDirectory.path)
+        #expect(quarantined == [reference.id])
+        #expect(recovery.claimPendingSpoolReferences().references.isEmpty)
+    }
+
+    @Test func retryMetadataTracksFailuresAndIsRemovedOnAcknowledge() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let spool = recovery.beginSpool()
+        recovery.append(transcribableSamples(), to: spool)
+
+        let reference = try #require(recovery.claimPendingSpoolReferences().references.first)
+        #expect(recovery.failureCount(for: reference) == 0)
+        #expect(recovery.recordFailure(for: reference) == 1)
+        #expect(recovery.recordFailure(for: reference) == 2)
+        #expect(recovery.failureCount(for: reference) == 2)
+        #expect(FileManager.default.fileExists(atPath: recovery.metadataURL(for: reference.url).path))
+
+        #expect(recovery.acknowledgeClaimedRecording(at: reference.url))
+        #expect(!FileManager.default.fileExists(atPath: reference.url.path))
+        #expect(!FileManager.default.fileExists(atPath: recovery.metadataURL(for: reference.url).path))
+    }
 }

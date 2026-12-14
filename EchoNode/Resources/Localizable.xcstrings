@@ -7632,6 +7632,182 @@
           }
         }
       }
+    },
+    "%@ The meeting transcript could not be saved to History.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ The meeting transcript could not be saved to History."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Het vergadertranscript kon niet worden opgeslagen in Geschiedenis."
+          }
+        }
+      }
+    },
+    "A recording from before the restart couldn’t be recovered.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A recording from before the restart couldn’t be recovered."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een opname van voor de herstart kon niet worden hersteld."
+          }
+        }
+      }
+    },
+    "Command failed — Apple Intelligence couldn’t complete the request. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command failed — Apple Intelligence couldn’t complete the request. Try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdracht mislukt — Apple Intelligence kon het verzoek niet voltooien. Probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Could not transcribe your spoken instruction. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not transcribe your spoken instruction. Try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ingesproken opdracht kon niet worden getranscribeerd. Probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Couldn't insert or save to History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't insert or save to History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon niet invoegen of opslaan in Geschiedenis"
+          }
+        }
+      }
+    },
+    "Couldn't save to History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save to History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon niet opslaan in Geschiedenis"
+          }
+        }
+      }
+    },
+    "Couldn't update History": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't update History"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kon Geschiedenis niet bijwerken"
+          }
+        }
+      }
+    },
+    "Dictation history could not be cleared. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation history could not be cleared. Try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De dictaatgeschiedenis kon niet worden gewist. Probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "Discard Recovered Recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard Recovered Recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Herstelde opname verwijderen"
+          }
+        }
+      }
+    },
+    "That dictation could not be deleted from History. Try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That dictation could not be deleted from History. Try again."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dat dictaat kon niet uit Geschiedenis worden verwijderd. Probeer het opnieuw."
+          }
+        }
+      }
+    },
+    "The meeting transcript could not be saved to History.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The meeting transcript could not be saved to History."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het vergadertranscript kon niet worden opgeslagen in Geschiedenis."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

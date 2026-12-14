@@ -44,6 +44,12 @@ struct MenuBarView: View {
             }
         }
 
+        if !dependencies.dictation.pendingVolatileRecoveries.isEmpty {
+            Button("Discard Recovered Recording") {
+                dependencies.dictation.discardPendingVolatileRecoveries()
+            }
+        }
+
         Divider()
 
         dictationButton

@@ -34,18 +34,21 @@ final nonisolated class FileRecoverySink: RecoverySink, @unchecked Sendable {
 /// mid-recording.
 ///
 /// While a dictation is capturing, its raw 16 kHz mono samples are also
-/// spooled to a fixed on-disk file as they arrive — in addition to, not
-/// instead of, `AudioTapProcessor`'s existing in-memory accumulation. A
-/// clean `endSpool()` (any normal end of a dictation: transcribed, silent,
-/// aborted, or failed — anything that isn't the process dying) deletes the
-/// file again. It only survives to the next launch if the process never
-/// got the chance to clean up, which is exactly the "did we crash mid-
-/// recording?" signal `claimOrphanedRecording()` checks for.
+/// spooled to a per-session on-disk file (`recovery-<UUID>.raw`) as they arrive
+/// — in addition to, not instead of, `AudioTapProcessor`'s existing in-memory
+/// accumulation. A clean `endSpool()` (any normal end of a dictation:
+/// transcribed, silent, aborted, or failed — anything that isn't the process
+/// dying) deletes that session's file again. It only survives to the next
+/// launch if the process never got the chance to clean up, which is the
+/// "did we crash mid-recording?" signal launch recovery checks for.
 ///
-/// Fixed path, deliberately not per-session: this only ever needs to answer
-/// one question — was a recording in flight when the app last quit? — so at
-/// most one orphaned file can exist regardless of how many dictations
-/// happened before it.
+/// Each recording writes to its own unique `recovery-<UUID>.raw` path so a new
+/// recording can never overwrite an unpromoted orphan from a previous launch
+/// (legacy `recovery.raw` and `recovery-claimed.raw` files are still recognized
+/// on upgrade). At launch, `claimPendingSpoolReferences()` synchronously
+/// promotes active spools to unique `recovery-claimed-<UUID>.raw` names before
+/// hotkey monitoring starts, and `readClaimedSpool(_:)` loads each claimed
+/// spool's PCM samples lazily off the main actor one at a time.
 ///
 /// Disk I/O never runs on the audio tap thread. `append` only hands the
 /// chunk to a serial writer queue; opening, writing, closing and deleting
@@ -90,6 +93,11 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         (SpeechTrimming.maximumRecordingDuration + 60) * AudioTapProcessor.targetSampleRate
     ) * MemoryLayout<Float>.size
 
+    /// Maximum failed transcription attempts before a claimed spool is moved to
+    /// `QuarantinedRecovery/` so it stops failing on every launch.
+    static let maxRetryAttempts = 3
+    static let quarantineDirectoryName = "QuarantinedRecovery"
+
     private let current = Mutex<Session?>(nil)
     /// Bytes queued but not yet written (or discarded), across every session:
     /// a stalled disk can't be made to hold more than `maxPendingBytes` in
@@ -120,16 +128,23 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         self.removeClaimedFile = removeClaimedFile
     }
 
-    /// Legacy fixed spool path from earlier releases; new sessions write to
-    /// unique `recovery-<UUID>.raw` files so `beginSpool()` can never overwrite
-    /// an unpromoted orphan.
-    var spoolURL: URL {
-        baseDirectory.appending(path: Self.legacySpoolFileName, directoryHint: .notDirectory)
+    /// Directory where unreadable spools or spools that exhausted their retry
+    /// budget are moved so they never loop across launches.
+    var quarantineDirectory: URL {
+        baseDirectory.appending(path: Self.quarantineDirectoryName, directoryHint: .isDirectory)
     }
 
-    var legacyClaimedURL: URL {
-        baseDirectory.appending(path: Self.legacyClaimedFileName, directoryHint: .notDirectory)
-    }
+    #if DEBUG
+        /// Legacy fixed spool path from earlier releases; exposed for tests
+        /// that exercise upgrade/corrupt-file recovery paths.
+        var spoolURL: URL {
+            baseDirectory.appending(path: Self.legacySpoolFileName, directoryHint: .notDirectory)
+        }
+
+        var legacyClaimedURL: URL {
+            baseDirectory.appending(path: Self.legacyClaimedFileName, directoryHint: .notDirectory)
+        }
+    #endif
 
     /// Starts a fresh spool at a unique filename for a new recording.
     /// Best-effort: if the file can't be created (e.g. disk full), the
@@ -225,7 +240,17 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         queue.async {
             session.sink?.close()
             session.sink = nil
-            try? FileManager.default.removeItem(at: session.url)
+            do {
+                try FileManager.default.removeItem(at: session.url)
+            } catch {
+                if !Self.isMissingFileError(error) {
+                    let name = session.url.lastPathComponent
+                    let detail = error.localizedDescription
+                    Log.audio.error(
+                        "Failed to remove completed recording backup \(name, privacy: .public): \(detail, privacy: .public)"
+                    )
+                }
+            }
         }
     }
 

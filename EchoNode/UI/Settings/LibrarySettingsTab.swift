@@ -11,6 +11,7 @@ struct LibrarySettingsTab: View {
     @State private var showsCoach = false
     @State private var searchText = ""
     @State private var isConfirmingClearAll = false
+    @State private var historyErrorMessage: String?
 
     private var filteredEntries: [DictationHistoryEntry] {
         guard !searchText.isEmpty else { return entries }
@@ -138,6 +139,21 @@ struct LibrarySettingsTab: View {
         } message: {
             Text(retranscription.failureMessage ?? "")
         }
+        .alert(
+            "Couldn't update History",
+            isPresented: Binding(
+                get: { historyErrorMessage != nil },
+                set: {
+                    if !$0 {
+                        historyErrorMessage = nil
+                    }
+                }
+            )
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(historyErrorMessage ?? "")
+        }
         // Destructive, one click, no undo — confirm before it happens.
         .confirmationDialog(
             "Clear all dictation history?",
@@ -146,7 +162,11 @@ struct LibrarySettingsTab: View {
         ) {
             Button("Clear All", role: .destructive) {
                 dependencies.recordingPlayer.stop()
-                Task { await dependencies.history.deleteAll() }
+                Task {
+                    if await !dependencies.history.deleteAll() {
+                        historyErrorMessage = String(localized: "Dictation history could not be cleared. Try again.")
+                    }
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -167,8 +187,12 @@ struct LibrarySettingsTab: View {
 
     private func delete(at offsets: IndexSet) {
         dependencies.recordingPlayer.stop()
-        for index in offsets {
-            dependencies.history.delete(filteredEntries[index])
+        var failed = false
+        for index in offsets where !dependencies.history.delete(filteredEntries[index]) {
+            failed = true
+        }
+        if failed {
+            historyErrorMessage = String(localized: "That dictation could not be deleted from History. Try again.")
         }
     }
 }
