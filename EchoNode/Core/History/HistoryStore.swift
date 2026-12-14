@@ -42,7 +42,9 @@ private final nonisolated class WriteSerial: Sendable {
     /// switched back on before it finishes.
     @ObservationIgnored private var writeGeneration = 0
     @ObservationIgnored private let writeSerial = WriteSerial()
-    @ObservationIgnored private let purgeExclusions = PurgeExclusions()
+    /// The names the folder sweeps in flight must leave alone; internal so a
+    /// test can reserve a name in a running sweep (`HistoryClearTests`).
+    @ObservationIgnored let purgeExclusions = PurgeExclusions()
 
     /// Bumps whenever kept audio is added or removed, so the "space used" line
     /// knows to re-measure.
@@ -187,21 +189,22 @@ private final nonisolated class WriteSerial: Sendable {
 
     /// One folder sweep, with the names of recordings still being written held
     /// back. The exclusion set is registered before the first suspension point,
-    /// so an encode that starts from here on reserves its name in a set this
-    /// sweep reads.
+    /// so an encode that starts from here on reserves its names in a set this
+    /// sweep reads — and only this sweep: a later one deletes what this sweep
+    /// began before.
     private func sweep(_ recordings: RecordingFiles) async {
         let purge = purgeExclusions.register()
         defer { purgeExclusions.unregister(purge) }
-        await Self.removeAll(recordings, excluding: purgeExclusions, before: beforeSweep)
+        await Self.removeAll(recordings, excluding: purgeExclusions, for: purge, before: beforeSweep)
     }
 
     private func attachAudio(_ audio: [Float], to entry: DictationHistoryEntry, in recordings: RecordingFiles) {
         let id = UUID()
         let generation = writeGeneration
         // Reserved here, before the encode starts: a sweep already running must
-        // not unlink this file once it exists.
+        // not unlink the finished file or the `.part` one it is built under.
         let name = RecordingFiles.fileName(date: recordings.now(), id: id)
-        purgeExclusions.protect(name)
+        purgeExclusions.protect(name, RecordingFiles.partialFileName(for: name))
         writeSerial.bump()
         pendingWrites[id] = Task { [weak self] in
             let written = await Self.writeRecording(audio, named: name, using: recordings)
@@ -304,10 +307,13 @@ private final nonisolated class WriteSerial: Sendable {
 
     @concurrent
     private static func removeAll(
-        _ recordings: RecordingFiles, excluding exclusions: PurgeExclusions, before: @Sendable () async -> Void
+        _ recordings: RecordingFiles,
+        excluding exclusions: PurgeExclusions,
+        for purge: UUID,
+        before: @Sendable () async -> Void
     ) async {
         await before()
-        recordings.removeAll(excluding: exclusions.protects)
+        recordings.removeAll(excluding: { exclusions.protects($0, for: purge) })
     }
 
     /// Checked on the main actor at the moment of clearing, so it can't race

@@ -68,6 +68,12 @@ nonisolated struct RecordingFiles: Sendable {
         "\(Int(date.timeIntervalSince1970))-\(id.uuidString).\(fileExtension)"
     }
 
+    /// The temporary name `name` is written under before it is moved into
+    /// place. A sweep has to leave this alone as well as the finished file.
+    static func partialFileName(for name: String) -> String {
+        name + partialSuffix
+    }
+
     /// Encodes 16 kHz mono `samples` and returns the new file's name. Written
     /// under a temporary name and moved into place, so a crash mid-write can't
     /// leave a half-written recording that looks playable.
@@ -82,7 +88,7 @@ nonisolated struct RecordingFiles: Sendable {
         guard !directoryIsSymbolicLink, Self.isRecordingName(name) else { throw CocoaError(.fileWriteInvalidFileName) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let final = directory.appending(path: name, directoryHint: .notDirectory)
-        let partial = directory.appending(path: name + Self.partialSuffix, directoryHint: .notDirectory)
+        let partial = directory.appending(path: Self.partialFileName(for: name), directoryHint: .notDirectory)
         do {
             try Self.encode(samples, to: partial)
             try FileManager.default.moveItem(at: partial, to: final)
