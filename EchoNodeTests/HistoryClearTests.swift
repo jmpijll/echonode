@@ -104,4 +104,84 @@ struct HistoryClearTests {
         #expect(try rig.entries().isEmpty)
         #expect(try rig.recordingNames().isEmpty)
     }
+
+    /// The encoder builds a recording under `<name>.m4a.part` and moves it into
+    /// place afterwards; a sweep that unlinked that file would fail the write
+    /// it was trying to protect.
+    @Test func aSweepLeavesAReservedRecordingsPartFileAloneUntilItIsFinished() async throws {
+        let gate = SweepGate()
+        let rig = try KeptRecordingsRig(beforeSweep: { await gate.hold() })
+        let seeded = rig.record("seeded")
+        await rig.store.settleRecordingWrites()
+        let seededName = try #require(seeded.audioFileName)
+        let seededURL = try #require(rig.files.url(for: seededName))
+
+        let clear = Task { await rig.store.deleteAll() }
+        await gate.waitUntilHeld()
+
+        // A recording the store has reserved but not yet moved into place: a
+        // valid encoding sitting under the `.part` name.
+        let name = RecordingFiles.fileName(date: rig.clock.date, id: UUID())
+        let partName = RecordingFiles.partialFileName(for: name)
+        rig.store.purgeExclusions.protect(name, partName)
+        let partURL = rig.files.directory.appending(path: partName)
+        try FileManager.default.copyItem(at: seededURL, to: partURL)
+
+        await gate.release()
+        await clear.value
+
+        #expect(rig.files.contains(partName))
+        #expect(!rig.files.contains(seededName))
+
+        // Once the write finishes its move, the file is a playable recording.
+        let finishedURL = rig.files.directory.appending(path: name)
+        try FileManager.default.moveItem(at: partURL, to: finishedURL)
+        let decoded = try await AudioFileDecoder.decode(fileURL: #require(rig.files.url(for: name)))
+        #expect(decoded.duration > 0)
+    }
+
+    /// A recording reserves both names it will use: the finished `.m4a` and the
+    /// `.part` file it is written under.
+    @Test func recordingAudioReservesTheM4AAndThePartFileItIsBuiltUnder() async throws {
+        let rig = try KeptRecordingsRig()
+        let purge = rig.store.purgeExclusions.register()
+        defer { rig.store.purgeExclusions.unregister(purge) }
+
+        let entry = rig.record()
+        await rig.store.settleRecordingWrites()
+        let name = try #require(entry.audioFileName)
+
+        #expect(rig.store.purgeExclusions.protects(name, for: purge))
+        #expect(rig.store.purgeExclusions.protects(RecordingFiles.partialFileName(for: name), for: purge))
+    }
+
+    /// A sweep protects only the recordings that started after *it* began. One
+    /// that began before this dictation existed must not shield it from a later
+    /// sweep, or the file would be stranded on disk for good.
+    @Test func aSweepOnlyProtectsTheRecordingsThatStartedAfterItDid() async throws {
+        let gate = SweepGate()
+        let rig = try KeptRecordingsRig(beforeSweep: { await gate.hold() })
+        let before = rig.record("before")
+        await rig.store.settleRecordingWrites()
+        let beforeName = try #require(before.audioFileName)
+
+        let firstClear = Task { await rig.store.deleteAll() }
+        await gate.waitUntilHeld()
+
+        let during = rig.record("during")
+        await rig.store.settleRecordingWrites()
+        let duringName = try #require(during.audioFileName)
+
+        // A second sweep starts now, after that recording existed: its file is
+        // this sweep's to delete.
+        await rig.store.deleteAllRecordings()
+
+        await gate.release()
+        await firstClear.value
+
+        #expect(!rig.files.contains(beforeName))
+        #expect(!rig.files.contains(duringName))
+        #expect(try rig.recordingNames().isEmpty)
+        #expect(during.audioFileName == nil)
+    }
 }

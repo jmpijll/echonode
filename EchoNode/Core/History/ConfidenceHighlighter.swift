@@ -88,8 +88,8 @@ nonisolated enum ConfidenceHighlighter {
 ///
 /// That is not an unconditional linear bound: a transcript made of one repeated
 /// character (or a token whose rarest anchor still occurs everywhere) leaves a
-/// long candidate list to verify, so highly repetitive input remains the slow
-/// case, at a bounded multiple of the text per such token. A two-character
+/// long candidate list to verify, so such a miss costs O(text length × token
+/// length) and highly repetitive input remains the slow case. A two-character
 /// anchor is what keeps ordinary common-letter misses cheap — a bigram that
 /// never occurs rejects a token outright, and a bigram that does occur is far
 /// more selective than either of its letters.

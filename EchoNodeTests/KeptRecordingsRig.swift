@@ -87,16 +87,27 @@ final nonisolated class Ticks: @unchecked Sendable {
     }
 }
 
-/// Holds a folder sweep open until the test lets it go, so a dictation can be
+/// Holds folder sweeps open until the test lets them go, so a dictation can be
 /// recorded *while* History is being cleared.
 @MainActor
 final class SweepGate {
+    private let holds: Int
+    private var holdsLeft: Int
     private var isHeld = false
     private var resumeSweep: CheckedContinuation<Void, Never>?
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
+    /// - Parameter holds: how many sweeps pause; later ones pass straight
+    ///   through, so tests can run two purges in sequence.
+    init(holds: Int = 1) {
+        self.holds = holds
+        holdsLeft = holds
+    }
+
     /// The sweep's side: pauses before the folder is listed.
     func hold() async {
+        guard holdsLeft > 0 else { return }
+        holdsLeft -= 1
         isHeld = true
         for waiter in waiters {
             waiter.resume()
@@ -113,5 +124,6 @@ final class SweepGate {
     func release() {
         resumeSweep?.resume()
         resumeSweep = nil
+        isHeld = false
     }
 }
