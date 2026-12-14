@@ -26,9 +26,13 @@ import SwiftData
     /// Records an auto-learned correction (`CorrectionHeuristic`, from
     /// Command Mode). Updates an existing case-insensitive match rather than
     /// creating a duplicate; a same-named manual entry gets flagged learned
-    /// too once its correction is reinforced this way.
+    /// too once its correction is reinforced this way. Surrounding whitespace
+    /// is dropped, and nothing is recorded when either side is blank.
     @discardableResult
-    func learn(phrase: String, correction: String) -> DictionaryEntry {
+    func learn(phrase: String, correction: String) -> DictionaryEntry? {
+        let phrase = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        let correction = correction.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !phrase.isEmpty, !correction.isEmpty else { return nil }
         let entries = (try? context.fetch(FetchDescriptor<DictionaryEntry>())) ?? []
         if let existing = entries.first(where: { $0.phrase.caseInsensitiveCompare(phrase) == .orderedSame }) {
             existing.correction = correction

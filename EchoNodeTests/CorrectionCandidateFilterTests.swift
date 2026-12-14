@@ -141,6 +141,23 @@ struct CorrectionCandidateFilterTests {
         #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("-Jon"))
         #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("Jon3"))
     }
+
+    /// macOS field text is not guaranteed to be NFC: a decomposed "René" ends
+    /// in a combining accent scalar, which is not a letter, so the old
+    /// last-scalar check rejected names that the composed spelling accepted.
+    @Test func decomposedNamesAreAcceptedJustLikeComposedOnes() {
+        let composed = "René"
+        let decomposed = "Rene\u{0301}"
+        #expect(composed == decomposed.precomposedStringWithCanonicalMapping)
+        #expect(CorrectionCandidateFilter.looksLikeNameOrTerm(decomposed))
+        #expect(CorrectionCandidateFilter.looksLikeNameOrTerm("Jose\u{0301}"))
+        #expect(CorrectionCandidateFilter.looksLikeNameOrTerm(decomposed.uppercased()))
+    }
+
+    @Test func decomposedNamesStillNeedTheSameShapeRules() {
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("rene\u{0301}"))
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("Jo\u{0301}"))
+    }
 }
 
 /// The real lexicon against the system's own spell checker and name tagger,
@@ -155,6 +172,13 @@ struct SystemWordLexiconTests {
     @Test func aLanguageItCannotCheckCountsAsKnownSoNothingIsLearnedFromIt() {
         #expect(SystemWordLexicon().isKnownWord("Qzxvbnkw", languageCode: nil))
         #expect(SystemWordLexicon().isKnownWord("Qzxvbnkw", languageCode: "zz"))
+    }
+
+    /// A bare prefix must not stand in for a real language: "e" used to pick
+    /// the first available language starting with "e" ("en_GB"/"en") and
+    /// report its misspellings as unknown words.
+    @Test func aBarePrefixDoesNotSubstituteForALanguageCode() {
+        #expect(SystemWordLexicon().isKnownWord("Qzxvbnkw", languageCode: "e"))
     }
 
     @Test func anOrdinaryNounIsNotAName() {

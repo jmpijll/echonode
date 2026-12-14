@@ -23,7 +23,11 @@ nonisolated enum PhraseReplacer {
         guard !candidates.isEmpty else { return text }
 
         let pattern = candidates
-            .map { "(\\b\(NSRegularExpression.escapedPattern(for: $0.phrase))\\b)" }
+            .map { candidate in
+                "(\(leadingBoundary(for: candidate.phrase))"
+                    + "\(NSRegularExpression.escapedPattern(for: candidate.phrase))"
+                    + "\(trailingBoundary(for: candidate.phrase)))"
+            }
             .joined(separator: "|")
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
 
@@ -46,5 +50,24 @@ nonisolated enum PhraseReplacer {
         }
         result += nsText.substring(from: cursor)
         return result
+    }
+
+    /// `\b` only forms a boundary next to a word character, so a bare
+    /// `\b...\b` can never match a phrase that starts or ends with `+`, `#`,
+    /// `.` or `@` ("c++", "c#", ".net", "@work") — the entries existed only on
+    /// paper. Each edge gets the guard its own character class needs: a word
+    /// edge keeps `\b`; a non-word edge only has to avoid being swallowed by a
+    /// longer word, which still keeps "york" out of "newyork".
+    private static func leadingBoundary(for phrase: String) -> String {
+        isWordEdge(phrase.first) ? "\\b" : "(?<!\\w)"
+    }
+
+    private static func trailingBoundary(for phrase: String) -> String {
+        isWordEdge(phrase.last) ? "\\b" : "(?!\\w)"
+    }
+
+    private static func isWordEdge(_ character: Character?) -> Bool {
+        guard let character else { return true }
+        return character.isLetter || character.isNumber || character == "_"
     }
 }

@@ -24,4 +24,32 @@ struct PhraseReplacerTests {
     @Test func emptyReplacementListLeavesTextUnchanged() {
         #expect(PhraseReplacer.apply([], to: "hello world") == "hello world")
     }
+
+    // MARK: - Phrases with non-word edges
+
+    /// `\b` never forms a boundary next to `+`, `#`, `.` or `@`, so these
+    /// entries could not match at all before the per-edge guards.
+    @Test func matchesPhrasesThatEndWithNonWordCharacters() {
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "use c++ today") == "use C++ today")
+        #expect(PhraseReplacer.apply([.init(phrase: "c#", replacement: "C#")], to: "learn c# today") == "learn C# today")
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "c++, yes") == "C++, yes")
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "we use c++.") == "we use C++.")
+    }
+
+    @Test func matchesPhrasesThatStartWithNonWordCharacters() {
+        #expect(PhraseReplacer.apply([.init(phrase: ".net", replacement: ".NET")], to: "see .net core") == "see .NET core")
+        #expect(PhraseReplacer.apply([.init(phrase: "@work", replacement: "Work")], to: "email @work.") == "email Work.")
+    }
+
+    @Test func nonWordEdgesStillDoNotMatchInsideALongerWord() {
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "use c++foo") == "use c++foo")
+        #expect(PhraseReplacer.apply([.init(phrase: ".net", replacement: ".NET")], to: "open foo.net") == "open foo.net")
+        #expect(PhraseReplacer.apply([.init(phrase: "@work", replacement: "Work")], to: "write me@work") == "write me@work")
+        #expect(PhraseReplacer.apply([.init(phrase: "york", replacement: "York")], to: "newyork") == "newyork")
+    }
+
+    @Test func wordEdgesStillRequireAWholeWordBoundary() {
+        #expect(PhraseReplacer.apply([.init(phrase: "c++", replacement: "C++")], to: "the c+++ variant") == "the C+++ variant")
+        #expect(PhraseReplacer.apply([.init(phrase: "york", replacement: "York")], to: "york, new york") == "York, new York")
+    }
 }

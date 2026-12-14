@@ -56,4 +56,44 @@ struct CommandModeLearningTests {
         #expect(!learned)
         #expect(store.allReplacements().isEmpty)
     }
+
+    /// macOS double-click selections routinely include the following space.
+    /// Stored verbatim, `PhraseReplacer` would consume that space at every
+    /// later match ("I saw jimmy today" → "I saw Jamietoday").
+    @Test func trimsATrailingSpaceFromTheDoubleClickSelectionBeforeLearning() throws {
+        let (store, container) = try makeStore()
+        defer { withExtendedLifetime(container) {} }
+
+        let learned = CommandModeCoordinator.learnCorrection(
+            from: result(" Jamie\n"), replacing: "jimmy ", inserted: true, into: store
+        )
+
+        #expect(learned)
+        #expect(store.allReplacements().map(\.phrase) == ["jimmy"])
+        #expect(store.allReplacements().map(\.replacement) == ["Jamie"])
+    }
+
+    @Test func learnsNothingFromAWhitespaceOnlySelection() throws {
+        let (store, container) = try makeStore()
+        defer { withExtendedLifetime(container) {} }
+
+        let learned = CommandModeCoordinator.learnCorrection(
+            from: result("Jamie"), replacing: "  \n", inserted: true, into: store
+        )
+
+        #expect(!learned)
+        #expect(store.allReplacements().isEmpty)
+    }
+
+    @Test func learnsNothingWhenTheResultIsBlank() throws {
+        let (store, container) = try makeStore()
+        defer { withExtendedLifetime(container) {} }
+
+        let learned = CommandModeCoordinator.learnCorrection(
+            from: result("   "), replacing: "jimmy", inserted: true, into: store
+        )
+
+        #expect(!learned)
+        #expect(store.allReplacements().isEmpty)
+    }
 }

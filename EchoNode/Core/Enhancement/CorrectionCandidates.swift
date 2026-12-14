@@ -255,6 +255,10 @@ struct CorrectionCandidateFilter {
     /// Letters (with inner apostrophes and hyphens) only, 3 to 32 of them,
     /// starting or containing a capital: a lower-case word is never learned.
     static func looksLikeNameOrTerm(_ word: String) -> Bool {
+        // A decomposed (NFD) "René" ends in a combining accent scalar, which
+        // is not a letter; composed first so it passes exactly like the NFC
+        // spelling. macOS field text is not guaranteed to be composed.
+        let word = word.precomposedStringWithCanonicalMapping
         let scalars = Array(word.unicodeScalars)
         guard (3 ... 32).contains(scalars.count), let first = scalars.first, let last = scalars.last,
               CharacterSet.letters.contains(first), CharacterSet.letters.contains(last)

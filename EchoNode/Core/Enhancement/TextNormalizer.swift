@@ -8,13 +8,16 @@ nonisolated enum TextNormalizer {
     // swiftlint:disable force_try
     private static let collapseWhitespaceRegex = try! NSRegularExpression(pattern: "\\s{2,}")
     private static let spaceBeforePunctuationRegex = try! NSRegularExpression(pattern: "\\s+([,.!?])")
-    /// Matches a leading run of punctuation/whitespace — the ASR engine
-    /// occasionally emits a stray leading fragment (observed live: Parakeet
-    /// transcribing a leading noise segment as ". "), which nothing else in
-    /// the pipeline strips. Runs before `ListFormatter` (which hasn't added
-    /// any numbering yet at this point in `EnhancementPipeline`), so there's
-    /// no risk of eating a list marker.
-    private static let leadingPunctuationRegex = try! NSRegularExpression(pattern: "^[\\p{P}\\s]+")
+    /// Matches a leading run of stray separator/closing punctuation and
+    /// whitespace — the ASR engine occasionally emits a stray leading fragment
+    /// (observed live: Parakeet transcribing a leading noise segment as ". "),
+    /// which nothing else in the pipeline strips. Deliberately narrow: a
+    /// blanket `\p{P}` also ate meaningful openers that must survive, such as
+    /// Spanish "¿"/"¡", quotes, parentheses and symbol-prefixed snippet
+    /// expansions ("@jamie", "#tag", "/Users/jamie"). Runs before
+    /// `ListFormatter` (which hasn't added any numbering yet at this point in
+    /// `EnhancementPipeline`), so there's no risk of eating a list marker.
+    private static let leadingPunctuationRegex = try! NSRegularExpression(pattern: "^[.,;:!?\\-—–\\s]+")
     // swiftlint:enable force_try
 
     /// `applySentenceCasing` gates capitalizing the first letter and adding
@@ -34,11 +37,11 @@ nonisolated enum TextNormalizer {
         guard applySentenceCasing else { return result }
 
         // A dictation that was *entirely* a snippet cue (e.g. just "my
-        // email") expands to a bare address/URL by this point — sentence
-        // casing and a trailing period would corrupt it. Only skips
-        // when the whole result is one such token; an address embedded in a
-        // longer sentence is untouched.
-        guard !looksLikeBareEmailOrURL(result) else { return result }
+        // email") expands to a bare address/URL or symbol-prefixed token by
+        // this point — sentence casing and a trailing period would corrupt it.
+        // Only skips when the whole result is one such token; an address
+        // embedded in a longer sentence is untouched.
+        guard !looksLikeBareToken(result) else { return result }
 
         result = capitalizingFirstLetter(result)
         result = ensuringTerminalPunctuation(result)
@@ -54,8 +57,13 @@ nonisolated enum TextNormalizer {
         return stripped.isEmpty ? text : stripped
     }
 
-    private static func looksLikeBareEmailOrURL(_ text: String) -> Bool {
+    private static func looksLikeBareToken(_ text: String) -> Bool {
         guard !text.contains(where: \.isWhitespace) else { return false }
+        // Snippet expansions can be a handle, hashtag or path rather than an
+        // address; "jamie" becomes "@jamie" and must not become "@jamie.".
+        if let first = text.first, "@#/".contains(first) {
+            return true
+        }
         if text.contains("@"), text.contains(".") {
             return true
         }

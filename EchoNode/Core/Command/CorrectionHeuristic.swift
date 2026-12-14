@@ -15,13 +15,20 @@ nonisolated enum CorrectionHeuristic {
     private static let maxCharacters = 30
 
     static func isLikelyCorrection(selection: String?, result: String) -> Bool {
-        guard let selection, isShortPhrase(selection), isShortPhrase(result) else { return false }
-        return selection.lowercased() != result.lowercased()
+        guard let selection else { return false }
+        // macOS double-click selections often carry a trailing space; that
+        // must neither make identical text look different nor reach the
+        // dictionary, where `PhraseReplacer` would eat the following space.
+        let trimmedSelection = selection.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedResult = result.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isShortPhrase(trimmedSelection), isShortPhrase(trimmedResult) else { return false }
+        return trimmedSelection.lowercased() != trimmedResult.lowercased()
     }
 
     private static func isShortPhrase(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= maxCharacters else { return false }
-        return trimmed.split(separator: " ").count <= maxWords
+        // Newlines and tabs separate words just as spaces do.
+        return trimmed.split(whereSeparator: \.isWhitespace).count <= maxWords
     }
 }

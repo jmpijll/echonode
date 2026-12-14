@@ -39,4 +39,21 @@ struct CorrectionHeuristicTests {
     @Test func tooManyWordsIsNotACorrection() {
         #expect(!CorrectionHeuristic.isLikelyCorrection(selection: "one two three four", result: "Jamie"))
     }
+
+    // MARK: - Whitespace edge cases (macOS double-click selections)
+
+    @Test func surroundingWhitespaceDoesNotHideIdenticalText() {
+        #expect(!CorrectionHeuristic.isLikelyCorrection(selection: "Jamie ", result: " Jamie\n"))
+        #expect(!CorrectionHeuristic.isLikelyCorrection(selection: "jamie\t", result: "Jamie"))
+    }
+
+    @Test func aTrailingSpaceOnTheSelectionStillLearnsARealCorrection() {
+        #expect(CorrectionHeuristic.isLikelyCorrection(selection: "jimmy ", result: "Jamie"))
+        #expect(CorrectionHeuristic.isLikelyCorrection(selection: " jimmy\n", result: "Jamie\n"))
+    }
+
+    @Test func newlinesAndTabsSeparateWordsJustLikeSpaces() {
+        #expect(CorrectionHeuristic.isLikelyCorrection(selection: "Sequel\tdatabase", result: "SQL base"))
+        #expect(!CorrectionHeuristic.isLikelyCorrection(selection: "one\ntwo\tthree four", result: "Jamie"))
+    }
 }
