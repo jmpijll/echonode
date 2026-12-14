@@ -147,12 +147,9 @@ public enum LongForm {
         let recordings = plans.count * LongFormCorpus.conditions.count
         print("Long-form [\(name)] — \(plans.count) recordings × \(LongFormCorpus.conditions.count) conditions")
 
-        let downloaded = try await AsrModels.download(to: variant.downloadDirectory, version: variant.version)
-        let directory = variant.downloadDirectory.map {
-            $0.deletingLastPathComponent().appendingPathComponent(Repo.parakeetV3.folderName)
-        } ?? downloaded
+        let directory = try await variant.resolveDirectory()
         let (models, loadSeconds) = try await timed {
-            try await AsrModels.load(from: directory, version: variant.version)
+            try await variant.loadModels(from: directory)
         }
         let manager = AsrManager(config: .default, models: models)
         let peakAfterLoad = peakFootprintBytes()

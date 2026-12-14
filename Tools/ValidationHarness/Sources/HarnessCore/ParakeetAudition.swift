@@ -75,14 +75,21 @@ enum AuditionVariant: String {
         }
     }
 
-    /// v3 loads from the app's own models folder exactly as the app does;
-    /// Ultra goes to FluidAudio's default cache, which is where a later
-    /// cleanup has to look.
-    var downloadDirectory: URL? {
-        switch self {
-        case .v3: appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory)
-        case .ultra: nil
+    func resolveDirectory() async throws -> URL {
+        let folder = self == .v3 ? Repo.parakeetV3.folderName : Repo.parakeetUltra.folderName
+        if ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] != nil {
+            return whisperModelsRoot.appendingPathComponent(folder)
         }
+        let placeholder = self == .v3 ? appSupportDir.appending(path: "Models/parakeet", directoryHint: .notDirectory) : nil
+        let downloaded = try await AsrModels.download(to: placeholder, version: version)
+        return placeholder?.deletingLastPathComponent().appendingPathComponent(folder) ?? downloaded
+    }
+
+    func loadModels(from directory: URL) async throws -> AsrModels {
+        if ProcessInfo.processInfo.environment["ECHONODE_VALIDATION_MODELS_DIRECTORY"] != nil {
+            return try AsrModels.loadLocal(from: directory, version: version)
+        }
+        return try await AsrModels.load(from: directory, version: version)
     }
 }
 
@@ -141,17 +148,11 @@ public enum ParakeetAudition {
         let tasks = try buildBenchTasks(options: options)
         print("Parakeet audition [\(name)] — \(tasks.count) items")
 
-        let downloaded = try await AsrModels.download(to: variant.downloadDirectory, version: variant.version)
-        // Only v3 passes an explicit `to:`; FluidAudio then keeps just its
-        // parent and substitutes the repo folder name, so the placeholder is
-        // not where the files are.
-        let directory = variant.downloadDirectory.map {
-            $0.deletingLastPathComponent().appendingPathComponent(Repo.parakeetV3.folderName)
-        } ?? downloaded
+        let directory = try await variant.resolveDirectory()
         print("Model directory: \(directory.path)")
 
         let (models, loadSeconds) = try await timed {
-            try await AsrModels.load(from: directory, version: variant.version)
+            try await variant.loadModels(from: directory)
         }
         let manager = AsrManager(config: .default, models: models)
         let peakAfterLoad = peakFootprintBytes()
