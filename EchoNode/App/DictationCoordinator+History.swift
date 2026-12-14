@@ -83,7 +83,7 @@ extension DictationCoordinator {
         )
     }
 
-    /// Transcribes a recording recovered via `RecordingRecovery` at launch
+    /// Transcribes a recording claimed via `RecordingRecovery` at launch
     /// and files it straight to History — never `insertAndRecord`,
     /// since there's no real "frontmost app" to target right after a fresh
     /// launch. Reuses `transcribeOutcome` as-is with no target app context,
@@ -92,15 +92,35 @@ extension DictationCoordinator {
     ///
     /// Holds `.recoveringRecording` for the whole transcription so a hotkey
     /// press during it is refused instead of overlapping the same engine.
-    /// The hotkeys are already live by the time this runs, so if something
-    /// else is mid-cycle the samples wait for `.idle` rather than being lost.
-    func recoverPendingRecording(_ samples: [Float]) async {
+    /// The claimed spool file stays on disk and is only acknowledged once
+    /// recovery reaches a durable terminal outcome (saved to History, or
+    /// confirmed silence / empty transcript) — never on cancellation,
+    /// transient transcription failure, or failed History save.
+    func recoverPendingRecording(_ claimed: RecordingRecovery.ClaimedRecording) async {
+        guard !Task.isCancelled else { return }
         guard await appState.enterWhenIdle(.recoveringRecording) else { return }
         defer { appState.transition(to: .idle) }
-        let (outcome, _) = await transcriber.transcribeOutcome(from: samples, to: .none)
-        guard case let .transcribed(capture) = outcome, !capture.transcript.isEmpty else { return }
-        recordOnly(capture, targeting: nil)
-        setOutcome(.recovered(capture))
+        let (outcome, _) = await transcriber.transcribeOutcome(from: claimed.samples, to: .none)
+        guard !Task.isCancelled else {
+            Log.audio.info("Launch recovery was cancelled; keeping claimed recording for next launch")
+            return
+        }
+        switch outcome {
+        case let .transcribed(capture) where !capture.transcript.isEmpty:
+            recordOnly(capture, targeting: nil)
+            guard history.lastSaveSucceeded else {
+                Log.audio.error("Recovered dictation could not be saved to History; keeping claimed recording for retry")
+                return
+            }
+            claimed.acknowledge()
+            setOutcome(.recovered(capture))
+        case .silence, .transcribed:
+            claimed.acknowledge()
+        case let .failed(message):
+            Log.audio.warning("Launch recovery failed (\(message, privacy: .public)); keeping claimed recording for retry")
+        case .recovered, .disabled, .modelPreparing, .captureReserved:
+            Log.audio.warning("Launch recovery did not finish durably; keeping claimed recording for retry")
+        }
     }
 
     /// Called when a start is refused because the phase isn't `.idle`: says

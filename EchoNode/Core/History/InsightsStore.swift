@@ -47,6 +47,8 @@ nonisolated struct HistoryKey: Hashable, Sendable {
 /// `NLLanguageRecognizer` per call) dominates the Coach's cost, and an entry's
 /// language only changes if its text does, so each is recognized once.
 actor InsightsEngine {
+    typealias FetchEntries = @Sendable (ModelContainer) throws -> [InsightsEntry]
+
     private struct LanguageKey: Hashable {
         let id: PersistentIdentifier
         let textHash: Int
@@ -55,24 +57,37 @@ actor InsightsEngine {
     private let container: ModelContainer
     private let detect: @Sendable (String) -> EnhancementLanguage
     private let didStartWork: @Sendable () -> Void
+    private let fetchEntries: FetchEntries
     private var languages: [LanguageKey: EnhancementLanguage] = [:]
     private var loaded: (key: HistoryKey, entries: [InsightsEntry])?
 
-    /// - Parameter didStartWork: called as each computation begins, on the
-    ///   engine's own executor; lets tests observe where the work really runs.
+    static func defaultFetchEntries(_ container: ModelContainer) throws -> [InsightsEntry] {
+        let context = ModelContext(container)
+        let descriptor = FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
+        return try context.fetch(descriptor).map(InsightsEntry.init)
+    }
+
+    /// - Parameters:
+    ///   - didStartWork: called as each computation begins, on the engine's own
+    ///     executor; lets tests observe where the work really runs.
+    ///   - fetchEntries: fetches history entries from `container`; injectable
+    ///     so tests can verify fetch failures fail closed instead of reporting
+    ///     an empty history.
     init(
         container: ModelContainer,
         detect: @escaping @Sendable (String) -> EnhancementLanguage = DictationCoachInsights.detectedLanguage,
-        didStartWork: @escaping @Sendable () -> Void = {}
+        didStartWork: @escaping @Sendable () -> Void = {},
+        fetchEntries: @escaping FetchEntries = InsightsEngine.defaultFetchEntries
     ) {
         self.container = container
         self.detect = detect
         self.didStartWork = didStartWork
+        self.fetchEntries = fetchEntries
     }
 
-    func summary(for key: HistoryKey, now: Date) -> InsightsSnapshot {
+    func summary(for key: HistoryKey, now: Date) throws -> InsightsSnapshot {
         didStartWork()
-        let entries = entries(for: key)
+        let entries = try entries(for: key)
         return InsightsSnapshot(
             insights: HistoryInsights.compute(from: entries, displayNames: HistoryInsights.displayNames(for: entries)),
             coachSampleCount: DictationCoachInsights.sampleCount(in: entries, now: now),
@@ -80,9 +95,9 @@ actor InsightsEngine {
         )
     }
 
-    func coach(for key: HistoryKey, now: Date) -> CoachSnapshot {
+    func coach(for key: HistoryKey, now: Date) throws -> CoachSnapshot {
         didStartWork()
-        let entries = entries(for: key)
+        let entries = try entries(for: key)
         var seen: [LanguageKey: EnhancementLanguage] = [:]
         let coach = DictationCoachInsights.compute(from: entries, now: now) { entry in
             let languageKey = LanguageKey(id: entry.id, textHash: entry.rawText.hashValue)
@@ -96,15 +111,19 @@ actor InsightsEngine {
     }
 
     /// The history as of `key`, newest first; re-read only when the key moved.
-    private func entries(for key: HistoryKey) -> [InsightsEntry] {
+    /// Throws on fetch failure without caching an empty list.
+    private func entries(for key: HistoryKey) throws -> [InsightsEntry] {
         if let loaded, loaded.key == key {
             return loaded.entries
         }
-        let context = ModelContext(container)
-        let descriptor = FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
-        let entries = ((try? context.fetch(descriptor)) ?? []).map(InsightsEntry.init)
-        loaded = (key, entries)
-        return entries
+        do {
+            let entries = try fetchEntries(container)
+            loaded = (key, entries)
+            return entries
+        } catch {
+            Log.app.error("Failed to fetch dictation history for insights: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
     }
 }
 
@@ -129,19 +148,23 @@ actor InsightsEngine {
 /// the store weakly while waiting, and is cancelled when the store goes away.
 @MainActor @Observable
 final class InsightsStore {
-    typealias Summarize = @Sendable (HistoryKey, Date) async -> InsightsSnapshot
-    typealias ComputeCoach = @Sendable (HistoryKey, Date) async -> CoachSnapshot
+    typealias Summarize = @Sendable (HistoryKey, Date) async throws -> InsightsSnapshot
+    typealias ComputeCoach = @Sendable (HistoryKey, Date) async throws -> CoachSnapshot
     /// Sleeps for the given number of seconds; throws if cancelled.
     typealias Sleep = @Sendable (TimeInterval) async throws -> Void
 
     private(set) var snapshot: InsightsSnapshot?
     private(set) var coach: DictationCoachInsights?
+    /// `true` when the latest history fetch failed rather than returning an
+    /// empty history. Any earlier valid `snapshot` is preserved rather than
+    /// overwritten with zeroes.
+    private(set) var lastLoadFailed = false
     /// Set by the view while the Coach is expanded.
     private(set) var coachDemanded = false
 
     /// The Coach is wanted but has not been computed yet.
     var isLoadingCoach: Bool {
-        coachDemanded && coach == nil
+        coachDemanded && coach == nil && !lastLoadFailed
     }
 
     @ObservationIgnored private let now: () -> Date
@@ -157,13 +180,14 @@ final class InsightsStore {
     init(
         container: ModelContainer,
         now: @escaping () -> Date = Date.init,
-        sleep: @escaping Sleep = { try await Task.sleep(for: .seconds($0)) }
+        sleep: @escaping Sleep = { try await Task.sleep(for: .seconds($0)) },
+        fetchEntries: @escaping InsightsEngine.FetchEntries = InsightsEngine.defaultFetchEntries
     ) {
-        let engine = InsightsEngine(container: container)
+        let engine = InsightsEngine(container: container, fetchEntries: fetchEntries)
         self.now = now
         self.sleep = sleep
-        summarize = { await engine.summary(for: $0, now: $1) }
-        computeCoach = { await engine.coach(for: $0, now: $1) }
+        summarize = { try await engine.summary(for: $0, now: $1) }
+        computeCoach = { try await engine.coach(for: $0, now: $1) }
     }
 
     /// For tests: replaces the computation.
@@ -206,38 +230,77 @@ final class InsightsStore {
         work = Task { [weak self] in
             while !Task.isCancelled {
                 guard let input = self?.nextInput(at: now()) else { return }
-
-                let summary: InsightsSnapshot
-                if let cached = input.cachedSnapshot {
-                    summary = cached
-                } else {
-                    summary = await summarize(input.key, input.time)
-                    guard !Task.isCancelled, let store = self else { return }
-                    store.snapshot = summary
-                    store.snapshotKey = input.key
+                guard let nextExpiry = await Self.runPass(
+                    store: { self }, input: input, summarize: summarize, computeCoach: computeCoach
+                ) else {
+                    return
                 }
-                var expiries = [summary.validUntil]
-
-                if input.coachDemanded {
-                    if let cached = input.cachedCoach {
-                        expiries.append(cached.validUntil)
-                    } else {
-                        let result = await computeCoach(input.key, input.time)
-                        guard !Task.isCancelled, let store = self else { return }
-                        store.coach = result.coach
-                        store.coachKey = input.key
-                        store.coachValidUntil = result.validUntil
-                        expiries.append(result.validUntil)
-                    }
-                }
-
-                guard let expiry = expiries.compactMap(\.self).min() else { return }
+                guard let expiry = nextExpiry else { return }
                 let delay = expiry.timeIntervalSince(now())
                 if delay > 0, await (try? sleep(delay)) == nil {
                     return
                 }
             }
         }
+    }
+
+    /// Runs one pass without retaining `InsightsStore` across suspension points.
+    /// Returns `nil` when cancelled or failed, or `.some(nextExpiry)` on success.
+    private static func runPass(
+        store: () -> InsightsStore?, input: Input, summarize: Summarize, computeCoach: ComputeCoach
+    ) async -> Date?? {
+        guard let summary = await fetchSummary(for: input, using: summarize) else {
+            store()?.recordFailureIfNotCancelled()
+            return nil
+        }
+        guard !Task.isCancelled, store()?.publishSummary(summary, for: input.key) != nil else { return nil }
+
+        var expiries = [summary.validUntil]
+        if input.coachDemanded {
+            guard let result = await fetchCoach(for: input, using: computeCoach) else {
+                store()?.recordFailureIfNotCancelled()
+                return nil
+            }
+            guard !Task.isCancelled, store()?.publishCoach(result, for: input.key) != nil else { return nil }
+            expiries.append(result.validUntil)
+        }
+        guard !Task.isCancelled, store()?.clearLoadFailure() != nil else { return nil }
+        return .some(expiries.compactMap(\.self).min())
+    }
+
+    private func recordFailureIfNotCancelled() {
+        if !Task.isCancelled {
+            lastLoadFailed = true
+        }
+    }
+
+    private func clearLoadFailure() {
+        lastLoadFailed = false
+    }
+
+    private func publishSummary(_ summary: InsightsSnapshot, for key: HistoryKey) {
+        snapshot = summary
+        snapshotKey = key
+    }
+
+    private func publishCoach(_ result: CoachSnapshot, for key: HistoryKey) {
+        coach = result.coach
+        coachKey = key
+        coachValidUntil = result.validUntil
+    }
+
+    private static func fetchSummary(for input: Input, using summarize: Summarize) async -> InsightsSnapshot? {
+        if let cached = input.cachedSnapshot {
+            return cached
+        }
+        return try? await summarize(input.key, input.time)
+    }
+
+    private static func fetchCoach(for input: Input, using computeCoach: ComputeCoach) async -> CoachSnapshot? {
+        if let cached = input.cachedCoach {
+            return cached
+        }
+        return try? await computeCoach(input.key, input.time)
     }
 
     /// What one pass of the loop works on, with whatever is still valid from

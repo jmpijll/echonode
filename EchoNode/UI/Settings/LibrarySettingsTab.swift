@@ -38,6 +38,17 @@ struct LibrarySettingsTab: View {
         VStack(spacing: 8) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    if dependencies.isUsingVolatileStorage {
+                        Label(
+                            "History isn't saving to disk right now. Dictations from this session won't be kept after EchoNode quits.",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .padding(8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
                     if entries.isEmpty {
                         ContentUnavailableView(
                             "No Dictations Yet",
@@ -57,6 +68,10 @@ struct LibrarySettingsTab: View {
                                             .microphoneSectionRequest.target.label : "Insights fallback"
                                     )
                             }
+                        } else if insights.lastLoadFailed {
+                            Text("Stats are temporarily unavailable.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         } else {
                             InsightsStripPlaceholder()
                         }

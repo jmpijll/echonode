@@ -49,9 +49,12 @@ struct AppDependenciesSeamTests {
         #expect(dependencies.shortcutConflicts.assignments.isEmpty)
         #expect(FileManager.default.fileExists(atPath: spoolURL.path))
 
-        let claimed = dependencies.audioCapture.recovery.claimOrphanedRecording()
-        #expect(claimed == samples)
+        let claimed = try #require(dependencies.audioCapture.recovery.claimOrphanedRecording())
+        #expect(claimed.samples == samples)
         #expect(!FileManager.default.fileExists(atPath: spoolURL.path))
+        #expect(FileManager.default.fileExists(atPath: dependencies.audioCapture.recovery.claimedURL.path))
+        #expect(claimed.acknowledge())
+        #expect(!FileManager.default.fileExists(atPath: dependencies.audioCapture.recovery.claimedURL.path))
     }
 
     @Test func shortcutConflictMonitorUsesInjectedReaderInsteadOfLiveDefaults() {

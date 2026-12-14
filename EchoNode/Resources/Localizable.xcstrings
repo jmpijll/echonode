@@ -2865,6 +2865,22 @@
         }
       }
     },
+    "History isn't saving to disk right now. Dictations from this session won't be kept after EchoNode quits.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "History isn't saving to disk right now. Dictations from this session won't be kept after EchoNode quits."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschiedenis wordt nu niet op schijf opgeslagen. Dictaten uit deze sessie blijven niet bewaard nadat EchoNode sluit."
+          }
+        }
+      }
+    },
     "History…": {
       "localizations": {
         "en": {
@@ -5645,6 +5661,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Start dictaat in EchoNode zonder je huidige app te verlaten."
+          }
+        }
+      }
+    },
+    "Stats are temporarily unavailable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stats are temporarily unavailable."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistieken zijn tijdelijk niet beschikbaar."
           }
         }
       }

@@ -29,11 +29,18 @@ nonisolated struct RecordingFiles: Sendable {
     let directory: URL
     let now: @Sendable () -> Date
     let retention: TimeInterval
+    private let removeItem: @Sendable (URL) throws -> Void
 
-    init(directory: URL, retention: TimeInterval = Self.retention, now: @escaping @Sendable () -> Date = { Date() }) {
+    init(
+        directory: URL,
+        retention: TimeInterval = Self.retention,
+        now: @escaping @Sendable () -> Date = { Date() },
+        removeItem: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+    ) {
         self.directory = directory
         self.retention = retention
         self.now = now
+        self.removeItem = removeItem
     }
 
     /// Where the app keeps recordings: its own folder next to the models and
@@ -130,9 +137,32 @@ nonisolated struct RecordingFiles: Sendable {
     /// Deletes one recording. Anything that isn't a recording name is ignored,
     /// and the target must sit directly in the canonical recordings folder, so
     /// a symlinked folder or file can't redirect the delete elsewhere.
-    func remove(_ name: String) {
-        guard let url = url(for: name), isContained(url) else { return }
-        try? FileManager.default.removeItem(at: url)
+    ///
+    /// Returns `true` when the file is removed (or was already absent), and
+    /// `false` when the name is invalid or the unlink fails (logged so the
+    /// remaining file stays retryable on a later reconcile).
+    @discardableResult
+    func remove(_ name: String) -> Bool {
+        guard let url = url(for: name), isContained(url) else { return false }
+        do {
+            try removeItem(url)
+            return true
+        } catch {
+            if Self.isMissingFileError(error) {
+                return true
+            }
+            Log.audio.error("Failed to remove recording \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    private static func isMissingFileError(_ error: any Error) -> Bool {
+        if let cocoaError = error as? CocoaError, cocoaError.code == .fileNoSuchFile {
+            return true
+        }
+        let nsError = error as NSError
+        return (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileNoSuchFileError)
+            || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOENT))
     }
 
     /// `url`'s own entry (a symlink is removed itself, never followed) lies in
@@ -150,16 +180,24 @@ nonisolated struct RecordingFiles: Sendable {
     /// dictation recorded while this sweep runs — is left alone. `shouldContinue`
     /// is asked before each delete, so a caller sweeping in the background can
     /// stop the moment something else starts writing.
+    ///
+    /// Returns the names whose unlink failed so callers can surface or retry
+    /// them on the next reconcile.
+    @discardableResult
     func removeAll(
         except keeping: Set<String> = [],
         while shouldContinue: () -> Bool = { true },
         excluding excluded: @Sendable (String) -> Bool = { _ in false }
-    ) {
+    ) -> [String] {
+        var failed: [String] = []
         for name in allNames() where !keeping.contains(name) {
-            guard shouldContinue() else { return }
+            guard shouldContinue() else { return failed }
             guard !excluded(name) else { continue }
-            remove(name)
+            if !remove(name) {
+                failed.append(name)
+            }
         }
+        return failed
     }
 
     /// Deletes recordings older than the retention period; returns how many.
@@ -170,8 +208,9 @@ nonisolated struct RecordingFiles: Sendable {
         let latest = now().addingTimeInterval(Self.futureTolerance)
         for name in allNames() {
             guard let created = Self.creationDate(fromName: name), created < cutoff || created > latest else { continue }
-            remove(name)
-            removed += 1
+            if remove(name) {
+                removed += 1
+            }
         }
         return removed
     }

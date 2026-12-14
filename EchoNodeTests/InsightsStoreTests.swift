@@ -294,4 +294,66 @@ struct InsightsStoreTests {
         await waitUntil { recorder.cancellationsSeen.count == 1 }
         #expect(recorder.cancellationsSeen == [true], "releasing the store cancelled the in-flight run")
     }
+
+    // MARK: - Fetch failures
+
+    @Test func aFetchFailureSetsLastLoadFailedAndPreservesPreviousSnapshotInsteadOfReportingZeroes() async {
+        struct FetchError: Error {}
+        let clock = FakeClock(base)
+        let shouldFail = FailureFlag()
+        let store = InsightsStore(
+            now: { clock.current },
+            sleep: { _ in },
+            summarize: { key, _ in
+                if shouldFail.value {
+                    throw FetchError()
+                }
+                return InsightsSnapshot(
+                    insights: HistoryInsights(wordCount: key.count * 10, dictationTime: 5, estimatedTimeSaved: 2, perApp: []),
+                    coachSampleCount: key.count, validUntil: nil
+                )
+            },
+            computeCoach: { key, _ in
+                if shouldFail.value {
+                    throw FetchError()
+                }
+                let trend = DictationCoachInsights.Trend(current: 0, previous: nil)
+                return CoachSnapshot(
+                    coach: DictationCoachInsights(
+                        fillerWordRate: trend, selfCorrectionRate: trend, pace: trend, topCorrectedWords: [], sampleCount: key.count
+                    ),
+                    validUntil: nil
+                )
+            }
+        )
+
+        store.update(historyKey: key(3), coachDemanded: false)
+        await store.waitForWork()
+        #expect(store.snapshot?.insights.wordCount == 30)
+        #expect(!store.lastLoadFailed)
+
+        shouldFail.value = true
+        store.update(historyKey: key(4), coachDemanded: true)
+        await store.waitForWork()
+        #expect(store.lastLoadFailed)
+        #expect(store.snapshot?.insights.wordCount == 30, "a fetch failure never overwrites good stats with zeroes")
+        #expect(!store.isLoadingCoach, "a failed coach load does not spin forever")
+
+        shouldFail.value = false
+        store.update(historyKey: key(4), coachDemanded: true)
+        await store.waitForWork()
+        #expect(!store.lastLoadFailed)
+        #expect(store.snapshot?.insights.wordCount == 40)
+        #expect(store.coach?.sampleCount == 4)
+    }
+
+    private final nonisolated class FailureFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var flag = false
+
+        var value: Bool {
+            get { lock.withLock { flag } }
+            set { lock.withLock { flag = newValue } }
+        }
+    }
 }
