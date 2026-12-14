@@ -109,8 +109,9 @@ nonisolated extension RecordingRecovery {
 
     /// Phase 2 (called lazily off the main actor, one spool at a time):
     /// validates and reads PCM samples for a single claimed spool reference.
-    /// Short, truncated, or oversized spools are removed immediately; unreadable
-    /// spools are quarantined so they never loop across launches.
+    /// Short, truncated, or oversized spools are removed immediately; permanently
+    /// invalid spools (symlinks or non-regular files) are quarantined right away,
+    /// while transient read errors count toward the 3-attempt retry budget.
     func readClaimedSpool(_ reference: ClaimedSpoolReference) -> ClaimResult {
         let result = readClaimedFile(at: reference.url)
         switch result {
@@ -118,11 +119,17 @@ nonisolated extension RecordingRecovery {
             _ = removeFile(at: reference.url)
             removeMetadata(for: reference.url)
         case let .unreadable(reason):
-            _ = quarantineClaimedRecording(at: reference.url, reason: reason)
+            if Self.isPermanentUnreadableReason(reason) || recordFailure(for: reference) >= Self.maxRetryAttempts {
+                _ = quarantineClaimedRecording(at: reference.url, reason: reason)
+            }
         case .claimed, .none:
             break
         }
         return result
+    }
+
+    private static func isPermanentUnreadableReason(_ reason: String) -> Bool {
+        reason == "Symbolic link" || reason == "Not a regular file"
     }
 
     #if DEBUG

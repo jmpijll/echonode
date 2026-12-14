@@ -97,21 +97,61 @@ nonisolated extension RecordingRecovery {
         }
     }
 
+    private static let maxMetadataBytes = 65536
+
     private func readMetadata(for spoolURL: URL) -> ClaimedSpoolMetadata {
         let url = metadataURL(for: spoolURL)
-        do {
-            let data = try Data(contentsOf: url)
-            return try JSONDecoder().decode(ClaimedSpoolMetadata.self, from: data)
-        } catch {
-            if !Self.isMissingFileError(error) {
-                let name = url.lastPathComponent
-                let detail = error.localizedDescription
-                Log.audio.warning(
-                    "Could not read recovery metadata \(name, privacy: .public): \(detail, privacy: .public)"
-                )
-            }
+        guard let data = readHardenedMetadataBytes(at: url) else {
             return ClaimedSpoolMetadata()
         }
+        do {
+            return try JSONDecoder().decode(ClaimedSpoolMetadata.self, from: data)
+        } catch {
+            let name = url.lastPathComponent
+            let detail = error.localizedDescription
+            Log.audio.warning(
+                "Could not decode recovery metadata \(name, privacy: .public): \(detail, privacy: .public)"
+            )
+            return ClaimedSpoolMetadata()
+        }
+    }
+
+    private func readHardenedMetadataBytes(at url: URL) -> Data? {
+        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        if fd < 0 {
+            if errno != ENOENT {
+                let name = url.lastPathComponent
+                let detail = String(cString: strerror(errno))
+                Log.audio.warning("Could not open recovery metadata \(name, privacy: .public): \(detail, privacy: .public)")
+            }
+            return nil
+        }
+        defer { Darwin.close(fd) }
+        var statInfo = stat()
+        guard Darwin.fstat(fd, &statInfo) == 0,
+              (statInfo.st_mode & S_IFMT) == S_IFREG,
+              statInfo.st_size >= 0,
+              statInfo.st_size <= Int64(Self.maxMetadataBytes)
+        else {
+            Log.audio.warning("Ignoring invalid recovery metadata file \(url.lastPathComponent, privacy: .public)")
+            return nil
+        }
+        var data = Data(capacity: Int(statInfo.st_size))
+        var chunk = [UInt8](repeating: 0, count: 4096)
+        while data.count <= Self.maxMetadataBytes {
+            let toRead = min(chunk.count, Self.maxMetadataBytes + 1 - data.count)
+            let count = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, toRead) }
+            if count > 0 {
+                data.append(chunk, count: count)
+            } else if count == 0 {
+                return data
+            } else if errno == EINTR {
+                continue
+            } else {
+                return nil
+            }
+        }
+        return nil
     }
 
     private func writeMetadata(_ metadata: ClaimedSpoolMetadata, for spoolURL: URL) {
