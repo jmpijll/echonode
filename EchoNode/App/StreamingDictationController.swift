@@ -155,9 +155,16 @@ import Foundation
                 do {
                     try await engine.appendSamples(samples)
                 } catch {
-                    guard !(error is CancellationError), !Task.isCancelled else { break }
+                    // Only the controller cancelling or discarding this feed is
+                    // expected; that is not an engine failure.
+                    guard !Task.isCancelled else { break }
+                    // An engine-thrown CancellationError on a live feed is still
+                    // a failure: recording it keeps `finish()` honest.
                     Log.asr.error("Streaming chunk failed: \(error.localizedDescription, privacy: .public)")
                     attempt.feedError = error
+                    // Nobody reads the input after this point; finish it so the
+                    // capture side stops buffering audio into an open stream.
+                    attempt.continuation?.finish()
                     break
                 }
             }
@@ -167,7 +174,9 @@ import Foundation
     /// Synchronously invalidates the generation and resumes preparation's
     /// waiter, even when the SDK ignores cancellation. Cleanup owns only the
     /// discarded session and never changes a later attempt's state or text.
-    func cancel() {
+    /// The returned task completes that cleanup, which callers may await.
+    @discardableResult
+    func cancel() -> Task<Void, Never>? {
         discard(error: CancellationError())
     }
 

@@ -24,20 +24,16 @@ import CoreGraphics
             // The release belongs to the old button and will never match the
             // new number, so end a held press here rather than leaving the
             // next click read as a release (or ignored).
-            applyButtonState(isDown: false)
+            endHeldPress()
         }
     }
 
     /// Reads whether the watched button is physically held right now, or `nil`
-    /// when the system cannot report it. Replaceable so tests can drive the
-    /// re-enable reconciliation without a real mouse event.
-    var currentButtonIsDown: (Int) -> Bool? = { button in
-        // `CGEventSource` names only left/right/center; the extra buttons this
-        // monitor offers have no readable live state, so a held press is
-        // treated as released on re-enable instead.
-        guard (0 ... 2).contains(button), let mouseButton = CGMouseButton(rawValue: UInt32(button)) else { return nil }
-        return CGEventSource.buttonState(.combinedSessionState, button: mouseButton)
-    }
+    /// when the system cannot report it. The default never reports anything:
+    /// extra mouse buttons (3–8) have no `CGEventSource.buttonState`
+    /// representation, so recovery forces a release instead of guessing.
+    /// Replaceable so tests can drive the other reading.
+    var liveStateReader: (Int) -> Bool? = { _ in nil }
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -84,16 +80,19 @@ import CoreGraphics
     }
 
     func stop() {
-        guard let tap else { return }
-        CGEvent.tapEnable(tap: tap, enable: false)
-        if let runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+            if let runLoopSource {
+                CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+            }
+            CFMachPortInvalidate(tap)
+            self.tap = nil
+            runLoopSource = nil
+            Log.audio.info("Mouse button event tap stopped")
         }
-        CFMachPortInvalidate(tap)
-        self.tap = nil
-        runLoopSource = nil
-        edges.reset()
-        Log.audio.info("Mouse button event tap stopped")
+        // A press that was in progress is over as far as this monitor is
+        // concerned; report its release so hold-to-talk isn't stranded.
+        endHeldPress()
     }
 
     private func handle(type: CGEventType, event: CGEvent) {
@@ -122,11 +121,21 @@ import CoreGraphics
         }
     }
 
-    /// Re-syncs with live button state after the system re-enabled the tap,
-    /// reporting the edge that was missed while it was disabled.
+    /// Re-syncs after the system re-enabled the tap. Extra buttons have no
+    /// readable live state, so recovery is release-only: a held press is ended
+    /// and a press that began while the tap was off is ignored until released.
     func reconcileEdgeState() {
-        if let edge = edges.reconcile(liveIsDown: currentButtonIsDown(buttonNumber)) {
+        if let edge = edges.reconcileAfterReenable(isCurrentlyDown: liveStateReader(buttonNumber)) {
             onEdge?(edge)
+        }
+    }
+
+    /// Forgets a held press, reporting its release when one was tracked.
+    private func endHeldPress() {
+        let wasDown = edges.isDown
+        edges.reset()
+        if wasDown {
+            onEdge?(.up)
         }
     }
 }

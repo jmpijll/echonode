@@ -219,12 +219,28 @@ extension AudioInputDevice {
 /// Holds an attempt until a test lets it go.
 @MainActor final class AttemptGate {
     private var continuation: CheckedContinuation<Void, Never>?
+    private var waitObservers: [CheckedContinuation<Void, Never>] = []
     private(set) var isWaiting = false
 
     func wait() async {
         isWaiting = true
+        resumeWaitObservers()
         await withCheckedContinuation { continuation = $0 }
         isWaiting = false
+    }
+
+    /// Waits until an attempt is actually suspended in `wait()`, so a test can
+    /// release it without racing the suspension.
+    func waitUntilWaiting() async {
+        guard !isWaiting else { return }
+        await withCheckedContinuation { waitObservers.append($0) }
+    }
+
+    private func resumeWaitObservers() {
+        for observer in waitObservers {
+            observer.resume()
+        }
+        waitObservers.removeAll()
     }
 
     func release() {

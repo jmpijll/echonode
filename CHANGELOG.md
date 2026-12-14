@@ -25,8 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Cross-language translation preparation now shows the Prepare button only when a language pack is supported and not yet downloaded, and the Scratchpad centers on first launch with its placeholder hidden from VoiceOver.
 - Meeting Notes now sorts speaker labels naturally (`Speaker 1`, `Speaker 2`, `Speaker 10`), scrolls speaker rename rows so large meetings do not crush the transcript, hides Save Names when no speakers are present, writes updated Markdown even if the Library entry was deleted, and shows a localized "Meeting Notes" badge in Library history.
 - Added missing English and Dutch localizations for the audio-file Shortcuts intent, aligned "Speech Engine" / Dutch catalog phrasing, removed orphaned catalog entries, and added VoiceOver labels to icon-only Settings remove buttons and the Standing Instruction editor.
-- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare mouse-button listener. EchoNode checks again whether the key or button is still held when the listener comes back, so an in-progress recording ends cleanly instead of inverting.
-- If the live speech engine rejects audio mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
+- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare mouse-button listener. On return, the Fn key checks whether it is still held, while a spare mouse button always ends its hold because extra buttons cannot be queried. Recovery never starts a recording by itself, and ending a monitor or changing the watched mouse button ends an active hold cleanly.
+- If the live speech engine rejects audio or reports cancellation mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
 
 ## [4.3.1] - 2026-12-14
 

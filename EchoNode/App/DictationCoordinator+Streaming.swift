@@ -18,10 +18,13 @@ extension DictationCoordinator {
         systemAudioMuter.mute()
         scheduleAutoStop()
         armCancel()
-        prepareStreamingSession(language: language, engine: engine, input: input)
+        prepareStreamingSession(language: language, engine: engine, input: input, continuation: continuation)
     }
 
-    func prepareStreamingSession(language: DictationLanguage, engine: TranscriptionEngineKind, input: AsyncStream<[Float]>) {
+    func prepareStreamingSession(
+        language: DictationLanguage, engine: TranscriptionEngineKind, input: AsyncStream<[Float]>,
+        continuation: AsyncStream<[Float]>.Continuation
+    ) {
         let id = dictationID
         streamingBeginTask = Task { [weak self] in
             guard let self else { return }
@@ -29,7 +32,7 @@ extension DictationCoordinator {
                 let terms = transcriber.currentVocabularyTerms
                 try await streamingController.begin(
                     language: language, terms: terms, includeWordConfidence: settings.uncertainWordsMode.tracksWordConfidence,
-                    using: engine, input: input
+                    using: engine, input: input, ownedContinuation: continuation
                 )
             } catch {
                 guard dictationID == id, isDictating, appState.phase == .recording || appState.phase == .transcribing else { return }
