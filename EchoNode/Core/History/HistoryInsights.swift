@@ -60,11 +60,16 @@ nonisolated struct HistoryInsights {
         )
     }
 
-    @MainActor
-    static func compute(from entries: [DictationHistoryEntry]) -> HistoryInsights {
-        let values = entries.map(InsightsEntry.init)
-        return compute(from: values, displayNames: displayNames(for: values))
-    }
+    #if DEBUG
+        /// Convenience for tests, which still hold `DictationHistoryEntry`
+        /// models. Production reads `InsightsEntry` values off the main actor
+        /// (see `InsightsStore`), so this overload does not ship in Release.
+        @MainActor
+        static func compute(from entries: [DictationHistoryEntry]) -> HistoryInsights {
+            let values = entries.map(InsightsEntry.init)
+            return compute(from: values, displayNames: displayNames(for: values))
+        }
+    #endif
 
     /// App names for every distinct bundle ID in `entries`.
     static func displayNames(for entries: [InsightsEntry]) -> [String: String] {
