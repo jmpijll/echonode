@@ -89,6 +89,15 @@ struct ListFormatterTests {
         #expect(comparative == "1. Check the specs vs. Second edition\n2. Buy milk")
     }
 
+    /// "etc." usually ends a sentence, so its period must still introduce a
+    /// new ordinal — it is deliberately not in the non-splitting list.
+    @Test func etcAtTheEndOfAnItemStillAllowsTheNextOrdinal() {
+        let result = ListFormatter.format(
+            "First, buy milk, eggs, etc. Second, call Mr. Jones.", language: .english
+        )
+        #expect(result == "1. Buy milk, eggs, etc\n2. Call Mr. Jones")
+    }
+
     // MARK: - Dutch ordinal words (M12)
 
     @Test func formatsDutchOrdinalWords() {

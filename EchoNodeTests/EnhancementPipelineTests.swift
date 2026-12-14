@@ -62,6 +62,29 @@ struct EnhancementPipelineTests {
         #expect(result.text == ".NET")
     }
 
+    /// Detached stray punctuation in front of a dot-prefixed token must be
+    /// removed before spaces before punctuation collapse; otherwise
+    /// ". .net" fuses into "..net" and survives as junk.
+    @Test func detachedStrayPunctuationBeforeADotTermIsStrippedFirst() {
+        let result = EnhancementPipeline.process(
+            ". .net",
+            dictionary: [PhraseReplacement(phrase: ".net", replacement: ".NET")],
+            snippets: [],
+            language: .english
+        )
+        #expect(result.text == ".NET")
+    }
+
+    @Test func detachedStrayPunctuationBeforeARelativePathSnippetIsStrippedFirst() {
+        let result = EnhancementPipeline.process(
+            ". run script",
+            dictionary: [],
+            snippets: [PhraseReplacement(phrase: "run script", replacement: "./script")],
+            language: .english
+        )
+        #expect(result.text == "./script")
+    }
+
     @Test func aDotPrefixedSnippetExpansionKeepsItsRelativePath() {
         let result = EnhancementPipeline.process(
             "run script",
