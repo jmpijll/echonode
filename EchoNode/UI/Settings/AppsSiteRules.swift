@@ -154,7 +154,7 @@ private struct AddURLOverrideRow: View {
 
     private func detectCurrentURL() {
         guard let url = BrowserURLReader.currentURL(forBundleID: appOverride.bundleID),
-              let host = URLComponents(string: url)?.host
+              let host = AppOverrideStore.normalizedHostPattern(url)
         else {
             detectionFailed = true
             return

@@ -88,6 +88,10 @@ import SwiftData
         guard !trimmed.isEmpty else { return nil }
         let candidate = hasLeadingScheme(trimmed) ? trimmed : "https://\(trimmed)"
         guard let rawHost = URLComponents(string: candidate)?.host else { return nil }
+        return validatedHost(rawHost)
+    }
+
+    private nonisolated static func validatedHost(_ rawHost: String) -> String? {
         let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
         guard !host.isEmpty, host.rangeOfCharacter(from: Self.invalidHostCharacters) == nil else { return nil }
         return host
@@ -169,7 +173,7 @@ import SwiftData
     private func matchingURLOverrides(_ appOverride: AppOverride, url: String?) -> [URLOverride] {
         guard let url,
               let rawHost = URLComponents(string: url)?.host,
-              let host = Self.normalizedHostPattern(rawHost)
+              let host = Self.validatedHost(rawHost)
         else { return [] }
         return appOverride.urlOverrides
             .compactMap { rule -> (rule: URLOverride, pattern: String)? in
