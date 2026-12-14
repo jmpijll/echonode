@@ -25,11 +25,14 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | `make generate` | Regenerate `EchoNode.xcodeproj` from `project.yml` via `scripts/generate-project.sh`, which refuses XcodeGen older than 2.46.0 and fails unless the generated project carries the package traits `project.yml` declares |
 | `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if it is in the keychain, ADR 0008; otherwise falls back to an unsigned ad-hoc build automatically, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
+| `make coverage` | Optional: runs the same tests with code coverage into a throwaway result bundle, prints per-layer line coverage for `Core/`, `App/` and `UI/` via `scripts/check_coverage.py`, and fails when `MIN_CORE` / `MIN_APP` percentage floors are given and missed (`make coverage MIN_CORE=80 MIN_APP=70`). Deliberately separate from `make test` so the normal suite stays fast. |
 | `make lint` | `check-pins`, then `swiftlint --strict` + `swiftformat --lint .` |
 | `make check-pins` | Offline pin check (`scripts/check_dependency_pins.py`, fails closed): `project.yml` and `Tools/ValidationHarness/Package.swift` (read through `swift package dump-package`, so multi-line declarations count) must both declare FluidAudio and argmax-oss-swift with the same exact version and traits, `project.yml` must pin KeyboardShortcuts exactly, and the harness `Package.resolved` must record them. It also runs the checker's own negative probes against mutated copies. |
 | `make format` | Apply SwiftFormat to the whole repo |
 | `make validate` | M46's pre-tag regression gate: the synthetic clean corpus through every recognition path (seven gate entries / 35 cells: Parakeet, Parakeet Ultra, Whisper, Apple Speech batch and streaming, and Nemotron explicit and `Nemotron (Auto)`), mean WER per engine × language diffed against `Tools/ValidationHarness/baseline.json`. Fails closed (exit 2) on a missing baseline, a cell absent from the run, skipped input, an engine/recognition error, or any cell regressing beyond tolerance. Needs this machine's downloaded models — local only, never CI. Run before tagging. |
 | `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). Used while `.github/workflows/release.yml` is paused (see `docs/HANDOFF.md`). |
+
+`make coverage` reports line coverage from `xcrun xccov view --report --json` without changing `make test`. The reporter script's parsing and gate logic have offline checks: `python3 -I scripts/check_coverage.py --self-test`.
 
 ## Dependency pins
 
