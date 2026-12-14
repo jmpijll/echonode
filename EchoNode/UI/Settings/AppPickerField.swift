@@ -15,15 +15,15 @@ struct AppPickerField: View {
     let placeholder: String
     @State private var isPresented = false
     @State private var searchText = ""
+    @State private var installedApps: [InstalledApplication] = InstalledApplicationDirectory.cached ?? []
 
     private var selectedApp: InstalledApplication? {
-        InstalledApplicationDirectory.all().first { $0.bundleID == bundleID }
+        installedApps.first { $0.bundleID == bundleID }
     }
 
     private var filteredApps: [InstalledApplication] {
-        let all = InstalledApplicationDirectory.all()
-        guard !searchText.isEmpty else { return all }
-        return all.filter { $0.displayName.localizedCaseInsensitiveContains(searchText) }
+        guard !searchText.isEmpty else { return installedApps }
+        return installedApps.filter { $0.displayName.localizedCaseInsensitiveContains(searchText) }
     }
 
     var body: some View {
@@ -44,6 +44,9 @@ struct AppPickerField: View {
         }
         .buttonStyle(.bordered)
         .frame(maxWidth: .infinity)
+        .task {
+            installedApps = await InstalledApplicationDirectory.loadAll()
+        }
         .popover(isPresented: $isPresented) {
             pickerContent
         }
@@ -52,9 +55,7 @@ struct AppPickerField: View {
     @ViewBuilder
     private var selectedIcon: some View {
         if let selectedApp {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: selectedApp.bundlePath))
-                .resizable()
-                .frame(width: 16, height: 16)
+            AppIconView(bundleID: selectedApp.bundleID, size: 16)
         } else {
             Image(systemName: "app.dashed")
                 .foregroundStyle(.secondary)
@@ -94,6 +95,9 @@ struct AppPickerField: View {
             .padding(8)
         }
         .frame(width: 280, height: 320)
+        .task {
+            installedApps = await InstalledApplicationDirectory.loadAll()
+        }
     }
 
     private func appRow(_ app: InstalledApplication) -> some View {
@@ -103,9 +107,7 @@ struct AppPickerField: View {
             isPresented = false
         } label: {
             HStack(spacing: 8) {
-                Image(nsImage: NSWorkspace.shared.icon(forFile: app.bundlePath))
-                    .resizable()
-                    .frame(width: 20, height: 20)
+                AppIconView(bundleID: app.bundleID, size: 20)
                 Text(app.displayName)
                 Spacer(minLength: 0)
             }
@@ -130,6 +132,7 @@ struct AppPickerField: View {
               let app = InstalledApplicationDirectory.makeApplication(at: url)
         else { return }
         InstalledApplicationDirectory.register(app)
+        installedApps = InstalledApplicationDirectory.cached ?? installedApps
         bundleID = app.bundleID
     }
 }

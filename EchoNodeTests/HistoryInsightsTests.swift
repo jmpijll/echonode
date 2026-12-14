@@ -5,10 +5,10 @@ import Testing
 @MainActor
 struct HistoryInsightsTests {
     private func entry(
-        text: String, bundleID: String? = "com.test.fakeapp1", duration: TimeInterval
+        text: String, bundleID: String? = "com.test.fakeapp1", duration: TimeInterval, engine: String = "parakeet"
     ) -> DictationHistoryEntry {
         DictationHistoryEntry(
-            text: text, rawText: text, timestamp: Date(), targetAppBundleID: bundleID, duration: duration, engine: "parakeet"
+            text: text, rawText: text, timestamp: Date(), targetAppBundleID: bundleID, duration: duration, engine: engine
         )
     }
 
@@ -79,5 +79,26 @@ struct HistoryInsightsTests {
         let entries = [entry(text: "one two", bundleID: "com.test.fakeapp1", duration: 1)]
         let insights = HistoryInsights.compute(from: entries)
         #expect(insights.perApp.first?.displayName == "com.test.fakeapp1")
+    }
+
+    @Test func meetingNotesEntriesAreExcludedWhileDictationsAndFileTranscriptionsCount() {
+        let entries = [
+            entry(text: "one two three", bundleID: "com.test.fakeapp1", duration: 2, engine: "parakeet"),
+            entry(text: "four five", bundleID: nil, duration: 3, engine: "parakeetUltra"),
+            entry(
+                text: "## Meeting Notes\nSpeaker 1: dozens of multi speaker words that must not inflate totals",
+                bundleID: nil,
+                duration: 1800,
+                engine: "meeting"
+            )
+        ]
+
+        let insights = HistoryInsights.compute(from: entries)
+
+        #expect(insights.wordCount == 5)
+        #expect(insights.dictationTime == 5)
+        #expect(insights.perApp.count == 2)
+        #expect(insights.perApp.first(where: { $0.bundleID == nil })?.wordCount == 2)
+        #expect(insights.perApp.first(where: { $0.bundleID == nil })?.duration == 3)
     }
 }

@@ -90,10 +90,11 @@ nonisolated struct DictationCoachInsights {
     }
 
     /// Same real-dictation filter `HistoryInsights` uses, plus `rawText`
-    /// non-empty — a Command Mode/Transform entry (duration 0) or a row from
-    /// before `rawText` existed contributes nothing meaningful to any stat.
+    /// non-empty — Command Mode/Transform entries (duration 0), Meeting Notes
+    /// exports (`engine == "meeting"`), and rows from before `rawText` existed
+    /// are excluded so multi-speaker or non-dictation text doesn't skew rates.
     private static func isCounted(_ entry: InsightsEntry) -> Bool {
-        entry.duration > 0 && !entry.rawText.isEmpty
+        entry.countsTowardDictationInsights && !entry.rawText.isEmpty
     }
 
     /// How many real dictations fall in the current window: a cheap pass (no

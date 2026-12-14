@@ -4401,22 +4401,6 @@
         }
       }
     },
-    "Play": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Play"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afspelen"
-          }
-        }
-      }
-    },
     "Play a sound when recording starts and stops": {
       "localizations": {
         "en": {
@@ -5677,22 +5661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Statistieken zijn tijdelijk niet beschikbaar."
-          }
-        }
-      }
-    },
-    "Stop": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stop"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stoppen"
           }
         }
       }
@@ -7469,6 +7437,134 @@
           "stringUnit": {
             "state": "translated",
             "value": "Een voorkeur voor AI-verfijning, zoals “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Bij Mijn eigen woorden blijft je formulering behouden. Laat leeg voor geen voorkeur."
+          }
+        }
+      }
+    },
+    "%@, +%@ more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, +%@ more"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, +%@ andere"
+          }
+        }
+      }
+    },
+    "All languages": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All languages"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle talen"
+          }
+        }
+      }
+    },
+    "Couldn't download language pack": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't download language pack"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taalpakket kon niet worden gedownload"
+          }
+        }
+      }
+    },
+    "Edit…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wijzig…"
+          }
+        }
+      }
+    },
+    "Languages you speak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages you speak"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Talen die je spreekt"
+          }
+        }
+      }
+    },
+    "No languages selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No languages selected"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen talen geselecteerd"
+          }
+        }
+      }
+    },
+    "Play recording": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play recording"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opname afspelen"
+          }
+        }
+      }
+    },
+    "Stop playback": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop playback"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afspelen stoppen"
           }
         }
       }

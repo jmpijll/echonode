@@ -3,11 +3,11 @@ import Foundation
 /// Aggregates dictation history into the stats the Library's Insights strip shows:
 /// words dictated, dictation time, estimated time saved vs. typing, and a
 /// per-app breakdown. Deliberately reads only entries with a real recorded
-/// audio duration (`duration > 0`) — that's exactly live dictation and file
-/// transcription; Command Mode and Transforms both record
-/// `duration: 0` today, since neither captures a trackable audio session, so
-/// they're excluded rather than silently counted as free words. This is a
-/// deliberate scope call, not an oversight.
+/// audio duration (`duration > 0`) that aren't Meeting Notes exports
+/// (`engine == "meeting"`) — that's live dictation and file transcription;
+/// Command Mode and Transforms record `duration: 0`, and multi-speaker Meeting
+/// Notes exports would skew personal dictation counts and time saved. This is
+/// a deliberate scope call, not an oversight.
 nonisolated struct HistoryInsights {
     struct AppBreakdown: Identifiable, Equatable {
         var id: String {
@@ -33,7 +33,7 @@ nonisolated struct HistoryInsights {
     /// `displayNames` maps a bundle ID to its app name; resolving names needs
     /// the main actor, so callers do that (for the few distinct IDs) up front.
     static func compute(from entries: [InsightsEntry], displayNames: [String: String]) -> HistoryInsights {
-        let counted = entries.filter { $0.duration > 0 }
+        let counted = entries.filter(\.countsTowardDictationInsights)
         let totalWordCount = counted.reduce(0) { $0 + wordCount(in: $1.text) }
         let dictationTime = counted.reduce(0) { $0 + $1.duration }
         let typingTime = (Double(totalWordCount) / assumedTypingWordsPerMinute) * 60

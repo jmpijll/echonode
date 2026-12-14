@@ -1,5 +1,7 @@
 import AppKit
 @testable import EchoNode
+import Foundation
+import os
 import Testing
 
 @MainActor
@@ -14,6 +16,42 @@ struct AppIconCacheTests {
 
         var all: [String] {
             lock.withLock { ids }
+        }
+    }
+
+    private final nonisolated class AsyncSignal: @unchecked Sendable {
+        private struct State {
+            var signaled = false
+            var waiters: [CheckedContinuation<Void, Never>] = []
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        func signal() {
+            let waiters: [CheckedContinuation<Void, Never>] = state.withLock { state in
+                state.signaled = true
+                let pending = state.waiters
+                state.waiters = []
+                return pending
+            }
+            for waiter in waiters {
+                waiter.resume()
+            }
+        }
+
+        func wait() async {
+            await withCheckedContinuation { continuation in
+                let shouldResume = state.withLock { state -> Bool in
+                    if state.signaled {
+                        return true
+                    }
+                    state.waiters.append(continuation)
+                    return false
+                }
+                if shouldResume {
+                    continuation.resume()
+                }
+            }
         }
     }
 
@@ -56,6 +94,84 @@ struct AppIconCacheTests {
 
         #expect(cache.cached("com.example.kept") != nil)
         #expect(cache.cached("com.example.removed") == nil)
+    }
+
+    @Test func concurrentRequestsForTheSameBundleIDCoalesceToOneLoad() async {
+        let calls = Calls()
+        let started = AsyncSignal()
+        let release = DispatchSemaphore(value: 0)
+
+        let cache = AppIconCache { id in
+            calls.record(id)
+            started.signal()
+            release.wait()
+            return NSImage(size: NSSize(width: 1, height: 1))
+        }
+
+        let firstTask = Task { await cache.icon(for: "com.example.shared") }
+        await started.wait()
+        let secondTask = Task { await cache.icon(for: "com.example.shared") }
+        await Task.yield()
+        release.signal()
+
+        let first = await firstTask.value
+        let second = await secondTask.value
+
+        #expect(first != nil)
+        #expect(first === second)
+        #expect(calls.all == ["com.example.shared"])
+    }
+
+    @Test func cacheEvictsLeastRecentlyUsedEntriesPastItsLimit() async {
+        let cache = AppIconCache(maxEntries: 2) { _ in NSImage(size: NSSize(width: 1, height: 1)) }
+
+        _ = await cache.icon(for: "com.example.one")
+        _ = await cache.icon(for: "com.example.two")
+        // Touch "one" so "two" becomes the least recently used entry.
+        #expect(cache.cached("com.example.one") != nil)
+
+        _ = await cache.icon(for: "com.example.three")
+
+        #expect(cache.count == 2)
+        #expect(cache.cached("com.example.one") != nil)
+        #expect(cache.cached("com.example.two") == nil)
+        #expect(cache.cached("com.example.three") != nil)
+    }
+
+    @Test func anInFlightLoadForAPrunedBundleIDNeverRepopulatesTheCache() async {
+        let removedStarted = AsyncSignal()
+        let keptStarted = AsyncSignal()
+        let releaseRemoved = DispatchSemaphore(value: 0)
+        let releaseKept = DispatchSemaphore(value: 0)
+
+        let cache = AppIconCache { id in
+            if id == "com.example.removed" {
+                removedStarted.signal()
+                releaseRemoved.wait()
+            } else {
+                keptStarted.signal()
+                releaseKept.wait()
+            }
+            return NSImage(size: NSSize(width: 1, height: 1))
+        }
+
+        let removedTask = Task { await cache.icon(for: "com.example.removed") }
+        let keptTask = Task { await cache.icon(for: "com.example.kept") }
+        await removedStarted.wait()
+        await keptStarted.wait()
+
+        // Prune while both loads are still running off the main actor.
+        cache.prune(keeping: ["com.example.kept"])
+        releaseRemoved.signal()
+        releaseKept.signal()
+
+        let removedResult = await removedTask.value
+        let keptResult = await keptTask.value
+
+        #expect(removedResult == nil)
+        #expect(cache.cached("com.example.removed") == nil)
+        #expect(keptResult != nil)
+        #expect(cache.cached("com.example.kept") === keptResult)
     }
 
     @Test func thumbnailsAreOneBitmapSizedForTheLargestDrawing() throws {

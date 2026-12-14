@@ -308,26 +308,18 @@ import Observation
         connectedDevices: () -> [AudioInputDevice] = { AudioInputDeviceDirectory.availableInputDevices() }
     ) {
         self.defaults = defaults
-        // First, before any migration below writes or removes a key: a fresh
-        // install must still look empty here, and a legacy key an old install
-        // is recognised by must still be present.
-        let resolvedEngine = EngineDefault.resolve(in: defaults)
+        let migrated = SettingsMigrations.run(
+            in: defaults,
+            hasCustomShortcut: hasCustomShortcut,
+            connectedDevices: connectedDevices
+        )
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
-        // Hotkey mode is per-source; the legacy single global setting carries
-        // forward to all three sources for an upgrading user rather than
-        // silently resetting to the default.
-        let legacyHotkeyMode = defaults.string(forKey: Keys.hotkeyMode).flatMap(HotkeyMode.init)
-        fnKeyMode = defaults.string(forKey: Keys.fnKeyMode).flatMap(HotkeyMode.init) ?? legacyHotkeyMode ?? .pushToTalk
-        keyboardShortcutMode = defaults.string(forKey: Keys.keyboardShortcutMode).flatMap(HotkeyMode.init)
-            ?? legacyHotkeyMode ?? .pushToTalk
-        mouseButtonMode = defaults.string(forKey: Keys.mouseButtonMode).flatMap(HotkeyMode.init)
-            ?? legacyHotkeyMode ?? .pushToTalk
+        fnKeyMode = migrated.fnKeyMode
+        keyboardShortcutMode = migrated.keyboardShortcutMode
+        mouseButtonMode = migrated.mouseButtonMode
         fnKeyEnabled = defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true
-        transcriptionEngine = resolvedEngine
-        // Reveal experimental engines if the stored preference says so, or
-        // (migration) if the user already has one selected — a demotion must
-        // never make a user's active engine vanish from the picker.
-        showExperimentalEngines = defaults.bool(forKey: Keys.showExperimentalEngines) || resolvedEngine.isExperimental
+        transcriptionEngine = migrated.transcriptionEngine
+        showExperimentalEngines = migrated.showExperimentalEngines
         dictationLanguage = DictationLanguage(isoCode: defaults.string(forKey: Keys.dictationLanguageCode))
         languageSuggestionEnabled = defaults.object(forKey: Keys.languageSuggestionEnabled) as? Bool ?? true
         spokenLanguageCodes = defaults.stringArray(forKey: Keys.spokenLanguageCodes)
@@ -339,21 +331,14 @@ import Observation
         muteSystemAudioWhileDictating = defaults.bool(forKey: Keys.muteSystemAudioWhileDictating)
         hudOffsetX = defaults.double(forKey: Keys.hudOffsetX)
         hudOffsetY = defaults.double(forKey: Keys.hudOffsetY)
-        MicrophoneRanking.migrateLegacySettings(in: defaults, key: Keys.microphoneRanking, connectedDevices: connectedDevices)
-        microphoneRanking = MicrophoneRanking.decode(defaults.array(forKey: Keys.microphoneRanking) as? [[String: String]] ?? [])
+        microphoneRanking = migrated.microphoneRanking
         mouseButtonEnabled = defaults.bool(forKey: Keys.mouseButtonEnabled)
         mouseButtonNumber = defaults.object(forKey: Keys.mouseButtonNumber) as? Int ?? 3
-        primaryHotkeySource = defaults.string(forKey: Keys.primaryHotkeySource).flatMap(HotkeySource.init(rawValue:))
-            ?? HotkeySource.initialPrimary(
-                fnEnabled: defaults.object(forKey: Keys.fnKeyEnabled) as? Bool ?? true,
-                customShortcutSet: hasCustomShortcut(),
-                mouseButtonEnabled: defaults.bool(forKey: Keys.mouseButtonEnabled)
-            )
+        primaryHotkeySource = migrated.primaryHotkeySource
         whisperModeEnabled = defaults.bool(forKey: Keys.whisperModeEnabled)
         vocabularyBoostingEnabled = defaults.bool(forKey: Keys.vocabularyBoostingEnabled)
         selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsPane).flatMap(SettingsTab.init(savedValue:)) ?? .general
-        UncertainWordsMode.migrateLegacyToggles(in: defaults, key: Keys.uncertainWordsMode)
-        uncertainWordsMode = defaults.string(forKey: Keys.uncertainWordsMode).flatMap(UncertainWordsMode.init) ?? .off
+        uncertainWordsMode = migrated.uncertainWordsMode
         voiceLockEnabled = defaults.bool(forKey: Keys.voiceLockEnabled)
         crossLanguageTranslationEnabled = defaults.bool(forKey: Keys.crossLanguageTranslationEnabled)
         crossLanguageTargetLanguage = DictationLanguage(

@@ -70,14 +70,15 @@ struct RecordingPlayButton: View {
         if let name = entry.audioFileName, let recordings = dependencies.history.recordings, let url = recordings.url(for: name) {
             let player = dependencies.recordingPlayer
             let isPlaying = player.playingName == name
+            let label = isPlaying ? String(localized: "Stop playback") : String(localized: "Play recording")
             Button {
                 player.toggle(name: name, url: url)
             } label: {
                 Image(systemName: isPlaying ? "stop.fill" : "play.fill")
             }
             .buttonStyle(.borderless)
-            .help(isPlaying ? "Stop" : "Play")
-            .accessibilityLabel(isPlaying ? "Stop" : "Play")
+            .help(label)
+            .accessibilityLabel(label)
         }
     }
 }
