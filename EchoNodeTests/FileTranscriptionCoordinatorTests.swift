@@ -201,9 +201,10 @@ struct FileTranscriptionCoordinatorTests {
         let url = try GeneratedAudioFile.writeTone(named: "memo.wav", in: fixture.directory, seconds: 1)
 
         let task = Task { await fixture.coordinator.transcribeFile(at: url) }
-        while await !engine.hasStarted {
+        for _ in 0 ..< 400 where await !engine.hasStarted {
             try await Task.sleep(for: .milliseconds(5))
         }
+        #expect(await engine.hasStarted)
         task.cancel()
         await engine.open()
         let outcome = await task.value

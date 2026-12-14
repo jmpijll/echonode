@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The floating HUD now respects macOS Reduce Motion for its recording waveform and cancel-button animations, the "Languages you speak" Edit button carries a localized VoiceOver label, and model download progress never jumps backwards on out-of-order updates.
 - Launch crash recovery now claims orphaned spool filenames synchronously before hotkeys start and loads each claimed spool's audio lazily off the main thread one at a time, quarantines unreadable spools or spools that fail transcription three times into `QuarantinedRecovery/` with a clear status notice, avoids re-transcribing the same orphan on repeat in-memory launches while offering **Discard Recovered Recording** in the menu bar, and logs spool cleanup errors.
 - History failures are now surfaced instead of failing silently: Settings → Library shows an alert when deleting an entry or clearing all history fails, dictation and Command Mode show a non-blocking HUD notice when saving to History fails while keeping inserted text intact, and Meeting Notes reports when its History entry could not be saved.
 - Command Mode and Transforms now show a localized error message when Apple Intelligence generation fails, logging the raw framework error for diagnostics instead of displaying untranslated system error text.

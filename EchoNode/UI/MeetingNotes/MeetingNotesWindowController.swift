@@ -181,7 +181,9 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
             names[label] = label
         }
         let text = document
-        let recorded = history.record(text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: "meeting")
+        let recorded = history.record(
+            text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: InsightsEntry.meetingEngine
+        )
         if history.lastSaveSucceeded {
             entry = recorded
             historySaveFailed = false
@@ -235,13 +237,15 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         await export(text, for: runID, beside: source)
         guard self.runID == runID, !saveFailed else { return }
         if let entry, entry.modelContext != nil, !entry.isDeleted {
-            history.replaceText(of: entry, text: text, rawText: text, engine: "meeting")
+            history.replaceText(of: entry, text: text, rawText: text, engine: InsightsEntry.meetingEngine)
             historySaveFailed = !history.lastSaveSucceeded
             if historySaveFailed {
                 Log.app.error("Could not update the meeting notes in History")
             }
         } else if historySaveFailed, let result = coordinator.result {
-            let recorded = history.record(text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: "meeting")
+            let recorded = history.record(
+                text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: InsightsEntry.meetingEngine
+            )
             if history.lastSaveSucceeded {
                 entry = recorded
                 historySaveFailed = false

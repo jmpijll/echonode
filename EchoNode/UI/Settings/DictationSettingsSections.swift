@@ -139,6 +139,7 @@ private struct SpokenLanguagesRow: View {
                 Button("Edit…") {
                     isEditing = true
                 }
+                .accessibilityLabel(Text("Edit languages you speak"))
                 .popover(isPresented: $isEditing, arrowEdge: .trailing) {
                     popoverContent
                 }

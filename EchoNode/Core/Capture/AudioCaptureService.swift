@@ -78,8 +78,8 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     ///   - makeSession: starts the engine on a candidate; tests substitute a fake.
     ///   - recoverSession: the same for a recording already under way; defaults
     ///     to `makeSession`.
-    ///   - recovery: the crash-recovery spool, at its fixed app-support path by
-    ///     default; tests point it at a temporary directory.
+    ///   - recovery: the crash-recovery spool directory in Application Support
+    ///     by default; tests point it at a temporary directory.
     ///   - clock: paces the retries while no microphone can start.
     init(
         settings: SettingsStore,

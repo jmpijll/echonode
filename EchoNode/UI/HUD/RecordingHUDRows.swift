@@ -12,6 +12,7 @@ struct HUDRecordingRow: View {
     let isHovering: Bool
     let design: HUDDesign
     let onOpenMicrophoneSettings: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isLive = !appState.liveTranscript.isEmpty
@@ -156,7 +157,7 @@ struct HUDRecordingRow: View {
         .help(Text("Cancel recording"))
         .accessibilityLabel(Text("Cancel recording"))
         .opacity(isHovering || appState.cancelConfirmationPending ? 1 : 0)
-        .animation(.easeOut(duration: 0.12), value: isHovering)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovering)
     }
 
     /// Scrolling bar meter: each bar shows one recent level sample.
@@ -169,7 +170,7 @@ struct HUDRecordingRow: View {
                     .frame(width: 3, height: CGFloat(4 + levels[index] * 22))
             }
         }
-        .animation(.easeOut(duration: 0.08), value: levels)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: levels)
         .frame(maxWidth: .infinity)
         .id(appState.recordingStartedAt)
     }

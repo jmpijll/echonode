@@ -7808,6 +7808,22 @@
           }
         }
       }
+    },
+    "Edit languages you speak": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit languages you speak"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesproken talen bewerken"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -264,8 +264,8 @@ extension ModelManager {
         do {
             try await engine.prepare { [weak self] progress in
                 Task { @MainActor [weak self] in
-                    guard let self, inFlightPrepares[kind]?.id == id, case .downloading = status[kind] else { return }
-                    status[kind] = .downloading(progress: progress)
+                    guard let self, inFlightPrepares[kind]?.id == id, case let .downloading(current) = status[kind] else { return }
+                    status[kind] = .downloading(progress: max(current, progress))
                     inFlightPrepares[kind]?.armDeadline()
                 }
             }

@@ -141,6 +141,7 @@ struct RecordingRecoveryWriterTests {
         for _ in 0 ..< 500 where !condition() {
             try? await Task.sleep(for: .milliseconds(10))
         }
+        #expect(condition())
     }
 
     @Test func slowWriterReceivesEveryChunkInOrderAndStopDrainsThemBeforeClosing() throws {

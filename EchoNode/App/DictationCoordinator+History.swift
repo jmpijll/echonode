@@ -126,9 +126,15 @@ extension DictationCoordinator {
             )
             setOutcome(.recoveryFailed)
         case let .unreadable(reason):
-            Log.audio.error(
-                "Launch recovery quarantined unreadable spool \(reference.id, privacy: .public): \(reason, privacy: .public)"
-            )
+            if FileManager.default.fileExists(atPath: reference.url.path) {
+                Log.audio.warning(
+                    "Launch recovery could not read spool \(reference.id, privacy: .public) (\(reason, privacy: .public)); keeping for retry"
+                )
+            } else {
+                Log.audio.error(
+                    "Launch recovery quarantined unreadable spool \(reference.id, privacy: .public): \(reason, privacy: .public)"
+                )
+            }
             setOutcome(.recoveryFailed)
         case let .claimed(claimed):
             await transcribeClaimedRecording(claimed, reference: reference)
