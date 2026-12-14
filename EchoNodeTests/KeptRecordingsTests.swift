@@ -9,6 +9,20 @@ struct KeptRecordingsTests {
         var date = Date(timeIntervalSince1970: 1_800_000_000)
     }
 
+    /// Counts main-actor turns; see `clearingTheHistoryDeletesTheFilesOffTheMainActor`.
+    private final nonisolated class Ticks: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        var value: Int {
+            lock.withLock { count }
+        }
+
+        func bump() {
+            lock.withLock { count += 1 }
+        }
+    }
+
     private struct Rig {
         let store: HistoryStore
         let container: ModelContainer
@@ -98,10 +112,56 @@ struct KeptRecordingsTests {
         await rig.store.settleRecordingWrites()
         #expect(try rig.recordingNames().count == 2)
 
-        rig.store.deleteAll()
+        await rig.store.deleteAll()
 
         #expect(try rig.recordingNames().isEmpty)
         #expect(try rig.entries().isEmpty)
+    }
+
+    @Test func clearingTheHistoryReportsTheFreedSpaceOnlyOnceTheFilesAreGone() async throws {
+        let rig = try makeRig()
+        _ = record(rig, "one")
+        await rig.store.settleRecordingWrites()
+        let before = rig.store.recordingsRevision
+
+        await rig.store.deleteAll()
+
+        // The Library re-measures when this moves, so it must move after the
+        // deletion, not before it.
+        #expect(rig.store.recordingsRevision == before + 1)
+        #expect(try rig.recordingNames().isEmpty)
+    }
+
+    /// The folder sweep used to run on the main actor, which froze the UI for
+    /// as long as enumerating, resolving and unlinking every recording took.
+    @Test func clearingTheHistoryDeletesTheFilesOffTheMainActor() async throws {
+        let rig = try makeRig()
+        try FileManager.default.createDirectory(at: rig.files.directory, withIntermediateDirectories: true)
+        for index in 0 ..< 2000 {
+            let name = String(format: "1800000000-%08X-0000-0000-0000-000000000000.m4a", index)
+            try Data([1]).write(to: rig.files.directory.appending(path: name))
+        }
+
+        // A main-actor heartbeat. A sweep on the main actor would hold the
+        // actor for its whole duration and get no ticks in.
+        let ticks = Ticks()
+        let heartbeat = Task {
+            while !Task.isCancelled {
+                ticks.bump()
+                await Task.yield()
+            }
+        }
+        for _ in 0 ..< 1000 where ticks.value == 0 {
+            await Task.yield()
+        }
+        let before = ticks.value
+
+        await rig.store.deleteAll()
+        heartbeat.cancel()
+
+        #expect(before > 0)
+        #expect(ticks.value > before)
+        #expect(try rig.recordingNames().isEmpty)
     }
 
     @Test func anEntryDeletedWhileItsAudioIsBeingEncodedLeavesNoFileBehind() async throws {
@@ -160,7 +220,7 @@ struct KeptRecordingsTests {
         let rig = try makeRig()
         _ = record(rig)
 
-        rig.store.deleteAll()
+        await rig.store.deleteAll()
         await rig.store.settleRecordingWrites()
 
         #expect(try rig.entries().isEmpty)

@@ -72,13 +72,13 @@ struct HistoryStoreTests {
         #expect(remaining.map(\.text) == [keep.text])
     }
 
-    @Test func deleteAllClearsEverything() throws {
+    @Test func deleteAllClearsEverything() async throws {
         let container = try makeContainer()
         let store = HistoryStore(context: container.mainContext)
         store.record(text: "one", rawText: "one", targetAppBundleID: nil, duration: 1, engine: "parakeet")
         store.record(text: "two", rawText: "two", targetAppBundleID: nil, duration: 1, engine: "parakeet")
 
-        store.deleteAll()
+        await store.deleteAll()
 
         let remaining = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
         #expect(remaining.isEmpty)

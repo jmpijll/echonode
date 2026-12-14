@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **History stays responsive in a large library.** Clearing History now deletes the kept recordings in the background instead of holding up the window while it sweeps the folder. Rows with uncertain-word highlighting no longer re-read their word timings on every redraw, and a transcript with thousands of words is highlighted without rescanning the whole text for each word that is missing from it. What gets highlighted is unchanged, and a transcript with no uncertain words skips the scan entirely.
+
 ### Fixed
 
 - The floating HUD pill now hides cleanly after running a Transform or Casing action while an undo or language-suggestion pill is visible, and never lingers as an empty transparent panel.
