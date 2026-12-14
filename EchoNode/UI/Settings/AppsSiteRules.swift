@@ -36,10 +36,10 @@ private struct URLOverrideRow: View {
     var body: some View {
         DisclosureGroup(rule.urlPattern, isExpanded: $isExpanded) {
             if isSearchDestination {
-                Toggle("Disable dictation for this site", isOn: isDisabledBinding)
-                    .settingsAnchor(.apps, "Disable dictation for this site")
+                dictationPicker
+                    .settingsAnchor(.apps, "Dictation for this site")
             } else {
-                Toggle("Disable dictation for this site", isOn: isDisabledBinding)
+                dictationPicker
             }
             Picker("Cleanup intensity", selection: cleanupIntensityBinding) {
                 Text("Inherit").tag(CleanupIntensity?.none)
@@ -69,42 +69,44 @@ private struct URLOverrideRow: View {
         .onChange(of: dependencies.microphoneSectionRequest.count) { revealSearchTarget() }
     }
 
+    private var dictationPicker: some View {
+        Picker("Dictation for this site", selection: isDisabledBinding) {
+            Text("Inherit").tag(Bool?.none)
+            Text("Enabled").tag(Optional(false))
+            Text("Disabled").tag(Optional(true))
+        }
+    }
+
     private func revealSearchTarget() {
         let request = dependencies.microphoneSectionRequest
-        if isSearchDestination, request.isPending, request.target == SettingsAnchor(tab: .apps, label: "Disable dictation for this site") {
+        if isSearchDestination, request.isPending, request.target == SettingsAnchor(tab: .apps, label: "Dictation for this site") {
             isExpanded = true
         }
     }
 
-    private var isDisabledBinding: Binding<Bool> {
+    private var isDisabledBinding: Binding<Bool?> {
         Binding(
-            get: { rule.isDisabled ?? false },
-            set: { newValue in
-                store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.isDisabled = newValue ? true : nil }
-            }
+            get: { rule.isDisabled },
+            set: { newValue in store.updateURLOverride(rule) { $0.isDisabled = newValue } }
         )
     }
 
     private var selectableEngines: [TranscriptionEngineKind] {
         let current = rule.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:))
-        return dependencies.settings.selectableEngines(including: current)
+        return dependencies.settings.overrideSelectableEngines(including: current)
     }
 
     private var cleanupIntensityBinding: Binding<CleanupIntensity?> {
         Binding(
             get: { rule.cleanupIntensity.flatMap(CleanupIntensity.init) },
-            set: { newValue in
-                store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.cleanupIntensity = newValue?.rawValue }
-            }
+            set: { newValue in store.updateURLOverride(rule) { $0.cleanupIntensity = newValue?.rawValue } }
         )
     }
 
     private var transcriptionEngineBinding: Binding<TranscriptionEngineKind?> {
         Binding(
             get: { rule.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:)) },
-            set: { newValue in
-                store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.transcriptionEngine = newValue?.rawValue }
-            }
+            set: { newValue in store.updateURLOverride(rule) { $0.transcriptionEngine = newValue?.rawValue } }
         )
     }
 
@@ -112,7 +114,7 @@ private struct URLOverrideRow: View {
         Binding(
             get: { rule.hasLanguageOverride ? DictationLanguage(isoCode: rule.languageISOCode) : nil },
             set: { newValue in
-                store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) {
+                store.updateURLOverride(rule) {
                     $0.hasLanguageOverride = newValue != nil
                     $0.languageISOCode = newValue?.isoCode
                 }
@@ -162,8 +164,7 @@ private struct AddURLOverrideRow: View {
     }
 
     private func addRule() {
-        guard let normalized = AppOverrideStore.normalizedHostPattern(pattern) else { return }
-        store.updateURLOverride(on: appOverride, pattern: normalized) { _ in }
+        store.updateURLOverride(on: appOverride, pattern: pattern) { _ in }
         pattern = ""
     }
 

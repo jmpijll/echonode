@@ -157,7 +157,7 @@ struct SettingsView: View {
         SearchableSetting(tab: .apps, label: "Language"),
         SearchableSetting(tab: .apps, label: "Remove app"),
         SearchableSetting(tab: .apps, label: "Site Rules"),
-        SearchableSetting(tab: .apps, label: "Disable dictation for this site"),
+        SearchableSetting(tab: .apps, label: "Dictation for this site"),
         SearchableSetting(tab: .apps, label: "Detect Current URL"),
         SearchableSetting(tab: .library, label: "Search dictations"),
         SearchableSetting(tab: .library, label: "Clear All"),

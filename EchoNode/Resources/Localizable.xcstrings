@@ -1953,6 +1953,22 @@
         }
       }
     },
+    "Dictation for this site": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation for this site"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteren op deze site"
+          }
+        }
+      }
+    },
     "Dictation is turned off for this app (Settings → Apps).": {
       "localizations": {
         "en": {
@@ -2017,18 +2033,18 @@
         }
       }
     },
-    "Disable dictation for this site": {
+    "Disabled": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Disable dictation for this site"
+            "value": "Disabled"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dictaat uitschakelen voor deze site"
+            "value": "Uitgeschakeld"
           }
         }
       }
@@ -2397,6 +2413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vocabulaire-boost inschakelen"
+          }
+        }
+      }
+    },
+    "Enabled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingeschakeld"
           }
         }
       }
