@@ -54,6 +54,16 @@ struct SiteRulesTests {
         #expect(AppOverrideStore.normalizedHostPattern(raw) == nil)
     }
 
+    @Test func malformedEncodedHostURLDoesNotMatchSiteRule() throws {
+        let container = try makeContainer()
+        let store = AppOverrideStore(context: container.mainContext)
+        let safari = try makeAppOverride(store, in: container, bundleID: "com.apple.Safari")
+
+        store.updateURLOverride(on: safari, pattern: "example.com") { $0.isDisabled = true }
+
+        #expect(!store.isDisabled(bundleID: "com.apple.Safari", url: "https://a%40example.com"))
+    }
+
     @Test func updateURLOverrideNormalizesAndDeduplicatesPastedURLs() throws {
         let container = try makeContainer()
         let store = AppOverrideStore(context: container.mainContext)
