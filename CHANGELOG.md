@@ -7,14 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Spoken languages in Settings → Dictation.** You can now edit the list of languages you speak directly next to "Suggest switching language" without reopening onboarding, or reset back to all supported languages.
+
 ### Changed
 
 - **History stays responsive in a large library.** Clearing History now deletes the kept recordings in the background instead of holding up the window while it sweeps the folder. Rows with uncertain-word highlighting no longer re-read their word timings on every redraw, and a transcript with thousands of words is highlighted without rescanning the whole text for each word that is missing from it. What gets highlighted is unchanged, and a transcript with no uncertain words skips the scan entirely.
+- **Meeting Notes excluded from dictation Insights and Coach.** Multi-speaker Meeting Notes exports no longer inflate "Words dictated", "Dictation time", "Time saved vs. typing", or Dictation Coach pace and filler-word rates.
 
 ### Fixed
 
 - Command Mode and Transforms now say what actually went wrong instead of blaming Apple Intelligence for everything. A selection that is too long for the model's context window, a cancelled request, an empty answer and a failed generation each get their own message, and only a genuinely unavailable model says so. Every failure leaves the selected text exactly as it was.
 - Meeting Notes no longer says the speaker transcript was saved when the Markdown file could not be written (or is still being written), and it always offers **Save Markdown…** (or **Retry Save**) once there is a transcript, even when no speakers were found. A save clicked while the automatic export is still writing never creates a second file. The file is written off the main thread, results and progress from a cancelled or restarted meeting are ignored instead of landing in the new one, a speech model that cancels itself ends the meeting as cancelled rather than failed, a failed stage is recorded for diagnostics, and speaker rename fields and progress indicators are labelled for VoiceOver.
+- App icon loading across Settings → Apps and the app picker now shares one bounded, coalesced cache with single-flight application scanning, preventing duplicate `/Applications` scans, lost browsed-app registrations, pruned-entry repopulation, or stale-icon flashes in reused list rows.
+- Cross-language translation preparation in Settings → Dictation now binds downloads to the exact source/target pair, ignores stale completions when switching languages mid-prepare, and reports download failures instead of failing silently while keeping cancellations quiet.
+- Recording playback buttons in Settings → Library now show localized "Play recording" / "Stop playback" tooltips and VoiceOver labels in both English and Dutch.
 - The floating HUD pill now hides cleanly after running a Transform or Casing action while an undo or language-suggestion pill is visible, and never lingers as an empty transparent panel.
 - The HUD pill now preserves your saved drag offset across temporary edge clamping and display/system window moves, and positions itself before appearing so it never flashes at the corner or on a stale display.
 - The HUD waveform resets to a clean baseline at the start of each new recording instead of showing the tail of the previous recording.

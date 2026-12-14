@@ -4,9 +4,11 @@ import Testing
 
 @MainActor
 struct DictationCoachInsightsTests {
-    private func entry(rawText: String, timestamp: Date, duration: TimeInterval = 10) -> DictationHistoryEntry {
+    private func entry(
+        rawText: String, timestamp: Date, duration: TimeInterval = 10, engine: String = "parakeet"
+    ) -> DictationHistoryEntry {
         DictationHistoryEntry(
-            text: rawText, rawText: rawText, timestamp: timestamp, targetAppBundleID: nil, duration: duration, engine: "parakeet"
+            text: rawText, rawText: rawText, timestamp: timestamp, targetAppBundleID: nil, duration: duration, engine: engine
         )
     }
 
@@ -190,5 +192,36 @@ struct DictationCoachInsightsTests {
         }
         // Asked again exactly at the boundary, the next change is the far one.
         #expect(DictationCoachInsights.nextWindowChange(in: models, after: change) == change.addingTimeInterval(window))
+    }
+
+    @Test func meetingNotesEntriesAreExcludedFromCoachMetricsAndWindowExpiries() {
+        let now = Date()
+        let meeting = entry(
+            rawText: "um uh call John no wait call Sarah across a very long multi speaker meeting",
+            timestamp: now,
+            duration: 600,
+            engine: "meeting"
+        )
+        let dictation = entry(
+            rawText: "one two three four five six seven eight nine ten",
+            timestamp: now,
+            duration: 30,
+            engine: "parakeet"
+        )
+
+        let meetingOnly = DictationCoachInsights.compute(from: [meeting], now: now)
+        #expect(meetingOnly.sampleCount == 0)
+        #expect(meetingOnly.fillerWordRate.current == 0)
+        #expect(meetingOnly.selfCorrectionRate.current == 0)
+        #expect(meetingOnly.pace.current == 0)
+        #expect(meetingOnly.topCorrectedWords.isEmpty)
+        #expect(DictationCoachInsights.nextWindowChange(in: [meeting], after: now) == nil)
+
+        let combined = DictationCoachInsights.compute(from: [meeting, dictation], now: now)
+        #expect(combined.sampleCount == 1)
+        #expect(combined.fillerWordRate.current == 0)
+        #expect(combined.selfCorrectionRate.current == 0)
+        #expect(combined.pace.current == 20)
+        #expect(combined.topCorrectedWords.isEmpty)
     }
 }

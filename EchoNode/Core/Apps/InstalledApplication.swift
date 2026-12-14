@@ -22,16 +22,250 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
 /// listing plus reading each bundle's `Info.plist`, not touching file
 /// contents). Callable from any thread, so the Library's background stats can
 /// resolve app names without a first lookup stalling the main actor.
-nonisolated enum InstalledApplicationDirectory {
-    /// Installed apps don't change within a single Settings session, and
-    /// re-scanning `/Applications` on every picker keystroke would be
-    /// wasteful — cache once per app launch.
-    private static let cache = OSAllocatedUnfairLock<[InstalledApplication]?>(initialState: nil)
+///
+/// Cold callers share a single in-flight scan instead of scanning
+/// `/Applications` redundantly, and externally browsed apps added via
+/// `register(_:)` are merged atomically under the same lock so concurrent
+/// scans, refreshes, or registrations can never drop an entry.
+final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
+    static let shared = InstalledApplicationDirectory()
 
-    static func all() -> [InstalledApplication] {
-        if let cached = cache.withLock({ $0 }) {
+    private final class SyncWaiter: @unchecked Sendable {
+        let semaphore = DispatchSemaphore(value: 0)
+        var result: [InstalledApplication] = []
+    }
+
+    private struct State {
+        var scanned: [InstalledApplication]?
+        var registered: [String: InstalledApplication] = [:]
+        var merged: [InstalledApplication]?
+        var scanInFlight = false
+        var syncWaiters: [SyncWaiter] = []
+        var asyncWaiters: [CheckedContinuation<[InstalledApplication], Never>] = []
+    }
+
+    private let state = OSAllocatedUnfairLock<State>(initialState: State())
+    private let scanner: @Sendable () -> [InstalledApplication]
+
+    init(scanner: @escaping @Sendable () -> [InstalledApplication] = InstalledApplicationDirectory.scanStandardDirectories) {
+        self.scanner = scanner
+    }
+
+    /// Already-loaded apps if a scan has completed; `nil` while cold.
+    var cached: [InstalledApplication]? {
+        state.withLock { $0.merged }
+    }
+
+    /// Returns cached installed apps, running at most one single-flight scan
+    /// across concurrent cold callers.
+    func all() -> [InstalledApplication] {
+        enum Action {
+            case cached([InstalledApplication])
+            case wait(SyncWaiter)
+            case scan
+        }
+
+        let action: Action = state.withLock { state in
+            if let merged = state.merged {
+                return .cached(merged)
+            }
+            if state.scanInFlight {
+                let waiter = SyncWaiter()
+                state.syncWaiters.append(waiter)
+                return .wait(waiter)
+            }
+            state.scanInFlight = true
+            return .scan
+        }
+
+        switch action {
+        case let .cached(apps):
+            return apps
+        case let .wait(waiter):
+            waiter.semaphore.wait()
+            return waiter.result
+        case .scan:
+            return finishScan(scanner())
+        }
+    }
+
+    /// Asynchronous single-flight load that runs a cold scan off the caller's
+    /// executor so UI surfaces don't stall the main actor.
+    func loadAll() async -> [InstalledApplication] {
+        if let cached {
             return cached
         }
+        return await runAsyncScan(forceRefresh: false)
+    }
+
+    /// Re-scans application directories (joining an in-flight scan if one is
+    /// already active) while keeping every app added via `register(_:)`.
+    @discardableResult
+    func refresh() -> [InstalledApplication] {
+        enum Action {
+            case wait(SyncWaiter)
+            case scan
+        }
+
+        let action: Action = state.withLock { state in
+            if state.scanInFlight {
+                let waiter = SyncWaiter()
+                state.syncWaiters.append(waiter)
+                return .wait(waiter)
+            }
+            state.scanInFlight = true
+            return .scan
+        }
+
+        switch action {
+        case let .wait(waiter):
+            waiter.semaphore.wait()
+            return waiter.result
+        case .scan:
+            return finishScan(scanner())
+        }
+    }
+
+    /// Asynchronous explicit refresh off the caller's executor.
+    @discardableResult
+    func refresh() async -> [InstalledApplication] {
+        await runAsyncScan(forceRefresh: true)
+    }
+
+    /// A friendly name for `bundleID`, for surfaces (like History rows)
+    /// that only stored the identifier — falls back to the identifier
+    /// itself if the app can't be found (e.g. it was since uninstalled).
+    func displayName(forBundleID bundleID: String) -> String {
+        all().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
+    }
+
+    /// Adds an app found via `makeApplication(at:)` to the cache atomically so
+    /// concurrent scans, refreshes, or registrations can never drop it.
+    func register(_ app: InstalledApplication) {
+        state.withLock { state in
+            guard state.registered[app.bundleID] == nil else { return }
+            if let scanned = state.scanned, scanned.contains(where: { $0.bundleID == app.bundleID }) {
+                return
+            }
+            state.registered[app.bundleID] = app
+            if let scanned = state.scanned {
+                state.merged = Self.merge(scanned: scanned, registered: state.registered)
+            }
+        }
+    }
+
+    // MARK: - Shared instance convenience
+
+    static var cached: [InstalledApplication]? {
+        shared.cached
+    }
+
+    static func all() -> [InstalledApplication] {
+        shared.all()
+    }
+
+    static func loadAll() async -> [InstalledApplication] {
+        await shared.loadAll()
+    }
+
+    @discardableResult
+    static func refresh() -> [InstalledApplication] {
+        shared.refresh()
+    }
+
+    @discardableResult
+    static func refresh() async -> [InstalledApplication] {
+        await shared.refresh()
+    }
+
+    static func displayName(forBundleID bundleID: String) -> String {
+        shared.displayName(forBundleID: bundleID)
+    }
+
+    static func register(_ app: InstalledApplication) {
+        shared.register(app)
+    }
+
+    /// Reads app metadata directly from an arbitrary `.app` bundle URL —
+    /// for the "Browse for App…" picker fallback, which lets a
+    /// user pick an app living outside the standard scanned directories
+    /// (`all()`'s own scan) via a real Finder-style open panel, the same
+    /// pattern several other Mac apps use for this exact situation.
+    static func makeApplication(at url: URL) -> InstalledApplication? {
+        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return nil }
+        let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? url.deletingPathExtension().lastPathComponent
+        return InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: url.path)
+    }
+
+    // MARK: - Scanning and merging
+
+    private func runAsyncScan(forceRefresh: Bool) async -> [InstalledApplication] {
+        enum Action {
+            case cached([InstalledApplication])
+            case wait
+            case startScan
+        }
+
+        return await withCheckedContinuation { continuation in
+            let action: Action = state.withLock { state in
+                if !forceRefresh, let merged = state.merged {
+                    return .cached(merged)
+                }
+                state.asyncWaiters.append(continuation)
+                if state.scanInFlight {
+                    return .wait
+                }
+                state.scanInFlight = true
+                return .startScan
+            }
+
+            switch action {
+            case let .cached(apps):
+                continuation.resume(returning: apps)
+            case .wait:
+                break
+            case .startScan:
+                DispatchQueue.global(qos: .userInitiated).async {
+                    _ = self.finishScan(self.scanner())
+                }
+            }
+        }
+    }
+
+    @discardableResult
+    private func finishScan(_ scannedApps: [InstalledApplication]) -> [InstalledApplication] {
+        struct CompletedScan {
+            let result: [InstalledApplication]
+            let syncWaiters: [SyncWaiter]
+            let asyncWaiters: [CheckedContinuation<[InstalledApplication], Never>]
+        }
+
+        let completed: CompletedScan = state.withLock { state in
+            state.scanned = scannedApps
+            let merged = Self.merge(scanned: scannedApps, registered: state.registered)
+            state.merged = merged
+            state.scanInFlight = false
+            let sync = state.syncWaiters
+            state.syncWaiters = []
+            for waiter in sync {
+                waiter.result = merged
+            }
+            let asyncList = state.asyncWaiters
+            state.asyncWaiters = []
+            return CompletedScan(result: merged, syncWaiters: sync, asyncWaiters: asyncList)
+        }
+        for waiter in completed.syncWaiters {
+            waiter.semaphore.signal()
+        }
+        for continuation in completed.asyncWaiters {
+            continuation.resume(returning: completed.result)
+        }
+        return completed.result
+    }
+
+    private static func scanStandardDirectories() -> [InstalledApplication] {
         let directories = ([
             URL(fileURLWithPath: "/Applications"),
             URL(fileURLWithPath: "/System/Applications"),
@@ -43,9 +277,7 @@ nonisolated enum InstalledApplicationDirectory {
         for directory in directories {
             collectApps(in: directory, descendingOneLevel: true, seen: &seenBundleIDs, into: &apps)
         }
-        let sorted = sortedByName(apps)
-        cache.withLock { $0 = sorted }
-        return sorted
+        return sortedByName(apps)
     }
 
     /// Collects `.app` bundles in `directory` and — one level deep only —
@@ -75,36 +307,20 @@ nonisolated enum InstalledApplicationDirectory {
         }
     }
 
-    /// A friendly name for `bundleID`, for surfaces (like History rows)
-    /// that only stored the identifier — falls back to the identifier
-    /// itself if the app can't be found (e.g. it was since uninstalled).
-    static func displayName(forBundleID bundleID: String) -> String {
-        all().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
-    }
-
-    /// Reads app metadata directly from an arbitrary `.app` bundle URL —
-    /// for the "Browse for App…" picker fallback, which lets a
-    /// user pick an app living outside the standard scanned directories
-    /// (`all()`'s own scan) via a real Finder-style open panel, the same
-    /// pattern several other Mac apps use for this exact situation.
-    static func makeApplication(at url: URL) -> InstalledApplication? {
-        guard let bundle = Bundle(url: url), let bundleID = bundle.bundleIdentifier else { return nil }
-        let name = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? bundle.object(forInfoDictionaryKey: "CFBundleName") as? String
-            ?? url.deletingPathExtension().lastPathComponent
-        return InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: url.path)
-    }
-
-    /// Adds an app found via `makeApplication(at:)` to the cache so it
-    /// resolves correctly (icon, name) everywhere `all()`/`displayName(
-    /// forBundleID:)` are used afterward, not just for the one picker
-    /// invocation that just found it.
-    static func register(_ app: InstalledApplication) {
-        var apps = all()
-        guard !apps.contains(where: { $0.bundleID == app.bundleID }) else { return }
-        apps.append(app)
-        let sorted = sortedByName(apps)
-        cache.withLock { $0 = sorted }
+    private static func merge(
+        scanned: [InstalledApplication],
+        registered: [String: InstalledApplication]
+    ) -> [InstalledApplication] {
+        var seen = Set<String>()
+        var combined: [InstalledApplication] = []
+        combined.reserveCapacity(scanned.count + registered.count)
+        for app in scanned where seen.insert(app.bundleID).inserted {
+            combined.append(app)
+        }
+        for app in registered.values where seen.insert(app.bundleID).inserted {
+            combined.append(app)
+        }
+        return sortedByName(combined)
     }
 
     private static func sortedByName(_ apps: [InstalledApplication]) -> [InstalledApplication] {
