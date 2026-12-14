@@ -101,9 +101,14 @@ actor CommandModelSession: DictationModelPrewarming, CommandModelRunning {
         // Nothing to act on: there is no selection to rewrite and no spoken
         // instruction, so there is nothing for the model to produce either.
         guard !instruction.isEmpty else { return .emptyOutput }
+        guard !Task.isCancelled else { return .cancelled }
         do {
             let prompt = CommandPromptBuilder.prompt(instruction: instruction, selectedText: selectedText)
             let content = try await generate(prompt, prepared)
+            // A task cancelled while the model was answering must never deliver
+            // its text to insertion or History, so the check comes before the
+            // response is recorded as a success.
+            guard !Task.isCancelled else { return .cancelled }
             lastResponseAt = ContinuousClock.now
             #if DEBUG
                 latencyResponseCount += 1

@@ -4,34 +4,33 @@ import SwiftData
 import Testing
 
 /// A Markdown exporter whose first write is held open, so a test can restart a
-/// meeting while a previous run's export is still in flight.
+/// meeting (or click Save) while a previous export is still in flight.
 private actor HeldExporter: MeetingNotesExporting {
-    private(set) var hasHoldStarted = false
-    private(set) var exports = 0
-    private var released: CheckedContinuation<Void, Never>?
+    private let gate = TestGate()
+    /// Writes that were entered; the first one holds.
+    private(set) var writeStarts = 0
+    /// Writes that finished.
+    private(set) var writeCount = 0
 
     func waitUntilTheFirstExportIsHeld() async {
-        while !hasHoldStarted {
-            await Task.yield()
-        }
+        await gate.waitUntilArrived()
     }
 
-    func releaseTheFirstExport() {
-        released?.resume()
-        released = nil
+    func releaseTheFirstExport() async {
+        await gate.open()
     }
 
     func writeNew(_ text: String, beside source: URL) async throws -> URL {
-        if !hasHoldStarted {
-            hasHoldStarted = true
-            await withCheckedContinuation { released = $0 }
+        writeStarts += 1
+        if writeStarts == 1 {
+            await gate.arrive()
         }
-        exports += 1
+        writeCount += 1
         return source.deletingPathExtension().appendingPathExtension("md")
     }
 
     func write(_ text: String, to destination: URL) async throws {
-        exports += 1
+        writeCount += 1
     }
 }
 
@@ -216,6 +215,53 @@ struct MeetingNotesWindowControllerTests {
         #expect(controller.saveFailed)
     }
 
+    /// While the automatic export is still writing, a failed note must not claim
+    /// the transcript was saved and a click must not start a second write.
+    @Test func aClickDuringTheAutomaticExportIsRefusedAndNothingClaimsSavedYet() async throws {
+        let container = try makeContainer()
+        let history = HistoryStore(context: container.mainContext)
+        let exporter = HeldExporter()
+        let audioURL = try makeTempAudioURL()
+        defer { try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent()) }
+
+        let controller = MeetingNotesWindowController(
+            coordinator: makeCoordinator(summarize: { _, _ in throw MeetingNotesError.unavailable }),
+            history: history, exporter: exporter
+        )
+        controller.includeNotes = true
+        controller.selectFile(audioURL)
+        controller.start()
+        await exporter.waitUntilTheFirstExportIsHeld()
+
+        #expect(controller.isSaving)
+        #expect(controller.savedDestination == nil)
+        #expect(!controller.saveFailed)
+        #expect(
+            controller.warning
+                == String(localized: "Draft notes could not be generated. The speaker transcript is ready below.")
+        )
+
+        await controller.save()
+        #expect(await exporter.writeStarts == 1)
+
+        await exporter.releaseTheFirstExport()
+        await controller.waitUntilFinished()
+        #expect(await exporter.writeCount == 1)
+        #expect(!controller.isSaving)
+        #expect(!controller.saveFailed)
+        #expect(controller.savedDestination != nil)
+        #expect(
+            controller.warning
+                == String(localized: "Draft notes could not be generated. The speaker transcript was saved.")
+        )
+
+        // A later save overwrites that same file instead of creating a sibling.
+        controller.names["S1"] = "Alice"
+        await controller.save()
+        #expect(await exporter.writeCount == 2)
+        #expect(controller.savedDestination?.lastPathComponent == "sync.md")
+    }
+
     /// Restarting a meeting while the previous run's export is still in flight
     /// must never publish that run's speakers or destination.
     @Test func aRestartedMeetingNeverPublishesTheEarlierRunsOutput() async throws {
@@ -243,26 +289,22 @@ struct MeetingNotesWindowControllerTests {
         controller.start()
         await exporter.waitUntilTheFirstExportIsHeld()
         #expect(controller.speakers == ["S1"])
+        #expect(controller.isSaving)
 
-        // Restart while the first run's export is still in flight, and let the
-        // second meeting finish and publish completely.
+        // Restart while the first run's export is still in flight. The new run's
+        // controls are never disabled by the pending write of the old one.
         controller.selectFile(secondURL)
         controller.start()
-        await controller.waitUntilFinished()
-        #expect(controller.savedDestination?.lastPathComponent == "second.md")
+        #expect(!controller.isSaving)
 
-        // Only now does the earlier run's export return.
+        // Release the earlier run's held export, then await every publication —
+        // no polling for a write counter.
         await exporter.releaseTheFirstExport()
-        for _ in 0 ..< 200 {
-            if await exporter.exports >= 2 {
-                break
-            }
-            await Task.yield()
-        }
-
-        #expect(await exporter.exports == 2)
+        await controller.waitUntilFinished()
+        #expect(await exporter.writeCount == 2)
         #expect(controller.savedDestination?.lastPathComponent == "second.md")
         #expect(controller.speakers.isEmpty)
         #expect(controller.names.isEmpty)
+        #expect(!controller.isSaving)
     }
 }

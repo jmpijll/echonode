@@ -77,7 +77,7 @@ struct MeetingNotesView: View {
                 HStack {
                     Text(speaker)
                     // The label names the speaker it renames, so VoiceOver reads
-                    // "Name for S1" instead of an identical "Speaker name" per row.
+                    // "Name for S1" instead of an identical label on every row.
                     TextField(String(localized: "Name for \(speaker)"), text: Binding(
                         get: { controller.names[speaker, default: speaker] },
                         set: { controller.names[speaker] = $0 }
