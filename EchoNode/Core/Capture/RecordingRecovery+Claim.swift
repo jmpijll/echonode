@@ -3,9 +3,11 @@ import Foundation
 
 /// Durable two-phase claim and bounded TOCTOU-safe validation for orphaned recovery spools.
 nonisolated extension RecordingRecovery {
+    static let legacySpoolFileName = "recovery.raw"
     static let legacyClaimedFileName = "recovery-claimed.raw"
+    private static let activeSpoolPrefix = "recovery-"
     private static let claimedPrefix = "recovery-claimed-"
-    private static let claimedSuffix = ".raw"
+    private static let spoolSuffix = ".raw"
 
     /// An orphaned recording moved to a unique claimed path so it remains
     /// durable on disk until recovery explicitly finishes and calls `acknowledge()`.
@@ -50,20 +52,36 @@ nonisolated extension RecordingRecovery {
         }
     }
 
+    static func makeActiveSpoolFileName(id: UUID = UUID()) -> String {
+        "\(activeSpoolPrefix)\(id.uuidString)\(spoolSuffix)"
+    }
+
     static func isClaimedFileName(_ name: String) -> Bool {
         if name == legacyClaimedFileName {
             return true
         }
-        return name.hasPrefix(claimedPrefix) && name.hasSuffix(claimedSuffix)
-            && name.count > claimedPrefix.count + claimedSuffix.count
+        return name.hasPrefix(claimedPrefix) && name.hasSuffix(spoolSuffix)
+            && name.count > claimedPrefix.count + spoolSuffix.count
     }
 
-    /// Synchronous by design: atomically claims any orphaned active spool into a
-    /// unique `recovery-claimed-<UUID>.raw` file AND collects any already-claimed
+    static func isActiveSpoolFileName(_ name: String) -> Bool {
+        if name == legacySpoolFileName {
+            return true
+        }
+        guard !isClaimedFileName(name) else { return false }
+        return name.hasPrefix(activeSpoolPrefix) && name.hasSuffix(spoolSuffix)
+            && name.count > activeSpoolPrefix.count + spoolSuffix.count
+    }
+
+    /// Active (unclaimed) spool files currently in `baseDirectory`, oldest-first.
+    var activeSpoolURLs: [URL] {
+        matchingURLsOldestFirst(matching: Self.isActiveSpoolFileName)
+    }
+
+    /// Synchronous by design: atomically promotes every orphaned active spool
+    /// (`recovery.raw` and `recovery-<UUID>.raw`) into its own unique
+    /// `recovery-claimed-<UUID>.raw` file AND collects any already-claimed
     /// spools from earlier interrupted launches, ordered oldest-first.
-    ///
-    /// Call before hotkey monitoring activates so a new recording's `beginSpool()`
-    /// can safely write to `recovery.raw` without overwriting any pending orphan.
     func claimOrphanedRecordings() -> [ClaimedRecording] {
         claimOrphanedRecordingsResult().compactMap(\.recording)
     }
@@ -71,13 +89,10 @@ nonisolated extension RecordingRecovery {
     /// Same multi-spool durable claim as `claimOrphanedRecordings()`, returning
     /// typed diagnostics for every discovered claimed/orphaned spool file.
     func claimOrphanedRecordingsResult() -> [ClaimResult] {
-        // Anything already queued must land before the file is moved or read.
+        // Anything already queued must land before any file is moved or read.
         queue.sync {}
-        var results: [ClaimResult] = []
-        if let moveFailure = promoteActiveSpoolIfPresent() {
-            results.append(moveFailure)
-        }
-        for url in existingClaimedURLsOldestFirst() {
+        var results = promoteActiveSpools()
+        for url in matchingURLsOldestFirst(matching: Self.isClaimedFileName) {
             let result = readClaimedFile(at: url)
             switch result {
             case .tooShort, .truncated, .oversized:
@@ -113,26 +128,28 @@ nonisolated extension RecordingRecovery {
         return removeFile(at: target)
     }
 
-    private func promoteActiveSpoolIfPresent() -> ClaimResult? {
+    private func promoteActiveSpools() -> [ClaimResult] {
         let fileManager = FileManager.default
-        guard fileManager.fileExists(atPath: spoolURL.path) else { return nil }
-        let uniqueName = "\(Self.claimedPrefix)\(UUID().uuidString)\(Self.claimedSuffix)"
-        let destination = baseDirectory.appending(path: uniqueName, directoryHint: .notDirectory)
-        do {
-            try fileManager.moveItem(at: spoolURL, to: destination)
-            return nil
-        } catch {
-            if Self.isMissingFileError(error) {
-                return nil
+        var failures: [ClaimResult] = []
+        for source in activeSpoolURLs {
+            let uniqueName = "\(Self.claimedPrefix)\(UUID().uuidString)\(Self.spoolSuffix)"
+            let destination = baseDirectory.appending(path: uniqueName, directoryHint: .notDirectory)
+            do {
+                try fileManager.moveItem(at: source, to: destination)
+            } catch {
+                if Self.isMissingFileError(error) {
+                    continue
+                }
+                Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
+                failures.append(.unreadable(error.localizedDescription))
             }
-            Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
-            return .unreadable(error.localizedDescription)
         }
+        return failures
     }
 
-    private func existingClaimedURLsOldestFirst() -> [URL] {
+    private func matchingURLsOldestFirst(matching predicate: (String) -> Bool) -> [URL] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: baseDirectory.path)) ?? [])
-            .filter(Self.isClaimedFileName)
+            .filter(predicate)
         let dated: [(url: URL, modified: Date)] = names.map { name in
             let url = baseDirectory.appending(path: name, directoryHint: .notDirectory)
             let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date ?? .distantPast
@@ -183,7 +200,9 @@ nonisolated extension RecordingRecovery {
     }
 
     private func openValidatedDescriptor(at url: URL) -> DescriptorResult {
-        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW)
+        // `O_NONBLOCK` ensures a FIFO at the claimed path cannot hang launch
+        // before `fstat` rejects non-regular files.
+        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         if fd < 0 {
             return .failure(openErrorResult(code: errno))
         }

@@ -49,6 +49,11 @@ struct LibrarySettingsTab: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
+                    if insights.lastLoadFailed {
+                        Label("Stats are temporarily unavailable.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     if entries.isEmpty {
                         ContentUnavailableView(
                             "No Dictations Yet",
@@ -70,11 +75,6 @@ struct LibrarySettingsTab: View {
                             }
                         } else if !insights.lastLoadFailed {
                             InsightsStripPlaceholder()
-                        }
-                        if insights.lastLoadFailed {
-                            Label("Stats are temporarily unavailable.", systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
                         }
                         TextField("Search dictations", text: $searchText)
                             .settingsAnchor(.library, "Search dictations")
