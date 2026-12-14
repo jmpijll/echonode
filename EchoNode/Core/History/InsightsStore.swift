@@ -212,14 +212,15 @@ final class InsightsStore {
         restart()
     }
 
-    /// The Library left the screen: stop computing and waiting.
+    /// The Library left the screen: stop computing and waiting. Cancels the
+    /// current run without clearing it, so `waitForWork()` can still await it.
     func stop() {
         work?.cancel()
-        work = nil
     }
 
-    /// Awaits the current run, which ends on its own only once nothing is left
-    /// to expire. For tests.
+    /// Awaits the current run, including one `stop()` cancelled, so a caller
+    /// can observe quiescence. Ends on its own once nothing is left to expire.
+    /// For tests.
     func waitForWork() async {
         await work?.value
     }

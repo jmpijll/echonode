@@ -8,6 +8,7 @@ From the repository root:
 
 ```bash
 Tools/PolishBench/build.sh
+Tools/PolishBench/.build/polish-bench --self-test
 python3 -m unittest discover -s Tools/PolishBench -p 'test_*.py'
 python3 Tools/PolishBench/run.py --sample 6 --hint explicit --base-only \
   --variants baseline gate short greedy cap edits short-greedy-cap \
@@ -17,6 +18,12 @@ python3 Tools/PolishBench/run.py --sample 0 \
   --intensities light standard aggressive \
   --output Tools/PolishBench/results/full-gate.json
 ```
+
+`--self-test` runs offline (no Foundation Models inference): it checks the Auto
+language configuration and the input decoders. A malformed request or
+`--check-safety` line — bad JSON, a missing field, a non-string value, an
+unknown tone — is reported on stderr with its line number and field, and the
+probe exits non-zero instead of trapping.
 
 `--sample 0` requires all 300 FLEURS records, exactly 60 per language, and
 includes all 105 fixtures by default, including the 15 agreement cases.

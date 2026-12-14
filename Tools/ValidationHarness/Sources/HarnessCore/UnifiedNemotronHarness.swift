@@ -2,16 +2,16 @@ import FluidAudio
 import Foundation
 
 /// One manager, rebuilt for a changed prompt exactly as in the app.
-actor UnifiedNemotronHarness {
+public actor UnifiedNemotronHarness {
     private var manager: StreamingUnifiedAsrManager?
     private var language: NemotronUnifiedLanguage = .auto
-    let directory: URL
+    public let directory: URL
 
-    init(directory: URL) {
+    public init(directory: URL) {
         self.directory = directory
     }
 
-    func prepare(_ code: String? = nil) async throws {
+    public func prepare(_ code: String? = nil) async throws {
         let prompt = NemotronUnified.language(code)
         if manager != nil, prompt == language {
             return
@@ -22,7 +22,7 @@ actor UnifiedNemotronHarness {
         language = prompt
     }
 
-    func transcribe(_ samples: [Float], language: String?) async throws -> (String, [TokenTiming]) {
+    public func transcribe(_ samples: [Float], language: String?) async throws -> (String, [TokenTiming]) {
         try await prepare(language)
         guard let manager else { throw ASRError.notInitialized }
         if language == nil {
@@ -41,7 +41,7 @@ actor UnifiedNemotronHarness {
         return (result.text, result.timings)
     }
 
-    func reset() async throws {
+    public func reset() async throws {
         try await manager?.reset()
     }
 }

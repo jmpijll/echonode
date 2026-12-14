@@ -85,6 +85,31 @@ struct Result: Encodable {
     case edited(text: String)
 }
 
+/// A malformed input line, described for stderr: the probe exits non-zero
+/// instead of trapping on `as!` or a force-unwrapped field.
+enum InputError: Error, CustomStringConvertible {
+    case notAJSONObject(kind: String, line: Int)
+    case missingField(kind: String, line: Int, field: String)
+    case wrongType(kind: String, line: Int, field: String, expected: String)
+    case invalidTone(kind: String, line: Int, value: String)
+    case invalidRequest(line: Int, detail: String)
+
+    var description: String {
+        switch self {
+        case let .notAJSONObject(kind, line):
+            "\(kind) line \(line): not a JSON object"
+        case let .missingField(kind, line, field):
+            "\(kind) line \(line): missing field '\(field)'"
+        case let .wrongType(kind, line, field, expected):
+            "\(kind) line \(line): field '\(field)' must be \(expected)"
+        case let .invalidTone(kind, line, value):
+            "\(kind) line \(line): invalid tone '\(value)'"
+        case let .invalidRequest(line, detail):
+            "request line \(line): \(detail)"
+        }
+    }
+}
+
 @main struct PolishBench {
     struct Prepared {
         let language: EnhancementLanguage
@@ -93,20 +118,36 @@ struct Result: Encodable {
         let configuration: PolishPromptBuilder.Configuration
     }
 
-    static func main() async throws {
+    struct SafetyFields {
+        let input: String
+        let output: String
+        let tone: ToneStyle
+    }
+
+    /// Never traps: a thrown diagnostic is printed to stderr and the process
+    /// exits non-zero, so the Python drivers see a clean failure.
+    static func main() async {
+        do {
+            try await run()
+        } catch {
+            FileHandle.standardError.write(Data("polish-bench: \(error)\n".utf8))
+            exit(1)
+        }
+    }
+
+    static func run() async throws {
         if CommandLine.arguments.contains("--check-safety") {
+            var lineNumber = 0
             while let line = readLine() {
-                let fields = try JSONSerialization.jsonObject(with: Data(line.utf8)) as! [String: String]
-                let input = fields["input"]!
-                let output = fields["output"]!
-                let tone = ToneStyle(rawValue: fields["tone"]!)!
-                let decision = PolishSafetyCheck.check(input: input, output: output, tone: tone)
+                lineNumber += 1
+                let fields = try safetyFields(from: line, line: lineNumber)
+                let decision = PolishSafetyCheck.check(input: fields.input, output: fields.output, tone: fields.tone)
                 var result: [String: Any] = [
                     "text": decision.text,
                     "rejection": decision.rejection?.rawValue ?? "",
                     "tokens": WER.tokens(decision.text)
                 ]
-                for (name, text) in [("input", input), ("output", output)] {
+                for (name, text) in [("input", fields.input), ("output", fields.output)] {
                     if let hypothesis = TranscriptLanguageDetector.hypothesis(text) {
                         result[name + "Language"] = hypothesis.languageCode
                         result[name + "Confidence"] = hypothesis.confidence
@@ -147,7 +188,8 @@ struct Result: Encodable {
         }
         if CommandLine.arguments.contains("--self-test") {
             try checkConfiguration()
-            print("Probe configuration checks passed, without Foundation Models inference.")
+            try checkInputValidation()
+            print("Probe configuration and input-validation checks passed, without Foundation Models inference.")
             return
         }
         guard SystemLanguageModel.default.availability == .available else {
@@ -155,12 +197,73 @@ struct Result: Encodable {
         }
         // A persistent process lets the driver discard one warm-up then pair
         // independent sessions without repeatedly loading the executable.
+        var lineNumber = 0
         while let line = readLine() {
-            let request = try JSONDecoder().decode(Request.self, from: Data(line.utf8))
+            lineNumber += 1
+            let request = try decodedRequest(from: line, line: lineNumber)
             let result = await run(request)
             let data = try JSONEncoder().encode(result)
             print(String(decoding: data, as: UTF8.self))
             fflush(stdout)
+        }
+    }
+
+    /// Strict decode for one `--check-safety` line: every field must exist,
+    /// be a string, and name a real tone.
+    static func safetyFields(from line: String, line lineNumber: Int) throws -> SafetyFields {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
+              let fields = object as? [String: Any]
+        else {
+            throw InputError.notAJSONObject(kind: "safety input", line: lineNumber)
+        }
+        func text(_ field: String) throws -> String {
+            guard let value = fields[field] else {
+                throw InputError.missingField(kind: "safety input", line: lineNumber, field: field)
+            }
+            guard let text = value as? String else {
+                throw InputError.wrongType(kind: "safety input", line: lineNumber, field: field, expected: "a string")
+            }
+            return text
+        }
+        let input = try text("input")
+        let output = try text("output")
+        let rawTone = try text("tone")
+        guard let tone = ToneStyle(rawValue: rawTone) else {
+            throw InputError.invalidTone(kind: "safety input", line: lineNumber, value: rawTone)
+        }
+        return SafetyFields(input: input, output: output, tone: tone)
+    }
+
+    /// Strict decode for one request line, naming the line and, where the
+    /// decoder knows it, the missing or mistyped field.
+    static func decodedRequest(from line: String, line lineNumber: Int) throws -> Request {
+        do {
+            return try JSONDecoder().decode(Request.self, from: Data(line.utf8))
+        } catch let error as DecodingError {
+            throw InputError.invalidRequest(line: lineNumber, detail: describe(error))
+        } catch {
+            throw InputError.invalidRequest(line: lineNumber, detail: "\(error)")
+        }
+    }
+
+    static func describe(_ error: DecodingError) -> String {
+        func path(_ context: DecodingError.Context) -> String {
+            let names = context.codingPath.map(\.stringValue).filter { !$0.isEmpty }
+            return names.isEmpty ? "" : " (at \(names.joined(separator: ".")))"
+        }
+        switch error {
+        case let .keyNotFound(key, context):
+            return "missing field '\(key.stringValue)'\(path(context))"
+        case let .typeMismatch(type, context):
+            let field = context.codingPath.last?.stringValue ?? "<root>"
+            return "field '\(field)' must be \(type)\(path(context))"
+        case let .valueNotFound(type, context):
+            let field = context.codingPath.last?.stringValue ?? "<root>"
+            return "field '\(field)' has no value; expected \(type)\(path(context))"
+        case let .dataCorrupted(context):
+            return "not valid JSON (\(context.debugDescription))"
+        @unknown default:
+            return "\(error)"
         }
     }
 
@@ -209,6 +312,46 @@ struct Result: Encodable {
         else { throw BenchError.configuration }
         let missing = prepare(request("none"))
         guard missing.language == .english, missing.configuration.languageHint == nil else { throw BenchError.configuration }
+    }
+
+    /// Offline negative probes for the input decoders: malformed lines must
+    /// fail with a diagnostic naming the line and field, never trap.
+    static func checkInputValidation() throws {
+        try expectInputError("missing field", mentions: ["line 7", "'output'"]) {
+            _ = try safetyFields(from: #"{"input": "a", "tone": "casual"}"#, line: 7)
+        }
+        try expectInputError("invalid tone", mentions: ["line 4", "invalid tone 'sarcastic'"]) {
+            _ = try safetyFields(from: #"{"input": "a", "output": "b", "tone": "sarcastic"}"#, line: 4)
+        }
+        try expectInputError("non-string field", mentions: ["line 3", "'input'"]) {
+            _ = try safetyFields(from: #"{"input": 1, "output": "b", "tone": "casual"}"#, line: 3)
+        }
+        try expectInputError("not an object", mentions: ["line 2", "JSON object"]) {
+            _ = try safetyFields(from: "not json at all", line: 2)
+        }
+        try expectInputError("request missing a field", mentions: ["request line 9", "'text'"]) {
+            _ = try decodedRequest(from: #"{"id": "x"}"#, line: 9)
+        }
+
+        let valid = try safetyFields(from: #"{"input": "a", "output": "b", "tone": "casual"}"#, line: 1)
+        guard valid.tone == .casual, valid.input == "a", valid.output == "b" else { throw BenchError.configuration }
+    }
+
+    private static func expectInputError(
+        _ label: String, mentions: [String], _ body: () throws -> Void
+    ) throws {
+        do {
+            try body()
+        } catch let error as InputError {
+            let description = error.description
+            guard mentions.allSatisfy(description.contains) else {
+                print("self-test: \(label) diagnostic was \(description)")
+                throw BenchError.configuration
+            }
+            return
+        }
+        print("self-test: \(label) input was accepted")
+        throw BenchError.configuration
     }
 
     static func run(_ request: Request) async -> Result {

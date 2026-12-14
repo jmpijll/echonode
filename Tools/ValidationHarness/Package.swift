@@ -9,19 +9,21 @@ import PackageDescription
 /// to `xcodegen generate`) — it links the exact same pinned FluidAudio/
 /// WhisperKit revisions the app itself ships, so results reflect the real
 /// shipped code, not a different version. Run via `swift run -c release
-/// ValidationHarness` from this directory; see the top of
-/// HarnessCore/Harness.swift for what it does and where output lands. Never
+/// ValidationHarness` from this directory; see `HarnessCore/Harness.swift` and
+/// `HarnessCore/HarnessAudio.swift` for the modes and the audio limits. Never
 /// invoked by `make build`/`make test` — it needs real downloaded models and
 /// real audio synthesis, neither available in CI.
 ///
 /// Five targets keep the pieces independently checkable:
 ///   - HarnessGate: the pure, dependency-free regression-gate decision (has
 ///     offline tests; no models, no SDKs).
-///   - HarnessCore: the shared engine-loading, corpus and bench code (tests
-///     check the canonical regression manifest against the checked-in corpus).
+///   - HarnessCore: the shared engine-loading, audio, corpus and bench code
+///     (tests check the canonical regression manifest and the audio loader's
+///     limits; no models, no network).
 ///   - ValidationHarness: the standing validation executable.
-///   - ValidationHarnessResearch: parked M50/M52 experiments, kept out of the
-///     default executable but buildable and runnable on their own.
+///   - ValidationHarnessResearch: the historical M44 gauntlet and parked
+///     M50/M52 experiments, kept out of the default executable but buildable
+///     and runnable on their own.
 let package = Package(
     name: "ValidationHarness",
     platforms: [.macOS(.v26)],

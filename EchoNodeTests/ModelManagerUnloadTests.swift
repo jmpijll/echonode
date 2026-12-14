@@ -52,12 +52,20 @@ private struct RemovalFailure: Error {}
         manager.startMonitoring()
         #expect(appState.transition(to: .recording))
 
+        // The real settings observer records the switch and runs a sweep; while
+        // the app is busy it must release nothing and stay pending.
         settings.transcriptionEngine = .whisper
-        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await waitUntil { manager.unloadSweepPending })
         #expect(await parakeet.unloadCallCount == 0)
 
+        // The idle transition is the observer's own trigger, not a manual sweep.
         #expect(appState.transition(to: .idle))
         #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        #expect(await parakeet.events == ["prepare", "unload"], "exactly one unload")
+
+        // A further sweep must not release the same engine twice.
+        await manager.requestInactiveEngineUnload()
+        #expect(await parakeet.unloadCallCount == 1)
     }
 
     @Test func memoryPressureWhileBusyIsDeferredUntilIdle() async {
@@ -101,20 +109,21 @@ private struct RemovalFailure: Error {}
     }
 
     @Test func anEngineBeingPreparedIsUnloadedOnceItsPrepareFinishes() async {
-        let parakeet = FakeEngine()
+        let parakeet = FakeEngine(blockPrepare: true)
         let fixture = makeFixture(parakeet: parakeet)
         let (manager, settings) = (fixture.manager, fixture.settings)
         settings.transcriptionEngine = .whisper
 
         async let preparing = manager.prepare(.parakeet)
-        try? await Task.sleep(for: .milliseconds(10))
+        // The gate is the synchronization point: no timing assumption.
+        #expect(await waitUntil { await parakeet.prepareIsSuspended })
         await manager.requestInactiveEngineUnload()
         #expect(await parakeet.unloadCallCount == 0)
+        await parakeet.finishPrepare()
         _ = await preparing
 
         #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(await parakeet.unloadCallCount == 1)
+        #expect(await parakeet.events == ["prepare", "unload"], "exactly one deferred unload")
         #expect(await !parakeet.isReady)
     }
 

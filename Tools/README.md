@@ -42,7 +42,7 @@ actually measured — never the baseline's total cell count. Re-record
 the baseline only deliberately, with `bench --write-baseline`; the gate never
 writes it.
 
-Other modes: `m44`, `apple-phrases` (what the Apple Speech result stream
+Other modes: `apple-phrases` (what the Apple Speech result stream
 actually delivers), `bench` (full benchmark; `--smoke`, `--no-fleurs`,
 `--no-sensevoice`, `--write-baseline`), `fetch-fleurs` (one-time ~1.2 GB
 FLEURS corpus), `export-manifest` (the task list the external candidate tools
@@ -72,13 +72,24 @@ first, then `whisper-offline` with networking and Documents access denied. The o
 mode never fetches weights or tokenizers. Add `--cpu-only` to `whisper-offline`
 to avoid ANE compilation when checking tokenizer storage.
 
-Parked M50/M52 experiments live in a separate executable so the standing
-validation binary stays focused:
+Historical and parked research (the M44 gauntlet, M50 ensemble, M52
+ambient-vocab) lives in a separate executable so the standing validation
+binary stays focused:
 
 ```bash
+swift run -c release ValidationHarnessResearch m44
 swift run -c release ValidationHarnessResearch ensemble --sample 30
 swift run -c release ValidationHarnessResearch ambient-vocab
 ```
+
+`m44` moved here unchanged (`ValidationHarness m44` now prints the redirect);
+the shared engine loaders, runners and corpus stay in `HarnessCore`, so both
+executables measure the same real construction.
+
+The audio loader validates a file's frame count and duration before allocating
+(`AudioFileLimits`): empty, negative, non-finite or longer-than-30-minute files
+fail with a typed diagnostic instead of trapping on an `AVAudioFrameCount`
+conversion. Its checks run offline in `HarnessCoreTests`.
 
 Offline gate tests (no models, no network, no permissions):
 
@@ -99,9 +110,13 @@ build sandbox. The outer runtime sandbox still denies network access; ordinary
 
 Target layout: `HarnessGate` (pure regression-gate decision + its offline
 tests), `HarnessCore` (engine loading, corpus, bench; its tests pin the
-canonical regression manifest to the checked-in corpus and baseline),
-`ValidationHarness` (standing modes), `ValidationHarnessResearch` (M50/M52
-spikes).
+canonical regression manifest to the checked-in corpus and baseline, and cover
+the audio loader's limits), `ValidationHarness` (standing modes),
+`ValidationHarnessResearch` (M44 gauntlet and the M50/M52 spikes). Inside
+`HarnessCore`, `HarnessAudio.swift` holds sample loading/synthesis,
+`HarnessModels.swift` the model loaders and vocabulary rescoring,
+`HarnessRunners.swift` the per-engine runners, and `Harness.swift` the mode
+dispatcher.
 
 Reports in `docs/archive/reports/` are frozen history and still name the
 pre-split paths and invocations — `Sources/ValidationHarness/Corpus.swift` is

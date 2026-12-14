@@ -33,6 +33,25 @@ TAG="v$VERSION"
 
 cd "$(dirname "$0")/.."
 
+NOTES_FILE="release_notes.md"
+# Temporary artifacts never outlive a failed run: the extracted notes, the
+# notarization zip and the archive/export tree are all rebuildable. A DMG is
+# removed only when the run failed, and only after it had been started.
+cleanup() {
+  local status=$?
+  trap - EXIT
+  rm -f "$NOTES_FILE" build/export/EchoNode.zip
+  if [ "$status" -ne 0 ]; then
+    rm -rf build
+    if [ -n "${DMG:-}" ]; then
+      rm -f "$DMG"
+    fi
+    echo "error: release-local exited $status; temporary build artifacts were removed." >&2
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
 STATUS="$(git status --porcelain --untracked-files=normal)"
 if [ -n "$STATUS" ]; then
   echo "error: git working tree is not clean. Commit or stash changes before releasing." >&2
@@ -135,6 +154,24 @@ create-dmg \
 # check (same note as release.yml).
 test -f "$DMG"
 
+# Never publish an artifact that was not verified: the DMG image itself, the
+# app bundle it was built from, and the version that bundle reports.
+echo "==> Verifying the DMG and the packaged app"
+if ! hdiutil verify "$DMG" > /dev/null; then
+  echo "error: DMG failed hdiutil verify: $DMG" >&2
+  exit 1
+fi
+APP="build/export/EchoNode.app"
+if ! codesign --verify --deep --strict --verbose=2 "$APP"; then
+  echo "error: packaged app failed codesign verification: $APP" >&2
+  exit 1
+fi
+BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" 2>/dev/null || true)"
+if [ "$BUNDLE_VERSION" != "$VERSION" ]; then
+  echo "error: packaged app is version '$BUNDLE_VERSION', expected $VERSION." >&2
+  exit 1
+fi
+
 echo "==> Extracting release notes from CHANGELOG.md"
 NOTES=$(awk -v ver="## [$VERSION]" '
   $0 ~ /^## \[/ { if (found) exit; if (index($0, ver) == 1) { found=1; next } }
@@ -147,13 +184,12 @@ if [ "$NOTARIZED" != "true" ]; then
   GATEKEEPER_NOTE='⚠️ **This build is not notarized** (built locally without a notarytool profile). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`.'
   NOTES=$(printf '%s\n\n%s' "$NOTES" "$GATEKEEPER_NOTE")
 fi
-echo "$NOTES" > release_notes.md
+echo "$NOTES" > "$NOTES_FILE"
 
 echo "==> Publishing GitHub Release"
 gh release create "$TAG" "$DMG" \
   --repo "$REPO" \
   --title "EchoNode $VERSION" \
-  --notes-file release_notes.md
+  --notes-file "$NOTES_FILE"
 
-rm -f release_notes.md
 echo "==> Done: $TAG released with $DMG (notarized: $NOTARIZED)"

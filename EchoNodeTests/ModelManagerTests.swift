@@ -166,14 +166,17 @@ struct ModelManagerTests {
         return Fixture(manager: manager, settings: settings, appState: appState)
     }
 
+    /// Yields until `condition` holds. The monotonic deadline is a failure
+    /// bound only — no sleep length is a timing assumption.
     func waitUntil(_ condition: () async -> Bool) async -> Bool {
-        for _ in 0 ..< 400 {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while ContinuousClock.now < deadline {
             if await condition() {
                 return true
             }
-            try? await Task.sleep(for: .milliseconds(5))
+            await Task.yield()
         }
-        return false
+        return await condition()
     }
 
     @Test func meetingCannotStartWhileModelRemovalIsInFlight() async {
@@ -253,13 +256,14 @@ struct ModelManagerTests {
     }
 
     @Test func removeDownloadRefusesWhileAPrepareIsInFlight() async {
-        let engine = FakeEngine()
+        let engine = FakeEngine(blockPrepare: true)
         let manager = makeManager(parakeet: engine)
 
         async let preparing = manager.prepare(.parakeet)
-        // Give the prepare a moment to actually be in flight.
-        try? await Task.sleep(for: .milliseconds(10))
+        // The gate is the synchronization point: no timing assumption.
+        #expect(await waitUntil { await engine.prepareIsSuspended })
         let removed = await manager.removeDownload(.parakeet)
+        await engine.finishPrepare()
         _ = await preparing
 
         #expect(!removed)
