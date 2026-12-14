@@ -30,6 +30,7 @@ struct CleanupPolishSections: View {
             TextEditor(text: $settings.standingInstruction)
                 .frame(minHeight: 60, maxHeight: 100)
                 .font(.body)
+                .accessibilityLabel("Standing Instruction")
                 .overlay(
                     RoundedRectangle(cornerRadius: 6)
                         .stroke(.separator, lineWidth: 1)

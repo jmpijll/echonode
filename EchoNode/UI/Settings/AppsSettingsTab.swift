@@ -283,6 +283,7 @@ private struct AppDetailHeader: View {
 private struct AppOverrideRow: View {
     let override: AppOverride
     let store: AppOverrideStore
+    @Environment(AppDependencies.self) private var dependencies
 
     var body: some View {
         Toggle("Disable dictation for this app", isOn: isDisabledBinding)
@@ -296,7 +297,7 @@ private struct AppOverrideRow: View {
         .settingsAnchor(.apps, "Cleanup intensity")
         Picker("Speech Engine", selection: transcriptionEngineBinding) {
             Text("Global default").tag(TranscriptionEngineKind?.none)
-            ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
+            ForEach(selectableEngines, id: \.self) { engine in
                 Text(engine.displayName).tag(Optional(engine))
             }
         }
@@ -322,6 +323,11 @@ private struct AppOverrideRow: View {
             get: { override.cleanupIntensity.flatMap(CleanupIntensity.init) },
             set: { newValue in store.update(bundleID: override.bundleID) { $0.cleanupIntensity = newValue?.rawValue } }
         )
+    }
+
+    private var selectableEngines: [TranscriptionEngineKind] {
+        let current = override.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:))
+        return dependencies.settings.selectableEngines(including: current)
     }
 
     private var transcriptionEngineBinding: Binding<TranscriptionEngineKind?> {

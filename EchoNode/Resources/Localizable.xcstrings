@@ -433,22 +433,6 @@
         }
       }
     },
-    "An always-on style preference applied to every AI polish, on top of tone and intensity — e.g. “Never use em dashes” or “Always write numbers as digits.” Leave blank for none.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An always-on style preference applied to every AI polish, on top of tone and intensity — e.g. “Never use em dashes” or “Always write numbers as digits.” Leave blank for none."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Een vaste stijlvoorkeur die bij elke AI-polish wordt toegepast, naast toon en opschoonniveau — bijvoorbeeld “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Laat leeg voor geen voorkeur."
-          }
-        }
-      }
-    },
     "Another recording or transcription is in progress. Finish it, then try again.": {
       "localizations": {
         "en": {
@@ -589,6 +573,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ken een app in de instellingen van die app een categorie toe, zodat automatisch de juiste toon wordt gebruikt. Apps zonder categorie gebruiken “Overig”."
+          }
+        }
+      }
+    },
+    "Audio File": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audio File"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Audiobestand"
           }
         }
       }
@@ -2209,6 +2209,22 @@
         }
       }
     },
+    "EchoNode isn't ready yet — try again in a moment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode isn't ready yet — try again in a moment."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is nog niet klaar — probeer het zo opnieuw."
+          }
+        }
+      }
+    },
     "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library.": {
       "localizations": {
         "en": {
@@ -2269,6 +2285,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "EchoNode werkt volledig op deze Mac. Audio, transcripties en instellingen verlaten nooit je apparaat."
+          }
+        }
+      }
+    },
+    "EchoNode's Speech Engine is still downloading — try again once it's ready.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode's Speech Engine is still downloading — try again once it's ready."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De spraakengine van EchoNode wordt nog gedownload — probeer het opnieuw zodra die klaar is."
           }
         }
       }
@@ -2701,22 +2733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Algemene standaard"
-          }
-        }
-      }
-    },
-    "Grant microphone access first via Setup & Permissions.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grant microphone access first via Setup & Permissions."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geef eerst microfoontoegang via Instellen & Machtigingen."
           }
         }
       }
@@ -3441,22 +3457,6 @@
         }
       }
     },
-    "Minor wording tweaks; stays very close to what you said.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minor wording tweaks; stays very close to what you said."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleine woordaanpassingen; blijft heel dicht bij wat je zei."
-          }
-        }
-      }
-    },
     "More": {
       "localizations": {
         "en": {
@@ -3485,22 +3485,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Meer informatie"
-          }
-        }
-      }
-    },
-    "More thorough rewriting for clarity and tone.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More thorough rewriting for clarity and tone."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grondigere herschrijving voor duidelijkheid en toon."
           }
         }
       }
@@ -3565,22 +3549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Naam (bijv. “Samenvatten”)"
-          }
-        }
-      }
-    },
-    "Natural phrasing and flow while preserving your meaning.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Natural phrasing and flow while preserving your meaning."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Natuurlijke formulering en een vloeiende tekst, zonder de betekenis te veranderen."
           }
         }
       }
@@ -5772,7 +5740,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De download van de Spraakengine is mislukt: %@"
+            "value": "De download van de spraakengine is mislukt: %@"
           }
         }
       }
@@ -7244,7 +7212,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Een voorkeur voor AI-polish, zoals “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Bij Mijn eigen woorden blijft je formulering behouden. Laat leeg voor geen voorkeur."
+            "value": "Een voorkeur voor AI-verfijning, zoals “Gebruik nooit gedachtestreepjes” of “Schrijf getallen altijd als cijfers.” Bij Mijn eigen woorden blijft je formulering behouden. Laat leeg voor geen voorkeur."
           }
         }
       }

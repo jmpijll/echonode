@@ -39,4 +39,29 @@ struct TranscribeAudioFileIntentTests {
 
         #expect(FileManager.default.fileExists(atPath: url.path))
     }
+
+    @Test func stringCatalogHasValidJSONAndBothEnglishAndDutchForEveryEntry() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let catalogURL = root.appendingPathComponent("EchoNode/Resources/Localizable.xcstrings")
+        let data = try Data(contentsOf: catalogURL)
+        let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let strings = try #require(json["strings"] as? [String: [String: Any]])
+
+        for key in [
+            "Audio File",
+            "EchoNode isn't ready yet — try again in a moment.",
+            "EchoNode's Speech Engine is still downloading — try again once it's ready."
+        ] {
+            #expect(strings[key] != nil, "Missing catalog key: \(key)")
+        }
+
+        let incomplete = strings.compactMap { key, entry -> String? in
+            guard let localizations = entry["localizations"] as? [String: Any],
+                  localizations["en"] != nil,
+                  localizations["nl"] != nil
+            else { return key }
+            return nil
+        }
+        #expect(incomplete.isEmpty, "Catalog entries missing en or nl: \(incomplete)")
+    }
 }

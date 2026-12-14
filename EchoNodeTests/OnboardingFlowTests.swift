@@ -19,6 +19,17 @@ struct OnboardingFlowTests {
         #expect(OnboardingLanguages.preselected(systemCode: nil) == ["en"])
     }
 
+    @Test(arguments: ["ja", "zh", "ko", "ar"])
+    func unsupportedSystemLanguageCodesAreFilteredOut(code: String) {
+        let available = DictationLanguage.selectable.compactMap(\.isoCode)
+
+        #expect(OnboardingLanguages.common(systemCode: code) == ["en", "nl", "de", "fr", "es"])
+        #expect(OnboardingLanguages.preselected(systemCode: code) == ["en"])
+        let all = OnboardingLanguages.all(systemCode: code, available: available)
+        #expect(!all.contains(code))
+        #expect(all.count == available.count)
+    }
+
     @Test func pointerOnlyShowsWhenFinishingFirstOnboarding() {
         #expect(OnboardingPointerPolicy.shouldShow(hasCompletedOnboarding: false))
         #expect(!OnboardingPointerPolicy.shouldShow(hasCompletedOnboarding: true))

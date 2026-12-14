@@ -97,6 +97,7 @@ private struct ReplacementRow: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Remove")
         }
     }
 }

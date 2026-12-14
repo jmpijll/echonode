@@ -211,9 +211,9 @@ struct MenuBarView: View {
 
     /// Saved custom rewrite prompts — apply one to the current
     /// selection without speaking an instruction. Always shown (even with
-    /// no presets yet) so "Manage Transforms…" stays discoverable; disabled
-    /// the same way `dictationButton`/`commandModeButton` are while
-    /// anything else is already running.
+    /// no presets yet) so "Manage Transforms…" stays discoverable; gated
+    /// purely on `appState.phase == .idle` since no microphone access is
+    /// needed and transforms cannot run during an active recording.
     private var transformsMenu: some View {
         Menu("Transforms") {
             if transforms.isEmpty {
@@ -223,7 +223,7 @@ struct MenuBarView: View {
                     Button(preset.name) {
                         Task { await dependencies.commandMode.runTransform(preset) }
                     }
-                    .disabled(!canToggleCommandMode)
+                    .disabled(dependencies.appState.phase != .idle)
                 }
                 Divider()
             }
@@ -236,17 +236,15 @@ struct MenuBarView: View {
     }
 
     /// Deterministic casing conversion applied to the current
-    /// selection — no AI model needed, unlike `transformsMenu` above, so
-    /// gating on `canToggleCommandMode` here is purely "is anything else
-    /// running," not an availability check (`CommandModeCoordinator.runCasing`
-    /// has none). Mirrors `transformsMenu`'s always-shown shape.
+    /// selection — no microphone or AI model needed, so gated purely on
+    /// `appState.phase == .idle`. Mirrors `transformsMenu`'s always-shown shape.
     private var casingMenu: some View {
         Menu("Casing") {
             ForEach(CasingStyle.allCases) { style in
                 Button(style.displayName) {
                     Task { await dependencies.commandMode.runCasing(style) }
                 }
-                .disabled(!canToggleCommandMode)
+                .disabled(dependencies.appState.phase != .idle)
             }
         }
         .help("Convert the current selection's casing — camelCase, snake_case, and more.")

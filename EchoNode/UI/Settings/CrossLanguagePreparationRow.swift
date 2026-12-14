@@ -23,7 +23,7 @@ struct CrossLanguagePreparationRow: View {
         HStack {
             statusLabel
             Spacer()
-            if status != .installed {
+            if status == .supported {
                 Button("Prepare") {
                     configuration = TranslationSession.Configuration(
                         source: Locale.Language(identifier: sourceCode),

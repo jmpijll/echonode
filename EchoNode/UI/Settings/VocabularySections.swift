@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Terms to boost during transcription — names, products, or jargon the ASR
 /// backends commonly mishear. An inline add row plus a plain list (Settings →
-/// Text).
+/// Words).
 struct VocabularySections: View {
     @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \VocabularyTerm.sortOrder) private var terms: [VocabularyTerm]
@@ -200,6 +200,7 @@ private struct VocabularyTermRow: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Remove")
         }
     }
 }

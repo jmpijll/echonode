@@ -50,6 +50,8 @@ struct HistoryRow: View {
         // rather than losing its badge.
         if let engine = TranscriptionEngineKind(persisted: entry.engine) {
             parts.append(engine.displayName)
+        } else if entry.engine == "meeting" {
+            parts.append(String(localized: "Meeting Notes"))
         }
         return parts.joined(separator: " · ")
     }

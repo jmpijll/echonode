@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
     private let history: HistoryStore
     private var panel: NSPanel?
     private var entry: DictationHistoryEntry?
+    private var runTask: Task<Void, Never>?
     private(set) var source: URL?
     private(set) var destination: URL?
     private(set) var failure: String?
@@ -32,6 +33,10 @@ import UniformTypeIdentifiers
         picker.allowedContentTypes = [.audio, .movie]
         picker.allowsMultipleSelection = false
         guard picker.runModal() == .OK, let url = picker.url else { return }
+        selectFile(url)
+    }
+
+    func selectFile(_ url: URL) {
         coordinator.reset()
         source = url
         destination = nil
@@ -50,7 +55,7 @@ import UniformTypeIdentifiers
         entry = nil
         names = [:]
         failure = nil
-        Task {
+        runTask = Task {
             await coordinator.waitUntilFinished()
             guard let result = coordinator.result else { return }
             for label in result.lines.compactMap(\.speaker) {
@@ -66,17 +71,22 @@ import UniformTypeIdentifiers
         }
     }
 
+    func waitUntilFinished() async {
+        await runTask?.value
+    }
+
     var document: String {
         guard let result = coordinator.result else { return "" }
         return MeetingDocument.render(lines: result.lines, notes: result.notes, names: names)
     }
 
     var speakers: [String] {
-        Array(Set(coordinator.result?.lines.compactMap(\.speaker) ?? [])).sorted()
+        Array(Set(coordinator.result?.lines.compactMap(\.speaker) ?? []))
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
     func saveNames() {
-        guard let entry, entry.modelContext != nil, !entry.isDeleted else { return }
+        guard coordinator.result != nil else { return }
         let text = document
         do {
             if let destination {
@@ -89,7 +99,9 @@ import UniformTypeIdentifiers
             failure = String(localized: "Could not save the meeting notes beside the file.")
             return
         }
-        history.replaceText(of: entry, text: text, rawText: text, engine: "meeting")
+        if let entry, entry.modelContext != nil, !entry.isDeleted {
+            history.replaceText(of: entry, text: text, rawText: text, engine: "meeting")
+        }
     }
 
     func copy() {

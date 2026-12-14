@@ -15,7 +15,7 @@ import SwiftData
 
     func isDisabled(bundleID: String?, url: String? = nil) -> Bool {
         guard let appOverride = fetch(bundleID) else { return false }
-        if let siteRule = matchingURLOverride(appOverride, url: url), let value = siteRule.isDisabled {
+        if let value = matchingURLOverrides(appOverride, url: url).compactMap(\.isDisabled).first {
             return value
         }
         return appOverride.isDisabled
@@ -23,7 +23,7 @@ import SwiftData
 
     func cleanupIntensity(forBundleID bundleID: String?, url: String? = nil, fallback: CleanupIntensity) -> CleanupIntensity {
         guard let appOverride = fetch(bundleID) else { return fallback }
-        if let siteRule = matchingURLOverride(appOverride, url: url), let raw = siteRule.cleanupIntensity {
+        if let raw = matchingURLOverrides(appOverride, url: url).compactMap(\.cleanupIntensity).first {
             return CleanupIntensity(rawValue: raw) ?? fallback
         }
         guard let raw = appOverride.cleanupIntensity else { return fallback }
@@ -34,7 +34,7 @@ import SwiftData
         forBundleID bundleID: String?, url: String? = nil, fallback: TranscriptionEngineKind
     ) -> TranscriptionEngineKind {
         guard let appOverride = fetch(bundleID) else { return fallback }
-        if let siteRule = matchingURLOverride(appOverride, url: url), let raw = siteRule.transcriptionEngine {
+        if let raw = matchingURLOverrides(appOverride, url: url).compactMap(\.transcriptionEngine).first {
             return TranscriptionEngineKind(persisted: raw) ?? fallback
         }
         guard let raw = appOverride.transcriptionEngine else { return fallback }
@@ -50,7 +50,7 @@ import SwiftData
 
     func language(forBundleID bundleID: String?, url: String? = nil, fallback: DictationLanguage) -> DictationLanguage {
         guard let appOverride = fetch(bundleID) else { return fallback }
-        if let siteRule = matchingURLOverride(appOverride, url: url), siteRule.hasLanguageOverride {
+        if let siteRule = matchingURLOverrides(appOverride, url: url).first(where: \.hasLanguageOverride) {
             return DictationLanguage(isoCode: siteRule.languageISOCode)
         }
         guard appOverride.hasLanguageOverride else { return fallback }
@@ -59,20 +59,33 @@ import SwiftData
 
     func hasLanguageOverride(forBundleID bundleID: String?, url: String? = nil) -> Bool {
         guard let appOverride = fetch(bundleID) else { return false }
-        return matchingURLOverride(appOverride, url: url)?.hasLanguageOverride == true || appOverride.hasLanguageOverride
+        return matchingURLOverrides(appOverride, url: url).contains(where: \.hasLanguageOverride) || appOverride.hasLanguageOverride
     }
 
     /// The frontmost browser tab's URL for override resolution — but only
     /// when this app's override actually has site rules to match against.
     /// Reading the URL costs a synchronous Apple Event round trip into the
-    /// browser (`BrowserURLReader`, main thread, no timeout) and, on first
-    /// use, triggers the macOS Automation permission prompt — too much to
-    /// pay on every begin and end when no site rules exist. With no rules,
-    /// `matchingURLOverride` could never match anything, so resolving with a
-    /// `nil` URL is identical.
+    /// browser (`BrowserURLReader`, main thread, 1-second Apple Event timeout)
+    /// and, on first use, triggers the macOS Automation permission prompt —
+    /// too much to pay on every begin and end when no site rules exist. With
+    /// no rules, `matchingURLOverrides` could never match anything, so
+    /// resolving with a `nil` URL is identical.
     func resolutionURL(forBundleID bundleID: String?) -> String? {
         guard let appOverride = fetch(bundleID), !appOverride.urlOverrides.isEmpty else { return nil }
         return BrowserURLReader.currentURL(forBundleID: bundleID)
+    }
+
+    /// Extracts a clean lowercased host from a typed or pasted site pattern
+    /// (e.g. `"https://mail.google.com/inbox"`, `"mail.google.com/inbox"`,
+    /// or `"mail.google.com."` → `"mail.google.com"`). Returns `nil` when no
+    /// valid host can be extracted.
+    nonisolated static func normalizedHostPattern(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+        guard let rawHost = URLComponents(string: candidate)?.host else { return nil }
+        let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return host.isEmpty ? nil : host
     }
 
     /// Finds or creates the override record for `bundleID` and applies
@@ -97,15 +110,16 @@ import SwiftData
         save()
     }
 
-    /// Finds or creates a site rule for `pattern` under `appOverride` (case-
-    /// insensitively — `Gmail.com` and `gmail.com` are the same rule) and
-    /// applies `mutate` to it, mirroring `update(bundleID:_:)`'s shape one
-    /// layer down.
+    /// Finds or creates a site rule for `pattern` under `appOverride` (after
+    /// normalizing pasted URLs/paths/casing — `https://Gmail.com/inbox` and
+    /// `gmail.com` are the same rule) and applies `mutate` to it, mirroring
+    /// `update(bundleID:_:)`'s shape one layer down.
     func updateURLOverride(on appOverride: AppOverride, pattern: String, _ mutate: (URLOverride) -> Void) {
-        let trimmed = pattern.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !trimmed.isEmpty else { return }
-        let override = appOverride.urlOverrides.first { $0.urlPattern.lowercased() == trimmed } ?? {
-            let created = URLOverride(urlPattern: trimmed)
+        guard let normalized = Self.normalizedHostPattern(pattern) else { return }
+        let override = appOverride.urlOverrides.first {
+            (Self.normalizedHostPattern($0.urlPattern) ?? $0.urlPattern.lowercased()) == normalized
+        } ?? {
+            let created = URLOverride(urlPattern: normalized)
             context.insert(created)
             appOverride.urlOverrides.append(created)
             return created
@@ -120,16 +134,26 @@ import SwiftData
         save()
     }
 
-    /// The most specific matching site rule for `url`'s host — an exact
-    /// host match, or `url`'s host being a subdomain of the rule's pattern
-    /// (`mail.google.com` matches a `google.com` rule, but a `google.com`
-    /// tab does not match a `mail.google.com` rule). When more than one
-    /// rule matches, the longer (more specific) pattern wins.
-    private func matchingURLOverride(_ appOverride: AppOverride, url: String?) -> URLOverride? {
-        guard let url, let host = URLComponents(string: url)?.host?.lowercased() else { return nil }
+    /// All matching site rules for `url`'s host, sorted longest-first (most
+    /// specific to least specific) — an exact host match, or `url`'s host
+    /// being a subdomain of the rule's pattern (`mail.google.com` matches
+    /// both `mail.google.com` and `google.com`, in that order, while a
+    /// `google.com` tab does not match `mail.google.com`). Each property
+    /// resolves through this list in order before falling back to the app
+    /// override.
+    private func matchingURLOverrides(_ appOverride: AppOverride, url: String?) -> [URLOverride] {
+        guard let url,
+              let rawHost = URLComponents(string: url)?.host,
+              let host = Self.normalizedHostPattern(rawHost)
+        else { return [] }
         return appOverride.urlOverrides
-            .filter { host == $0.urlPattern || host.hasSuffix(".\($0.urlPattern)") }
-            .max { $0.urlPattern.count < $1.urlPattern.count }
+            .compactMap { rule -> (rule: URLOverride, pattern: String)? in
+                guard let pattern = Self.normalizedHostPattern(rule.urlPattern) else { return nil }
+                guard host == pattern || host.hasSuffix(".\(pattern)") else { return nil }
+                return (rule, pattern)
+            }
+            .sorted { $0.pattern.count > $1.pattern.count }
+            .map(\.rule)
     }
 
     private func fetch(_ bundleID: String?) -> AppOverride? {

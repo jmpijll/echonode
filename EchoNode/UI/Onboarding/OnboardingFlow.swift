@@ -52,16 +52,24 @@ nonisolated enum OnboardingShortcut {
 }
 
 nonisolated enum OnboardingLanguages {
+    private static let supportedCodes = Set(DictationLanguage.selectable.compactMap(\.isoCode))
+
     static func common(systemCode: String?) -> [String] {
-        unique([systemCode].compactMap(\.self) + ["en", "nl", "de", "fr", "es"])
+        unique([supported(systemCode, in: supportedCodes)].compactMap(\.self) + ["en", "nl", "de", "fr", "es"])
     }
 
     static func all(systemCode: String?, available: [String]) -> [String] {
-        unique(common(systemCode: systemCode) + available)
+        let supportedCode = supported(systemCode, in: Set(available))
+        return unique([supportedCode].compactMap(\.self) + ["en", "nl", "de", "fr", "es"] + available)
     }
 
     static func preselected(systemCode: String?) -> [String] {
-        unique([systemCode].compactMap(\.self) + ["en"])
+        unique([supported(systemCode, in: supportedCodes)].compactMap(\.self) + ["en"])
+    }
+
+    private static func supported(_ code: String?, in supported: Set<String>) -> String? {
+        guard let normalized = code?.lowercased(), supported.contains(normalized) else { return nil }
+        return normalized
     }
 
     private static func unique(_ codes: [String]) -> [String] {
