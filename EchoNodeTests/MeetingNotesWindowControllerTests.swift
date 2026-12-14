@@ -306,5 +306,44 @@ struct MeetingNotesWindowControllerTests {
         #expect(controller.speakers.isEmpty)
         #expect(controller.names.isEmpty)
         #expect(!controller.isSaving)
+        #expect(controller.activePublicationTaskCount == 0)
+    }
+
+    @Test func historySaveFailureIsSurfacedAndClearedOnRetrySave() async throws {
+        struct SyntheticHistorySaveError: Error {}
+        var shouldFailSave = true
+        let container = try makeContainer()
+        let history = HistoryStore(
+            context: container.mainContext,
+            saveContext: { ctx in
+                if shouldFailSave {
+                    throw SyntheticHistorySaveError()
+                }
+                try ctx.save()
+            }
+        )
+        let audioURL = try makeTempAudioURL()
+        defer { try? FileManager.default.removeItem(at: audioURL.deletingLastPathComponent()) }
+
+        let controller = MeetingNotesWindowController(coordinator: makeCoordinator(), history: history)
+        controller.includeNotes = false
+        controller.selectFile(audioURL)
+        controller.start()
+        await controller.waitUntilFinished()
+
+        #expect(controller.savedDestination != nil)
+        #expect(!controller.saveFailed)
+        #expect(controller.historySaveFailed)
+        #expect(controller.warning != nil)
+        #expect(controller.activePublicationTaskCount == 0)
+
+        shouldFailSave = false
+        await controller.save()
+
+        #expect(!controller.historySaveFailed)
+        #expect(controller.warning == nil)
+        let entries = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(entries.count == 1)
+        #expect(entries.first?.engine == "meeting")
     }
 }

@@ -83,6 +83,10 @@ import Observation
     var streamingInput: AsyncStream<[Float]>.Continuation?
     var dictationID: UUID?
     var endingDictationID: UUID?
+    /// Claimed recovery spools that were recovered under volatile in-memory
+    /// storage and kept on disk until persistent storage returns or the user
+    /// discards them from the menu bar.
+    var pendingVolatileRecoveries: [RecordingRecovery.ClaimedSpoolReference] = []
 
     init(
         appState: AppState,

@@ -9,6 +9,20 @@ nonisolated extension RecordingRecovery {
     private static let claimedPrefix = "recovery-claimed-"
     private static let spoolSuffix = ".raw"
 
+    /// Lightweight reference to a claimed spool file on disk, produced
+    /// synchronously at launch without reading PCM samples into memory.
+    struct ClaimedSpoolReference: Sendable, Equatable, Hashable {
+        let id: String
+        let url: URL
+    }
+
+    /// Outcome of synchronous Phase 1 launch claiming: lightweight references
+    /// to every claimed spool oldest-first, plus any promotion error messages.
+    struct PendingClaimBatch: Sendable {
+        let references: [ClaimedSpoolReference]
+        let promotionErrors: [String]
+    }
+
     /// An orphaned recording moved to a unique claimed path so it remains
     /// durable on disk until recovery explicitly finishes and calls `acknowledge()`.
     struct ClaimedRecording: Sendable {
@@ -78,46 +92,73 @@ nonisolated extension RecordingRecovery {
         matchingURLsOldestFirst(matching: Self.isActiveSpoolFileName)
     }
 
-    /// Synchronous by design: atomically promotes every orphaned active spool
-    /// (`recovery.raw` and `recovery-<UUID>.raw`) into its own unique
-    /// `recovery-claimed-<UUID>.raw` file AND collects any already-claimed
-    /// spools from earlier interrupted launches, ordered oldest-first.
-    func claimOrphanedRecordings() -> [ClaimedRecording] {
-        claimOrphanedRecordingsResult().compactMap(\.recording)
-    }
-
-    /// Same multi-spool durable claim as `claimOrphanedRecordings()`, returning
-    /// typed diagnostics for every discovered claimed/orphaned spool file.
-    func claimOrphanedRecordingsResult() -> [ClaimResult] {
-        // Anything already queued must land before any file is moved or read.
+    /// Phase 1 (synchronous at launch, before hotkeys start): drains queued
+    /// writer work, atomically promotes active orphaned spools (`recovery.raw`
+    /// and `recovery-<UUID>.raw`) to unique `recovery-claimed-<UUID>.raw`
+    /// filenames, and collects every claimed spool oldest-first without reading
+    /// PCM sample bytes into memory.
+    func claimPendingSpoolReferences() -> PendingClaimBatch {
+        // Anything already queued must land before any file is moved or listed.
         queue.sync {}
-        var results = promoteActiveSpools()
-        for url in matchingURLsOldestFirst(matching: Self.isClaimedFileName) {
-            let result = readClaimedFile(at: url)
-            switch result {
-            case .tooShort, .truncated, .oversized:
-                _ = removeFile(at: url)
-                results.append(result)
-            case .claimed, .unreadable:
-                results.append(result)
-            case .none:
-                break
-            }
+        let promotionErrors = promoteActiveSpools()
+        let references = matchingURLsOldestFirst(matching: Self.isClaimedFileName).map {
+            ClaimedSpoolReference(id: $0.lastPathComponent, url: $0)
         }
-        return results
+        return PendingClaimBatch(references: references, promotionErrors: promotionErrors)
     }
 
-    /// Convenience wrapper returning the oldest claimed recording, if any.
-    func claimOrphanedRecording() -> ClaimedRecording? {
-        claimOrphanedRecordings().first
+    /// Phase 2 (called lazily off the main actor, one spool at a time):
+    /// validates and reads PCM samples for a single claimed spool reference.
+    /// Short, truncated, or oversized spools are removed immediately; unreadable
+    /// spools are quarantined so they never loop across launches.
+    func readClaimedSpool(_ reference: ClaimedSpoolReference) -> ClaimResult {
+        let result = readClaimedFile(at: reference.url)
+        switch result {
+        case .tooShort, .truncated, .oversized:
+            _ = removeFile(at: reference.url)
+            removeMetadata(for: reference.url)
+        case let .unreadable(reason):
+            _ = quarantineClaimedRecording(at: reference.url, reason: reason)
+        case .claimed, .none:
+            break
+        }
+        return result
     }
 
-    /// Convenience wrapper returning the first claim diagnostic, or `.none`.
-    func claimOrphanedRecordingResult() -> ClaimResult {
-        claimOrphanedRecordingsResult().first ?? .none
-    }
+    #if DEBUG
+        /// Test convenience: synchronously claims and reads every pending spool.
+        func claimOrphanedRecordings() -> [ClaimedRecording] {
+            claimOrphanedRecordingsResult().compactMap(\.recording)
+        }
 
-    /// Unlinks a specific claimed recovery file once recovery completes durably.
+        /// Test convenience: synchronously claims and reads every pending spool,
+        /// returning typed diagnostics for each promotion failure or spool.
+        func claimOrphanedRecordingsResult() -> [ClaimResult] {
+            let batch = claimPendingSpoolReferences()
+            var results: [ClaimResult] = batch.promotionErrors.map { .unreadable($0) }
+            for reference in batch.references {
+                let result = readClaimedSpool(reference)
+                if case .none = result {
+                    continue
+                }
+                results.append(result)
+            }
+            return results
+        }
+
+        /// Test convenience: synchronously claims and reads the oldest spool.
+        func claimOrphanedRecording() -> ClaimedRecording? {
+            claimOrphanedRecordings().first
+        }
+
+        /// Test convenience: returns the first claim diagnostic, or `.none`.
+        func claimOrphanedRecordingResult() -> ClaimResult {
+            claimOrphanedRecordingsResult().first ?? .none
+        }
+    #endif
+
+    /// Unlinks a specific claimed recovery file and its sidecar metadata once
+    /// recovery completes durably or is explicitly discarded.
     @discardableResult
     func acknowledgeClaimedRecording(at url: URL) -> Bool {
         let target = url.standardizedFileURL
@@ -125,12 +166,16 @@ nonisolated extension RecordingRecovery {
         guard parent == baseDirectory.standardizedFileURL, Self.isClaimedFileName(target.lastPathComponent) else {
             return false
         }
-        return removeFile(at: target)
+        let removed = removeFile(at: target)
+        if removed {
+            removeMetadata(for: target)
+        }
+        return removed
     }
 
-    private func promoteActiveSpools() -> [ClaimResult] {
+    private func promoteActiveSpools() -> [String] {
         let fileManager = FileManager.default
-        var failures: [ClaimResult] = []
+        var failures: [String] = []
         for source in activeSpoolURLs {
             let uniqueName = "\(Self.claimedPrefix)\(UUID().uuidString)\(Self.spoolSuffix)"
             let destination = baseDirectory.appending(path: uniqueName, directoryHint: .notDirectory)
@@ -141,7 +186,7 @@ nonisolated extension RecordingRecovery {
                     continue
                 }
                 Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
-                failures.append(.unreadable(error.localizedDescription))
+                failures.append(error.localizedDescription)
             }
         }
         return failures
@@ -296,7 +341,7 @@ nonisolated extension RecordingRecovery {
         return nil
     }
 
-    private func removeFile(at url: URL) -> Bool {
+    func removeFile(at url: URL) -> Bool {
         do {
             try removeClaimedFile(url)
             return true
@@ -311,7 +356,7 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    private static func isMissingFileError(_ error: any Error) -> Bool {
+    static func isMissingFileError(_ error: any Error) -> Bool {
         if let cocoaError = error as? CocoaError, cocoaError.code == .fileNoSuchFile {
             return true
         }

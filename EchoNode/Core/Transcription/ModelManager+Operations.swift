@@ -147,7 +147,10 @@ extension ModelManager {
     /// when any other operation next looks.
     @discardableResult
     func startUnload(_ kind: TranscriptionEngineKind, engine: any TranscriptionEngine) -> Task<Void, Never> {
-        precondition(inFlightUnloads[kind] == nil, "an unload is already registered for \(kind)")
+        if let existing = inFlightUnloads[kind] {
+            Log.asr.error("Unload already registered for \(kind.rawValue, privacy: .public); reusing in-flight task")
+            return existing
+        }
         let task = Task { await unload(kind, engine: engine) }
         inFlightUnloads[kind] = task
         return task

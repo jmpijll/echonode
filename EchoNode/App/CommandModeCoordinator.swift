@@ -156,6 +156,9 @@ import Observation
     func setOutcome(_ outcome: CommandOutcome) {
         lastOutcome = outcome
         lastOutcomeSetAt = Date()
+        if case let .generationFailed(detail) = outcome {
+            Log.ai.error("Command Mode generation failed: \(detail, privacy: .public)")
+        }
         Log.app.info("Outcome: \(outcome.statusDescription, privacy: .private)")
     }
 
@@ -318,12 +321,12 @@ import Observation
                 return .cancelled
             case .emptyOutput:
                 return .emptyOutput
-            case let .failed(message):
-                return .failed(message)
+            case let .failed(detail):
+                return .generationFailed(detail)
             }
         } catch {
             Log.asr.error("Command Mode transcription failed: \(error.localizedDescription, privacy: .public)")
-            return .failed(error.localizedDescription)
+            return .failed(String(localized: "Could not transcribe your spoken instruction. Try again."))
         }
     }
 
@@ -345,6 +348,9 @@ import Observation
         history.record(
             text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine.rawValue
         )
+        if !history.lastSaveSucceeded {
+            return delivery == .failed ? .insertionAndHistorySaveFailed : .historySaveFailed
+        }
         return delivery.hudFlash
     }
 }

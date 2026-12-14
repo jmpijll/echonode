@@ -339,4 +339,22 @@ private struct RemovalFailure: Error {}
         #expect(await !engine.hasModelFilesOnDisk)
         #expect(await !engine.hasModelFilesOnDisk(knownDirectory: nil))
     }
+
+    @Test func duplicateStartUnloadReusesInFlightTaskWithoutTrapping() async {
+        let parakeet = FakeEngine(blockUnload: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let manager = fixture.manager
+        #expect(await manager.prepare(.parakeet))
+
+        let first = manager.startUnload(.parakeet, engine: parakeet)
+        let second = manager.startUnload(.parakeet, engine: parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+
+        await parakeet.finishUnload()
+        await first.value
+        await second.value
+
+        #expect(await parakeet.unloadCallCount == 1)
+        #expect(!manager.isInUse(.parakeet))
+    }
 }

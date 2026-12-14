@@ -45,6 +45,9 @@ nonisolated enum CaptureOutcome {
     /// status line can say what actually happened instead of looking like an
     /// ordinary dictation the user doesn't remember making.
     case recovered(CapturedDictation)
+    /// An orphaned recording could not be recovered (damaged/unreadable spool,
+    /// or repeated transcription failures exhausted the retry budget).
+    case recoveryFailed
     /// VAD found nothing but silence (e.g. an accidental hotkey tap), or the
     /// trimmed speech was too short for the ASR engine to process.
     case silence
@@ -88,6 +91,8 @@ nonisolated enum CaptureOutcome {
             // already safely in History (the whole point of recovering it),
             // so the status line just needs to say what happened, not repeat it.
             String(localized: "Recovered a dictation after a restart — saved to History.")
+        case .recoveryFailed:
+            String(localized: "A recording from before the restart couldn\u{2019}t be recovered.")
         case .silence:
             String(localized: "Last capture: no speech detected")
         case .disabled:

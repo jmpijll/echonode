@@ -54,12 +54,20 @@ struct HUDFlashTests {
     }
 
     @Test(arguments: [
-        HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .cleanupUndone,
-        .undoCopiedToClipboard, .languageSwitched("German"), .languageSuggestionsOff, .protectedFieldNotRead
+        HUDFlash.noSpeech, .pastedViaClipboard, .microphoneAccessNeeded, .insertionFailed, .historySaveFailed,
+        .insertionAndHistorySaveFailed, .cleanupUndone, .undoCopiedToClipboard, .languageSwitched("German"),
+        .languageSuggestionsOff, .protectedFieldNotRead
     ])
     func everyFlashHasATextAndAGlyph(flash: HUDFlash) {
         #expect(!flash.message.isEmpty)
         #expect(!flash.symbol.isEmpty)
+    }
+
+    @Test func historySaveFailuresAreProblemsWithoutActionButtons() {
+        #expect(HUDFlash.historySaveFailed.isProblem)
+        #expect(HUDFlash.historySaveFailed.action == nil)
+        #expect(HUDFlash.insertionAndHistorySaveFailed.isProblem)
+        #expect(HUDFlash.insertionAndHistorySaveFailed.action == nil)
     }
 
     @Test func switchingAndOptingOutAreNotProblems() {

@@ -9,11 +9,13 @@ nonisolated enum HUDMode {
 
 /// A short outcome message the HUD flashes after a dictation or command, for
 /// results that would otherwise be visible only in the menu bar's status line.
-nonisolated enum HUDFlash: Equatable {
+nonisolated enum HUDFlash: Equatable, Hashable {
     case noSpeech
     case pastedViaClipboard
     case microphoneAccessNeeded
     case insertionFailed
+    case historySaveFailed
+    case insertionAndHistorySaveFailed
     case cleanupUndone
     case undoCopiedToClipboard
     case protectedFieldNotRead
@@ -27,6 +29,8 @@ nonisolated enum HUDFlash: Equatable {
         case .pastedViaClipboard: String(localized: "Pasted via clipboard")
         case .microphoneAccessNeeded: String(localized: "Microphone access needed")
         case .insertionFailed: String(localized: "Couldn't insert — saved to History")
+        case .historySaveFailed: String(localized: "Couldn't save to History")
+        case .insertionAndHistorySaveFailed: String(localized: "Couldn't insert or save to History")
         case .cleanupUndone: String(localized: "Cleanup undone")
         case .undoCopiedToClipboard: String(localized: "Couldn't undo here — original copied")
         case .protectedFieldNotRead: String(localized: "Protected field — not read")
@@ -41,7 +45,7 @@ nonisolated enum HUDFlash: Equatable {
         case .noSpeech: "waveform.slash"
         case .pastedViaClipboard: "doc.on.clipboard"
         case .microphoneAccessNeeded: "mic.slash.fill"
-        case .insertionFailed: "exclamationmark.triangle.fill"
+        case .insertionFailed, .historySaveFailed, .insertionAndHistorySaveFailed: "exclamationmark.triangle.fill"
         case .cleanupUndone: "arrow.uturn.backward"
         case .undoCopiedToClipboard: "doc.on.clipboard"
         case .protectedFieldNotRead: "lock.fill"
@@ -54,7 +58,8 @@ nonisolated enum HUDFlash: Equatable {
     /// Problems the user has to act on stay up a little longer than notices.
     var isProblem: Bool {
         switch self {
-        case .microphoneAccessNeeded, .insertionFailed, .undoCopiedToClipboard, .protectedFieldNotRead: true
+        case .microphoneAccessNeeded, .insertionFailed, .historySaveFailed, .insertionAndHistorySaveFailed,
+             .undoCopiedToClipboard, .protectedFieldNotRead: true
         case .noSpeech, .pastedViaClipboard, .cleanupUndone, .languageSwitched, .languageSuggestionsOff, .copiedToClipboard: false
         }
     }
@@ -69,7 +74,7 @@ nonisolated enum HUDFlash: Equatable {
         case .microphoneAccessNeeded: .openSystemSettings
         case .insertionFailed, .pastedViaClipboard: .copyLastDictation
         case .noSpeech, .cleanupUndone, .undoCopiedToClipboard, .protectedFieldNotRead, .languageSwitched,
-             .languageSuggestionsOff, .copiedToClipboard: nil
+             .languageSuggestionsOff, .copiedToClipboard, .historySaveFailed, .insertionAndHistorySaveFailed: nil
         }
     }
 

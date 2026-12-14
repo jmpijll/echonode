@@ -28,10 +28,16 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
     private let exporter: any MeetingNotesExporting
     private var panel: NSPanel?
     private var entry: DictationHistoryEntry?
-    /// Every publication task started by this window, oldest first.
-    /// `waitUntilFinished()` awaits the whole list, so a caller never has to poll
-    /// for a replaced run's late export.
-    private var publicationTasks: [Task<Void, Never>] = []
+    /// Every in-flight publication task started by this window, pruned as each
+    /// task finishes so long-lived windows never retain completed tasks.
+    /// `waitUntilFinished()` awaits every remaining task so a caller never has
+    /// to poll for a replaced run's late export.
+    private var publicationTasks: [UUID: Task<Void, Never>] = [:]
+    #if DEBUG
+        var activePublicationTaskCount: Int {
+            publicationTasks.count
+        }
+    #endif
     /// Identifies the run that owns `publicationTasks` and every value published
     /// below it, so cancelling or restarting a meeting never lands a prior run's
     /// output.
@@ -42,6 +48,9 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
     /// never hides behind a good note.
     private(set) var savedDestination: URL?
     private(set) var saveFailed = false
+    /// Whether saving this meeting's entry to History failed, tracked
+    /// independently of the Markdown export and draft-notes outcome.
+    private(set) var historySaveFailed = false
     /// The run whose Markdown write is in flight. Scoped to that run, so a
     /// previous run's pending write can never disable the current controls.
     private(set) var savingRunID: UUID?
@@ -88,6 +97,7 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         entry = nil
         names = [:]
         saveFailed = false
+        historySaveFailed = false
         failure = nil
     }
 
@@ -103,16 +113,24 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         entry = nil
         names = [:]
         saveFailed = false
+        historySaveFailed = false
         failure = nil
-        let task = Task { await publish(runID: runID, beside: source) }
-        publicationTasks.append(task)
+        let taskID = UUID()
+        let task = Task { [weak self] in
+            defer { self?.publicationTasks[taskID] = nil }
+            await self?.publish(runID: runID, beside: source)
+        }
+        publicationTasks[taskID] = task
     }
 
     /// Awaits every publication this window has started, including a cancelled or
-    /// replaced run's late export.
+    /// replaced run's late export, until none remain active.
     func waitUntilFinished() async {
-        for task in publicationTasks {
-            await task.value
+        while !publicationTasks.isEmpty {
+            let pending = Array(publicationTasks.values)
+            for task in pending {
+                await task.value
+            }
         }
     }
 
@@ -126,27 +144,32 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    /// The truthful state of the two independent outcomes, draft notes and the
-    /// Markdown file, stated so neither one claims the other succeeded.
+    /// The truthful state of draft notes, the Markdown file, and the History
+    /// entry, stated so none claims another succeeded.
     var warning: String? {
         guard let result = coordinator.result else { return nil }
-        if result.notesFailed, saveFailed {
-            return String(
+        let baseWarning: String? = if result.notesFailed, saveFailed {
+            String(
                 localized: "Draft notes could not be generated, and the Markdown file could not be saved. Copy the transcript below."
             )
-        }
-        if result.notesFailed {
+        } else if result.notesFailed {
             // "Saved" is only claimed once the file really exists; while the
             // export is still in flight the transcript is merely ready.
             if savedDestination == nil {
-                return String(localized: "Draft notes could not be generated. The speaker transcript is ready below.")
+                String(localized: "Draft notes could not be generated. The speaker transcript is ready below.")
+            } else {
+                String(localized: "Draft notes could not be generated. The speaker transcript was saved.")
             }
-            return String(localized: "Draft notes could not be generated. The speaker transcript was saved.")
+        } else if saveFailed {
+            String(localized: "The speaker transcript is ready, but the Markdown file could not be saved.")
+        } else {
+            nil
         }
-        if saveFailed {
-            return String(localized: "The speaker transcript is ready, but the Markdown file could not be saved.")
+        guard historySaveFailed else { return baseWarning }
+        if let baseWarning {
+            return String(localized: "\(baseWarning) The meeting transcript could not be saved to History.")
         }
-        return nil
+        return String(localized: "The meeting transcript could not be saved to History.")
     }
 
     /// Publishes a finished run: speaker names, the Library entry and the first
@@ -158,7 +181,15 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
             names[label] = label
         }
         let text = document
-        entry = history.record(text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: "meeting")
+        let recorded = history.record(text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: "meeting")
+        if history.lastSaveSucceeded {
+            entry = recorded
+            historySaveFailed = false
+        } else {
+            entry = nil
+            historySaveFailed = true
+            Log.app.error("Could not save the meeting notes to History")
+        }
         await export(text, for: runID, beside: source)
     }
 
@@ -205,6 +236,18 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         guard self.runID == runID, !saveFailed else { return }
         if let entry, entry.modelContext != nil, !entry.isDeleted {
             history.replaceText(of: entry, text: text, rawText: text, engine: "meeting")
+            historySaveFailed = !history.lastSaveSucceeded
+            if historySaveFailed {
+                Log.app.error("Could not update the meeting notes in History")
+            }
+        } else if historySaveFailed, let result = coordinator.result {
+            let recorded = history.record(text: text, rawText: text, targetAppBundleID: nil, duration: result.duration, engine: "meeting")
+            if history.lastSaveSucceeded {
+                entry = recorded
+                historySaveFailed = false
+            } else {
+                Log.app.error("Could not save the meeting notes to History")
+            }
         }
     }
 

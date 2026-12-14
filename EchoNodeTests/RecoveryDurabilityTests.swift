@@ -40,7 +40,7 @@ private actor RecoveryStubEngine: TranscriptionEngine, StreamingTranscriptionEng
         case succeed(String)
         case succeedSequence([String])
         case fail
-        case blockUntilCancelled
+        case blockUntilCancelled(TestGate)
     }
 
     init(mode: Mode) {
@@ -78,7 +78,8 @@ private actor RecoveryStubEngine: TranscriptionEngine, StreamingTranscriptionEng
             return Transcript(text: next)
         case .fail:
             throw RecoverySyntheticFailure()
-        case .blockUntilCancelled:
+        case let .blockUntilCancelled(entered):
+            await entered.open()
             try await Task.sleep(for: .seconds(60))
             return Transcript(text: "never")
         }
@@ -354,22 +355,23 @@ struct RecoveryDurabilityTests {
     }
 
     @Test func cancelledRecoveryKeepsClaimedSpoolIntactForNextLaunch() async throws {
-        let rig = try Rig(engineMode: .blockUntilCancelled)
+        let entered = TestGate()
+        let rig = try Rig(engineMode: .blockUntilCancelled(entered))
         _ = rig.seedOrphanedSpool()
-        let claimed = try #require(rig.recovery.claimOrphanedRecording())
+        let batch = rig.recovery.claimPendingSpoolReferences()
+        let reference = try #require(batch.references.first)
 
         let task = Task {
-            await rig.coordinator.recoverPendingRecording(claimed)
+            await rig.coordinator.recoverPendingSpool(reference)
         }
-        for _ in 0 ..< 100 where rig.state.phase != .recoveringRecording {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await entered.arrive()
+        #expect(rig.state.phase == .recoveringRecording)
         task.cancel()
         await task.value
 
         #expect(rig.state.phase == .idle)
         #expect(try rig.entries().isEmpty)
-        #expect(FileManager.default.fileExists(atPath: claimed.url.path))
+        #expect(FileManager.default.fileExists(atPath: reference.url.path))
     }
 
     @Test func failedHistorySaveKeepsClaimedSpoolIntactForRetry() async throws {

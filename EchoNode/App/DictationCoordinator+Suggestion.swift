@@ -14,7 +14,14 @@ extension DictationCoordinator {
         let showSuggestion: (() -> Void)? = suggestion.map { suggestion in
             { [weak self] in self?.languageSuggestion.offer(suggestion) }
         }
-        if let undo {
+        let showUndoOrSuggestion: (() -> Void)? = if let undo {
+            { [weak self] in self?.cleanupUndo.offer(undo, then: showSuggestion) }
+        } else {
+            showSuggestion
+        }
+        if let flash, flash.isProblem {
+            hud.flash(flash, then: showUndoOrSuggestion)
+        } else if let undo {
             cleanupUndo.offer(undo, then: showSuggestion)
         } else if let flash {
             hud.flash(flash, then: showSuggestion)

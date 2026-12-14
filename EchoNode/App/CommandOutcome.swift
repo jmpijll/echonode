@@ -33,6 +33,9 @@ nonisolated enum CommandOutcome {
     /// The transcription model isn't downloaded/loaded yet — surfaced
     /// upfront, before recording starts.
     case modelPreparing(progress: Double)
+    /// Apple Intelligence failed to generate a result; raw technical `detail`
+    /// is logged via `Log.ai` rather than shown untranslated to the user.
+    case generationFailed(String)
     case failed(String)
     /// A start was refused because voice enrollment or launch recovery held
     /// the microphone/engine — surfaced so the hotkey doesn't look broken.
@@ -83,10 +86,13 @@ nonisolated enum CommandOutcome {
             case .recordingRecovery:
                 String(localized: "Command Mode did not start — a recovered recording was still being transcribed.")
             }
+        case .generationFailed:
+            // Raw framework details are logged through `Log.ai` so users see a
+            // clean localized message rather than untranslated Apple errors.
+            String(localized: "Command failed — Apple Intelligence couldn\u{2019}t complete the request. Try again.")
         case let .failed(message):
-            // `message` is a system/engine error description — not translated,
-            // and bounded so a multi-paragraph framework error can't blow up
-            // the menu bar row or its help text.
+            // `message` is a localized capture/transcription status message,
+            // bounded so unexpected text can't blow up the menu bar row.
             String(localized: "Command failed: \(StatusMessageFormatting.truncatedError(message))")
         case let .transformCompleted(presetName, _):
             // Deliberately no result preview here — same reasoning as

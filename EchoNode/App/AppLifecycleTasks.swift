@@ -142,11 +142,16 @@ extension AppDependencies {
     /// Starts monitoring, hotkey activation, and background launch tasks once
     /// at the end of app construction.
     func activateAndKickOffLaunchTasks() {
-        // Crash recovery must atomically claim every orphaned spool before
-        // hotkey monitoring activates — otherwise a hotkey pressed moments
-        // after launch could overwrite `recovery.raw` before launch recovery
-        // claims it.
-        let claimedRecordings = audioCapture.recovery.claimOrphanedRecordings()
+        // Phase 1: crash recovery claims pending orphaned spool filenames
+        // (`recovery.raw` and per-session `recovery-<UUID>.raw` files)
+        // synchronously before hotkey monitoring activates, so a live
+        // recording started moments after launch creates its own fresh spool
+        // and is never claimed as an orphan. PCM bytes are not read here; each
+        // claimed spool is loaded lazily off the main actor in Phase 2.
+        let claimBatch = audioCapture.recovery.claimPendingSpoolReferences()
+        for error in claimBatch.promotionErrors {
+            Log.audio.error("Launch recovery could not promote an orphaned spool: \(error, privacy: .public)")
+        }
 
         if !isUsingVolatileStorage {
             let history = history
@@ -163,7 +168,7 @@ extension AppDependencies {
         scratchpad.activate()
 
         lifecycleTasks.startLaunchWork { [weak self] in
-            await self?.runLaunchPreparation(claimedRecordings: claimedRecordings)
+            await self?.runLaunchPreparation(claimBatch: claimBatch)
         }
 
         let lifecycleTasks = lifecycleTasks
@@ -178,7 +183,7 @@ extension AppDependencies {
         Self.setShared(self)
     }
 
-    private func runLaunchPreparation(claimedRecordings: [RecordingRecovery.ClaimedRecording]) async {
+    private func runLaunchPreparation(claimBatch: RecordingRecovery.PendingClaimBatch) async {
         let engine = settings.transcriptionEngine
         let prepared = await modelManager.prepare(engine)
         guard !Task.isCancelled else { return }
@@ -192,16 +197,24 @@ extension AppDependencies {
         if settings.voiceLockEnabled {
             await voiceLockModel.prepare()
         }
-        guard !Task.isCancelled, !claimedRecordings.isEmpty else { return }
-        guard prepared else {
+        guard !Task.isCancelled else { return }
+        await recoverClaimedSpools(claimBatch, enginePrepared: prepared)
+    }
+
+    private func recoverClaimedSpools(_ claimBatch: RecordingRecovery.PendingClaimBatch, enginePrepared: Bool) async {
+        if !claimBatch.promotionErrors.isEmpty, claimBatch.references.isEmpty {
+            dictation.setOutcome(.recoveryFailed)
+        }
+        guard !claimBatch.references.isEmpty else { return }
+        guard enginePrepared else {
             Log.audio.warning(
                 "Skipping launch recovery because the speech engine is not ready; keeping recovery spool for retry"
             )
             return
         }
-        for claimed in claimedRecordings {
+        for reference in claimBatch.references {
             guard !Task.isCancelled else { break }
-            await dictation.recoverPendingRecording(claimed)
+            await dictation.recoverPendingSpool(reference)
         }
     }
 }
