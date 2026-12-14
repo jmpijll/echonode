@@ -85,11 +85,12 @@ actor InsightsEngine {
         self.fetchEntries = fetchEntries
     }
 
-    func summary(for key: HistoryKey, now: Date) throws -> InsightsSnapshot {
+    func summary(for key: HistoryKey, now: Date) async throws -> InsightsSnapshot {
         didStartWork()
         let entries = try entries(for: key)
+        let displayNames = await HistoryInsights.loadDisplayNames(for: entries)
         return InsightsSnapshot(
-            insights: HistoryInsights.compute(from: entries, displayNames: HistoryInsights.displayNames(for: entries)),
+            insights: HistoryInsights.compute(from: entries, displayNames: displayNames),
             coachSampleCount: DictationCoachInsights.sampleCount(in: entries, now: now),
             validUntil: DictationCoachInsights.nextWindowChange(in: entries, after: now)
         )

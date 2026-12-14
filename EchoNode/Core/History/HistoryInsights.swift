@@ -71,12 +71,29 @@ nonisolated struct HistoryInsights {
         }
     #endif
 
-    /// App names for every distinct bundle ID in `entries`.
-    static func displayNames(for entries: [InsightsEntry]) -> [String: String] {
-        Set(entries.compactMap(\.bundleID)).reduce(into: [:]) {
-            $0[$1] = InstalledApplicationDirectory.displayName(forBundleID: $1)
+    /// App names for every distinct bundle ID in `entries`, awaiting the async
+    /// application directory scan so callers on the Swift cooperative thread
+    /// pool never block on a semaphore.
+    static func loadDisplayNames(for entries: [InsightsEntry]) async -> [String: String] {
+        let bundleIDs = Set(entries.compactMap(\.bundleID))
+        guard !bundleIDs.isEmpty else { return [:] }
+        let installed = await InstalledApplicationDirectory.loadAll().reduce(into: [String: String]()) {
+            $0[$1.bundleID] = $1.displayName
+        }
+        return bundleIDs.reduce(into: [:]) {
+            $0[$1] = installed[$1] ?? $1
         }
     }
+
+    #if DEBUG
+        /// Synchronous app-name lookup for tests calling the DEBUG `compute(from:)`
+        /// convenience directly.
+        static func displayNames(for entries: [InsightsEntry]) -> [String: String] {
+            Set(entries.compactMap(\.bundleID)).reduce(into: [:]) {
+                $0[$1] = InstalledApplicationDirectory.displayName(forBundleID: $1)
+            }
+        }
+    #endif
 
     private static func wordCount(in text: String) -> Int {
         text.split(whereSeparator: \.isWhitespace).count
