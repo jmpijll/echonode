@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The floating HUD pill now hides cleanly after running a Transform or Casing action while an undo or language-suggestion pill is visible, and never lingers as an empty transparent panel.
+- Dragging the HUD pill near a screen edge now keeps its saved offset when a wider alert or warning temporarily clamps to the display edge, and the pill positions itself before appearing so it never flashes at the corner or on a stale display.
+- The HUD waveform resets to a clean baseline at the start of each new recording instead of showing the tail of the previous recording.
+
 ## [4.3.1] - 2026-12-14
 
 ### Fixed

@@ -54,6 +54,11 @@ struct RecordingHUDView: View {
             levelHistory.removeFirst()
             levelHistory.append(newLevel)
         }
+        .onChange(of: appState.recordingStartedAt) { _, startedAt in
+            if startedAt != nil {
+                levelHistory = [Float](repeating: 0, count: Self.barCount)
+            }
+        }
         .task(id: appState.recordingStartedAt) { await trackElapsed() }
     }
 

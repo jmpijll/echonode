@@ -10,7 +10,7 @@ import Observation
 /// Foundation Models → insert the result. Shares `AppState`'s phase machine
 /// with `DictationCoordinator`, so the two can never run concurrently.
 @MainActor @Observable final class CommandModeCoordinator {
-    private let appState: AppState
+    let appState: AppState
     private let settings: SettingsStore
     private let permissions: PermissionsService
     private let audio: AudioCaptureService
@@ -21,13 +21,15 @@ import Observation
     private let history: HistoryStore
     private let dictionary: DictionaryStore
     private let appOverrides: AppOverrideStore
-    private let commandSession: CommandModelSession
+    let commandSession: any CommandModelRunning
     private let prewarmer: DictationPrewarmer
     private let soundFeedback: SoundFeedback
     private let systemAudioMuter: SystemAudioMuter
-    private let transformRunner: TransformRunner
+    let transformRunner: TransformRunner
     /// Reads the selection Command Mode, Transforms and Casing rewrite, never from a protected field.
-    let selectionReader = SelectionReader()
+    let selectionReader: SelectionReader
+    let focusedElement: () -> AXUIElement?
+    private let frontmostBundleID: () -> String?
 
     /// Esc / ✕ cancel for the recording in progress; see `cancelRecording()`.
     private let cancelGate: RecordingCancelGate
@@ -66,11 +68,14 @@ import Observation
         history: HistoryStore,
         dictionary: DictionaryStore,
         appOverrides: AppOverrideStore,
-        commandSession: CommandModelSession,
+        commandSession: any CommandModelRunning,
         soundFeedback: SoundFeedback,
         systemAudioMuter: SystemAudioMuter,
         transformRunner: TransformRunner,
-        prewarmer: DictationPrewarmer
+        prewarmer: DictationPrewarmer,
+        selectionReader: SelectionReader = SelectionReader(),
+        focusedElement: @escaping () -> AXUIElement? = { FocusedAXElement.current(timeout: nil) },
+        frontmostBundleID: @escaping () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
     ) {
         self.appState = appState
         self.settings = settings
@@ -88,6 +93,9 @@ import Observation
         self.soundFeedback = soundFeedback
         self.systemAudioMuter = systemAudioMuter
         self.transformRunner = transformRunner
+        self.selectionReader = selectionReader
+        self.focusedElement = focusedElement
+        self.frontmostBundleID = frontmostBundleID
         cancelGate = RecordingCancelGate(appState: appState)
     }
 
@@ -157,8 +165,8 @@ import Observation
     /// which needs this exact check before doing anything else. `nil` means
     /// the caller already has its outcome set (`.disabled`) and should
     /// return immediately.
-    private func resolvedFrontmostTarget() -> (bundleID: String?, url: String?)? {
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+    func resolvedFrontmostTarget() -> (bundleID: String?, url: String?)? {
+        let bundleID = frontmostBundleID()
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
         guard !appOverrides.isDisabled(bundleID: bundleID, url: url) else {
             Log.app.info("Command Mode is disabled for the frontmost app")
@@ -217,6 +225,7 @@ import Observation
             prewarmer.beginRecording(intensity: .standard)
         } catch {
             Log.audio.error("Could not start capture: \(error.localizedDescription, privacy: .public)")
+            hud.hide()
             appState.transition(to: .idle)
             isRunning = false
             setOutcome(.failed(CaptureFailureStatus.couldNotStartRecording))
@@ -246,8 +255,8 @@ import Observation
         // gives the user time to switch windows/fields before the result is
         // actually inserted — see `InsertionService.insert(_:targeting:element:)`.
         let selectionRead = selectionReader.read()
-        let element = FocusedAXElement.current(timeout: nil)
-        let bundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let element = focusedElement()
+        let bundleID = frontmostBundleID()
         let url = appOverrides.resolutionURL(forBundleID: bundleID)
         // A protected field is neither read nor written to: no spoken
         // instruction may generate text into a password field either.
@@ -327,70 +336,5 @@ import Observation
             text: result.text, rawText: result.instruction, targetAppBundleID: bundleID, duration: 0, engine: result.engine.rawValue
         )
         return delivery.hudFlash
-    }
-
-    /// Runs a saved Transform preset against the current selection —
-    /// the menu-triggered counterpart to `beginCommand`/`endCommand` above,
-    /// skipping straight past the recording/transcribing steps since the
-    /// instruction is already known and stored. Requires a non-empty
-    /// selection: unlike spoken Command Mode, there's no "generate inline"
-    /// fallback here — a Transform is specifically "rewrite what's selected."
-    func runTransform(_ preset: TransformPreset) async {
-        guard appState.phase == .idle, let (bundleID, _) = resolvedFrontmostTarget() else { return }
-        guard commandSession.isAvailable else {
-            setOutcome(.unavailable)
-            return
-        }
-        guard let selection = selectionForMenuAction() else { return }
-        // Pinned alongside `selection` — the AI rewrite call below can
-        // take a moment, and insertion should still land in the field the
-        // selection came from even if focus has since moved on.
-        let element = FocusedAXElement.current(timeout: nil)
-        guard appState.transition(to: .generating) else { return }
-
-        let outcome = await transformRunner.presetOutcome(preset, selection: selection, commandSession: commandSession)
-        setOutcome(outcome)
-
-        var flash: HUDFlash?
-        if case let .transformCompleted(_, text) = outcome {
-            appState.transition(to: .inserting)
-            flash = await transformRunner.insertAndRecord(
-                text, rawText: preset.instruction, targeting: bundleID, element: element, engineTag: "transform"
-            )
-        }
-        appState.transition(to: .idle)
-        if let flash {
-            hud.flash(flash)
-        }
-    }
-
-    /// Deterministic casing conversion, the menu-triggered counterpart
-    /// to `runTransform` — but unlike a saved Transform (or spoken Command
-    /// Mode), this needs no Foundation Models call at all: camelCase/
-    /// snake_case/PascalCase/kebab-case each have exactly one correct
-    /// answer per input, computed directly by `CasingConverter`. Works even
-    /// when Apple Intelligence is unavailable, which is why there's no
-    /// `commandSession.isAvailable` guard here unlike every other method in
-    /// this coordinator.
-    func runCasing(_ style: CasingStyle) async {
-        guard appState.phase == .idle, let (bundleID, _) = resolvedFrontmostTarget() else { return }
-        guard let selection = selectionForMenuAction() else { return }
-        // Pinned alongside `selection` — same reasoning as `runTransform`,
-        // even though `CasingConverter` itself is synchronous/instant: keeps
-        // both menu-triggered rewrite paths consistent.
-        let element = FocusedAXElement.current(timeout: nil)
-        guard appState.transition(to: .generating) else { return }
-
-        let text = CasingConverter.convert(selection, to: style)
-        setOutcome(.transformCompleted(presetName: style.displayName, text: text))
-        appState.transition(to: .inserting)
-        let flash = await transformRunner.insertAndRecord(
-            text, rawText: "casing:\(style.rawValue)", targeting: bundleID, element: element, engineTag: "casing"
-        )
-
-        appState.transition(to: .idle)
-        if let flash {
-            hud.flash(flash)
-        }
     }
 }
