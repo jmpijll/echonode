@@ -19,11 +19,11 @@ import SwiftUI
     private let settings: SettingsStore
     private let design: HUDDesign
     private let visibleFrame: () -> NSRect?
+    private let isPrimaryMouseButtonDown: () -> Bool
     private var panel: DraggableHUDPanel?
     private var announcer: HUDAnnouncer?
     private var isPositioning = false
     private var lastContentSize: CGSize?
-    private(set) var orderFrontFrames: [NSRect] = []
     private lazy var flashPresenter = HUDFlashPresenter(
         appState: appState,
         present: { [weak self] in self?.showPanel() },
@@ -38,8 +38,12 @@ import SwiftUI
         panel?.frame
     }
 
-    func performUserDragForTesting(to origin: NSPoint) {
-        panel?.performUserDragForTesting(to: origin)
+    /// Optional test hook invoked right before `orderFrontRegardless()` with
+    /// the panel's frame; `nil` in production so no frame history is retained.
+    var onOrderFrontForTesting: ((NSRect) -> Void)?
+
+    func beginUserDragForTesting() {
+        panel?.beginUserDrag()
     }
 
     /// Right-click menu actions; wired by `AppDependencies`, which owns the
@@ -58,17 +62,27 @@ import SwiftUI
         audio: AudioCaptureService,
         settings: SettingsStore,
         design: HUDDesign = .standard,
-        visibleFrame: @escaping () -> NSRect? = { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame }
+        visibleFrame: @escaping () -> NSRect? = { (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame },
+        isPrimaryMouseButtonDown: @escaping () -> Bool = { (NSEvent.pressedMouseButtons & 1) != 0 }
     ) {
         self.appState = appState
         self.audio = audio
         self.settings = settings
         self.design = design
         self.visibleFrame = visibleFrame
+        self.isPrimaryMouseButtonDown = isPrimaryMouseButtonDown
         super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenParametersDidChange(_:)),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
         announcer = HUDAnnouncer(content: { [appState, audio] in
             Self.resolvedContent(appState: appState, audio: audio)
         })
+    }
+
+    isolated deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     private static func resolvedContent(appState: AppState, audio: AudioCaptureService) -> HUDPillContent? {
@@ -126,6 +140,7 @@ import SwiftUI
     func hide() {
         onTakeover?()
         flashPresenter.cancel()
+        panel?.cancelUserDrag()
         panel?.orderOut(nil)
     }
 
@@ -188,9 +203,10 @@ import SwiftUI
         panel.isMovableByWindowBackground = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.delegate = self
+        panel.isPrimaryMouseButtonDown = isPrimaryMouseButtonDown
         panel.onDoubleClick = { [weak self] in self?.resetPosition() }
         panel.onRightClick = { [weak self] event in self?.showContextMenu(for: event) }
-        panel.onOrderFront = { [weak self] frame in self?.orderFrontFrames.append(frame) }
+        panel.onOrderFront = { [weak self] frame in self?.onOrderFrontForTesting?(frame) }
         let hosting = NSHostingView(
             rootView: RecordingHUDView(
                 appState: appState, audio: audio, design: design,
@@ -219,11 +235,12 @@ import SwiftUI
     /// screen's visible frame so a position saved on a since-disconnected
     /// external display can never push the pill off-screen. `size` is
     /// the pill's current size.
-    private func position(_ panel: NSPanel, size: CGSize) {
+    private func position(_ panel: DraggableHUDPanel, size: CGSize) {
         guard let visible = visibleFrame() else { return }
         let frame = HUDPanelGeometry.frame(
             for: size, in: visible, offset: CGPoint(x: settings.hudOffsetX, y: settings.hudOffsetY)
         )
+        panel.cancelUserDrag()
         isPositioning = true
         defer { isPositioning = false }
         // Redrawn at once: the Liquid Glass shape otherwise keeps the old width until the next repaint.
@@ -236,6 +253,7 @@ import SwiftUI
     /// the pill currently is (e.g. mid streaming dictation) — a position
     /// reset shouldn't also silently resize it.
     private func resetPosition() {
+        panel?.cancelUserDrag()
         settings.hudOffsetX = 0
         settings.hudOffsetY = 0
         if let panel {
@@ -279,41 +297,28 @@ import SwiftUI
         resetPosition()
     }
 
+    @objc private func screenParametersDidChange(_ notification: Notification) {
+        panel?.cancelUserDrag()
+    }
+
+    func windowWillMove(_ notification: Notification) {
+        guard !isPositioning, isPrimaryMouseButtonDown() else { return }
+        panel?.beginUserDrag()
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        panel?.handleScreenChange()
+    }
+
     /// Persists a user drag as an offset from the default position (see
     /// `position(_:)`) only during a confirmed user drag. Programmatic
     /// repositions, screen-edge clamping, and AppKit display relocations are
     /// ignored so they never overwrite the user's saved offset.
     func windowDidMove(_ notification: Notification) {
-        guard !isPositioning, let panel, panel.isUserDragging, let visible = visibleFrame() else { return }
+        guard !isPositioning, let panel, panel.consumeUserDragMove(), let visible = visibleFrame() else { return }
         let offset = HUDPanelGeometry.offset(for: panel.frame.origin, size: panel.frame.size, in: visible)
         settings.hudOffsetX = offset.x
         settings.hudOffsetY = offset.y
-    }
-}
-
-/// Pure positioning and clamping math for the floating HUD panel.
-nonisolated enum HUDPanelGeometry {
-    static let bottomMargin: CGFloat = 24
-
-    static func defaultOrigin(in visibleFrame: NSRect, size: CGSize) -> NSPoint {
-        NSPoint(x: visibleFrame.midX - size.width / 2, y: visibleFrame.minY + bottomMargin)
-    }
-
-    static func frame(for size: CGSize, in visibleFrame: NSRect, offset: CGPoint) -> NSRect {
-        let origin = defaultOrigin(in: visibleFrame, size: size)
-        let offsetOrigin = NSPoint(x: origin.x + offset.x, y: origin.y + offset.y)
-        let maxX = max(visibleFrame.minX, visibleFrame.maxX - size.width)
-        let maxY = max(visibleFrame.minY, visibleFrame.maxY - size.height)
-        let clampedOrigin = NSPoint(
-            x: min(max(offsetOrigin.x, visibleFrame.minX), maxX),
-            y: min(max(offsetOrigin.y, visibleFrame.minY), maxY)
-        )
-        return NSRect(origin: clampedOrigin, size: size)
-    }
-
-    static func offset(for origin: NSPoint, size: CGSize, in visibleFrame: NSRect) -> CGPoint {
-        let defaultOrigin = defaultOrigin(in: visibleFrame, size: size)
-        return CGPoint(x: origin.x - defaultOrigin.x, y: origin.y - defaultOrigin.y)
     }
 }
 
@@ -333,32 +338,24 @@ private final class DraggableHUDPanel: NSPanel {
     var onDoubleClick: (() -> Void)?
     var onRightClick: ((NSEvent) -> Void)?
     var onOrderFront: ((NSRect) -> Void)?
-    private var activeDragDepth = 0
-
-    var isUserDragging: Bool {
-        activeDragDepth > 0
-    }
+    var isPrimaryMouseButtonDown: () -> Bool = { (NSEvent.pressedMouseButtons & 1) != 0 }
+    private var dragGate = HUDDragGate()
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown || event.type == .leftMouseDragged {
-            activeDragDepth += 1
-            defer { activeDragDepth -= 1 }
-            super.sendEvent(event)
-            return
+        switch event.type {
+        case .leftMouseDragged:
+            dragGate.beginDrag()
+        case .leftMouseUp:
+            dragGate.cancel()
+        default:
+            break
         }
         super.sendEvent(event)
     }
 
     override func performDrag(with event: NSEvent) {
-        activeDragDepth += 1
-        defer { activeDragDepth -= 1 }
+        dragGate.beginDrag()
         super.performDrag(with: event)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        activeDragDepth += 1
-        defer { activeDragDepth -= 1 }
-        super.mouseDown(with: event)
     }
 
     override func orderFrontRegardless() {
@@ -377,9 +374,19 @@ private final class DraggableHUDPanel: NSPanel {
         }
     }
 
-    func performUserDragForTesting(to origin: NSPoint) {
-        activeDragDepth += 1
-        defer { activeDragDepth -= 1 }
-        setFrameOrigin(origin)
+    func beginUserDrag() {
+        dragGate.beginDrag()
+    }
+
+    func cancelUserDrag() {
+        dragGate.cancel()
+    }
+
+    func handleScreenChange() {
+        dragGate.handleScreenChange(isPrimaryMouseButtonDown: isPrimaryMouseButtonDown())
+    }
+
+    func consumeUserDragMove() -> Bool {
+        dragGate.consumeMove(isPrimaryMouseButtonDown: isPrimaryMouseButtonDown())
     }
 }
