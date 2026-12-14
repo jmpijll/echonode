@@ -1,3 +1,4 @@
+import CryptoKit
 import FluidAudio
 import Foundation
 import SwiftUI
@@ -11,40 +12,77 @@ import SwiftUI
 /// against the text. Equal text and equal `confidenceData` can only produce
 /// the same highlight, which is what makes them the cache key.
 ///
-/// Bounded, least-recently-used: a long History scrolls through more
-/// transcripts than are worth holding, and highlighting one again is a scroll
-/// tick's work.
+/// Both parts of that key are stored as SHA-256 digests rather than the values:
+/// a History row's timings are a few hundred kilobytes, and passing a dictation
+/// through here must not leave the text lying around in memory after the store
+/// deletes or replaces it (`HistoryStore` empties this cache when it does).
+/// Hashing the UTF-8 *bytes* also keeps canonically equal strings apart: "é" as
+/// one scalar and as "e" plus a combining accent compare equal as `String`s, but
+/// they must not share a highlight rendered from the other's characters.
+///
+/// Bounded twice over — a fixed number of rows, and an estimated byte budget —
+/// because a History can hold transcript after transcript. Rows too large to be
+/// worth one of those slots are highlighted each time instead of cached.
 @MainActor
 final class ConfidenceHighlightCache {
+    private struct Key: Hashable {
+        let text: SHA256.Digest
+        let confidenceData: SHA256.Digest
+        /// Making the key's own lengths part of it keeps a slot's declared cost
+        /// tied to the bytes that produced the digest.
+        let textBytes: Int
+        let dataBytes: Int
+
+        init(text: String, confidenceData: Data) {
+            let utf8 = Data(text.utf8)
+            self.text = SHA256.hash(data: utf8)
+            self.confidenceData = SHA256.hash(data: confidenceData)
+            textBytes = utf8.count
+            dataBytes = confidenceData.count
+        }
+    }
+
     /// A decoded `nil` is a result too — undecodable timings never highlight
     /// anything, and re-decoding them on every pass would be wasted work.
     private struct Entry {
         let highlight: AttributedString?
-    }
-
-    private struct Key: Hashable {
-        let text: String
-        let confidenceData: Data
+        let bytes: Int
     }
 
     /// One screenful of rows, with room for the ones just scrolled past and for
     /// a row showing both its text and its raw text.
-    static let defaultLimit = 64
+    static let defaultLimit = 32
+    /// ~2 MB of estimated highlight storage.
+    static let defaultByteBudget = 2 * 1024 * 1024
+    /// A single transcript above this is not cached: it would evict every other
+    /// row for one entry.
+    static let defaultMaximumEntryBytes = 512 * 1024
+    /// An `AttributedString` keeps its own copy of the characters plus their
+    /// attribute runs, so this deliberately overestimates what one row costs;
+    /// the point is to bound memory, not to measure it.
+    private static let estimatedBytesPerCharacter = 3
 
     /// The cache the History list renders through.
     static let shared = ConfidenceHighlightCache()
 
     private let limit: Int
+    private let byteBudget: Int
+    private let maximumEntryBytes: Int
     private let decode: @MainActor (Data) -> [TokenTiming]?
     private var entries: [Key: Entry] = [:]
     /// Keys in use order, least recent first; never longer than `limit`.
     private var recency: [Key] = []
+    private var cachedBytes = 0
 
     init(
         limit: Int = ConfidenceHighlightCache.defaultLimit,
+        byteBudget: Int = ConfidenceHighlightCache.defaultByteBudget,
+        maximumEntryBytes: Int = ConfidenceHighlightCache.defaultMaximumEntryBytes,
         decode: @escaping @MainActor (Data) -> [TokenTiming]? = ConfidenceHighlightCache.decodeTimings
     ) {
         self.limit = max(1, limit)
+        self.byteBudget = max(0, byteBudget)
+        self.maximumEntryBytes = maximumEntryBytes
         self.decode = decode
     }
 
@@ -57,8 +95,11 @@ final class ConfidenceHighlightCache {
             return entry.highlight
         }
         let highlight = decode(confidenceData).map { ConfidenceHighlighter.highlighted(text, tokenTimings: $0) }
-        entries[key] = Entry(highlight: highlight)
+        let bytes = key.textBytes * Self.estimatedBytesPerCharacter
+        guard bytes <= maximumEntryBytes else { return highlight }
+        entries[key] = Entry(highlight: highlight, bytes: bytes)
         recency.append(key)
+        cachedBytes += bytes
         evictOverflow()
         return highlight
     }
@@ -72,9 +113,15 @@ final class ConfidenceHighlightCache {
         entries.isEmpty
     }
 
+    /// The estimated storage in use, for the byte-budget test.
+    var byteCount: Int {
+        cachedBytes
+    }
+
     func removeAll() {
         entries.removeAll()
         recency.removeAll()
+        cachedBytes = 0
     }
 
     private func moveToMostRecent(_ key: Key) {
@@ -84,9 +131,11 @@ final class ConfidenceHighlightCache {
     }
 
     private func evictOverflow() {
-        while recency.count > limit, let oldest = recency.first {
+        while let oldest = recency.first, recency.count > limit || cachedBytes > byteBudget {
             recency.removeFirst()
-            entries[oldest] = nil
+            if let entry = entries.removeValue(forKey: oldest) {
+                cachedBytes -= entry.bytes
+            }
         }
     }
 

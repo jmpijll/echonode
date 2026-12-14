@@ -1,6 +1,7 @@
 @testable import EchoNode
 import FluidAudio
 import Foundation
+import SwiftData
 import SwiftUI
 import Testing
 
@@ -101,6 +102,81 @@ struct ConfidenceHighlightCacheTests {
         #expect(first == second)
         #expect(cache.count == 1)
         cache.removeAll()
+        #expect(cache.isEmpty)
+    }
+
+    // MARK: - Keys, budget and privacy
+
+    /// `String` equality is canonical, so a text can be equal and still be
+    /// made of different scalars. The key must not treat those as one row: the
+    /// cached highlight carries the characters of whichever one built it.
+    @Test func canonicallyEqualTextWithDifferentBytesIsNotShared() {
+        let decoder = Decoder([token("café", confidence: 0.4)])
+        let cache = ConfidenceHighlightCache(limit: 4, decode: decoder.decode)
+        let composed = "caf\u{00E9} rose"
+        let decomposed = "cafe\u{0301} rose"
+        #expect(composed == decomposed)
+
+        _ = cache.highlighted(composed, confidenceData: Data([1]))
+        _ = cache.highlighted(decomposed, confidenceData: Data([1]))
+
+        #expect(decoder.calls.count == 2)
+        #expect(cache.count == 2)
+    }
+
+    @Test func theByteBudgetBoundsWhatIsKept() {
+        let decoder = Decoder([token("world", confidence: 0.4)])
+        // Each 100-character text costs the estimated 300 bytes.
+        let cache = ConfidenceHighlightCache(limit: 10, byteBudget: 700, decode: decoder.decode)
+        let texts = ["a", "b", "c"].map { String(repeating: $0, count: 100) }
+
+        _ = cache.highlighted(texts[0], confidenceData: Data([1]))
+        _ = cache.highlighted(texts[1], confidenceData: Data([2]))
+        #expect(cache.count == 2)
+        #expect(cache.byteCount == 600)
+
+        _ = cache.highlighted(texts[2], confidenceData: Data([3]))
+        #expect(cache.count == 2)
+        #expect(cache.byteCount <= 700)
+    }
+
+    @Test func aTranscriptTooLargeToBeWorthASlotIsNotCached() {
+        let decoder = Decoder([token("world", confidence: 0.4)])
+        let cache = ConfidenceHighlightCache(limit: 4, maximumEntryBytes: 100, decode: decoder.decode)
+        let text = String(repeating: "a", count: 100)
+
+        #expect(cache.highlighted(text, confidenceData: Data([1])) != nil)
+        #expect(cache.highlighted(text, confidenceData: Data([1])) != nil)
+
+        #expect(decoder.calls.count == 2)
+        #expect(cache.isEmpty)
+    }
+
+    @Test func deletingOrReplacingAHistoryEntryEmptiesTheCache() async throws {
+        let container = try ModelContainer(
+            for: DictationHistoryEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let store = HistoryStore(context: container.mainContext)
+        let data = try JSONEncoder().encode([token("world", confidence: 0.4)])
+        let cache = ConfidenceHighlightCache.shared
+        cache.removeAll()
+        defer { cache.removeAll() }
+
+        let entry = store.record(text: "hello world", rawText: "hello world", targetAppBundleID: nil, duration: 1, engine: "parakeet")
+        _ = cache.highlighted("hello world", confidenceData: data)
+        #expect(!cache.isEmpty)
+        store.replaceText(of: entry, text: "hello there", rawText: "hello there", engine: "whisper")
+        #expect(cache.isEmpty)
+
+        _ = cache.highlighted("hello there", confidenceData: data)
+        #expect(!cache.isEmpty)
+        store.delete(entry)
+        #expect(cache.isEmpty)
+
+        _ = store.record(text: "another", rawText: "another", targetAppBundleID: nil, duration: 1, engine: "parakeet")
+        _ = cache.highlighted("another", confidenceData: data)
+        #expect(!cache.isEmpty)
+        await store.deleteAll()
         #expect(cache.isEmpty)
     }
 }

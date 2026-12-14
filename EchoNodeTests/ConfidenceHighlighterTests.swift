@@ -167,6 +167,27 @@ struct ConfidenceHighlighterTests {
         #expect(elapsed < .seconds(2))
     }
 
+    /// Alternating `a`/`b`, so every single letter and both of the two-letter
+    /// runs occur thousands of times: a one-character anchor has to verify
+    /// ~5,000 candidates per token, and each of these tokens only fails at its
+    /// last pair. Every one of them ends in `aa` or `bb`, which never occurs in
+    /// the transcript, so the pair index rejects it without walking anything.
+    @Test func aTranscriptOfTwoRepeatedCharactersDoesNotSlowDownMissingTokens() {
+        let text = String((0 ..< 10000).map { $0.isMultiple(of: 2) ? "a" : "b" }.joined())
+        let timings = (0 ..< 200).map { index in
+            let run = String(repeating: "ab", count: 20 + index) + (index.isMultiple(of: 2) ? "aa" : "bb")
+            return token(run, confidence: 0.4)
+        }
+
+        let started = ContinuousClock.now
+        let result = ConfidenceHighlighter.highlighted(text, tokenTimings: timings)
+        let elapsed = ContinuousClock.now - started
+
+        #expect(String(result.characters) == text)
+        #expect(result.runs.allSatisfy { $0.foregroundColor == nil })
+        #expect(elapsed < .milliseconds(400))
+    }
+
     // MARK: - Equivalence with the straightforward sequential walk
 
     /// The indexed match has to make exactly the choices the plain

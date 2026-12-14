@@ -182,6 +182,39 @@ struct RecordingFilesTests {
         #expect(files.allNames().count == 3)
     }
 
+    @Test func aSweepLeavesTheNamesItsCallerExcludesAlone() throws {
+        let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000))
+        let files = try makeFiles(at: clock)
+        try FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
+        let names = (0 ..< 5).map { "170000000\($0)-0F0F0F0F-0F0F-0F0F-0F0F-0F0F0F0F0F0F.m4a" }
+        for name in names {
+            try Data([1]).write(to: files.directory.appending(path: name))
+        }
+
+        files.removeAll(excluding: { $0 == names[2] })
+
+        #expect(files.allNames() == [names[2]])
+    }
+
+    @Test func aReservedNameIsTheNameTheWriteUses() throws {
+        let clock = Clock(Date(timeIntervalSince1970: 1_800_000_000))
+        let files = try makeFiles(at: clock)
+        let name = RecordingFiles.fileName(date: clock.date, id: UUID())
+        #expect(RecordingFiles.creationDate(fromName: name) == clock.date)
+
+        let written = try files.write(tone(seconds: 0.5), named: name)
+
+        #expect(written == name)
+        #expect(files.contains(name))
+    }
+
+    @Test func aWriteRefusesANameItWouldNotHaveWrittenItself() throws {
+        let files = try makeFiles(at: Clock(Date(timeIntervalSince1970: 1_800_000_000)))
+
+        #expect(throws: (any Error).self) { try files.write(tone(seconds: 0.5), named: "notes.txt") }
+        #expect(files.allNames().isEmpty)
+    }
+
     @Test func theNameParserAcceptsExactlyTheGeneratedFormat() {
         let uuid = "0F0F0F0F-0f0f-0F0F-0f0f-0F0F0F0F0F0F"
         #expect(RecordingFiles.isRecordingName("1800000000-\(uuid).m4a"))
