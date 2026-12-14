@@ -1,0 +1,259 @@
+@testable import EchoNode
+import Foundation
+import Testing
+
+private struct RemovalFailure: Error {}
+
+@MainActor extension ModelManagerTests {
+    // MARK: - Unloading and deleting
+
+    @Test func switchingEngineWhileIdleUnloadsThePreviousOneButKeepsItsFiles() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        _ = await manager.prepare(.whisper)
+
+        settings.transcriptionEngine = .whisper
+        await manager.requestInactiveEngineUnload()
+
+        #expect(await parakeet.unloadCallCount == 1)
+        #expect(await whisper.unloadCallCount == 0)
+        #expect(await parakeet.removeCallCount == 0)
+        #expect(manager.status[.parakeet] == .ready)
+
+        // The next use reloads it from disk through the normal prepare path.
+        settings.transcriptionEngine = .parakeet
+        #expect(await manager.prepare(.parakeet))
+        #expect(await parakeet.prepareCallCount == 2)
+        #expect(await parakeet.isReady)
+    }
+
+    @Test func observingTheSettingUnloadsAfterAnIdleSwitch() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        manager.startMonitoring()
+
+        settings.transcriptionEngine = .whisper
+
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        #expect(await whisper.unloadCallCount == 0)
+    }
+
+    @Test func aSwitchWhileBusyUnloadsOnlyOnceTheAppIsIdle() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings, appState) = (fixture.manager, fixture.settings, fixture.appState)
+        _ = await manager.prepare(.parakeet)
+        manager.startMonitoring()
+        #expect(appState.transition(to: .recording))
+
+        settings.transcriptionEngine = .whisper
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await parakeet.unloadCallCount == 0)
+
+        #expect(appState.transition(to: .idle))
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+    }
+
+    @Test func memoryPressureWhileBusyIsDeferredUntilIdle() async {
+        let parakeet = FakeEngine()
+        let whisper = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet, whisper: whisper)
+        let (manager, settings, appState) = (fixture.manager, fixture.settings, fixture.appState)
+        settings.transcriptionEngine = .whisper
+        _ = await manager.prepare(.parakeet)
+        _ = await manager.prepare(.whisper)
+        manager.startMonitoring()
+        #expect(appState.transition(to: .recording))
+
+        await manager.requestInactiveEngineUnload()
+        #expect(await parakeet.unloadCallCount == 0)
+
+        #expect(appState.transition(to: .idle))
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        // Pressure never touches the engine the user has selected.
+        #expect(await whisper.unloadCallCount == 0)
+        #expect(await whisper.isReady)
+    }
+
+    @Test func anEngineTranscribingIsNotUnloadedUntilTheTranscriptionFinishes() async {
+        let parakeet = FakeEngine(transcribeDelay: .milliseconds(200))
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        settings.transcriptionEngine = .whisper
+
+        async let transcript = manager.transcribe([0], language: .auto, using: .parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("transcribe") })
+        await manager.requestInactiveEngineUnload()
+        // Checked while the transcription is still running; once it finishes
+        // the deferred unload may run at any moment.
+        #expect(await !parakeet.events.contains("unload"))
+        #expect(await !parakeet.events.contains("transcribed"))
+        _ = try? await transcript
+
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        #expect(await parakeet.events == ["prepare", "transcribe", "transcribed", "unload"])
+    }
+
+    @Test func anEngineBeingPreparedIsUnloadedOnceItsPrepareFinishes() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        settings.transcriptionEngine = .whisper
+
+        async let preparing = manager.prepare(.parakeet)
+        try? await Task.sleep(for: .milliseconds(10))
+        await manager.requestInactiveEngineUnload()
+        #expect(await parakeet.unloadCallCount == 0)
+        _ = await preparing
+
+        #expect(await waitUntil { await parakeet.unloadCallCount == 1 })
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await parakeet.unloadCallCount == 1)
+        #expect(await !parakeet.isReady)
+    }
+
+    @Test func aPrepareArrivingMidUnloadWaitsAndThenReloads() async {
+        let parakeet = FakeEngine(unloadDelay: .milliseconds(60))
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        settings.transcriptionEngine = .whisper
+
+        async let unloading: Void = manager.requestInactiveEngineUnload()
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+        let reloaded = await manager.prepare(.parakeet)
+        await unloading
+
+        #expect(reloaded)
+        #expect(await parakeet.events == ["prepare", "unload", "prepare"])
+        #expect(await parakeet.isReady)
+    }
+
+    @Test func removeDownloadIsRefusedWhileTheAppIsBusyAndAllowedAfterwards() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, appState) = (fixture.manager, fixture.appState)
+        _ = await manager.prepare(.parakeet)
+        #expect(appState.transition(to: .recording))
+
+        #expect(manager.isInUse(.parakeet))
+        #expect(await !manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 0)
+        #expect(manager.status[.parakeet] == .ready)
+
+        #expect(appState.transition(to: .idle))
+        #expect(!manager.isInUse(.parakeet))
+        #expect(await manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 1)
+        #expect(manager.status[.parakeet] == .notDownloaded)
+    }
+
+    @Test func removeDownloadIsRefusedWhileThatEngineIsTranscribing() async {
+        let parakeet = FakeEngine(transcribeDelay: .milliseconds(80))
+        let manager = makeFixture(parakeet: parakeet).manager
+
+        async let transcript = manager.transcribe([0], language: .auto, using: .parakeet)
+        #expect(await waitUntil { await parakeet.events.contains("transcribe") })
+        let removed = await manager.removeDownload(.parakeet)
+        _ = try? await transcript
+
+        #expect(!removed)
+        #expect(await parakeet.removeCallCount == 0)
+    }
+
+    @Test func unloadingNotifiesSoCachesCanDropTheirState() async {
+        let parakeet = FakeEngine()
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        var unloaded: [TranscriptionEngineKind] = []
+        manager.onEngineUnloaded = { unloaded.append($0) }
+        settings.transcriptionEngine = .whisper
+
+        await manager.requestInactiveEngineUnload()
+
+        #expect(unloaded == [.parakeet])
+    }
+
+    @Test func removeDownloadIsRefusedWhileAnUnloadIsInFlight() async {
+        let parakeet = FakeEngine(blockUnload: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        settings.transcriptionEngine = .whisper
+
+        async let unloading: Void = manager.requestInactiveEngineUnload()
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+        #expect(manager.isInUse(.parakeet))
+        #expect(await !manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 0)
+
+        await parakeet.finishUnload()
+        await unloading
+        #expect(!manager.isInUse(.parakeet))
+        #expect(await manager.removeDownload(.parakeet))
+    }
+
+    @Test func aPrepareCancelledWhileWaitingForAnUnloadNeverLoads() async {
+        let parakeet = FakeEngine(blockUnload: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        let preparedBefore = await parakeet.prepareCallCount
+        settings.transcriptionEngine = .whisper
+
+        async let unloading: Void = manager.requestInactiveEngineUnload()
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+        let queued = Task { await manager.prepare(.parakeet) }
+        try? await Task.sleep(for: .milliseconds(20))
+        queued.cancel()
+        await parakeet.finishUnload()
+        await unloading
+
+        #expect(await !(queued.value))
+        #expect(await parakeet.prepareCallCount == preparedBefore)
+        #expect(!manager.isInUse(.parakeet))
+    }
+
+    @Test func aFailedRemovalThatLeavesFilesKeepsTheFailedStateAndCanBeRetried() async {
+        let parakeet = FakeEngine(removalError: RemovalFailure())
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        #expect(await manager.prepare(.parakeet))
+        #expect(settings.isModelReady(for: .parakeet))
+
+        #expect(await !manager.removeDownload(.parakeet))
+
+        guard case .failed = manager.status[.parakeet] else {
+            Issue.record("expected a failed removal status")
+            return
+        }
+        #expect(manager.offersRemoveDownload(.parakeet))
+        #expect(settings.isModelReady(for: .parakeet), "files are still on disk, so readiness stays truthful")
+
+        await parakeet.clearRemovalError()
+        #expect(await manager.removeDownload(.parakeet))
+        #expect(manager.status[.parakeet] == .notDownloaded)
+        #expect(!manager.offersRemoveDownload(.parakeet))
+        #expect(!settings.isModelReady(for: .parakeet))
+    }
+
+    @Test func aFailedRemovalThatDeletedEverythingReportsNotDownloaded() async {
+        let parakeet = FakeEngine(removalError: RemovalFailure(), deleteFilesOnFailedRemoval: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        #expect(await manager.prepare(.parakeet))
+
+        #expect(await !manager.removeDownload(.parakeet))
+
+        #expect(manager.status[.parakeet] == .notDownloaded)
+        #expect(!manager.offersRemoveDownload(.parakeet))
+        #expect(!settings.isModelReady(for: .parakeet))
+    }
+}

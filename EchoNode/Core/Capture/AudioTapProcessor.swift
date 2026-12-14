@@ -5,9 +5,9 @@ import Synchronization
 /// the samples until the recording is drained.
 ///
 /// Runs on the audio tap thread, deliberately off the main actor.
-/// `@unchecked Sendable` is sound because the converter is only touched from
-/// the engine's serial tap callback, and everything that crosses threads
-/// (samples, level) sits behind a `Mutex`.
+/// `@unchecked Sendable` is sound because the converter and its reused output
+/// buffer are only touched inside `conversion`, and everything else that
+/// crosses threads (samples, level, silence) sits behind its own `Mutex`.
 final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// What both ASR backends and Silero VAD expect.
     static let targetSampleRate: Double = 16000
@@ -18,10 +18,16 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// (and copies) the accumulator from inside the tap callback.
     private static let initialAccumulatorCapacity = 60 * Int(targetSampleRate)
 
+    /// Serializes converter access and marks the end of the stream. `finish()`
+    /// blocks on this until any already-entered `process(_:)` conversion has
+    /// returned; `AVAudioEngine.removeTap` alone does not promise that an
+    /// in-flight callback is done, and flushing the resampler while one still
+    /// runs would corrupt it. Never held while calling `onSamples`.
+    private let conversion = Mutex(ConversionState())
     private let samples: Mutex<[Float]>
     private let silence = Mutex(SilentInputDetector())
     /// Reused across callbacks; replaced only when a larger tap buffer needs
-    /// more room. Confined to the serial tap callback like `converter`.
+    /// more room. Guarded by `conversion`.
     private var converted: AVAudioPCMBuffer?
     /// Live consumer for streaming transcription — invoked with the
     /// same converted 16 kHz chunk the accumulator receives, right on the
@@ -30,6 +36,17 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// is a plain value type, so handing a chunk to this closure has none of
     /// the Swift 6 sending-checker concerns a class-typed buffer would.
     private let onSamples: (@Sendable ([Float]) -> Void)?
+
+    #if DEBUG
+        /// Test seam: runs inside the conversion lock, before the converter is
+        /// touched, so a test can hold a tap callback open and prove
+        /// `finish()` waits for it.
+        var processEnteredConversionForTesting: (@Sendable () -> Void)?
+    #endif
+
+    private struct ConversionState {
+        var isFinished = false
+    }
 
     init?(inputFormat: AVAudioFormat, onSamples: (@Sendable ([Float]) -> Void)? = nil) {
         guard
@@ -60,70 +77,92 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
             }
         #endif
         noteSilence(of: buffer)
-        let headroom: AVAudioFrameCount = 16
-        let ratio = Self.targetSampleRate / buffer.format.sampleRate
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
-        let converted: AVAudioPCMBuffer
-        if let reusable = self.converted, reusable.frameCapacity >= capacity {
-            converted = reusable
-        } else if let allocated = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) {
-            self.converted = allocated
-            converted = allocated
-        } else {
-            return 0
-        }
-        converted.frameLength = 0
-
-        // Single-buffer streaming conversion: hand the tap buffer over once,
-        // then report "no data yet" so the converter stays primed for the
-        // next tap callback instead of flushing its resampler state.
-        var bufferConsumed = false
-        var conversionError: NSError?
-        converter.convert(to: converted, error: &conversionError) { _, status in
-            if bufferConsumed {
-                status.pointee = .noDataNow
-                return nil
-            }
-            bufferConsumed = true
-            status.pointee = .haveData
-            return buffer
-        }
-        if let conversionError {
-            Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
-            return 0
-        }
-
-        guard let chunk = accumulate(converted) else { return 0 }
+        guard let chunk = convert(buffer) else { return 0 }
+        append(chunk)
         return AudioLevel.rms(of: chunk)
     }
 
     /// Ends the stream: the resampler still holds the last few samples it was
     /// waiting on, and this delivers them to the accumulator and the live
-    /// consumer like any other chunk. Call it once the tap is removed and no
-    /// `process` can run again, before `drain()`.
+    /// consumer like any other chunk. Call it once the tap is removed; it waits
+    /// for a callback that already entered `process(_:)` and ignores any that
+    /// arrive afterwards, before `drain()`.
     func finish() {
-        guard let tail = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: 4096) else { return }
-        var conversionError: NSError?
-        converter.convert(to: tail, error: &conversionError) { _, status in
-            status.pointee = .endOfStream
-            return nil
+        let chunk = conversion.withLock { state -> [Float]? in
+            guard !state.isFinished else { return nil }
+            state.isFinished = true
+            guard let tail = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: 4096) else { return nil }
+            var conversionError: NSError?
+            converter.convert(to: tail, error: &conversionError) { _, status in
+                status.pointee = .endOfStream
+                return nil
+            }
+            if let conversionError {
+                Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
+                return nil
+            }
+            return Self.floats(of: tail)
         }
-        if let conversionError {
-            Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
-            return
-        }
-        accumulate(tail)
+        guard let chunk else { return }
+        append(chunk)
     }
 
-    /// Appends a converted buffer's samples and passes them on; returns them,
-    /// or `nil` if the buffer holds none.
-    @discardableResult
-    private func accumulate(_ converted: AVAudioPCMBuffer) -> [Float]? {
-        guard let channel = converted.floatChannelData?[0], converted.frameLength > 0 else { return nil }
-        let chunk = Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
+    /// Runs the single-buffer streaming conversion and copies its output
+    /// before the reused buffer is handed back to the converter. The lock is
+    /// held only here, never while `onSamples` runs.
+    private func convert(_ buffer: AVAudioPCMBuffer) -> [Float]? {
+        conversion.withLock { state -> [Float]? in
+            guard !state.isFinished else { return nil }
+            #if DEBUG
+                processEnteredConversionForTesting?()
+            #endif
+            let headroom: AVAudioFrameCount = 16
+            let ratio = Self.targetSampleRate / buffer.format.sampleRate
+            let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
+            let converted: AVAudioPCMBuffer
+            if let reusable = self.converted, reusable.frameCapacity >= capacity {
+                converted = reusable
+            } else if let allocated = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) {
+                self.converted = allocated
+                converted = allocated
+            } else {
+                return nil
+            }
+            converted.frameLength = 0
+
+            // Single-buffer streaming conversion: hand the tap buffer over
+            // once, then report "no data yet" so the converter stays primed
+            // for the next tap callback instead of flushing its resampler
+            // state.
+            var bufferConsumed = false
+            var conversionError: NSError?
+            converter.convert(to: converted, error: &conversionError) { _, status in
+                if bufferConsumed {
+                    status.pointee = .noDataNow
+                    return nil
+                }
+                bufferConsumed = true
+                status.pointee = .haveData
+                return buffer
+            }
+            if let conversionError {
+                Log.audio.error("Audio conversion failed: \(conversionError.localizedDescription, privacy: .public)")
+                return nil
+            }
+            return Self.floats(of: converted)
+        }
+    }
+
+    /// Tracks a converted chunk in the accumulator and passes it to the live
+    /// consumer, outside the conversion lock.
+    private func append(_ chunk: [Float]) {
         samples.withLock { $0.append(contentsOf: chunk) }
         onSamples?(chunk)
-        return chunk
+    }
+
+    private static func floats(of buffer: AVAudioPCMBuffer) -> [Float]? {
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return nil }
+        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
     }
 
     /// Measures the device's own samples, before the converter's start-up

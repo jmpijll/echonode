@@ -24,6 +24,23 @@ import Testing
         #expect(snapshots.count == 2)
     }
 
+    @Test func aStalledConsumerKeepsOnlyTheNewestBoundedBacklog() async {
+        var snapshots: [[Float]] = []
+        let preview = RecordingTranscription(intervalSamples: 1_000_000, backlogLimit: 2) { snapshots.append($0) }
+        let sink = preview.sampleSink
+        for value in 1 ... 5 {
+            sink([Float(value)])
+        }
+        // No suspension between the yields, so none of them could be consumed
+        // before the buffer decided what to keep.
+        while preview.receivedSampleCount < 2 {
+            await Task.yield()
+        }
+        #expect(preview.receivedSampleCount == 2, "only the newest chunks survive; memory stays bounded")
+        #expect(snapshots.isEmpty, "no interval was crossed, so no preview was produced")
+        await preview.finish()
+    }
+
     @Test func releaseAndCancelDiscardQueuedPreviewsInsteadOfDrainingOldAudio() async {
         let gate = AttemptGate()
         var snapshots: [[Float]] = []

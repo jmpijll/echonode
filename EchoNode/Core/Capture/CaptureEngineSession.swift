@@ -133,7 +133,9 @@ typealias CaptureSessionRecoverer = @MainActor (
         }
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
-        // The tap can't fire again, so the resampler's last samples are final.
+        // Removing the tap stops new callbacks but does not wait for one that
+        // already entered. `finish()` takes the processor's conversion lock,
+        // so it flushes the resampler only after that callback has returned.
         processor.finish()
     }
 

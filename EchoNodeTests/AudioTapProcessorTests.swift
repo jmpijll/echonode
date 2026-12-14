@@ -81,4 +81,72 @@ struct AudioTapProcessorTests {
         processor.finish()
         #expect(processor.drain().isEmpty)
     }
+
+    /// `AVAudioEngine.removeTap` returning does not mean an already-entered tap
+    /// callback has left the converter. `finish()` must wait for it rather than
+    /// flushing the same converter underneath it.
+    @Test func finishWaitsForAnAlreadyEnteredTapCallback() throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+        let processor = try #require(AudioTapProcessor(inputFormat: format))
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let finished = DispatchSemaphore(value: 0)
+        processor.processEnteredConversionForTesting = {
+            entered.signal()
+            release.wait()
+        }
+
+        Thread.detachNewThread {
+            guard let threadFormat = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false
+            ), let buffer = AVAudioPCMBuffer(pcmFormat: threadFormat, frameCapacity: 16000) else { return }
+            buffer.frameLength = 16000
+            if let channel = buffer.floatChannelData?[0] {
+                channel.initialize(repeating: 0.25, count: 16000)
+            }
+            _ = processor.process(buffer)
+        }
+        #expect(entered.wait(timeout: .now() + 5) == .success)
+
+        Thread.detachNewThread {
+            processor.finish()
+            finished.signal()
+        }
+        #expect(finished.wait(timeout: .now() + 0.1) == .timedOut, "finish must not flush while the callback holds the converter")
+
+        release.signal()
+        #expect(finished.wait(timeout: .now() + 5) == .success)
+        #expect(processor.drain().count == 16000, "the entered callback's samples are kept, not dropped")
+    }
+
+    /// Concurrent `process` and `finish` must neither race the converter nor
+    /// lose a callback that returned samples.
+    @Test func concurrentProcessAndFinishKeepEveryEnteredChunk() throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+        let processor = try #require(AudioTapProcessor(inputFormat: format))
+        let successful = Mutex(0)
+        let group = DispatchGroup()
+        for _ in 0 ..< 6 {
+            group.enter()
+            Thread.detachNewThread {
+                defer { group.leave() }
+                guard let threadFormat = AVAudioFormat(
+                    commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false
+                ), let buffer = AVAudioPCMBuffer(pcmFormat: threadFormat, frameCapacity: 1600) else { return }
+                buffer.frameLength = 1600
+                if let channel = buffer.floatChannelData?[0] {
+                    channel.initialize(repeating: 0.25, count: 1600)
+                }
+                if processor.process(buffer) > 0 {
+                    successful.withLock { $0 += 1 }
+                }
+            }
+        }
+        Thread.detachNewThread {
+            processor.finish()
+        }
+        group.wait()
+
+        #expect(processor.drain().count == successful.withLock { $0 } * 1600)
+    }
 }
