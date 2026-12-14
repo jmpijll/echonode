@@ -100,8 +100,21 @@ import Observation
     /// `downloadAndLoad(to:)` just put the files — not FluidAudio's own
     /// unrelated default cache location, which is empty on a machine that
     /// never populated it.
+    ///
+    /// Repair metadata before the SDK checks bundle completeness. A missing
+    /// vocabulary must not trigger a full model download on its own.
     private static func downloadAndLoad() async throws -> Loaded {
-        let models = try await CtcModels.downloadAndLoad(to: modelDirectory)
+        let repair = CtcSidecarRepair(directory: modelDirectory)
+        if FileManager.default.fileExists(atPath: modelDirectory.path) {
+            try await repair.repairIfNeeded()
+        }
+        var models = try await CtcModels.downloadAndLoad(to: modelDirectory)
+        // The SDK can replace the whole directory while recovering a damaged
+        // bundle. Reload its in-memory vocabulary if the verified file changed.
+        let repairedAfterLoad = try await repair.repairIfNeeded()
+        if repairedAfterLoad.contains(.vocabulary) {
+            models = try await CtcModels.loadDirect(from: modelDirectory)
+        }
         let spotter = CtcKeywordSpotter(models: models, blankId: models.vocabulary.count)
         let tokenizer = try await CtcTokenizer.load(from: modelDirectory)
         return Loaded(ctcModels: models, spotter: spotter, tokenizer: tokenizer)
