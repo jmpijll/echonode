@@ -98,9 +98,9 @@ struct HUDPanelControllerTests {
         #expect(HUDPanelGeometry.offset(for: placed.origin, size: size, in: Self.primaryFrame) == interiorOffset)
     }
 
-    @Test func dragGatePersistsFinalReleaseMoveThenDisarms() {
+    @Test func dragGateAcceptsOnlyHeldMovesAndDisarmsOnceButtonReleases() {
         var gate = HUDDragGate()
-        let unarmedMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
+        let unarmedMove = gate.consumeMove(isPrimaryMouseButtonDown: true)
         #expect(!unarmedMove)
 
         gate.beginDrag()
@@ -111,12 +111,14 @@ struct HUDPanelControllerTests {
         gate.handleScreenChange(isPrimaryMouseButtonDown: true)
         #expect(gate.isAwaitingUserDrag)
 
-        let releaseMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
-        #expect(releaseMove)
-        #expect(!gate.isAwaitingUserDrag)
-
+        // Once the primary mouse button is released (even without `mouseUp`),
+        // a later move is rejected and disarms the gate.
         let postReleaseMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
         #expect(!postReleaseMove)
+        #expect(!gate.isAwaitingUserDrag)
+
+        let laterHeldMoveWithoutDrag = gate.consumeMove(isPrimaryMouseButtonDown: true)
+        #expect(!laterHeldMoveWithoutDrag)
 
         gate.beginDrag()
         gate.handleScreenChange(isPrimaryMouseButtonDown: false)
@@ -152,7 +154,7 @@ struct HUDPanelControllerTests {
         #expect(harness.hud.panelFrame?.origin == NSPoint(x: 1200, y: 24))
     }
 
-    @Test func asyncPerformDragPersistsMovesUntilReleaseThenIgnoresRelocations() throws {
+    @Test func asyncPerformDragPersistsHeldMovesAndIgnoresPostReleaseRelocationWithoutMouseUp() throws {
         let harness = try makeHarness()
         defer { harness.cleanup() }
 
@@ -171,18 +173,48 @@ struct HUDPanelControllerTests {
         #expect(harness.settings.hudOffsetX == Double(midExpected.x))
         #expect(harness.settings.hudOffsetY == Double(midExpected.y))
 
-        // Final Window Server move arrives after mouse release — persisted once, then gate disarms.
-        harness.mouseBox.isPrimaryButtonDown = false
         let finalDragOrigin = NSPoint(x: 800, y: 120)
         panel.setFrameOrigin(finalDragOrigin)
         let finalExpected = HUDPanelGeometry.offset(for: finalDragOrigin, size: panel.frame.size, in: Self.primaryFrame)
         #expect(harness.settings.hudOffsetX == Double(finalExpected.x))
         #expect(harness.settings.hudOffsetY == Double(finalExpected.y))
 
-        // A later AppKit relocation (e.g. display disconnect) must not overwrite the saved drag offset.
+        // Button releases with NO `.leftMouseUp` delivered; a later same-screen relocation
+        // must not overwrite the saved offset and must disarm the gate.
+        harness.mouseBox.isPrimaryButtonDown = false
         panel.setFrameOrigin(NSPoint(x: 100, y: 100))
         #expect(harness.settings.hudOffsetX == Double(finalExpected.x))
         #expect(harness.settings.hudOffsetY == Double(finalExpected.y))
+
+        // Gate is now disarmed even if the button is later pressed without starting a new drag.
+        harness.mouseBox.isPrimaryButtonDown = true
+        panel.setFrameOrigin(NSPoint(x: 160, y: 160))
+        #expect(harness.settings.hudOffsetX == Double(finalExpected.x))
+        #expect(harness.settings.hudOffsetY == Double(finalExpected.y))
+    }
+
+    @Test func positionDisarmsDragGateEvenWhenNoScreenIsAvailable() throws {
+        let harness = try makeHarness()
+        defer { harness.cleanup() }
+
+        harness.settings.hudOffsetX = 320
+        harness.settings.hudOffsetY = 48
+        harness.appState.transition(to: .recording)
+        harness.hud.show()
+        harness.hud.pillResized(to: CGSize(width: 220, height: 44))
+        let panel = try #require(NSApp.windows.first { $0.delegate === harness.hud })
+
+        // Arm drag, drop the available screen so `visibleFrame()` returns `nil`, and trigger `position(_:size:)`.
+        harness.hud.beginUserDragForTesting()
+        harness.screenBox.visibleFrame = nil
+        harness.hud.pillResized(to: CGSize(width: 280, height: 44))
+
+        // Once a screen returns, the gate must already be disarmed so a non-user move does not persist.
+        harness.screenBox.visibleFrame = Self.primaryFrame
+        harness.mouseBox.isPrimaryButtonDown = true
+        panel.setFrameOrigin(NSPoint(x: 90, y: 90))
+        #expect(harness.settings.hudOffsetX == 320)
+        #expect(harness.settings.hudOffsetY == 48)
     }
 
     @Test func plainClickAndScreenParameterChangeDoNotArmOffsetPersistence() throws {

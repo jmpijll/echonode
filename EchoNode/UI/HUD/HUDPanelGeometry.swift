@@ -30,11 +30,13 @@ nonisolated enum HUDPanelGeometry {
 /// rather than a programmatic reposition or an AppKit display relocation.
 ///
 /// `NSWindow.performDrag(with:)` hands off to Window Server and returns
-/// immediately, so move notifications can arrive after `performDrag` returns —
-/// including one final move right as the primary mouse button releases. Plain
-/// clicks never arm the gate; only a drag initiation (`performDrag`,
-/// `.leftMouseDragged`, or `windowWillMove` while the primary button is held)
-/// does.
+/// immediately, and AppKit may omit `.leftMouseUp` once the drag finishes.
+/// Moves are accepted only while the gate is armed *and* the primary mouse
+/// button is still held; once the button is released, the first subsequent move
+/// disarms the gate and is ignored so same-screen system relocations never
+/// overwrite the saved offset. Plain clicks never arm the gate; only a drag
+/// initiation (`performDrag`, `.leftMouseDragged`, or `windowWillMove` while
+/// the primary button is held) does.
 nonisolated struct HUDDragGate {
     private(set) var isAwaitingUserDrag = false
 
@@ -47,15 +49,13 @@ nonisolated struct HUDDragGate {
     }
 
     /// Evaluates a `windowDidMove` notification when not programmatically
-    /// positioning. Returns `true` if the move should persist the drag offset.
-    ///
-    /// When the primary mouse button is no longer held, the final post-release
-    /// move is accepted once and the gate immediately disarms so any later
-    /// system relocation is ignored.
+    /// positioning. Returns `true` only while armed and the primary mouse
+    /// button is still held; otherwise disarms the gate and returns `false`.
     mutating func consumeMove(isPrimaryMouseButtonDown: Bool) -> Bool {
         guard isAwaitingUserDrag else { return false }
-        if !isPrimaryMouseButtonDown {
+        guard isPrimaryMouseButtonDown else {
             isAwaitingUserDrag = false
+            return false
         }
         return true
     }
