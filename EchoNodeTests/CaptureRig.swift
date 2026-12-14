@@ -183,7 +183,10 @@ extension AudioInputDevice {
     /// The raw spool file as it is on disk right now.
     func readSpool() throws -> [Float] {
         _ = recovery.waitUntilIdle(timeout: 2)
-        let data = try Data(contentsOf: directory.appending(path: "recovery.raw"))
+        guard let url = recovery.activeSpoolURLs.last else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        let data = try Data(contentsOf: url)
         return data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
     }
 

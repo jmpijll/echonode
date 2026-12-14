@@ -61,17 +61,27 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     typealias SinkFactory = @Sendable (URL) -> (any RecoverySink)?
 
     /// One recording's spool. `sink` and `failed` belong to the writer queue;
-    /// the atomics are the only state the tap thread touches.
+    /// `url` is immutable and unique to this session so a new recording can
+    /// never overwrite an unpromoted orphan from a previous launch.
     fileprivate final class Session: @unchecked Sendable {
+        let url: URL
         var sink: (any RecoverySink)?
         var failed = false
         let overflowed = Atomic<Bool>(false)
+
+        init(url: URL) {
+            self.url = url
+        }
     }
 
     /// Names one recording's spool, so a chunk that was already on its way
     /// when that recording ended can't land in the next one's.
     struct SpoolHandle: Sendable {
         fileprivate let session: Session
+
+        var url: URL {
+            session.url
+        }
     }
 
     /// Upper bound on a recovery spool read: the 20-minute recording cap plus a
@@ -110,28 +120,30 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         self.removeClaimedFile = removeClaimedFile
     }
 
+    /// Legacy fixed spool path from earlier releases; new sessions write to
+    /// unique `recovery-<UUID>.raw` files so `beginSpool()` can never overwrite
+    /// an unpromoted orphan.
     var spoolURL: URL {
-        baseDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
+        baseDirectory.appending(path: Self.legacySpoolFileName, directoryHint: .notDirectory)
     }
 
     var legacyClaimedURL: URL {
         baseDirectory.appending(path: Self.legacyClaimedFileName, directoryHint: .notDirectory)
     }
 
-    /// Starts a fresh spool for a new recording. Best-effort: if the file
-    /// can't be created (e.g. disk full), the recording itself still
-    /// proceeds normally — it just has no crash-recovery backup for this one
-    /// session. Returns immediately; the file is created on the writer queue,
-    /// ahead of any chunk appended afterwards.
+    /// Starts a fresh spool at a unique filename for a new recording.
+    /// Best-effort: if the file can't be created (e.g. disk full), the
+    /// recording itself still proceeds normally — it just has no crash-recovery
+    /// backup for this one session.
     @discardableResult
     func beginSpool() -> SpoolHandle {
-        let session = Session()
+        let url = baseDirectory.appending(path: Self.makeActiveSpoolFileName(), directoryHint: .notDirectory)
+        let session = Session(url: url)
         let previous = current.withLock { slot in
             let old = slot
             slot = session
             return old
         }
-        let url = spoolURL
         let makeSink = makeSink
         queue.async {
             previous?.sink?.close()
@@ -209,11 +221,11 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             slot = nil
             return old
         }
-        let url = spoolURL
+        guard let session else { return }
         queue.async {
-            session?.sink?.close()
-            session?.sink = nil
-            try? FileManager.default.removeItem(at: url)
+            session.sink?.close()
+            session.sink = nil
+            try? FileManager.default.removeItem(at: session.url)
         }
     }
 

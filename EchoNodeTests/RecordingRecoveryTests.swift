@@ -1,3 +1,4 @@
+import Darwin
 @testable import EchoNode
 import Foundation
 import Testing
@@ -33,7 +34,8 @@ struct RecordingRecoveryTests {
 
         let claimed = try #require(recovery.claimOrphanedRecording())
         #expect(claimed.samples == samples)
-        #expect(!FileManager.default.fileExists(atPath: recovery.spoolURL.path))
+        #expect(!FileManager.default.fileExists(atPath: spool.url.path))
+        #expect(recovery.activeSpoolURLs.isEmpty)
         #expect(FileManager.default.fileExists(atPath: claimed.url.path))
         #expect(RecordingRecovery.isClaimedFileName(claimed.url.lastPathComponent))
         #expect(claimed.id == claimed.url.lastPathComponent)
@@ -213,6 +215,42 @@ struct RecordingRecoveryTests {
         #expect(FileManager.default.fileExists(atPath: outside.path))
     }
 
+    @Test func anUnpromotedOrphanSurvivesSubsequentBeginSpoolAndEndSpool() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let orphaned = transcribableSamples(value: 0.3)
+        try orphaned.withUnsafeBytes { raw in
+            try Data(raw).write(to: recovery.spoolURL)
+        }
+
+        // Start and cleanly finish a new recording without claiming first:
+        // because each session writes to a unique `recovery-<UUID>.raw`,
+        // `beginSpool()` and `endSpool()` never overwrite or unlink the orphan.
+        let freshSpool = recovery.beginSpool()
+        #expect(freshSpool.url != recovery.spoolURL)
+        recovery.append(transcribableSamples(value: 0.8), to: freshSpool)
+        recovery.endSpool()
+        #expect(recovery.waitUntilIdle(timeout: 2))
+
+        #expect(FileManager.default.fileExists(atPath: recovery.spoolURL.path))
+        let claimed = try #require(recovery.claimOrphanedRecording())
+        #expect(claimed.samples == orphaned)
+        #expect(claimed.acknowledge())
+    }
+
+    @Test func fifoAtSpoolPathIsRefusedWithoutBlocking() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        #expect(Darwin.mkfifo(recovery.spoolURL.path, 0o600) == 0)
+
+        let result = recovery.claimOrphanedRecordingResult()
+        if case .unreadable = result {
+            // Expected: `O_NONBLOCK` prevents blocking and `fstat` rejects the FIFO.
+        } else {
+            Issue.record("Expected .unreadable for FIFO, got \(result)")
+        }
+    }
+
     @Test func claimingWithNoSpoolFileReturnsNone() throws {
         let recovery = try RecordingRecovery(baseDirectory: makeTempDirectory())
 
@@ -235,7 +273,7 @@ struct RecordingRecoveryTests {
         recovery.append([0.4, 0.4], to: second)
 
         #expect(recovery.waitUntilIdle(timeout: 2))
-        let data = try Data(contentsOf: directory.appending(path: "recovery.raw"))
+        let data = try Data(contentsOf: second.url)
         let spooled = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         #expect(spooled == [0.4, 0.4])
     }

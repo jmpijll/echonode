@@ -133,7 +133,8 @@ struct RecordingRecoveryWriterTests {
     }
 
     private func spoolExists(_ directory: URL) -> Bool {
-        FileManager.default.fileExists(atPath: directory.appending(path: "recovery.raw").path)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        return names.contains(where: RecordingRecovery.isActiveSpoolFileName)
     }
 
     private func waitUntil(_ condition: () -> Bool) async {

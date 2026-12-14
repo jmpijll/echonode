@@ -114,8 +114,15 @@ struct RecoveryDurabilityTests {
         private let failHistorySaveBox = RecoveryAtomicFlag()
         private let failUnlinkBox = RecoveryAtomicFlag()
 
-        init(engineMode: RecoveryStubEngine.Mode, speechPresent: Bool = true, isPersistent: Bool = true) throws {
-            directory = try GeneratedAudioFile.makeDirectory()
+        init(
+            engineMode: RecoveryStubEngine.Mode,
+            speechPresent: Bool = true,
+            isPersistent: Bool = true,
+            directory: URL? = nil,
+            storeURL: URL? = nil
+        ) throws {
+            let directory = try directory ?? GeneratedAudioFile.makeDirectory()
+            self.directory = directory
             let failUnlinkBox = failUnlinkBox
             recovery = RecordingRecovery(
                 baseDirectory: directory,
@@ -126,7 +133,15 @@ struct RecoveryDurabilityTests {
                     try FileManager.default.removeItem(at: url)
                 }
             )
-            container = AppDependencies.makeModelContainer(inMemory: true)
+            if let storeURL {
+                let schema = Schema([
+                    DictationHistoryEntry.self, DictionaryEntry.self, VoiceSnippet.self, AppCategoryAssignment.self,
+                    AppOverride.self, URLOverride.self, TransformPreset.self, VocabularyTerm.self
+                ])
+                container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: storeURL))
+            } else {
+                container = AppDependencies.makeModelContainer(inMemory: true)
+            }
             defaults = try #require(UserDefaults(suiteName: suiteName))
             defaults.removePersistentDomain(forName: suiteName)
             let settings = SettingsStore(defaults: defaults, hasCustomShortcut: { false })
@@ -277,27 +292,40 @@ struct RecoveryDurabilityTests {
     }
 
     @Test func unlinkFailureAfterSaveDeduplicatesAndCleansUpOnSecondLaunch() async throws {
-        let rig = try Rig(engineMode: .succeed("Saved before unlink failed"))
-        _ = rig.seedOrphanedSpool()
-        rig.setClaimedUnlinkFailing(true)
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let storeURL = directory.appending(path: "history.store", directoryHint: .notDirectory)
+        let firstClaimID: String
+        let firstClaimURL: URL
 
-        // Launch 1: commits History row with `recoveryID`, but unlink fails so the claimed file stays on disk.
-        let firstClaim = try #require(rig.recovery.claimOrphanedRecording())
-        await rig.coordinator.recoverPendingRecording(firstClaim)
+        // Launch 1: disk-backed SwiftData store commits History row with `recoveryID`,
+        // but unlink fails so the claimed spool stays on disk across process restart.
+        do {
+            let launchOne = try Rig(engineMode: .succeed("Saved before unlink failed"), directory: directory, storeURL: storeURL)
+            _ = launchOne.seedOrphanedSpool()
+            launchOne.setClaimedUnlinkFailing(true)
 
-        #expect(try rig.entries().map(\.text) == ["Saved before unlink failed."])
-        #expect(FileManager.default.fileExists(atPath: firstClaim.url.path))
-        #expect(await rig.engine.transcribeCount == 1)
+            let firstClaim = try #require(launchOne.recovery.claimOrphanedRecording())
+            firstClaimID = firstClaim.id
+            firstClaimURL = firstClaim.url
+            await launchOne.coordinator.recoverPendingRecording(firstClaim)
 
-        // Launch 2: recognizes `recoveryID` already exists, cleans up the leftover file without re-transcribing or duplicating.
-        rig.setClaimedUnlinkFailing(false)
-        let secondClaim = try #require(rig.recovery.claimOrphanedRecording())
-        #expect(secondClaim.id == firstClaim.id)
-        await rig.coordinator.recoverPendingRecording(secondClaim)
+            #expect(try launchOne.entries().map(\.text) == ["Saved before unlink failed."])
+            #expect(FileManager.default.fileExists(atPath: firstClaimURL.path))
+            #expect(await launchOne.engine.transcribeCount == 1)
+        }
 
-        #expect(try rig.entries().map(\.text) == ["Saved before unlink failed."])
+        // Launch 2: brand-new ModelContainer, HistoryStore, DictationCoordinator, and
+        // RecordingRecovery reopened against the same disk store URL.
+        let launchTwo = try Rig(engineMode: .succeed("Should never re-transcribe"), directory: directory, storeURL: storeURL)
+        let secondClaim = try #require(launchTwo.recovery.claimOrphanedRecording())
+        #expect(secondClaim.id == firstClaimID)
+        await launchTwo.coordinator.recoverPendingRecording(secondClaim)
+
+        let entries = try launchTwo.entries()
+        #expect(entries.map(\.text) == ["Saved before unlink failed."])
+        #expect(entries.map(\.recoveryID) == [firstClaimID])
         #expect(!FileManager.default.fileExists(atPath: secondClaim.url.path))
-        #expect(await rig.engine.transcribeCount == 1, "already-saved recovery spool skips redundant transcription")
+        #expect(await launchTwo.engine.transcribeCount == 0, "reopened store recognizes recoveryID and skips transcription")
     }
 
     @Test func bothPriorClaimedSpoolAndNewerOrphanAreRecoveredIndependently() async throws {
