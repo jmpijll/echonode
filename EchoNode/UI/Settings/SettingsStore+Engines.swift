@@ -3,8 +3,16 @@ extension SettingsStore {
     /// menu bar): every non-experimental engine, plus any experimental one
     /// that's revealed or currently selected (M47 — Nemotron is experimental).
     var selectableEngines: [TranscriptionEngineKind] {
+        selectableEngines(including: nil)
+    }
+
+    /// Engines to offer in an app or site override picker: `selectableEngines`
+    /// plus `current` when it is an experimental engine, so a pre-existing
+    /// experimental override remains selectable even when the experimental
+    /// switch is off.
+    func selectableEngines(including current: TranscriptionEngineKind?) -> [TranscriptionEngineKind] {
         TranscriptionEngineKind.allCases.filter { kind in
-            !kind.isExperimental || showExperimentalEngines || kind == transcriptionEngine
+            !kind.isExperimental || showExperimentalEngines || kind == transcriptionEngine || kind == current
         }
     }
 

@@ -47,14 +47,17 @@ struct EngineStepView: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: 420)
 
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(engines, id: \.self) { kind in
-                    EngineChoiceRow(
-                        kind: kind, isSelected: settings.transcriptionEngine == kind, status: status(kind),
-                        retry: { selector.startNow(kind) },
-                        select: { selector.select(kind) }
-                    )
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(engines, id: \.self) { kind in
+                        EngineChoiceRow(
+                            kind: kind, isSelected: settings.transcriptionEngine == kind, status: status(kind),
+                            retry: { selector.startNow(kind) },
+                            select: { selector.select(kind) }
+                        )
+                    }
                 }
+                .frame(maxWidth: 440)
             }
             .frame(maxWidth: 440)
         }

@@ -65,6 +65,7 @@ import SwiftUI
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         panel.contentViewController = NSHostingController(rootView: ScratchpadView(settings: settings))
+        panel.center()
         panel.setFrameAutosaveName("Scratchpad")
         panel.delegate = self
         self.panel = panel

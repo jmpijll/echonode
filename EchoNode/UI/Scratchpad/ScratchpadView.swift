@@ -21,6 +21,7 @@ struct ScratchpadView: View {
                     .padding(.top, 8)
                     .padding(.leading, 5)
                     .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
         .padding(8)

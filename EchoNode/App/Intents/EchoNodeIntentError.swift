@@ -21,7 +21,7 @@ nonisolated enum EchoNodeIntentError: Error, LocalizedError {
         case .busy:
             String(localized: "EchoNode is busy with something else right now — try again in a moment.")
         case .modelPreparing:
-            String(localized: "EchoNode's transcription model is still downloading — try again once it's ready.")
+            String(localized: "EchoNode's Speech Engine is still downloading — try again once it's ready.")
         case let .transcriptionFailed(message):
             // `message` is a system/engine error description — not
             // translated, and truncated so it can't blow

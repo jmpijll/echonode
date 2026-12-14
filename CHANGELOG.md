@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Names written with a decomposed accent, such as "René" and "José", are now learned from corrections exactly like their composed spelling. The 3–32 letter limit now counts visible characters, so combining marks cannot pass a one-letter word off as a name.
 - Recording-time polish no longer passes target-field context to the later recovery groups of a long dictation.
 - Language checking for learned words now matches the exact language code or its `_`/`-` locale variant instead of a bare prefix, so a short code can no longer select an unrelated language.
+- Site rules in Settings → Apps now normalize pasted URLs (such as `https://mail.google.com/inbox` or trailing dots) to clean hostnames, inherit unset properties across matching parent-domain rules before falling back to the app override, restore app-level disable inheritance when the site disable toggle is turned off, and hide experimental Speech Engines when the experimental switch is off unless already assigned.
+- Menu bar Transforms and Casing actions are now gated on EchoNode being idle rather than Command Mode availability, so they work without Microphone permission and stay disabled during an active Command Mode recording.
+- Onboarding filters unsupported macOS system languages out of the language picker chips and scrolls the Speech Engine list cleanly when experimental engines are enabled.
+- Cross-language translation preparation now shows the Prepare button only when a language pack is supported and not yet downloaded, and the Scratchpad centers on first launch with its placeholder hidden from VoiceOver.
+- Meeting Notes now sorts speaker labels naturally (`Speaker 1`, `Speaker 2`, `Speaker 10`), scrolls speaker rename rows so large meetings do not crush the transcript, hides Save Names when no speakers are present, writes updated Markdown even if the Library entry was deleted, and shows a localized "Meeting Notes" badge in Library history.
+- Added missing English and Dutch localizations for the audio-file Shortcuts intent, aligned "Speech Engine" / Dutch catalog phrasing, removed orphaned catalog entries, and added VoiceOver labels to icon-only Settings remove buttons and the Standing Instruction editor.
 
 ## [4.3.1] - 2026-12-14
 

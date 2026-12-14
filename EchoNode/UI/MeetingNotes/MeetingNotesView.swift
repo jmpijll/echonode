@@ -37,17 +37,17 @@ struct MeetingNotesView: View {
                     .foregroundStyle(.orange)
             }
             if controller.coordinator.result != nil {
-                ForEach(controller.speakers, id: \.self) { speaker in
-                    HStack {
-                        Text(speaker)
-                        TextField("Speaker name", text: Binding(
-                            get: { controller.names[speaker, default: speaker] },
-                            set: { controller.names[speaker] = $0 }
-                        ))
+                if !controller.speakers.isEmpty {
+                    ViewThatFits(in: .vertical) {
+                        speakerFields
+                        ScrollView { speakerFields }
                     }
+                    .frame(maxHeight: 140)
                 }
                 HStack {
-                    Button("Save Names") { controller.saveNames() }
+                    if !controller.speakers.isEmpty {
+                        Button("Save Names") { controller.saveNames() }
+                    }
                     Button("Copy") { controller.copy() }
                     if let destination = controller.destination {
                         Text(destination.lastPathComponent).lineLimit(1)
@@ -59,6 +59,20 @@ struct MeetingNotesView: View {
         }
         .padding()
         .frame(minWidth: 480, minHeight: 400)
+    }
+
+    private var speakerFields: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(controller.speakers, id: \.self) { speaker in
+                HStack {
+                    Text(speaker)
+                    TextField("Speaker name", text: Binding(
+                        get: { controller.names[speaker, default: speaker] },
+                        set: { controller.names[speaker] = $0 }
+                    ))
+                }
+            }
+        }
     }
 
     @ViewBuilder private var stageLabel: some View {

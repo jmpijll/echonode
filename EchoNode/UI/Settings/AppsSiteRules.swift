@@ -49,7 +49,7 @@ private struct URLOverrideRow: View {
             }
             Picker("Speech Engine", selection: transcriptionEngineBinding) {
                 Text("Inherit").tag(TranscriptionEngineKind?.none)
-                ForEach(TranscriptionEngineKind.allCases, id: \.self) { engine in
+                ForEach(selectableEngines, id: \.self) { engine in
                     Text(engine.displayName).tag(Optional(engine))
                 }
             }
@@ -79,8 +79,15 @@ private struct URLOverrideRow: View {
     private var isDisabledBinding: Binding<Bool> {
         Binding(
             get: { rule.isDisabled ?? false },
-            set: { newValue in store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.isDisabled = newValue } }
+            set: { newValue in
+                store.updateURLOverride(on: appOverride, pattern: rule.urlPattern) { $0.isDisabled = newValue ? true : nil }
+            }
         )
+    }
+
+    private var selectableEngines: [TranscriptionEngineKind] {
+        let current = rule.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:))
+        return dependencies.settings.selectableEngines(including: current)
     }
 
     private var cleanupIntensityBinding: Binding<CleanupIntensity?> {
@@ -134,7 +141,7 @@ private struct AddURLOverrideRow: View {
             Button("Detect Current URL", action: detectCurrentURL)
                 .settingsAnchor(.apps, "Detect Current URL")
             Button("Add", action: addRule)
-                .disabled(trimmedPattern.isEmpty)
+                .disabled(AppOverrideStore.normalizedHostPattern(pattern) == nil)
         }
         if detectionFailed {
             Text("Couldn't detect a site — bring \(appName) to the front with a page open, then try again.")
@@ -155,12 +162,9 @@ private struct AddURLOverrideRow: View {
     }
 
     private func addRule() {
-        store.updateURLOverride(on: appOverride, pattern: trimmedPattern) { _ in }
+        guard let normalized = AppOverrideStore.normalizedHostPattern(pattern) else { return }
+        store.updateURLOverride(on: appOverride, pattern: normalized) { _ in }
         pattern = ""
-    }
-
-    private var trimmedPattern: String {
-        pattern.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var appName: String {

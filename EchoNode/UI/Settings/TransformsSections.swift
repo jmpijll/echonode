@@ -79,6 +79,7 @@ private struct TransformRow: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .accessibilityLabel("Remove")
         }
     }
 }
