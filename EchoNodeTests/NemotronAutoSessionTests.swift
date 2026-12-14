@@ -23,7 +23,8 @@ struct NemotronAutoSessionTests {
         let audible = AutoSessionBackend(partial: "", final: "Yes")
         _ = try await NemotronUnified.finish(audible, language: .en, shortAudio: [1])
         #expect(await audible.finishCount == 1)
-        for samples in [[Float](), [0], Array(repeating: 1, count: NemotronUnified.shortClipLimit + 1)] {
+        let tooLong = Array(repeating: Float(1), count: NemotronUnified.shortClipLimit + 1)
+        for samples: [Float] in [[], [0], [-0.001, 0.001], tooLong] {
             let backend = AutoSessionBackend(partial: "", final: "")
             _ = try await NemotronUnified.finish(backend, language: .auto, shortAudio: samples)
             #expect(await backend.finishCount == 1)

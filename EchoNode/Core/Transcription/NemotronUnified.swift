@@ -110,6 +110,8 @@ nonisolated enum NemotronUnified {
     }
 
     static let shortClipLimit = 16000
+    /// Below −60 dBFS peak, replay can turn the noise floor into a word.
+    private static let minimumReplayPeak: Float = 0.001
 
     /// A short final window can decode to nothing on FluidAudio 0.18.7.
     /// Retry an otherwise empty utterance with one extra 160 ms audio packet.
@@ -121,7 +123,7 @@ nonisolated enum NemotronUnified {
         let original = NemotronAutoSession.Result(text: first, timings: timings)
         guard first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !shortAudio.isEmpty, shortAudio.count <= shortClipLimit,
-              shortAudio.contains(where: { $0 != 0 }) else { return original }
+              shortAudio.contains(where: { abs($0) > minimumReplayPeak }) else { return original }
 
         let text: String
         let replay: [TokenTiming]
