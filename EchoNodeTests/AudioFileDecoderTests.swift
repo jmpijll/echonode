@@ -150,10 +150,57 @@ struct AudioFileDecoderTests {
     /// real end of stream so the incremental output budget still applies.
     @Test func aSourceThatUnderstatesItsLengthStillHitsTheSampleBudget() async throws {
         let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
-        let source = UnderreportingAudioSource(format: format, advertisedFrames: 16000, actualFrames: 48000)
+        let source = SyntheticAudioSource(format: format, advertisedFrames: 16000, actualFrames: 48000)
 
         await #expect(throws: AudioFileDecodingError.fileTooLong) {
             _ = try await AudioFileDecoder.decode(source: source, chunkFrames: 4096, maximumDuration: 2)
+        }
+    }
+
+    /// Underreporting does not make a damaged packet look like clean EOF.
+    @Test func anUnderreportedSourceThatThenFailsIsTruncatedNotCleanEOF() async throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+        let source = SyntheticAudioSource(
+            format: format, advertisedFrames: 16000, actualFrames: 32000, failsAtEnd: true
+        )
+
+        await #expect(throws: AudioFileDecodingError.truncated) {
+            _ = try await AudioFileDecoder.decode(source: source, chunkFrames: 4096, maximumDuration: 10)
+        }
+    }
+
+    /// A clean EOF two seconds short of a minute-long file is a truncation,
+    /// even though two seconds is well under five percent of the duration.
+    @Test func aFileShortByMoreThanCodecPaddingIsTruncated() async throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+        let source = SyntheticAudioSource(format: format, advertisedFrames: 960_000, actualFrames: 928_000)
+
+        await #expect(throws: AudioFileDecodingError.truncated) {
+            _ = try await AudioFileDecoder.decode(source: source, chunkFrames: 4096, maximumDuration: 120)
+        }
+    }
+
+    /// `maximumDuration * 16_000` is not finite here. The byte budget must cap
+    /// it without trapping on `Int(...)`; a file inside that budget still decodes.
+    @Test func anExtremeMaximumDurationClampsToTheByteBudget() async throws {
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let url = try GeneratedAudioFile.writeTone(in: directory, seconds: 1)
+
+        let decoded = try await AudioFileDecoder.decode(
+            fileURL: url, chunkFrames: 1024, maximumDuration: .greatestFiniteMagnitude, maximumBytes: 64 * 1024
+        )
+
+        #expect(decoded.samples.count == 16000)
+    }
+
+    @Test func aTightByteBudgetRejectsAudioBeyondIt() async throws {
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let url = try GeneratedAudioFile.writeTone(in: directory, seconds: 2)
+
+        await #expect(throws: AudioFileDecodingError.fileTooLong) {
+            _ = try await AudioFileDecoder.decode(
+                fileURL: url, chunkFrames: 1024, maximumDuration: .greatestFiniteMagnitude, maximumBytes: 64 * 1024
+            )
         }
     }
 
@@ -187,17 +234,21 @@ struct AudioFileDecoderTests {
     }
 }
 
-/// Reports half the frames it actually yields.
-private final nonisolated class UnderreportingAudioSource: AudioFileSource, @unchecked Sendable {
+/// Supplies a chosen number of frames while advertising another count.
+private struct SyntheticReadFailure: Error {}
+
+private final nonisolated class SyntheticAudioSource: AudioFileSource, @unchecked Sendable {
     private let format: AVAudioFormat
     private let availableFrames: Int
+    private let failsAtEnd: Bool
     let length: AVAudioFramePosition
     private(set) var framePosition: AVAudioFramePosition = 0
 
-    init(format: AVAudioFormat, advertisedFrames: Int, actualFrames: Int) {
+    init(format: AVAudioFormat, advertisedFrames: Int, actualFrames: Int, failsAtEnd: Bool = false) {
         self.format = format
         length = AVAudioFramePosition(advertisedFrames)
         availableFrames = actualFrames
+        self.failsAtEnd = failsAtEnd
     }
 
     var processingFormat: AVAudioFormat {
@@ -207,6 +258,9 @@ private final nonisolated class UnderreportingAudioSource: AudioFileSource, @unc
     func read(into buffer: AVAudioPCMBuffer, frameCount: AVAudioFrameCount) throws {
         let remaining = availableFrames - Int(framePosition)
         guard remaining > 0 else {
+            if failsAtEnd {
+                throw SyntheticReadFailure()
+            }
             buffer.frameLength = 0
             return
         }

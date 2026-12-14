@@ -106,9 +106,15 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         }
         isFinishing = true
         #if DEBUG
-            finishWillWaitForTesting?()
+            var announcedWait = false
         #endif
         while activeCallbacks > 0 {
+            #if DEBUG
+                if !announcedWait {
+                    announcedWait = true
+                    finishWillWaitForTesting?()
+                }
+            #endif
             callbackGate.wait()
         }
         callbackGate.unlock()
