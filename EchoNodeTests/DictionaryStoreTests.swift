@@ -75,6 +75,48 @@ struct DictionaryStoreTests {
         #expect(Set(replacements.map(\.phrase)) == ["jimmy", "git hub"])
     }
 
+    /// Rows learned before trimming existed can still hold the double-click
+    /// selection's trailing space. Reading them trimmed keeps `PhraseReplacer`
+    /// from eating the following space ("I saw Jamietoday").
+    @Test func aLegacyLearnedRowWithATrailingSpaceStillReplacesCleanly() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        context.insert(DictionaryEntry(phrase: "jimmy ", correction: "Jamie", isLearned: true))
+        try context.save()
+        let store = DictionaryStore(context: context)
+
+        let replacements = store.allReplacements()
+        #expect(replacements.map(\.phrase) == ["jimmy"])
+
+        let result = EnhancementPipeline.process(
+            "I saw jimmy today", dictionary: replacements, snippets: [], language: .english
+        )
+        #expect(result.text == "I saw Jamie today.")
+    }
+
+    @Test func learnReusesAndRepairsALegacyLearnedRowWithATrailingSpace() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        context.insert(DictionaryEntry(phrase: "jimmy ", correction: "Jamie", isLearned: true))
+        try context.save()
+        let store = DictionaryStore(context: context)
+
+        let entry = try #require(store.learn(phrase: "jimmy", correction: "Jimmy"))
+
+        #expect(entry.phrase == "jimmy")
+        #expect(entry.correction == "Jimmy")
+        #expect(store.allReplacements().count == 1)
+    }
+
+    @Test func aLearnedRowThatTrimsToNothingIsNotAReplacement() throws {
+        let container = try makeContainer()
+        let context = container.mainContext
+        context.insert(DictionaryEntry(phrase: "   ", correction: "Jamie", isLearned: true))
+        try context.save()
+
+        #expect(DictionaryStore(context: context).allReplacements().isEmpty)
+    }
+
     @Test func deleteRemovesOnlyThatEntry() throws {
         let container = try makeContainer()
         let store = DictionaryStore(context: container.mainContext)

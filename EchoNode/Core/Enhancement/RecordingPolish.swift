@@ -21,10 +21,14 @@ import Foundation
     private var pending: Task<Prepared, Never>?
     private var acceptsOffers = true
     private var previousText: String?
-    private static let targetWords = 24
+    private static let defaultTargetWords = 24
+    /// Words per prepared group. Injectable so tests can hand `offer` one
+    /// larger group and exercise `PolishChunks`' own recovery split.
+    private let chunkTargetWords: Int
 
-    init(polisher: any DictationPolishing) {
+    init(polisher: any DictationPolishing, chunkTargetWords: Int = RecordingPolish.defaultTargetWords) {
         self.polisher = polisher
+        self.chunkTargetWords = chunkTargetWords
     }
 
     isolated deinit {
@@ -43,7 +47,7 @@ import Foundation
         let instructions = PolishPromptBuilder.instructions(configuration: configuration)
         // ASR may punctuate an unfinished tail. Prepare it only after another
         // one-second preview agrees; exact final matching still decides reuse.
-        let chunks = PolishChunks.split(text, targetWords: Self.targetWords)
+        let chunks = PolishChunks.split(text, targetWords: chunkTargetWords)
         let candidates = previousText == text ? chunks : Array(chunks.dropLast())
         previousText = text
         for (index, chunk) in candidates.enumerated() {
@@ -81,7 +85,7 @@ import Foundation
         guard acceptsOffers, !Task.isCancelled else { return text }
         acceptsOffers = false
         defer { cancel() }
-        let chunks = PolishChunks.split(text, targetWords: Self.targetWords)
+        let chunks = PolishChunks.split(text, targetWords: chunkTargetWords)
         let instructions = PolishPromptBuilder.instructions(configuration: configuration)
         let keys = chunks.enumerated().map { index, chunk in
             Key(text: chunk.text, instructions: instructions, first: index == 0)
@@ -122,8 +126,10 @@ import Foundation
 
     /// Target-field context is only meaningful for the first group of a
     /// polish attempt. `PolishChunks` may retry a rejected group as several
-    /// independent recovery sub-chunks; none of those may inherit it, or the
-    /// model would see field text that belongs to a different segment.
+    /// independent recovery sub-chunks and marks the first one `first == true`
+    /// (it is not a separate whole-group call); only that sub-chunk may inherit
+    /// the context, or the model would see field text that belongs to a
+    /// different segment.
     nonisolated static func groupContext(_ context: String?, isFirst: Bool) -> String? {
         isFirst ? context : nil
     }

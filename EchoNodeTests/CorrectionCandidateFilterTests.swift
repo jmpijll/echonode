@@ -158,6 +158,25 @@ struct CorrectionCandidateFilterTests {
         #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("rene\u{0301}"))
         #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("Jo\u{0301}"))
     }
+
+    /// The 3...32 bound counts graphemes, so a 32-grapheme decomposed name is
+    /// at the boundary while 33 is rejected.
+    @Test func theLengthBoundaryCountsGraphemesNotScalars() {
+        let decomposed = String(repeating: "E\u{0301}", count: 32)
+        #expect(CorrectionCandidateFilter.looksLikeNameOrTerm(decomposed))
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm(String(repeating: "E\u{0301}", count: 33)))
+    }
+
+    /// `CharacterSet.letters` matches combining marks on Darwin, so a single
+    /// letter wrapped in enclosing marks looked like three scalars of letters.
+    @Test func enclosingCombiningMarksCannotFakeALongerName() {
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("A\u{20DD}\u{20DD}"))
+    }
+
+    @Test func markOnlyTextIsNeverAName() {
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("\u{0301}\u{0301}\u{0301}"))
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm("A\u{0301}\u{0301}"))
+    }
 }
 
 /// The real lexicon against the system's own spell checker and name tagger,
@@ -179,6 +198,21 @@ struct SystemWordLexiconTests {
     /// report its misspellings as unknown words.
     @Test func aBarePrefixDoesNotSubstituteForALanguageCode() {
         #expect(SystemWordLexicon().isKnownWord("Qzxvbnkw", languageCode: "e"))
+    }
+
+    @Test func theLanguageResolverPrefersAnExactCodeOverALocaleVariant() {
+        let languages = ["en_GB", "en", "en_US", "nl_NL"]
+        #expect(SystemWordLexicon.availableLanguage(for: "en", among: languages) == "en")
+        #expect(SystemWordLexicon.availableLanguage(for: "en_GB", among: languages) == "en_GB")
+        #expect(SystemWordLexicon.availableLanguage(for: "en_US", among: languages) == "en_US")
+        #expect(SystemWordLexicon.availableLanguage(for: "nl", among: languages) == "nl_NL")
+    }
+
+    @Test func theLanguageResolverRejectsBarePrefixesAndUnknownCodes() {
+        let languages = ["en_GB", "en", "en_US", "nl_NL"]
+        #expect(SystemWordLexicon.availableLanguage(for: "e", among: languages) == nil)
+        #expect(SystemWordLexicon.availableLanguage(for: "fr", among: languages) == nil)
+        #expect(SystemWordLexicon.availableLanguage(for: "nl_N", among: languages) == nil)
     }
 
     @Test func anOrdinaryNounIsNotAName() {

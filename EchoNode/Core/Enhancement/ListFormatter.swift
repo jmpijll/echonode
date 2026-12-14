@@ -87,20 +87,29 @@ nonisolated enum ListFormatter {
         if let currentItem {
             items.append(currentItem)
         }
+        // An ordinal with no content ("First, buy milk. Second.") must never
+        // emit a blank "2. " row; dropping it leaves a real list or, when only
+        // one item remains, falls back to the original text below.
+        items = items.filter { !$0.isEmpty }
 
-        guard items.count >= 2, items.contains(where: { !$0.isEmpty }) else { return text }
+        guard items.count >= 2 else { return text }
 
         var lines = leadIn.isEmpty ? [] : [leadIn.joined(separator: ", ") + ":"]
         lines += items.enumerated().map { index, item in
-            "\(index + 1). \(item.isEmpty ? item : capitalizingFirstLetter(item))"
+            "\(index + 1). \(capitalizingFirstLetter(item))"
         }
         return lines.joined(separator: "\n")
     }
 
+    /// Common title and Latin abbreviations whose period is not a sentence
+    /// boundary ("Dr. Second", "e.g. this"). Compared already lowercased.
+    private static let abbreviations = ["dr", "mr", "mrs", "ms", "prof", "st", "sr", "jr", "vs", "etc", "e.g", "i.e"]
+
     /// Splits at `,` or `.` only when whitespace or the end of the text
-    /// follows, so a decimal ("3.50") or a domain ("mail.google.com") stays
-    /// inside its clause instead of being torn apart. The separator is kept
-    /// with the clause so re-joined continuations can restore it.
+    /// follows, so a decimal ("3.50"), a domain ("mail.google.com") or a title
+    /// abbreviation ("Dr. Second") stays inside its clause instead of being
+    /// torn apart. The separator is kept with the clause so re-joined
+    /// continuations can restore it.
     private static func clauses(in text: String) -> [Clause] {
         var result: [Clause] = []
         var current = ""
@@ -108,8 +117,10 @@ nonisolated enum ListFormatter {
         while index < text.endIndex {
             let character = text[index]
             let next = text.index(after: index)
-            if character == "," || character == ".", next == text.endIndex || text[next].isWhitespace {
-                let trimmed = current.trimmingCharacters(in: .whitespaces)
+            let detached = next == text.endIndex || text[next].isWhitespace
+            let abbreviation = character == "." && isAbbreviation(endingAt: index, in: text)
+            if character == "," || character == ".", detached, !abbreviation {
+                let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty {
                     result.append(Clause(text: trimmed, separator: character))
                 }
@@ -119,11 +130,26 @@ nonisolated enum ListFormatter {
             }
             index = next
         }
-        let trimmed = current.trimmingCharacters(in: .whitespaces)
+        let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
             result.append(Clause(text: trimmed, separator: nil))
         }
         return result
+    }
+
+    /// The token immediately before the period, when it is a known
+    /// abbreviation. Scans letters and interior periods so "e.g." and "i.e."
+    /// are matched whole.
+    private static func isAbbreviation(endingAt period: String.Index, in text: String) -> Bool {
+        var start = period
+        while start > text.startIndex {
+            let previous = text.index(before: start)
+            let character = text[previous]
+            guard character.isLetter || character == "." else { break }
+            start = previous
+        }
+        guard start < period else { return false }
+        return abbreviations.contains(text[start ..< period].lowercased())
     }
 
     /// The text that replaces a clause's original separator when a

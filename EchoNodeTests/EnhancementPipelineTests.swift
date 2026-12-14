@@ -50,6 +50,28 @@ struct EnhancementPipelineTests {
         #expect(result.text == "jamie@example.com")
     }
 
+    /// A dot-prefixed term is a token, not leading stray punctuation: the
+    /// dictionary entry must be able to produce a bare ".NET" untouched.
+    @Test func aBareDotPrefixedDictionaryTermIsNotMangled() {
+        let result = EnhancementPipeline.process(
+            ".net",
+            dictionary: [PhraseReplacement(phrase: ".net", replacement: ".NET")],
+            snippets: [],
+            language: .english
+        )
+        #expect(result.text == ".NET")
+    }
+
+    @Test func aDotPrefixedSnippetExpansionKeepsItsRelativePath() {
+        let result = EnhancementPipeline.process(
+            "run script",
+            dictionary: [],
+            snippets: [PhraseReplacement(phrase: "run script", replacement: "./script")],
+            language: .english
+        )
+        #expect(result.text == "./script")
+    }
+
     @Test func formatsASpokenListEndToEnd() {
         let result = EnhancementPipeline.process(
             "first, buy milk, second, get eggs, third, pay rent", dictionary: [], snippets: [], language: .english

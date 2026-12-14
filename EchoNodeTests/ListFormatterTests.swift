@@ -60,6 +60,35 @@ struct ListFormatterTests {
         #expect(ListFormatter.format(text, language: .english) == text)
     }
 
+    /// Clauses are trimmed with the same whitespace the splitter respects, so
+    /// a newline between items cannot stop the second ordinal from matching.
+    @Test func formatsItemsSeparatedByNewlines() {
+        let result = ListFormatter.format("First, buy milk.\nSecond, buy eggs.", language: .english)
+        #expect(result == "1. Buy milk\n2. Buy eggs")
+    }
+
+    /// An ordinal with no content must never produce a blank "2. " row.
+    @Test func anOrdinalWithoutContentDoesNotProduceABlankItem() {
+        let text = "First, buy milk. Second."
+        #expect(ListFormatter.format(text, language: .english) == text)
+    }
+
+    @Test func aContentlessOrdinalBetweenRealItemsIsDropped() {
+        let result = ListFormatter.format("First, buy milk, second, third, pay rent", language: .english)
+        #expect(result == "1. Buy milk\n2. Pay rent")
+    }
+
+    /// A title abbreviation's period is not a clause boundary; without this,
+    /// "Dr. Second" split into "Dr" and a bogus "Second" item.
+    @Test func doesNotSplitAfterTitleAbbreviations() {
+        let result = ListFormatter.format("First, call Dr. Second for help, second, buy milk.", language: .english)
+        #expect(result == "1. Call Dr. Second for help\n2. Buy milk")
+        let comparative = ListFormatter.format(
+            "First, check the specs vs. Second edition, second, buy milk.", language: .english
+        )
+        #expect(comparative == "1. Check the specs vs. Second edition\n2. Buy milk")
+    }
+
     // MARK: - Dutch ordinal words (M12)
 
     @Test func formatsDutchOrdinalWords() {
