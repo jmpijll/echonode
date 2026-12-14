@@ -81,37 +81,50 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
         cachedAll().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
     }
 
+    private enum ScanDecision {
+        /// A completed scan already answers the caller.
+        case cached([InstalledApplication])
+        /// Another caller owns the scan; this caller was registered as a waiter.
+        case joined
+        /// This caller claimed the scan slot and must run it.
+        case start
+    }
+
+    /// Atomically decides how a caller joins the single-flight scan: return a
+    /// warm snapshot when one is acceptable, claim the scan when none is
+    /// running, or register the caller as a waiter through `join` (called under
+    /// the same lock, so no waiter can attach after a finished scan resumed the
+    /// waiters it had). `finishScan` resumes whatever `join` registered.
+    private func decideScan(
+        forceRefresh: Bool,
+        join: @Sendable (inout State) -> Void
+    ) -> ScanDecision {
+        state.withLock { state in
+            if !forceRefresh, let merged = state.merged {
+                return .cached(merged)
+            }
+            if state.scanInFlight {
+                join(&state)
+                return .joined
+            }
+            state.scanInFlight = true
+            return .start
+        }
+    }
+
     /// Returns cached installed apps, running at most one single-flight scan
     /// across concurrent cold callers. Intended for background callers; main-actor
     /// views should use `cachedAll()` + `loadAll()`.
     func all() -> [InstalledApplication] {
-        enum Action {
-            case cached([InstalledApplication])
-            case wait(SyncWaiter)
-            case scan
-        }
-
-        let action: Action = state.withLock { state in
-            if let merged = state.merged {
-                return .cached(merged)
-            }
-            if state.scanInFlight {
-                let waiter = SyncWaiter()
-                state.syncWaiters.append(waiter)
-                return .wait(waiter)
-            }
-            state.scanInFlight = true
-            return .scan
-        }
-
-        switch action {
+        let waiter = SyncWaiter()
+        switch decideScan(forceRefresh: false, join: { $0.syncWaiters.append(waiter) }) {
         case let .cached(apps):
             return apps
-        case let .wait(waiter):
+        case .joined:
             onJoinInFlightScan?()
             waiter.semaphore.wait()
             return waiter.result
-        case .scan:
+        case .start:
             return finishScan(scanner())
         }
     }
@@ -129,27 +142,16 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
     /// already active) while keeping every app added via `register(_:)`.
     @discardableResult
     func refresh() -> [InstalledApplication] {
-        enum Action {
-            case wait(SyncWaiter)
-            case scan
-        }
-
-        let action: Action = state.withLock { state in
-            if state.scanInFlight {
-                let waiter = SyncWaiter()
-                state.syncWaiters.append(waiter)
-                return .wait(waiter)
-            }
-            state.scanInFlight = true
-            return .scan
-        }
-
-        switch action {
-        case let .wait(waiter):
+        let waiter = SyncWaiter()
+        switch decideScan(forceRefresh: true, join: { $0.syncWaiters.append(waiter) }) {
+        case let .cached(apps):
+            // A forced refresh never takes this branch; it stays exhaustive.
+            return apps
+        case .joined:
             onJoinInFlightScan?()
             waiter.semaphore.wait()
             return waiter.result
-        case .scan:
+        case .start:
             return finishScan(scanner())
         }
     }
@@ -235,33 +237,15 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
     // MARK: - Scanning and merging
 
     private func runAsyncScan(forceRefresh: Bool) async -> [InstalledApplication] {
-        enum Action {
-            case cached([InstalledApplication])
-            case wait
-            case startScan
-        }
-
-        return await withCheckedContinuation { continuation in
-            let action: Action = state.withLock { state in
-                if !forceRefresh, let merged = state.merged {
-                    return .cached(merged)
-                }
-                state.asyncWaiters.append(continuation)
-                if state.scanInFlight {
-                    return .wait
-                }
-                state.scanInFlight = true
-                return .startScan
-            }
-
-            switch action {
+        await withCheckedContinuation { continuation in
+            switch decideScan(forceRefresh: forceRefresh, join: { $0.asyncWaiters.append(continuation) }) {
             case let .cached(apps):
                 continuation.resume(returning: apps)
-            case .wait:
+            case .joined:
                 onJoinInFlightScan?()
-            case .startScan:
+            case .start:
                 DispatchQueue.global(qos: .userInitiated).async {
-                    _ = self.finishScan(self.scanner())
+                    continuation.resume(returning: self.finishScan(self.scanner()))
                 }
             }
         }
@@ -356,6 +340,12 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
     }
 
     private static func sortedByName(_ apps: [InstalledApplication]) -> [InstalledApplication] {
-        apps.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+        apps.sorted { lhs, rhs in
+            let nameOrder = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
+            // Two apps can share a display name (an alternate or beta copy);
+            // the bundle ID keeps that order stable across refreshes and
+            // registrations instead of leaving it to the sort's input order.
+            return nameOrder == .orderedSame ? lhs.bundleID < rhs.bundleID : nameOrder == .orderedAscending
+        }
     }
 }
