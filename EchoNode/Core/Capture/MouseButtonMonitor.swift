@@ -29,10 +29,13 @@ import CoreGraphics
     }
 
     /// Reads whether the watched button is physically held right now, or `nil`
-    /// when the system cannot report it. The default never reports anything:
-    /// extra mouse buttons (3–8) have no `CGEventSource.buttonState`
-    /// representation, so recovery forces a release instead of guessing.
-    /// Replaceable so tests can drive the other reading.
+    /// when the system cannot report it. Production always returns `nil`:
+    /// extra buttons (3–8) are not hardware-verified through
+    /// `CGEventSource.buttonState`. On tap re-enable that forces a release when
+    /// a press was tracked and leaves an idle tracker idle. Where live state is
+    /// known (Fn's flags, for example), a still-held press survives and only a
+    /// hold that began during the outage is suppressed. Replaceable so tests
+    /// can drive the other reading.
     var liveStateReader: (Int) -> Bool? = { _ in nil }
 
     private var tap: CFMachPort?
@@ -121,9 +124,10 @@ import CoreGraphics
         }
     }
 
-    /// Re-syncs after the system re-enabled the tap. Extra buttons have no
-    /// readable live state, so recovery is release-only: a held press is ended
-    /// and a press that began while the tap was off is ignored until released.
+    /// Re-syncs after the system re-enabled the tap. Because the production
+    /// reader reports no live state, this forces a release of a tracked press
+    /// and leaves an idle tracker idle; a hold that began while the tap was off
+    /// is ignored until released.
     func reconcileEdgeState() {
         if let edge = edges.reconcileAfterReenable(isCurrentlyDown: liveStateReader(buttonNumber)) {
             onEdge?(edge)
