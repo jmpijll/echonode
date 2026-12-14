@@ -125,9 +125,10 @@ import CoreGraphics
     }
 
     /// Re-syncs after the system re-enabled the tap. Because the production
-    /// reader reports no live state, this forces a release of a tracked press
-    /// and leaves an idle tracker idle; a hold that began while the tap was off
-    /// is ignored until released.
+    /// reader reports no live state, a tracked press is forced to release and
+    /// an idle tracker stays idle, where its eventual unmatched release is
+    /// ignored. Press suppression only applies when live state is known to be
+    /// down, as `FnKeyMonitor` reads from Fn's flags.
     func reconcileEdgeState() {
         if let edge = edges.reconcileAfterReenable(isCurrentlyDown: liveStateReader(buttonNumber)) {
             onEdge?(edge)
