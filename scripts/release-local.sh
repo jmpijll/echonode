@@ -48,7 +48,7 @@ if [ "$HEAD_COMMIT" != "$TAG_COMMIT" ]; then
 fi
 
 SPEC_JSON="$(xcodegen dump --spec project.yml --type json)"
-PROJECT_VERSION="$(printf '%s' "$SPEC_JSON" | python3 -I - <<'PY'
+PROJECT_VERSION="$(printf '%s' "$SPEC_JSON" | python3 -I -c '
 import json, sys
 
 spec = json.load(sys.stdin)
@@ -80,8 +80,7 @@ for name, val in seen:
         raise SystemExit(f"error: conflicting MARKETING_VERSION in {name} ({val}) vs resolved Release value ({resolved})")
 
 print(resolved)
-PY
-)"
+')"
 if [ "$PROJECT_VERSION" != "$VERSION" ]; then
   echo "error: project.yml MARKETING_VERSION ($PROJECT_VERSION) does not match requested version ($VERSION)." >&2
   exit 1
