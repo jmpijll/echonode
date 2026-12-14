@@ -226,7 +226,23 @@ actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     var hasModelFilesOnDisk: Bool {
-        modelFolderToRemove(knownDirectory: nil).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        tokenizerHasFiles || weightsOnDisk(knownDirectory: nil)
+    }
+
+    /// Checks every target `removeDownload` deletes: the tokenizer directory
+    /// (which can be the only leftover after a partial removal) and the weights
+    /// folder, including the directory `ModelManager` persisted across launches.
+    func hasModelFilesOnDisk(knownDirectory: URL?) async -> Bool {
+        tokenizerHasFiles || weightsOnDisk(knownDirectory: knownDirectory)
+    }
+
+    private var tokenizerHasFiles: Bool {
+        WhisperTokenizerStorage(modelsDirectory: modelsDirectory).hasFiles
+    }
+
+    private func weightsOnDisk(knownDirectory: URL?) -> Bool {
+        guard let folder = modelFolderToRemove(knownDirectory: knownDirectory) else { return false }
+        return FileManager.default.fileExists(atPath: folder.path)
     }
 
     /// The folder this process resolved, else the persisted one, else whatever

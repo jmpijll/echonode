@@ -136,6 +136,27 @@ struct AudioFileDecoderTests {
         }
     }
 
+    @Test func anIntactCompressedFileIsNotReportedAsTruncated() async throws {
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let url = try writeCompressedTone(in: directory, seconds: 8)
+
+        let decoded = try await AudioFileDecoder.decode(fileURL: url, chunkFrames: 4096)
+
+        #expect(decoded.samples.count > 16000 * 7)
+        #expect(abs(decoded.duration - 8) < 0.01)
+    }
+
+    /// A container can understate its length. The loop must keep reading to the
+    /// real end of stream so the incremental output budget still applies.
+    @Test func aSourceThatUnderstatesItsLengthStillHitsTheSampleBudget() async throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
+        let source = UnderreportingAudioSource(format: format, advertisedFrames: 16000, actualFrames: 48000)
+
+        await #expect(throws: AudioFileDecodingError.fileTooLong) {
+            _ = try await AudioFileDecoder.decode(source: source, chunkFrames: 4096, maximumDuration: 2)
+        }
+    }
+
     /// AAC carries its duration in the container, so cutting the file's tail
     /// leaves a header that still advertises the full length. WAV's header is
     /// recomputed from the actual file size and cannot express that mismatch.
@@ -163,5 +184,39 @@ struct AudioFileDecoderTests {
             written += frames
         }
         return url
+    }
+}
+
+/// Reports half the frames it actually yields.
+private final nonisolated class UnderreportingAudioSource: AudioFileSource, @unchecked Sendable {
+    private let format: AVAudioFormat
+    private let availableFrames: Int
+    let length: AVAudioFramePosition
+    private(set) var framePosition: AVAudioFramePosition = 0
+
+    init(format: AVAudioFormat, advertisedFrames: Int, actualFrames: Int) {
+        self.format = format
+        length = AVAudioFramePosition(advertisedFrames)
+        availableFrames = actualFrames
+    }
+
+    var processingFormat: AVAudioFormat {
+        format
+    }
+
+    func read(into buffer: AVAudioPCMBuffer, frameCount: AVAudioFrameCount) throws {
+        let remaining = availableFrames - Int(framePosition)
+        guard remaining > 0 else {
+            buffer.frameLength = 0
+            return
+        }
+        let frames = min(Int(frameCount), remaining)
+        buffer.frameLength = AVAudioFrameCount(frames)
+        for channel in 0 ..< Int(format.channelCount) {
+            if let data = buffer.floatChannelData?[channel] {
+                data.update(repeating: 0.25, count: frames)
+            }
+        }
+        framePosition += AVAudioFramePosition(frames)
     }
 }

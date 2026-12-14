@@ -1,4 +1,5 @@
 import AVFoundation
+import Foundation
 import Synchronization
 
 /// Converts raw input-tap buffers to 16 kHz mono Float32 and accumulates
@@ -6,8 +7,9 @@ import Synchronization
 ///
 /// Runs on the audio tap thread, deliberately off the main actor.
 /// `@unchecked Sendable` is sound because the converter and its reused output
-/// buffer are only touched inside `conversion`, and everything else that
-/// crosses threads (samples, level, silence) sits behind its own `Mutex`.
+/// buffer are only touched inside `conversion`, the callback lifecycle is
+/// fenced by `callbackGate`, and everything else that crosses threads
+/// (samples, level, silence) sits behind its own `Mutex`.
 final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// What both ASR backends and Silero VAD expect.
     static let targetSampleRate: Double = 16000
@@ -18,12 +20,18 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     /// (and copies) the accumulator from inside the tap callback.
     private static let initialAccumulatorCapacity = 60 * Int(targetSampleRate)
 
-    /// Serializes converter access and marks the end of the stream. `finish()`
-    /// blocks on this until any already-entered `process(_:)` conversion has
-    /// returned; `AVAudioEngine.removeTap` alone does not promise that an
-    /// in-flight callback is done, and flushing the resampler while one still
-    /// runs would corrupt it. Never held while calling `onSamples`.
-    private let conversion = Mutex(ConversionState())
+    /// Serializes converter access between concurrent `process(_:)` calls.
+    /// Never held while `onSamples` runs.
+    private let conversion = Mutex(())
+    /// Fences the whole tap callback, from entry through publishing its chunk,
+    /// against `finish()`. `AVAudioEngine.removeTap` alone does not promise
+    /// that an in-flight callback is done; without this `finish()` could flush
+    /// the resampler and deliver the tail before an earlier chunk was appended
+    /// or handed to `onSamples`. The lock is held only for counter updates,
+    /// never while converting or calling external closures.
+    private let callbackGate = NSCondition()
+    private var activeCallbacks = 0
+    private var isFinishing = false
     private let samples: Mutex<[Float]>
     private let silence = Mutex(SilentInputDetector())
     /// Reused across callbacks; replaced only when a larger tap buffer needs
@@ -38,15 +46,15 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     private let onSamples: (@Sendable ([Float]) -> Void)?
 
     #if DEBUG
-        /// Test seam: runs inside the conversion lock, before the converter is
-        /// touched, so a test can hold a tap callback open and prove
-        /// `finish()` waits for it.
-        var processEnteredConversionForTesting: (@Sendable () -> Void)?
+        /// Test seam: runs after conversion and before the chunk is appended
+        /// or handed to `onSamples`, so a test can prove `finish()` waits for
+        /// the whole callback's publication.
+        var processWillPublishForTesting: (@Sendable () -> Void)?
+        /// Test seam: runs after `finish()` has marked the stream finished and
+        /// is about to wait for in-flight callbacks, so a test can prove the
+        /// wait is real without sleeping.
+        var finishWillWaitForTesting: (@Sendable () -> Void)?
     #endif
-
-    private struct ConversionState {
-        var isFinished = false
-    }
 
     init?(inputFormat: AVAudioFormat, onSamples: (@Sendable ([Float]) -> Void)? = nil) {
         guard
@@ -76,21 +84,37 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
                 LatencySignposts.firstSample()
             }
         #endif
+        guard beginCallback() else { return 0 }
+        defer { endCallback() }
         noteSilence(of: buffer)
         guard let chunk = convert(buffer) else { return 0 }
+        #if DEBUG
+            processWillPublishForTesting?()
+        #endif
         append(chunk)
         return AudioLevel.rms(of: chunk)
     }
 
-    /// Ends the stream: the resampler still holds the last few samples it was
-    /// waiting on, and this delivers them to the accumulator and the live
-    /// consumer like any other chunk. Call it once the tap is removed; it waits
-    /// for a callback that already entered `process(_:)` and ignores any that
-    /// arrive afterwards, before `drain()`.
+    /// Ends the stream: waits for callbacks that already entered `process(_:)`
+    /// to finish publishing their chunks, then delivers the resampler's last
+    /// samples in order. Call it once the tap is removed, before `drain()`.
     func finish() {
-        let chunk = conversion.withLock { state -> [Float]? in
-            guard !state.isFinished else { return nil }
-            state.isFinished = true
+        callbackGate.lock()
+        guard !isFinishing else {
+            callbackGate.unlock()
+            return
+        }
+        isFinishing = true
+        #if DEBUG
+            finishWillWaitForTesting?()
+        #endif
+        while activeCallbacks > 0 {
+            callbackGate.wait()
+        }
+        callbackGate.unlock()
+
+        // No process call is running, and none can enter after `isFinishing`.
+        let chunk = conversion.withLock { _ -> [Float]? in
             guard let tail = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: 4096) else { return nil }
             var conversionError: NSError?
             converter.convert(to: tail, error: &conversionError) { _, status in
@@ -107,15 +131,29 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
         append(chunk)
     }
 
+    /// Admits a tap callback unless the stream has already been finished.
+    private func beginCallback() -> Bool {
+        callbackGate.lock()
+        defer { callbackGate.unlock() }
+        guard !isFinishing else { return false }
+        activeCallbacks += 1
+        return true
+    }
+
+    private func endCallback() {
+        callbackGate.lock()
+        activeCallbacks -= 1
+        if activeCallbacks == 0 {
+            callbackGate.broadcast()
+        }
+        callbackGate.unlock()
+    }
+
     /// Runs the single-buffer streaming conversion and copies its output
     /// before the reused buffer is handed back to the converter. The lock is
     /// held only here, never while `onSamples` runs.
     private func convert(_ buffer: AVAudioPCMBuffer) -> [Float]? {
-        conversion.withLock { state -> [Float]? in
-            guard !state.isFinished else { return nil }
-            #if DEBUG
-                processEnteredConversionForTesting?()
-            #endif
+        conversion.withLock { _ -> [Float]? in
             let headroom: AVAudioFrameCount = 16
             let ratio = Self.targetSampleRate / buffer.format.sampleRate
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + headroom
@@ -154,7 +192,7 @@ final nonisolated class AudioTapProcessor: @unchecked Sendable {
     }
 
     /// Tracks a converted chunk in the accumulator and passes it to the live
-    /// consumer, outside the conversion lock.
+    /// consumer, outside both the conversion lock and the callback gate.
     private func append(_ chunk: [Float]) {
         samples.withLock { $0.append(contentsOf: chunk) }
         onSamples?(chunk)

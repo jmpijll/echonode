@@ -83,28 +83,43 @@ struct AudioTapProcessorTests {
     }
 
     /// `AVAudioEngine.removeTap` returning does not mean an already-entered tap
-    /// callback has left the converter. `finish()` must wait for it rather than
-    /// flushing the same converter underneath it.
-    @Test func finishWaitsForAnAlreadyEnteredTapCallback() throws {
-        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
-        let processor = try #require(AudioTapProcessor(inputFormat: format))
+    /// callback has published its chunk. `finish()` must wait for the whole
+    /// callback before flushing and delivering the tail.
+    @Test func finishWaitsForAnAlreadyEnteredTapCallbackToPublish() throws {
+        let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false))
+        let delivered = Mutex<[[Float]]>([])
+        let processor = try #require(AudioTapProcessor(inputFormat: format) { chunk in
+            delivered.withLock { $0.append(chunk) }
+        })
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
+        let finishEntered = DispatchSemaphore(value: 0)
         let finished = DispatchSemaphore(value: 0)
-        processor.processEnteredConversionForTesting = {
-            entered.signal()
-            release.wait()
+        let converted = Mutex(0)
+        processor.processWillPublishForTesting = {
+            let count = converted.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            if count == 2 {
+                entered.signal()
+                release.wait()
+            }
         }
+        processor.finishWillWaitForTesting = { finishEntered.signal() }
 
         Thread.detachNewThread {
             guard let threadFormat = AVAudioFormat(
-                commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false
-            ), let buffer = AVAudioPCMBuffer(pcmFormat: threadFormat, frameCapacity: 16000) else { return }
-            buffer.frameLength = 16000
-            if let channel = buffer.floatChannelData?[0] {
-                channel.initialize(repeating: 0.25, count: 16000)
+                commonFormat: .pcmFormatFloat32, sampleRate: 48000, channels: 1, interleaved: false
+            ) else { return }
+            for _ in 0 ..< 5 {
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: threadFormat, frameCapacity: 4096) else { return }
+                buffer.frameLength = 4096
+                if let channel = buffer.floatChannelData?[0] {
+                    channel.initialize(repeating: 0.25, count: 4096)
+                }
+                _ = processor.process(buffer)
             }
-            _ = processor.process(buffer)
         }
         #expect(entered.wait(timeout: .now() + 5) == .success)
 
@@ -112,11 +127,15 @@ struct AudioTapProcessorTests {
             processor.finish()
             finished.signal()
         }
-        #expect(finished.wait(timeout: .now() + 0.1) == .timedOut, "finish must not flush while the callback holds the converter")
+        #expect(finishEntered.wait(timeout: .now() + 5) == .success, "finish reached its wait before the callback published")
 
         release.signal()
         #expect(finished.wait(timeout: .now() + 5) == .success)
-        #expect(processor.drain().count == 16000, "the entered callback's samples are kept, not dropped")
+
+        let chunks = delivered.withLock { $0 }
+        #expect(chunks.count >= 2)
+        #expect(chunks[1].count > 1000, "the entered callback's chunk was published before finish appended the tail")
+        #expect(processor.drain().count == chunks.reduce(0) { $0 + $1.count })
     }
 
     /// Concurrent `process` and `finish` must neither race the converter nor

@@ -207,11 +207,15 @@ private struct RemovalFailure: Error {}
         _ = await manager.prepare(.parakeet)
         let preparedBefore = await parakeet.prepareCallCount
         settings.transcriptionEngine = .whisper
+        var reachedUnloadWait = false
+        manager.prepareWillWaitForUnloadForTesting = { _ in reachedUnloadWait = true }
 
         async let unloading: Void = manager.requestInactiveEngineUnload()
         #expect(await waitUntil { await parakeet.events.contains("unload") })
         let queued = Task { await manager.prepare(.parakeet) }
-        try? await Task.sleep(for: .milliseconds(20))
+        while !reachedUnloadWait {
+            await Task.yield()
+        }
         queued.cancel()
         await parakeet.finishUnload()
         await unloading
@@ -219,6 +223,57 @@ private struct RemovalFailure: Error {}
         #expect(await !(queued.value))
         #expect(await parakeet.prepareCallCount == preparedBefore)
         #expect(!manager.isInUse(.parakeet))
+    }
+
+    @Test func unloadQueuedPrepareAndConcurrentRemovalNeverOverlap() async {
+        let parakeet = FakeEngine(blockUnload: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+        _ = await manager.prepare(.parakeet)
+        settings.transcriptionEngine = .whisper
+        var reachedUnloadWait = false
+        manager.prepareWillWaitForUnloadForTesting = { _ in reachedUnloadWait = true }
+
+        async let unloading: Void = manager.requestInactiveEngineUnload()
+        #expect(await waitUntil { await parakeet.events.contains("unload") })
+        let queued = Task { await manager.prepare(.parakeet) }
+        while !reachedUnloadWait {
+            await Task.yield()
+        }
+
+        // The queued prepare is not registered yet, but the unload owns the
+        // engine: removal must still refuse instead of deleting files mid-wait.
+        #expect(await !manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 0)
+
+        await parakeet.finishUnload()
+        #expect(await queued.value)
+        await unloading
+        #expect(manager.status[.parakeet] == .ready)
+
+        #expect(await manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 1)
+    }
+
+    @Test func removeDownloadIsRefusedWhileAnAbandonedPrepareIsStillInTheEngine() async {
+        let parakeet = FakeEngine(blockPrepare: true)
+        let fixture = makeFixture(parakeet: parakeet)
+        let (manager, settings) = (fixture.manager, fixture.settings)
+
+        let preparing = Task { await manager.prepare(.parakeet) }
+        #expect(await waitUntil { await parakeet.prepareIsSuspended })
+        preparing.cancel()
+        #expect(await !(preparing.value))
+
+        #expect(manager.isInUse(.parakeet), "the abandoned SDK task may still write model files")
+        #expect(await !manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 0)
+        #expect(settings.isModelReady(for: .parakeet) == false)
+
+        await parakeet.finishPrepare()
+        #expect(await waitUntil { !manager.isInUse(.parakeet) })
+        #expect(await manager.removeDownload(.parakeet))
+        #expect(await parakeet.removeCallCount == 1)
     }
 
     @Test func aFailedRemovalThatLeavesFilesKeepsTheFailedStateAndCanBeRetried() async {
@@ -255,5 +310,23 @@ private struct RemovalFailure: Error {}
         #expect(manager.status[.parakeet] == .notDownloaded)
         #expect(!manager.offersRemoveDownload(.parakeet))
         #expect(!settings.isModelReady(for: .parakeet))
+    }
+
+    @Test func whisperReportsLeftoverTokenizerFilesAsDownloadableState() async throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tokenizer = WhisperTokenizerStorage(modelsDirectory: root).repositoryDirectory
+        try FileManager.default.createDirectory(at: tokenizer, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: tokenizer.appending(path: "tokenizer.json"))
+
+        let engine = WhisperKitTranscriptionEngine(modelsDirectory: root)
+        #expect(await engine.hasModelFilesOnDisk)
+        #expect(await engine.hasModelFilesOnDisk(knownDirectory: nil))
+
+        try await engine.removeDownload(knownDirectory: nil)
+
+        #expect(await !engine.hasModelFilesOnDisk)
+        #expect(await !engine.hasModelFilesOnDisk(knownDirectory: nil))
     }
 }

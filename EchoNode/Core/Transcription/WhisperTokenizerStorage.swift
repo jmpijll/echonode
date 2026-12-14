@@ -12,6 +12,12 @@ nonisolated struct WhisperTokenizerStorage: Sendable {
         modelsDirectory.appending(path: "whisper-tokenizer", directoryHint: .isDirectory)
     }
 
+    /// Whether `remove()` would delete anything.
+    var hasFiles: Bool {
+        WhisperModelFolder.deletable(downloadBase, under: modelsDirectory) != nil
+            && FileManager.default.fileExists(atPath: downloadBase.path)
+    }
+
     var repositoryDirectory: URL {
         downloadBase.appending(path: "models/openai/whisper-large-v3", directoryHint: .isDirectory)
     }

@@ -96,10 +96,9 @@ private actor SharedPreparationEngine: TranscriptionEngine, StreamingTranscripti
         }
         controller.cancel()
         await #expect(throws: CancellationError.self) { try await begin.value }
-        // Cancellation must detach the shared load before its held SDK call returns.
-        while manager.isInUse(.nemotronStreaming) {
-            await Task.yield()
-        }
+        // The shared load is detached immediately, but its SDK task still owns
+        // the engine until it returns, so removal stays refused.
+        #expect(manager.isInUse(.nemotronStreaming))
         #expect(manager.status[.nemotronStreaming] == .notDownloaded)
         gate.release()
         while await engine.prepareWasCancelled == nil {
@@ -121,7 +120,9 @@ private actor SharedPreparationEngine: TranscriptionEngine, StreamingTranscripti
         }
         first.cancel()
         #expect(await first.value == false)
-        #expect(!manager.isInUse(.nemotronStreaming))
+        // A retry may start before the abandoned SDK call returns; removal and
+        // unload stay blocked until it does.
+        #expect(manager.isInUse(.nemotronStreaming))
         #expect(manager.status[.nemotronStreaming] == .notDownloaded)
         #expect(await manager.prepare(.nemotronStreaming))
         #expect(await engine.preparations == 2)
@@ -152,9 +153,7 @@ private actor SharedPreparationEngine: TranscriptionEngine, StreamingTranscripti
         }
         clock.advance(by: .seconds(60))
         await #expect(throws: TranscriptionError.self) { try await begin.value }
-        while manager.isInUse(.nemotronStreaming) {
-            await Task.yield()
-        }
+        #expect(manager.isInUse(.nemotronStreaming), "the abandoned SDK task still owns the engine")
         #expect(manager.status[.nemotronStreaming] == .ready)
         #expect(await manager.prepare(.nemotronStreaming))
         #expect(await engine.preparations == 2)
@@ -199,7 +198,7 @@ private actor SharedPreparationEngine: TranscriptionEngine, StreamingTranscripti
         }
         clock.advance(by: .seconds(10))
         #expect(await load.value == false)
-        #expect(!manager.isInUse(.nemotronStreaming))
+        #expect(manager.isInUse(.nemotronStreaming), "the abandoned SDK task still owns the engine")
         #expect(await manager.prepare(.nemotronStreaming))
         #expect(await engine.preparations == 2)
         gate.release()

@@ -110,6 +110,11 @@ nonisolated protocol TranscriptionEngine: Sendable {
     /// not — i.e. whether `removeDownload` would delete something.
     var hasModelFilesOnDisk: Bool { get async }
 
+    /// The same check, with the directory `ModelManager` persisted. Engines
+    /// that resolve their own paths can ignore it; Whisper needs it to answer
+    /// for the exact targets a removal would delete after a relaunch.
+    func hasModelFilesOnDisk(knownDirectory: URL?) async -> Bool
+
     /// Deletes the downloaded model's files from disk ("Remove Download",
     /// Settings → Speech Engine) and resets in-memory state so `isReady`
     /// becomes false again. `knownDirectory` is `ModelManager`'s persisted
@@ -132,6 +137,10 @@ nonisolated extension TranscriptionEngine {
     /// Engines with nothing of their own to download keep this.
     var hasModelFilesOnDisk: Bool {
         get async { false }
+    }
+
+    func hasModelFilesOnDisk(knownDirectory: URL?) async -> Bool {
+        await hasModelFilesOnDisk
     }
 
     /// Convenience overload for the common case of no vocabulary terms and no
