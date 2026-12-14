@@ -93,8 +93,6 @@ private final nonisolated class WriteSerial: Sendable {
         return entry
     }
 
-    /// Records that the user took the cleanup back: the raw transcript is what
-    /// ended up in the field, so it becomes the entry's text.
     /// The text of the most recent entry, for putting it back on the clipboard.
     func latestText() -> String? {
         var descriptor = FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp, order: .reverse)])
@@ -102,6 +100,8 @@ private final nonisolated class WriteSerial: Sendable {
         return (try? context.fetch(descriptor))?.first?.text
     }
 
+    /// Records that the user took the cleanup back: the raw transcript is what
+    /// ended up in the field, so it becomes the entry's text.
     func markCleanupUndone(_ entry: DictationHistoryEntry) {
         entry.text = entry.rawText
         entry.cleanupUndone = true
@@ -118,16 +118,32 @@ private final nonisolated class WriteSerial: Sendable {
         save()
     }
 
-    func deleteAll() {
+    /// Clears History: every entry, and every kept recording with it.
+    ///
+    /// Two orderings matter here. Invalidating in-flight encodes happens
+    /// synchronously, before the first suspension point, so a write that
+    /// finishes while the files are being deleted still sees a stale
+    /// generation and removes its own file. Clearing the rows first also makes
+    /// the Library update at once and leaves no entry pointing at a file, so a
+    /// crash mid-delete only leaves unlinked files for the launch sweep.
+    ///
+    /// The deletion itself runs off the main actor — enumerating the folder,
+    /// checking each path and unlinking the files is real disk work, and the
+    /// Clear All button used to do all of it on the UI thread.
+    func deleteAll() async {
         invalidatePendingWrites()
-        recordings?.removeAll()
-        recordingsRevision += 1
         do {
             try context.delete(model: DictationHistoryEntry.self)
             save()
         } catch {
             Log.app.error("Failed to clear dictation history: \(error.localizedDescription, privacy: .public)")
         }
+        if let recordings {
+            await Self.removeAll(recordings)
+        }
+        // Bumped after the files are gone, so the "space used" line that keys
+        // on it re-measures the emptied folder rather than a half-deleted one.
+        recordingsRevision += 1
     }
 
     /// Replaces an entry's text with another transcription of the same audio

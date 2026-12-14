@@ -130,7 +130,7 @@ struct LibrarySettingsTab: View {
         ) {
             Button("Clear All", role: .destructive) {
                 dependencies.recordingPlayer.stop()
-                dependencies.history.deleteAll()
+                Task { await dependencies.history.deleteAll() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {

@@ -1,4 +1,3 @@
-import FluidAudio
 import SwiftUI
 
 struct HistoryRow: View {
@@ -12,24 +11,24 @@ struct HistoryRow: View {
         !entry.rawText.isEmpty && entry.rawText != entry.text
     }
 
-    /// `nil` unless "Uncertain words" was on for this dictation. `confidenceData` decode failure is
-    /// treated the same as absence, not an error — this is a diagnostic
-    /// feature, never load-bearing for anything else in History.
+    /// `nil` unless "Uncertain words" was on for this dictation. Undecodable
+    /// timings are treated the same as absence, not an error — this is a
+    /// diagnostic feature, never load-bearing for anything else in History.
     ///
-    private var confidenceTimings: [TokenTiming]? {
+    /// The decode and the matching behind it are kept per `(text, data)` in
+    /// `ConfidenceHighlightCache`: `body` runs on every layout pass, and neither
+    /// is work worth repeating for an unchanged row.
+    private func highlight(_ content: String) -> AttributedString? {
         guard let data = entry.confidenceData else { return nil }
-        return try? JSONDecoder().decode([TokenTiming].self, from: data)
+        return ConfidenceHighlightCache.shared.highlighted(content, confidenceData: data)
     }
 
-    /// The timings describe `rawText` (pre-cleanup/polish), not `text` — see
-    /// `CapturedDictation.tokenTimings`'s doc comment. Highlight whichever
-    /// line is actually shown *as* that raw text: the "Originally" line when
-    /// it's shown separately, or the primary line itself when `rawText` and
-    /// `text` are the same (nothing reworded it).
+    /// `highlight` is the already-resolved form of `content`, or `nil` to show
+    /// it plain.
     @ViewBuilder
-    private func text(_ content: String, highlightAsRaw: Bool) -> some View {
-        if highlightAsRaw, let timings = confidenceTimings {
-            Text(ConfidenceHighlighter.highlighted(content, tokenTimings: timings))
+    private func text(_ content: String, highlight: AttributedString?) -> some View {
+        if let highlight {
+            Text(highlight)
         } else {
             Text(content)
         }
@@ -60,22 +59,27 @@ struct HistoryRow: View {
     /// timings (computed on `rawText`) actually apply to — see
     /// `CapturedDictation.tokenTimings`'s doc comment.
     @ViewBuilder
-    private var rawTextLine: some View {
-        if let timings = confidenceTimings {
-            let highlighted = Text(ConfidenceHighlighter.highlighted(entry.rawText, tokenTimings: timings))
-            Text("Originally: \u{201C}\(highlighted)\u{201D}")
+    private func rawTextLine(highlight: AttributedString?) -> some View {
+        if let highlight {
+            Text("Originally: \u{201C}\(Text(highlight))\u{201D}")
         } else {
             Text("Originally: \u{201C}\(entry.rawText)\u{201D}")
         }
     }
 
     var body: some View {
+        // Resolved once per pass, for the one line this row highlights: the
+        // timings describe `rawText` (pre-cleanup/polish), not `text`, so they
+        // belong to the "Originally" line when it is shown separately and to
+        // the primary line itself when nothing reworded the text.
+        let rawHighlight = showsRawText ? highlight(entry.rawText) : nil
+        let textHighlight = showsRawText ? nil : highlight(entry.text)
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                text(entry.text, highlightAsRaw: !showsRawText)
+                text(entry.text, highlight: textHighlight)
                     .lineLimit(3)
                 if showsRawText {
-                    rawTextLine
+                    rawTextLine(highlight: rawHighlight)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
