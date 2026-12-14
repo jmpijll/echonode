@@ -5,7 +5,7 @@ import Foundation
 import SwiftData
 import Testing
 
-private actor StubEngine: TranscriptionEngine {
+private actor TransformStubEngine: TranscriptionEngine {
     var isReady: Bool {
         true
     }
@@ -121,8 +121,8 @@ struct CommandModeTransformHUDTests {
                 scratchpadIsKey: { false }, ownWindowIsKey: { false }
             )
             let modelManager = ModelManager(
-                settings: settings, parakeet: StubEngine(), parakeetUltra: StubEngine(),
-                whisper: StubEngine(), nemotronStreaming: StubEngine(), appleSpeech: StubEngine()
+                settings: settings, parakeet: TransformStubEngine(), parakeetUltra: TransformStubEngine(),
+                whisper: TransformStubEngine(), nemotronStreaming: TransformStubEngine(), appleSpeech: TransformStubEngine()
             )
             coordinator = CommandModeCoordinator(
                 appState: appState, settings: settings, permissions: PermissionsService(readStatus: { (.granted, .granted) }),
