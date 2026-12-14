@@ -7,10 +7,12 @@ import Foundation
     /// Chunks held while the main actor is too busy to drain the input. The
     /// tap thread yields synchronously, so without a bound a stalled consumer
     /// (a long polish call, a debugger pause) could accumulate unbounded PCM
-    /// copies. Newest wins: the preview may lose an old chunk, but it can
-    /// never grow without limit, and a dropped chunk makes the preview differ
-    /// from the authoritative capture audio, so the final path simply decodes
-    /// the real clip instead of reusing it.
+    /// copies. The default keeps the eight most recent unread chunks; the
+    /// initialiser clamps the limit to one, because `.bufferingNewest(0)`
+    /// means unbounded rather than "keep nothing". Newest wins: the preview
+    /// may lose an old chunk, but it can never grow without limit, and a
+    /// dropped chunk makes the preview differ from the authoritative capture
+    /// audio, so the final path simply decodes the real clip instead of reusing it.
     private static let defaultBacklogLimit = 8
 
     private let continuation: AsyncStream<[Float]>.Continuation
@@ -33,7 +35,8 @@ import Foundation
         intervalSamples: Int = 16000, backlogLimit: Int = defaultBacklogLimit,
         process: @escaping @MainActor ([Float]) async -> Void
     ) {
-        // `.bufferingNewest(0)` means unbounded, so clamp the hard floor.
+        // `.bufferingNewest(0)` means unbounded, so clamp the hard floor to one
+        // unread chunk — never an unbounded queue.
         let (input, continuation) = AsyncStream<[Float]>.makeStream(
             bufferingPolicy: .bufferingNewest(max(1, backlogLimit))
         )

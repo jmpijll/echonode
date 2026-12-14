@@ -41,6 +41,11 @@ import Observation
     /// reloads the model afterwards instead of finding it half released.
     /// Removal and another unload are refused while it is registered.
     var inFlightUnloads: [TranscriptionEngineKind: Task<Void, Never>] = [:]
+    /// Abandoned preparation tasks that are still inside the SDK. The
+    /// preparation entry is detached immediately so a new caller can retry,
+    /// but the old load may still be writing model files: removal and unload
+    /// stay refused until every such task has actually returned.
+    var retiringPreparations: [TranscriptionEngineKind: [UUID: Task<Void, Never>]] = [:]
     /// Set by an engine switch or a memory-pressure event; consumed by the
     /// next sweep that finds the app idle.
     var unloadSweepPending = false
@@ -56,6 +61,12 @@ import Observation
     /// caches built on top of it can drop their state.
     @ObservationIgnored var onEngineUnloaded: ((TranscriptionEngineKind) -> Void)?
     @ObservationIgnored var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+
+    #if DEBUG
+        /// Test seam: called just before `prepare` suspends on an unload, so a
+        /// test can act at exactly that point instead of sleeping.
+        @ObservationIgnored var prepareWillWaitForUnloadForTesting: ((TranscriptionEngineKind) -> Void)?
+    #endif
 
     init(
         settings: SettingsStore,
@@ -85,9 +96,9 @@ import Observation
         }
     }
 
-    /// Refuses removal/unloading while preparation, transcription, session
-    /// cleanup or another unload owns this engine, including after the app
-    /// returns to idle.
+    /// Refuses removal/unloading while preparation, a retired preparation task,
+    /// transcription, session cleanup or another unload owns this engine,
+    /// including after the app returns to idle.
     func isInUse(_ kind: TranscriptionEngineKind) -> Bool {
         !isIdle() || !isAvailable(kind)
     }
@@ -97,6 +108,7 @@ import Observation
     /// their own phase separately; everything else goes through `isInUse`.
     func isAvailable(_ kind: TranscriptionEngineKind) -> Bool {
         inFlightUnloads[kind] == nil && inFlightPrepares[kind] == nil && !inFlightRemovals.contains(kind)
+            && (retiringPreparations[kind]?.isEmpty ?? true)
             && (transcriptionsInFlight[kind] ?? 0) == 0 && !hasActiveSession(kind)
     }
 

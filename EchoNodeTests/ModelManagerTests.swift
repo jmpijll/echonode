@@ -18,12 +18,15 @@ actor FakeEngine: TranscriptionEngine {
     private let prepareDelay: Duration
     private let blockRemoval: Bool
     private let blockUnload: Bool
+    private let blockPrepare: Bool
     /// Returned from `removeDownload`; when set, deletion leaves files behind
     /// unless `deleteFilesOnFailedRemoval` says otherwise.
     private var removalError: (any Error)?
     private let deleteFilesOnFailedRemoval: Bool
     private var removalWaiter: CheckedContinuation<Void, Never>?
     private var unloadWaiter: CheckedContinuation<Void, Never>?
+    private var prepareWaiter: CheckedContinuation<Void, Never>?
+    private(set) var prepareIsSuspended = false
 
     init(
         transcribeDelay: Duration = .zero,
@@ -31,6 +34,7 @@ actor FakeEngine: TranscriptionEngine {
         prepareDelay: Duration = .milliseconds(50),
         blockRemoval: Bool = false,
         blockUnload: Bool = false,
+        blockPrepare: Bool = false,
         removalError: (any Error)? = nil,
         deleteFilesOnFailedRemoval: Bool = false
     ) {
@@ -39,6 +43,7 @@ actor FakeEngine: TranscriptionEngine {
         self.prepareDelay = prepareDelay
         self.blockRemoval = blockRemoval
         self.blockUnload = blockUnload
+        self.blockPrepare = blockPrepare
         self.removalError = removalError
         self.deleteFilesOnFailedRemoval = deleteFilesOnFailedRemoval
     }
@@ -54,6 +59,11 @@ actor FakeEngine: TranscriptionEngine {
     func prepare(progress: @escaping @Sendable (Double) -> Void) async throws {
         prepareCallCount += 1
         events.append("prepare")
+        if blockPrepare {
+            prepareIsSuspended = true
+            await withCheckedContinuation { prepareWaiter = $0 }
+            prepareIsSuspended = false
+        }
         // Long enough that a second caller reliably arrives while this one
         // is still in flight — what the dedup test below depends on.
         try await Task.sleep(for: prepareDelay)
@@ -110,6 +120,11 @@ actor FakeEngine: TranscriptionEngine {
     func finishUnload() {
         unloadWaiter?.resume()
         unloadWaiter = nil
+    }
+
+    func finishPrepare() {
+        prepareWaiter?.resume()
+        prepareWaiter = nil
     }
 
     func clearRemovalError() {

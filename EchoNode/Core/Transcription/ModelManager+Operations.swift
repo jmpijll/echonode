@@ -24,11 +24,12 @@ extension ModelManager {
             retryDeferredUnloads()
         }
         do {
-            try await engine.removeDownload(knownDirectory: settings.modelDirectory(for: kind))
+            let knownDirectory = settings.modelDirectory(for: kind)
+            try await engine.removeDownload(knownDirectory: knownDirectory)
             // An engine that silently left files behind must not be reported
             // as removed: the next launch would show a download that isn't
             // there, or hide one that still is.
-            guard await !(engine.hasModelFilesOnDisk) else {
+            guard await !(engine.hasModelFilesOnDisk(knownDirectory: knownDirectory)) else {
                 failedWithFilesOnDisk.insert(kind)
                 // Files are still on disk, so a restart must keep offering
                 // "Remove Download" rather than pretending nothing is there.
@@ -45,7 +46,7 @@ extension ModelManager {
             Log.asr.error(
                 "Failed to remove \(kind.rawValue, privacy: .public) model files: \(error.localizedDescription, privacy: .public)"
             )
-            let hasFiles = await engine.hasModelFilesOnDisk
+            let hasFiles = await engine.hasModelFilesOnDisk(knownDirectory: settings.modelDirectory(for: kind))
             if hasFiles {
                 // Keep the persisted "downloaded" state: files are still there,
                 // even if the deletion failed partway through, so a restart
@@ -176,6 +177,9 @@ extension ModelManager {
     func prepare(_ kind: TranscriptionEngineKind, forMeeting: Bool = false) async -> Bool {
         while let unloading = inFlightUnloads[kind] {
             guard canPrepare(kind, forMeeting: forMeeting) else { return false }
+            #if DEBUG
+                prepareWillWaitForUnloadForTesting?(kind)
+            #endif
             await unloading.value
         }
         guard canPrepare(kind, forMeeting: forMeeting) else { return false }
@@ -211,6 +215,9 @@ extension ModelManager {
 
     func abandonPreparation(_ kind: TranscriptionEngineKind) {
         guard let preparation = inFlightPrepares.removeValue(forKey: kind) else { return }
+        if let task = preparation.task {
+            retiringPreparations[kind, default: [:]][preparation.id] = task
+        }
         preparation.cancel()
         status[kind] = preparation.previousStatus
         if preparation.previouslyFailedWithFiles {
@@ -222,13 +229,17 @@ extension ModelManager {
     }
 
     private func completePreparation(_ kind: TranscriptionEngineKind, id: UUID, result: Bool) {
-        guard let preparation = inFlightPrepares[kind], preparation.id == id else {
+        if let preparation = inFlightPrepares[kind], preparation.id == id {
+            inFlightPrepares[kind] = nil
+            preparation.finish(result)
+        } else {
             unloadSweepPending = true
-            retryDeferredUnloads()
-            return
         }
-        inFlightPrepares[kind] = nil
-        preparation.finish(result)
+        // The task is now out of the SDK, so removal and unload may proceed.
+        if retiringPreparations[kind]?.removeValue(forKey: id) != nil,
+           retiringPreparations[kind]?.isEmpty == true {
+            retiringPreparations[kind] = nil
+        }
         retryDeferredUnloads()
     }
 
@@ -245,7 +256,7 @@ extension ModelManager {
         }
         status[kind] = .downloading(progress: 0)
         failedWithFilesOnDisk.remove(kind)
-        let hadModelOnDisk = await engine.hasModelFilesOnDisk
+        let hadModelOnDisk = await engine.hasModelFilesOnDisk(knownDirectory: settings.modelDirectory(for: kind))
         guard isCurrentPreparation(kind, id: id) else { return false }
         do {
             try await engine.prepare { [weak self] progress in
@@ -259,7 +270,7 @@ extension ModelManager {
             return await markPrepared(kind, id: id, engine: engine)
         } catch {
             guard isCurrentPreparation(kind, id: id) else { return false }
-            let hasFiles = await engine.hasModelFilesOnDisk
+            let hasFiles = await engine.hasModelFilesOnDisk(knownDirectory: settings.modelDirectory(for: kind))
             guard isCurrentPreparation(kind, id: id) else { return false }
             Log.asr.error("Failed to prepare \(kind.rawValue, privacy: .public): \(error.localizedDescription, privacy: .public)")
             status[kind] = .failed(PrepareFailure(error: error, hadModelOnDisk: hadModelOnDisk).message)

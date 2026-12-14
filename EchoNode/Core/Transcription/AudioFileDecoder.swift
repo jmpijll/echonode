@@ -30,6 +30,18 @@ nonisolated struct DecodedAudioFile {
     let duration: TimeInterval
 }
 
+/// The read surface `AudioFileDecoder` needs. `AVAudioFile` is the production
+/// implementation; the protocol exists so tests can supply a source whose
+/// header advertises fewer frames than it actually yields.
+nonisolated protocol AudioFileSource {
+    var length: AVAudioFramePosition { get }
+    var framePosition: AVAudioFramePosition { get }
+    var processingFormat: AVAudioFormat { get }
+    func read(into buffer: AVAudioPCMBuffer, frameCount: AVAudioFrameCount) throws
+}
+
+extension AVAudioFile: AudioFileSource {}
+
 /// Decodes an arbitrary audio file (mp3, wav, m4a, aac, …) for file
 /// transcription — deliberately a one-shot read, unlike
 /// `AudioTapProcessor` (built for repeated realtime tap callbacks on a
@@ -58,21 +70,35 @@ nonisolated enum AudioFileDecoder {
         fileURL: URL, chunkFrames: AVAudioFrameCount = defaultChunkFrames,
         maximumDuration: TimeInterval = defaultMaximumDuration
     ) async throws -> DecodedAudioFile {
-        let pipeline = try Pipeline(fileURL: fileURL, chunkFrames: chunkFrames, maximumDuration: maximumDuration)
+        guard let file = try? AVAudioFile(forReading: fileURL) else {
+            throw AudioFileDecodingError.unreadable
+        }
+        return try await decode(source: file, chunkFrames: chunkFrames, maximumDuration: maximumDuration)
+    }
+
+    /// Shared decode loop. Reads to the decoder's real end of stream instead of
+    /// stopping at `length`: a container's advertised length can be shorter
+    /// than the frames it actually yields, and the output budget must still
+    /// apply.
+    static func decode(
+        source: any AudioFileSource, chunkFrames: AVAudioFrameCount = defaultChunkFrames,
+        maximumDuration: TimeInterval = defaultMaximumDuration
+    ) async throws -> DecodedAudioFile {
+        let pipeline = try Pipeline(source: source, chunkFrames: chunkFrames, maximumDuration: maximumDuration)
         var samples: [Float] = []
         samples.reserveCapacity(pipeline.expectedOutputSamples)
-        while pipeline.hasMoreInput {
+        while true {
             try Task.checkCancellation()
             guard try pipeline.convertNextChunk(appendingTo: &samples) else { break }
         }
         try pipeline.flush(appendingTo: &samples)
-        guard !samples.isEmpty else { throw AudioFileDecodingError.unreadable }
+        try pipeline.validateDecodedLength(samples.count)
         return DecodedAudioFile(samples: samples, duration: pipeline.duration)
     }
 
-    /// One file, one converter, and the two buffers reused for every chunk.
+    /// One source, one converter, and the two buffers reused for every chunk.
     private struct Pipeline {
-        let file: AVAudioFile
+        let source: any AudioFileSource
         let converter: AVAudioConverter
         let sourceBuffer: AVAudioPCMBuffer
         let convertedBuffer: AVAudioPCMBuffer
@@ -81,21 +107,19 @@ nonisolated enum AudioFileDecoder {
         let expectedOutputSamples: Int
         let maximumSamples: Int
 
-        init(fileURL: URL, chunkFrames: AVAudioFrameCount, maximumDuration: TimeInterval) throws {
+        init(source: any AudioFileSource, chunkFrames: AVAudioFrameCount, maximumDuration: TimeInterval) throws {
             guard chunkFrames > 0, maximumDuration.isFinite, maximumDuration > 0 else {
                 throw AudioFileDecodingError.unreadable
             }
-            guard let file = try? AVAudioFile(forReading: fileURL), file.length > 0 else {
-                throw AudioFileDecodingError.unreadable
-            }
-            let sourceFormat = file.processingFormat
+            guard source.length > 0 else { throw AudioFileDecodingError.unreadable }
+            let sourceFormat = source.processingFormat
             let sourceRate = sourceFormat.sampleRate
             guard sourceRate.isFinite, sourceRate > 0 else {
                 throw AudioFileDecodingError.unreadable
             }
             // Refuse by the advertised duration before reserving the output
-            // array (and again per chunk below if the header lied).
-            let advertised = Double(file.length) / sourceRate
+            // array; the streaming loop enforces the same budget per chunk.
+            let advertised = Double(source.length) / sourceRate
             guard advertised.isFinite else { throw AudioFileDecodingError.unreadable }
             guard advertised <= maximumDuration else { throw AudioFileDecodingError.fileTooLong }
             let maximumSamples = Int((maximumDuration * AudioTapProcessor.targetSampleRate).rounded(.down))
@@ -115,7 +139,7 @@ nonisolated enum AudioFileDecoder {
                   let convertedBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: AVAudioFrameCount(outputCapacity))
             else { throw AudioFileDecodingError.unreadable }
 
-            self.file = file
+            self.source = source
             self.converter = converter
             self.sourceBuffer = sourceBuffer
             self.convertedBuffer = convertedBuffer
@@ -128,29 +152,24 @@ nonisolated enum AudioFileDecoder {
                 : 0
         }
 
-        var hasMoreInput: Bool {
-            file.framePosition < file.length
-        }
-
-        /// Returns `false` when the file stops yielding frames before its
-        /// declared length (a truncated file), so the caller can't spin.
+        /// Returns `false` at the decoder's real end of stream.
         func convertNextChunk(appendingTo samples: inout [Float]) throws -> Bool {
-            let frames = AVAudioFrameCount(min(Int64(chunkFrames), file.length - file.framePosition))
             do {
-                try file.read(into: sourceBuffer, frameCount: frames)
+                // Deliberately not capped at `source.length`: some containers
+                // understate it, and the output budget must see every frame.
+                try source.read(into: sourceBuffer, frameCount: chunkFrames)
             } catch {
+                // AVAudioFile's ExtAudioFile-backed read can throw a generic
+                // "end of file" error once the advertised frames are consumed;
+                // that is not a damaged file.
+                if source.framePosition >= source.length {
+                    return false
+                }
                 // A read that fails after some audio was decoded is the tail
                 // going missing; before that it is a file we can't read at all.
-                throw file.framePosition > 0 ? AudioFileDecodingError.truncated : AudioFileDecodingError.unreadable
+                throw source.framePosition > 0 ? AudioFileDecodingError.truncated : AudioFileDecodingError.unreadable
             }
-            guard sourceBuffer.frameLength > 0 else {
-                // A zero-frame read while the header still advertises more
-                // audio is a truncated file, not a normal end of stream.
-                if file.framePosition < file.length {
-                    throw AudioFileDecodingError.truncated
-                }
-                return false
-            }
+            guard sourceBuffer.frameLength > 0 else { return false }
 
             // Hand the chunk over once, then report "no data yet" so the
             // converter keeps its resampler state primed for the next chunk
@@ -180,6 +199,17 @@ nonisolated enum AudioFileDecoder {
             }
             guard flushError == nil else { throw AudioFileDecodingError.unreadable }
             try appendConverted(to: &samples)
+        }
+
+        /// Compressed codecs commonly decode a few frames fewer than their
+        /// container length because it includes encoder priming or padding.
+        /// Only a large shortfall is a truncated file.
+        func validateDecodedLength(_ count: Int) throws {
+            guard count > 0 else { throw AudioFileDecodingError.truncated }
+            let expected = duration * AudioTapProcessor.targetSampleRate
+            guard expected.isFinite else { return }
+            let tolerance = max(AudioTapProcessor.targetSampleRate * 0.5, expected * 0.05)
+            guard expected - Double(count) <= tolerance else { throw AudioFileDecodingError.truncated }
         }
 
         private func appendConverted(to samples: inout [Float]) throws {
