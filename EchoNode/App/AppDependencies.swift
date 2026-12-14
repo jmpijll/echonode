@@ -54,6 +54,14 @@ private struct Stores {
     /// language-pack download).
     let dictationTranslator = DictationTranslator()
     let modelContainer: ModelContainer
+    /// `true` when the on-disk SwiftData store could not be opened and EchoNode
+    /// fell back to an in-memory store (nothing persists across quits).
+    let isUsingVolatileStorage: Bool
+    /// Explicit owner for the launch preparation/recovery task and periodic
+    /// recording reconciliation loop.
+    @ObservationIgnored let lifecycleTasks: AppLifecycleTasks
+    /// Removed in `deinit`, so short-lived test instances don't leak observers.
+    @ObservationIgnored var terminationObserver: (any NSObjectProtocol)?
     /// The Library's stats; owned here so they survive switching panes.
     @ObservationIgnored lazy var insights = InsightsStore(container: modelContainer)
     /// The data stores, exposed as plain pass-through properties below so
@@ -122,49 +130,41 @@ private struct Stores {
     ///   - settings: user preferences store; standard defaults by default.
     ///   - permissions: where the permission states come from; live TCC by default.
     ///   - modelContainer: the SwiftData container; the on-disk store by default.
+    ///   - isUsingVolatileStorage: overrides degraded-storage reporting (defaults
+    ///     to `false` for injected containers and follows on-disk fallback otherwise).
     ///   - voiceEnrollment: where the enrolled voice is stored; the app-support file by default.
     ///   - recordings: where "Keep recordings" stores audio; the app-support folder by default.
     ///   - recordingRecovery: shared crash-recovery spool; app-support default.
+    ///   - lifecycleTasks: explicit owner for launch and periodic background tasks.
     ///   - startsServices: whether launch recovery, listeners, monitoring and
     ///     model preparation run. Off for screenshot runs and tests; leaves
     ///     `shared` unset too.
     init(
         settings: SettingsStore = SettingsStore(),
         permissions: PermissionsService = PermissionsService(),
-        modelContainer: ModelContainer = AppDependencies.makeModelContainer(),
+        modelContainer: ModelContainer? = nil,
+        isUsingVolatileStorage: Bool? = nil,
         voiceEnrollment: VoiceEnrollmentStore = VoiceEnrollmentStore(),
         recordings: RecordingFiles = RecordingFiles(directory: RecordingFiles.defaultDirectory),
         recordingRecovery: RecordingRecovery = RecordingRecovery(),
+        lifecycleTasks: AppLifecycleTasks = AppLifecycleTasks(),
         startsServices: Bool = true
     ) {
         self.settings = settings
         shortcutConflicts = startsServices ? ShortcutConflictMonitor() : ShortcutConflictMonitor(reader: { _ in nil })
         self.permissions = permissions
         self.voiceEnrollment = voiceEnrollment
+        self.lifecycleTasks = lifecycleTasks
         audioCapture = AudioCaptureService(settings: settings, recovery: recordingRecovery)
         hotkeys = HotkeyService(settings: settings)
-        // Shared with DictationCoordinator below — one instance each, so
-        // ModelManager's prepare/download/status/removeDownload machinery
-        // and the coordinator's live-session calls stay in sync.
-        // Apple Speech uses separate batch and streaming instances of the
-        // same OS transcriber. Nemotron shares one instance for both roles.
-        let nemotronStreaming = Self.makeNemotron(vocabularyBoosting)
-        let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
-        let modelManager = Self.makeModelManager(
-            settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting, nemotronStreaming: nemotronStreaming
-        )
-        self.modelManager = modelManager
-        engineSelector = Self.makeEngineSelector(settings: settings, modelManager: modelManager, downloads: startsServices)
-        let streamingController = StreamingDictationController(
-            engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
-            appState: appState, prepare: { [modelManager] kind in await modelManager.prepare(kind) }
-        )
-        self.modelContainer = modelContainer
-        stores = Self.makeStores(context: modelContainer.mainContext, settings: settings, recordings: recordings)
+        let speech = Self.makeSpeechStack(settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting)
+        modelManager = speech.modelManager
+        engineSelector = Self.makeEngineSelector(settings: settings, modelManager: speech.modelManager, downloads: startsServices)
+        let storage = Self.resolveStorage(modelContainer: modelContainer, isUsingVolatileStorage: isUsingVolatileStorage)
+        self.modelContainer = storage.container
+        self.isUsingVolatileStorage = storage.isVolatile
+        stores = Self.makeStores(context: storage.container.mainContext, settings: settings, recordings: recordings)
 
-        // Shared by both coordinators — one VAD model instance, one HUD
-        // window, one insertion mechanism, matching AppState's shared phase
-        // machine that keeps dictation and Command Mode mutually exclusive.
         dictationPrewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
         commandPrewarmer = DictationPrewarmer(appState: appState, polisher: commandSession)
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
@@ -173,34 +173,34 @@ private struct Stores {
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let transcriber = DictationOutcomeBuilder(
-            settings: settings, vad: vad, modelManager: modelManager, appOverrides: stores.appOverrides,
+            settings: settings, vad: vad, modelManager: speech.modelManager, appOverrides: stores.appOverrides,
             enhancer: Self.makeEnhancer(
                 stores: stores, settings: settings, polisher: foundationModelsPolisher, translator: dictationTranslator
             ),
-            streamingController: streamingController, vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
+            streamingController: speech.streamingController, vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         dictation = DictationCoordinator(
-            appState: appState, settings: settings, permissions: permissions, hotkeys: hotkeys,
-            audio: audioCapture, hud: hud, modelManager: modelManager, insertion: insertion,
-            history: stores.history, appOverrides: stores.appOverrides, transcriber: transcriber,
-            soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter, streamingController: streamingController,
+            appState: appState, settings: settings, permissions: permissions, hotkeys: hotkeys, audio: audioCapture,
+            hud: hud, modelManager: speech.modelManager, insertion: insertion, history: stores.history,
+            appOverrides: stores.appOverrides, transcriber: transcriber, soundFeedback: soundFeedback,
+            systemAudioMuter: systemAudioMuter, streamingController: speech.streamingController,
             voiceLockModel: voiceLockModel, voiceEnrollment: voiceEnrollment, cleanupUndo: offers.undo,
             correctionLearner: offers.learner, languageSuggestion: offers.suggestion, prewarmer: dictationPrewarmer
         )
         commandMode = CommandModeCoordinator(
-            appState: appState, settings: settings, permissions: permissions, audio: audioCapture,
-            hud: hud, vad: vad, modelManager: modelManager, insertion: insertion,
-            history: stores.history, dictionary: stores.dictionary, appOverrides: stores.appOverrides,
-            commandSession: commandSession, soundFeedback: soundFeedback, systemAudioMuter: systemAudioMuter,
-            transformRunner: TransformRunner(insertion: insertion, history: stores.history), prewarmer: commandPrewarmer
+            appState: appState, settings: settings, permissions: permissions, audio: audioCapture, hud: hud, vad: vad,
+            modelManager: speech.modelManager, insertion: insertion, history: stores.history, dictionary: stores.dictionary,
+            appOverrides: stores.appOverrides, commandSession: commandSession, soundFeedback: soundFeedback,
+            systemAudioMuter: systemAudioMuter, transformRunner: TransformRunner(insertion: insertion, history: stores.history),
+            prewarmer: commandPrewarmer
         )
         fileTranscription = FileTranscriptionCoordinator(
-            appState: appState, settings: settings, modelManager: modelManager, history: stores.history,
+            appState: appState, settings: settings, modelManager: speech.modelManager, history: stores.history,
             vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         scratchpad = ScratchpadWindowController(settings: settings)
         retranscription = RetranscriptionService(
-            appState: appState, modelManager: modelManager, transcriber: transcriber, history: stores.history
+            appState: appState, modelManager: speech.modelManager, transcriber: transcriber, history: stores.history
         )
         wireHUDMenu(hud)
 
@@ -209,98 +209,27 @@ private struct Stores {
         }
     }
 
-    private func startServices() {
-        activateAndKickOffLaunchTasks()
-        if settings.hasCompletedOnboarding, settings.onboardingPointerPending {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.onboardingPointerRetry.attempt()
-            }
+    isolated deinit {
+        if let terminationObserver {
+            NotificationCenter.default.removeObserver(terminationObserver)
         }
+        lifecycleTasks.cancel()
     }
 
-    /// The HUD is a bare panel outside any scene, so its Settings/History menu
-    /// items ask the menu bar icon (inside the scene) to open Settings.
-    private func wireHUDMenu(_ hud: HUDPanelController) {
-        hud.onOpenSettings = { NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil) }
-        hud.onOpenMicrophoneSettings = { [weak self] in
-            self?.selectedSettingsTab = .general
-            self?.microphoneSectionRequest.request()
-            NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
-        }
-        hud.lastDictationText = { [weak self] in self?.stores.history.latestText() }
-        hud.onOpenHistory = { [weak self] in
-            self?.selectedSettingsTab = .library
-            NotificationCenter.default.post(name: .echoNodeReopenRequested, object: nil)
-        }
+    static func setShared(_ dependencies: AppDependencies) {
+        shared = dependencies
     }
 
-    /// Everything here runs once, at the very end of app construction.
-    private func activateAndKickOffLaunchTasks() {
-        // Crash recovery must claim (synchronously) before hotkey
-        // monitoring activates below — otherwise a hotkey pressed moments
-        // after launch could start a fresh recording (and its own
-        // `beginSpool()`) before this ever gets to read the very file it's
-        // trying to recover. See `RecordingRecovery.claimOrphanedRecording`'s
-        // doc comment.
-        let recoveredSamples = audioCapture.recovery.claimOrphanedRecording()
-
-        // Kept recordings expire after 7 days: sweep now, then every few hours
-        // for a session that stays open longer.
-        let history = history
-        Task {
-            while !Task.isCancelled {
-                await history.reconcileRecordings()
-                try? await Task.sleep(for: .seconds(6 * 60 * 60))
-            }
-        }
-
-        // The app has exactly one composition root, created at launch — this
-        // is where monitoring and hotkey-driven loops come alive.
-        modelManager.startMonitoring()
-        dictationPrewarmer.startMonitoring()
-        commandPrewarmer.startMonitoring()
-        dictation.activate()
-        commandMode.activate()
-        scratchpad.activate()
-
-        // Download the selected engine's model proactively at launch rather
-        // than waiting for the first dictation to trigger it lazily — a
-        // fresh install's very first Fn press otherwise blocks on a
-        // multi-minute download with no warning it's coming. Recovery
-        // transcription (if any) is sequenced *after* this in the same Task,
-        // not fired concurrently.
-        Task {
-            let engine = settings.transcriptionEngine
-            if await modelManager.prepare(engine), !engine.isStreaming {
-                dictationPrewarmer.preloadVAD(vad, whisperMode: settings.whisperModeEnabled)
-            }
-            // With vocabulary boosting enabled, the CTC model must reload
-            // every launch too: rescoring silently no-ops when the model
-            // isn't loaded.
-            if settings.vocabularyBoostingEnabled {
-                await vocabularyBoosting.prepare()
-            }
-            // Same reload-on-relaunch reasoning as vocabulary boosting
-            // above, for the voice-lock diarizer models.
-            if settings.voiceLockEnabled {
-                await voiceLockModel.prepare()
-            }
-            if let recoveredSamples {
-                await dictation.recoverPendingRecording(recoveredSamples)
-            }
-        }
-
-        Self.shared = self
+    private struct SpeechStack {
+        let modelManager: ModelManager
+        let streamingController: StreamingDictationController
     }
 
-    private static func makeNemotron(_ vocabulary: VocabularyBoostingModel) -> NemotronStreamingEngine {
-        NemotronStreamingEngine(vocabulary: { terms in await vocabulary.streamingVocabulary(terms) })
-    }
-
-    private static func makeModelManager(
-        settings: SettingsStore, appState: AppState, vocabularyBoosting: VocabularyBoostingModel,
-        nemotronStreaming: NemotronStreamingEngine
-    ) -> ModelManager {
+    private static func makeSpeechStack(
+        settings: SettingsStore, appState: AppState, vocabularyBoosting: VocabularyBoostingModel
+    ) -> SpeechStack {
+        let nemotronStreaming = NemotronStreamingEngine(vocabulary: { terms in await vocabularyBoosting.streamingVocabulary(terms) })
+        let appleSpeechStreaming = AppleSpeechStreamingTranscriptionEngine()
         let modelManager = ModelManager(
             settings: settings,
             parakeet: ParakeetTranscriptionEngine(), parakeetUltra: ParakeetTranscriptionEngine(model: .ultra),
@@ -310,7 +239,11 @@ private struct Stores {
             isIdle: { appState.phase == .idle }
         )
         modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
-        return modelManager
+        let streamingController = StreamingDictationController(
+            engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
+            appState: appState, prepare: { [modelManager] kind in await modelManager.prepare(kind) }
+        )
+        return SpeechStack(modelManager: modelManager, streamingController: streamingController)
     }
 
     /// What watches the field after a dictation was inserted: the "Undo

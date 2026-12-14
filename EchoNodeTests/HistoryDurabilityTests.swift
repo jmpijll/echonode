@@ -1,0 +1,279 @@
+@testable import EchoNode
+import Foundation
+import SwiftData
+import Synchronization
+import Testing
+
+/// Fault-injection tests for History durability, RecordingFiles unlink failures,
+/// degraded SwiftData fallback, and `AppLifecycleTasks` teardown.
+@MainActor
+struct HistoryDurabilityTests {
+    private struct SyntheticFailure: Error {}
+
+    private func makeContainer() throws -> ModelContainer {
+        try ModelContainer(for: DictationHistoryEntry.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    }
+
+    private func makeDirectory() throws -> URL {
+        try GeneratedAudioFile.makeDirectory().appending(path: "Recordings", directoryHint: .isDirectory)
+    }
+
+    // MARK: - Commit metadata before deleting audio
+
+    @Test func failedSaveDuringDeletePreservesAudioFileAndRow() async throws {
+        let container = try makeContainer()
+        let directory = try makeDirectory()
+        let files = RecordingFiles(directory: directory)
+        var failSaves = false
+        let store = HistoryStore(
+            context: container.mainContext,
+            recordings: files,
+            keepsRecordings: { true },
+            saveContext: { context in
+                if failSaves {
+                    throw SyntheticFailure()
+                }
+                try context.save()
+            }
+        )
+
+        let entry = store.record(
+            text: "keep my audio", rawText: "keep my audio", targetAppBundleID: nil,
+            duration: 1, engine: "parakeet", audio: KeptRecordingsRig.audio
+        )
+        await store.settleRecordingWrites()
+        let audioName = try #require(entry.audioFileName)
+        #expect(files.contains(audioName))
+        let revisionBefore = store.recordingsRevision
+
+        failSaves = true
+        let deleted = store.delete(entry)
+
+        #expect(!deleted)
+        #expect(!store.lastSaveSucceeded)
+        #expect(files.contains(audioName), "audio file must never be unlinked when DB save fails")
+        #expect(store.recordingsRevision == revisionBefore)
+        let remaining = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(remaining.map(\.text) == ["keep my audio"])
+    }
+
+    @Test func failedSaveDuringDeleteAllLeavesAudioFilesIntactOnDisk() async throws {
+        let container = try makeContainer()
+        let directory = try makeDirectory()
+        let files = RecordingFiles(directory: directory)
+        var failSaves = false
+        let store = HistoryStore(
+            context: container.mainContext,
+            recordings: files,
+            keepsRecordings: { true },
+            saveContext: { context in
+                if failSaves {
+                    throw SyntheticFailure()
+                }
+                try context.save()
+            }
+        )
+
+        let first = store.record(
+            text: "one", rawText: "one", targetAppBundleID: nil,
+            duration: 1, engine: "parakeet", audio: KeptRecordingsRig.audio
+        )
+        let second = store.record(
+            text: "two", rawText: "two", targetAppBundleID: nil,
+            duration: 1, engine: "parakeet", audio: KeptRecordingsRig.audio
+        )
+        await store.settleRecordingWrites()
+        let firstName = try #require(first.audioFileName)
+        let secondName = try #require(second.audioFileName)
+        let revisionBefore = store.recordingsRevision
+
+        failSaves = true
+        let cleared = await store.deleteAll()
+
+        #expect(!cleared)
+        #expect(!store.lastSaveSucceeded)
+        #expect(files.contains(firstName))
+        #expect(files.contains(secondName))
+        #expect(store.recordingsRevision == revisionBefore)
+    }
+
+    @Test func failedAudioUnlinkIsSurfacedAndRetriedOnNextReconcile() async throws {
+        let container = try makeContainer()
+        let directory = try makeDirectory()
+        let blockDeletes = Mutex(true)
+        let files = RecordingFiles(
+            directory: directory,
+            removeItem: { url in
+                if blockDeletes.withLock({ $0 }) {
+                    throw SyntheticFailure()
+                }
+                try FileManager.default.removeItem(at: url)
+            }
+        )
+        let store = HistoryStore(context: container.mainContext, recordings: files, keepsRecordings: { true })
+        let entry = store.record(
+            text: "retry unlink", rawText: "retry unlink", targetAppBundleID: nil,
+            duration: 1, engine: "parakeet", audio: KeptRecordingsRig.audio
+        )
+        await store.settleRecordingWrites()
+        let name = try #require(entry.audioFileName)
+
+        // Row deletion commits, but the unlink fails: file stays on disk and
+        // becomes unlinked so the next reconcile retries it cleanly.
+        #expect(store.delete(entry))
+        #expect(files.contains(name))
+        #expect(!files.remove(name))
+
+        blockDeletes.withLock { $0 = false }
+        await store.reconcileRecordings()
+        #expect(!files.contains(name))
+    }
+
+    @Test func failedFetchInDeleteUnlinkedRecordingsFailsClosedAndKeepsAudio() async throws {
+        let container = try makeContainer()
+        let directory = try makeDirectory()
+        let files = RecordingFiles(directory: directory)
+        var failFetches = false
+        let store = HistoryStore(
+            context: container.mainContext,
+            recordings: files,
+            keepsRecordings: { true },
+            fetchEntries: { context, descriptor in
+                if failFetches {
+                    throw SyntheticFailure()
+                }
+                return try context.fetch(descriptor)
+            }
+        )
+        let linked = store.record(
+            text: "linked", rawText: "linked", targetAppBundleID: nil,
+            duration: 1, engine: "parakeet", audio: KeptRecordingsRig.audio
+        )
+        await store.settleRecordingWrites()
+        let linkedName = try #require(linked.audioFileName)
+
+        failFetches = true
+        let swept = await store.deleteUnlinkedRecordings()
+
+        #expect(!swept)
+        #expect(files.contains(linkedName), "a fetch error must never be treated as an empty history")
+    }
+
+    // MARK: - Degraded storage
+
+    @Test func storageContainerFallsBackWithoutTrappingAndMarksVolatileOnDiskFailure() {
+        let persistentFallback = AppDependencies.makeStorageContainer(
+            inMemory: false,
+            openPersistent: { _ in throw SyntheticFailure() }
+        )
+        #expect(persistentFallback.isVolatile)
+
+        let minimalFallback = AppDependencies.makeStorageContainer(
+            inMemory: false,
+            openPersistent: { _ in throw SyntheticFailure() },
+            openInMemory: { _ in throw SyntheticFailure() }
+        )
+        #expect(minimalFallback.isVolatile)
+    }
+
+    @Test func appDependenciesExposesVolatileStorageStatus() throws {
+        let suiteName = "test.volatile.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tempDirectory = try GeneratedAudioFile.makeDirectory()
+        let dependencies = AppDependencies(
+            settings: SettingsStore(defaults: defaults, hasCustomShortcut: { false }),
+            permissions: PermissionsService { (.notDetermined, .notDetermined) },
+            modelContainer: AppDependencies.makeModelContainer(inMemory: true),
+            isUsingVolatileStorage: true,
+            voiceEnrollment: VoiceEnrollmentStore(fileURL: tempDirectory.appending(path: "enrollment.f32")),
+            recordings: RecordingFiles(directory: tempDirectory.appending(path: "Recordings")),
+            recordingRecovery: RecordingRecovery(baseDirectory: tempDirectory),
+            startsServices: false
+        )
+
+        #expect(dependencies.isUsingVolatileStorage)
+    }
+
+    // MARK: - Explicit background lifecycle owner
+
+    @Test func appLifecycleTasksCancelsPeriodicReconciliationAndLaunchWorkOnStop() async {
+        let sleepGate = AsyncGate()
+        let launchGate = AsyncGate()
+        let reconcileCount = Mutex(0)
+        let launchCancelled = Mutex(false)
+
+        let lifecycle = AppLifecycleTasks(
+            reconcileInterval: .seconds(60),
+            sleep: { _ in
+                try await sleepGate.waitCancellable()
+            }
+        )
+
+        lifecycle.startReconciliation {
+            reconcileCount.withLock { $0 += 1 }
+        }
+        lifecycle.startLaunchWork {
+            do {
+                try await launchGate.waitCancellable()
+            } catch {
+                launchCancelled.withLock { $0 = true }
+            }
+        }
+
+        await sleepGate.waitUntilWaiting()
+        await launchGate.waitUntilWaiting()
+        #expect(lifecycle.hasActiveTasks)
+        #expect(reconcileCount.withLock { $0 } == 1)
+
+        await lifecycle.stop()
+
+        #expect(!lifecycle.hasActiveTasks)
+        #expect(launchCancelled.withLock { $0 })
+        #expect(reconcileCount.withLock { $0 } == 1, "no further reconciliation runs after cancellation")
+    }
+}
+
+/// Cancellable wait primitive for deterministic lifecycle-cancellation tests.
+private actor AsyncGate {
+    private var waiting = false
+    private var waitWatchers: [CheckedContinuation<Void, Never>] = []
+    private var sleeper: CheckedContinuation<Void, any Error>?
+
+    func waitUntilWaiting() async {
+        guard !waiting else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waitWatchers.append(continuation)
+        }
+    }
+
+    func waitCancellable() async throws {
+        try await withTaskCancellationHandler {
+            try await suspendUntilCancelled()
+        } onCancel: {
+            Task { await self.cancelSleeper() }
+        }
+    }
+
+    private func suspendUntilCancelled() async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+            if Task.isCancelled {
+                continuation.resume(throwing: CancellationError())
+                return
+            }
+            sleeper = continuation
+            waiting = true
+            for watcher in waitWatchers {
+                watcher.resume()
+            }
+            waitWatchers = []
+        }
+    }
+
+    private func cancelSleeper() {
+        sleeper?.resume(throwing: CancellationError())
+        sleeper = nil
+    }
+}

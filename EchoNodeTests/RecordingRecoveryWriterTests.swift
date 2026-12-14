@@ -146,9 +146,9 @@ struct RecordingRecoveryWriterTests {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(15)) }
 
-        recovery.beginSpool()
+        let spool = recovery.beginSpool()
         for value in 1 ... 6 {
-            recovery.append(chunk(Float(value), count: value))
+            recovery.append(chunk(Float(value), count: value), to: spool)
         }
         settle(recovery)
 
@@ -162,11 +162,11 @@ struct RecordingRecoveryWriterTests {
     @Test func appendNeverWaitsOnASlowSink() async throws {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, gated: true) }
-        recovery.beginSpool()
+        let spool = recovery.beginSpool()
         await waitUntil { sinks.count == 1 }
 
         for value in 1 ... 3 {
-            recovery.append(chunk(Float(value)))
+            recovery.append(chunk(Float(value)), to: spool)
         }
 
         #expect(sinks[0].written.isEmpty, "the writer is still stuck, yet every append already returned")
@@ -181,15 +181,15 @@ struct RecordingRecoveryWriterTests {
         let (recovery, sinks) = makeRecovery(directory: directory, maxPendingBytes: 2 * chunkBytes) {
             FakeSink(name: $0, log: $1, gated: true)
         }
-        recovery.beginSpool()
+        let spool = recovery.beginSpool()
         await waitUntil { sinks.count == 1 }
 
         for value in 1 ... 5 {
-            recovery.append(chunk(Float(value)))
+            recovery.append(chunk(Float(value)), to: spool)
         }
         sinks[0].release()
         await waitUntil { sinks[0].written.count == 200 }
-        recovery.append(chunk(6))
+        recovery.append(chunk(6), to: spool)
         settle(recovery)
 
         #expect(sinks[0].written == chunk(1) + chunk(2), "chunks past the bound are dropped, and none after the first drop")
@@ -202,15 +202,15 @@ struct RecordingRecoveryWriterTests {
             FakeSink(name: $0, log: $1, gated: $0 == "A")
         }
 
-        recovery.beginSpool()
-        recovery.append(chunk(1))
+        let first = recovery.beginSpool()
+        recovery.append(chunk(1), to: first)
         await waitUntil { sinks.count == 1 }
         recovery.endSpool()
-        recovery.beginSpool()
-        recovery.append(chunk(2))
+        let second = recovery.beginSpool()
+        recovery.append(chunk(2), to: second)
         recovery.endSpool()
-        recovery.beginSpool()
-        recovery.append(chunk(3))
+        let third = recovery.beginSpool()
+        recovery.append(chunk(3), to: third)
         recovery.endSpool()
         sinks[0].release()
         #expect(recovery.waitUntilIdle(timeout: 5))
@@ -220,8 +220,8 @@ struct RecordingRecoveryWriterTests {
         #expect(sinks[1].written == chunk(2))
         #expect(sinks[2].written.isEmpty, "a third session's chunk exceeds the shared cap while the first write is stuck")
 
-        recovery.beginSpool()
-        recovery.append(chunk(4))
+        let fourth = recovery.beginSpool()
+        recovery.append(chunk(4), to: fourth)
         recovery.endSpool()
         #expect(recovery.waitUntilIdle(timeout: 5))
         #expect(sinks[3].written == chunk(4), "capacity returns once the queue has drained")
@@ -231,12 +231,12 @@ struct RecordingRecoveryWriterTests {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(10)) }
 
-        recovery.beginSpool()
-        recovery.append(chunk(1))
-        recovery.append(chunk(2))
+        let first = recovery.beginSpool()
+        recovery.append(chunk(1), to: first)
+        recovery.append(chunk(2), to: first)
         recovery.endSpool()
-        recovery.beginSpool()
-        recovery.append(chunk(3))
+        let second = recovery.beginSpool()
+        recovery.append(chunk(3), to: second)
         settle(recovery)
 
         #expect(sinks[0].written == chunk(1) + chunk(2))
@@ -251,8 +251,8 @@ struct RecordingRecoveryWriterTests {
 
         recovery.beginSpool()
         recovery.endSpool()
-        recovery.beginSpool()
-        recovery.append(chunk(1))
+        let second = recovery.beginSpool()
+        recovery.append(chunk(1), to: second)
         await waitUntil { sinks.count == 2 && sinks[1].written.count == 100 }
 
         #expect(spoolExists(directory), "the earlier recording's cleanup must not delete the new one's file")
@@ -263,8 +263,8 @@ struct RecordingRecoveryWriterTests {
     @Test func stopReturnsWhileTheSinkIsStalledAndCleansUpOnceItRecovers() async throws {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, gated: true) }
-        recovery.beginSpool()
-        recovery.append(chunk(1))
+        let spool = recovery.beginSpool()
+        recovery.append(chunk(1), to: spool)
         await waitUntil { sinks.count == 1 }
 
         recovery.endSpool()
@@ -284,9 +284,9 @@ struct RecordingRecoveryWriterTests {
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, delay: .milliseconds(5)) }
 
         for round in 1 ... 3 {
-            recovery.beginSpool()
-            recovery.append(chunk(Float(round)))
-            recovery.append(chunk(Float(round) + 0.5))
+            let spool = recovery.beginSpool()
+            recovery.append(chunk(Float(round)), to: spool)
+            recovery.append(chunk(Float(round) + 0.5), to: spool)
             recovery.endSpool()
         }
         #expect(recovery.waitUntilIdle(timeout: 5))
@@ -303,11 +303,11 @@ struct RecordingRecoveryWriterTests {
     @Test func chunksArrivingAfterStopAreIgnored() throws {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory)
-        recovery.beginSpool()
-        recovery.append(chunk(1))
+        let spool = recovery.beginSpool()
+        recovery.append(chunk(1), to: spool)
         settle(recovery)
 
-        recovery.append(chunk(2))
+        recovery.append(chunk(2), to: spool)
         settle(recovery)
 
         #expect(sinks[0].written == chunk(1))
@@ -318,9 +318,9 @@ struct RecordingRecoveryWriterTests {
         let directory = try makeDirectory()
         let (recovery, sinks) = makeRecovery(directory: directory) { FakeSink(name: $0, log: $1, failFromWrite: 2) }
 
-        recovery.beginSpool()
+        let spool = recovery.beginSpool()
         for value in 1 ... 4 {
-            recovery.append(chunk(Float(value)))
+            recovery.append(chunk(Float(value)), to: spool)
         }
         settle(recovery)
 
@@ -334,8 +334,8 @@ struct RecordingRecoveryWriterTests {
         let directory = try makeDirectory()
         let recovery = RecordingRecovery(baseDirectory: directory) { _ in nil }
 
-        recovery.beginSpool()
-        recovery.append(chunk(1))
+        let spool = recovery.beginSpool()
+        recovery.append(chunk(1), to: spool)
         settle(recovery)
 
         #expect(!spoolExists(directory))
@@ -346,11 +346,13 @@ struct RecordingRecoveryWriterTests {
         let recovery = RecordingRecovery(baseDirectory: directory)
         let samples = Array(repeating: Float(0.25), count: SpeechTrimming.minimumTranscribableSamples + 10)
 
-        recovery.beginSpool()
+        let spool = recovery.beginSpool()
         for piece in stride(from: 0, to: samples.count, by: 1000) {
-            recovery.append(Array(samples[piece ..< min(piece + 1000, samples.count)]))
+            recovery.append(Array(samples[piece ..< min(piece + 1000, samples.count)]), to: spool)
         }
 
-        #expect(recovery.claimOrphanedRecording() == samples)
+        let claimed = try #require(recovery.claimOrphanedRecording())
+        #expect(claimed.samples == samples)
+        #expect(claimed.acknowledge())
     }
 }

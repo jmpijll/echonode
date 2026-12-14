@@ -47,8 +47,8 @@ struct InsightsEngineTests {
         let engine = InsightsEngine(container: container, didStartWork: recorder.engineStartedWork)
         let key = historyKey(entries)
 
-        let snapshot = await engine.summary(for: key, now: base)
-        let coach = await engine.coach(for: key, now: base)
+        let snapshot = try await engine.summary(for: key, now: base)
+        let coach = try await engine.coach(for: key, now: base)
 
         #expect(snapshot.insights.wordCount == 6)
         #expect(coach.coach.sampleCount == 2)
@@ -68,12 +68,12 @@ struct InsightsEngineTests {
         func key() -> HistoryKey {
             HistoryKey(count: 1, newestTimestamp: recorded.timestamp, edits: history.textEdits)
         }
-        let polished = await engine.summary(for: key(), now: Date())
+        let polished = try await engine.summary(for: key(), now: Date())
         #expect(polished.insights.wordCount == 4)
 
         history.markCleanupUndone(recorded)
-        let stale = await engine.summary(for: HistoryKey(count: 1, newestTimestamp: recorded.timestamp), now: Date())
-        let fresh = await engine.summary(for: key(), now: Date())
+        let stale = try await engine.summary(for: HistoryKey(count: 1, newestTimestamp: recorded.timestamp), now: Date())
+        let fresh = try await engine.summary(for: key(), now: Date())
 
         #expect(stale.insights.wordCount == 4, "without the edit counter the cached polished count is served")
         #expect(fresh.insights.wordCount == 3)
@@ -117,7 +117,7 @@ struct InsightsEngineTests {
             clock.current = validUntil
             sleeper.fire()
             await waitUntil { store.snapshot?.validUntil != validUntil }
-            let fresh = await fresh.summary(for: key, now: clock.current)
+            let fresh = try await fresh.summary(for: key, now: clock.current)
             #expect(store.snapshot?.coachSampleCount == fresh.coachSampleCount, "at boundary \(boundaries)")
             #expect(store.snapshot?.validUntil == fresh.validUntil, "at boundary \(boundaries)")
             boundaries += 1
@@ -141,15 +141,56 @@ struct InsightsEngineTests {
         })
         let key = historyKey(entries)
 
-        _ = await engine.coach(for: key, now: base)
+        _ = try await engine.coach(for: key, now: base)
         #expect(detections.count == 5)
-        _ = await engine.coach(for: key, now: base.addingTimeInterval(day))
+        _ = try await engine.coach(for: key, now: base.addingTimeInterval(day))
         #expect(detections.count == 5, "an entry whose text hasn't changed is not recognized again")
 
         container.mainContext.insert(entry(text: "um one more", timestamp: base.addingTimeInterval(1), duration: 10))
         try container.mainContext.save()
-        _ = await engine.coach(for: HistoryKey(count: 6, newestTimestamp: base.addingTimeInterval(1)), now: base)
+        _ = try await engine.coach(for: HistoryKey(count: 6, newestTimestamp: base.addingTimeInterval(1)), now: base)
         #expect(detections.count == 6, "only the new entry is recognized")
+    }
+
+    @Test func aFetchFailureThrowsAndDoesNotCacheAnEmptyHistory() async throws {
+        struct FetchError: Error {}
+        let shouldFail = FailureToggle(initiallyFailing: true)
+        let entries = [entry(text: "one two three", timestamp: base)]
+        let container = try makeContainer(entries)
+        let engine = InsightsEngine(container: container, fetchEntries: { container in
+            if shouldFail.isFailing {
+                throw FetchError()
+            }
+            return try InsightsEngine.defaultFetchEntries(container)
+        })
+        let key = historyKey(entries)
+
+        await #expect(throws: FetchError.self) {
+            _ = try await engine.summary(for: key, now: base)
+        }
+        await #expect(throws: FetchError.self) {
+            _ = try await engine.coach(for: key, now: base)
+        }
+
+        // Because the failed fetch was not cached as empty, a subsequent call
+        // for the same key succeeds once the store recovers.
+        shouldFail.isFailing = false
+        let recovered = try await engine.summary(for: key, now: base)
+        #expect(recovered.insights.wordCount == 3)
+    }
+
+    private final nonisolated class FailureToggle: @unchecked Sendable {
+        private let lock = NSLock()
+        private var failing: Bool
+
+        init(initiallyFailing: Bool) {
+            failing = initiallyFailing
+        }
+
+        var isFailing: Bool {
+            get { lock.withLock { failing } }
+            set { lock.withLock { failing = newValue } }
+        }
     }
 
     private final nonisolated class DetectionCounter: @unchecked Sendable {

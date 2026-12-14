@@ -74,32 +74,45 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         fileprivate let session: Session
     }
 
+    /// Upper bound on a recovery spool read: the 20-minute recording cap plus a
+    /// one-minute margin for auto-stop latency, in 16 kHz Float32 bytes.
+    static let defaultMaxRecoveryBytes = Int(
+        (SpeechTrimming.maximumRecordingDuration + 60) * AudioTapProcessor.targetSampleRate
+    ) * MemoryLayout<Float>.size
+
     private let current = Mutex<Session?>(nil)
     /// Bytes queued but not yet written (or discarded), across every session:
     /// a stalled disk can't be made to hold more than `maxPendingBytes` in
     /// total by stopping and restarting recordings.
     private let pendingBytes = Atomic<Int>(0)
-    private let queue = DispatchQueue(label: "nl.jmpijll.echonode.recovery-writer", qos: .utility)
+    let queue = DispatchQueue(label: "nl.jmpijll.echonode.recovery-writer", qos: .utility)
     private let baseDirectory: URL
     private let makeSink: SinkFactory
     private let maxPendingBytes: Int
+    let maxRecoveryBytes: Int
 
     /// `baseDirectory` defaults to the real app-support directory; tests
-    /// inject a temporary one so the spool → claim → delete contract gets real coverage
-    /// without touching live app-support data. 4 MiB is about a minute of
-    /// 16 kHz Float32 audio.
+    /// inject a temporary one so the spool → claim → acknowledge contract gets
+    /// real coverage without touching live app-support data. 4 MiB is about a
+    /// minute of 16 kHz Float32 audio.
     init(
         baseDirectory: URL = ModelStorage.appSupportDirectory,
         maxPendingBytes: Int = 4 << 20,
+        maxRecoveryBytes: Int = RecordingRecovery.defaultMaxRecoveryBytes,
         makeSink: @escaping SinkFactory = { FileRecoverySink(url: $0) }
     ) {
         self.baseDirectory = baseDirectory
         self.maxPendingBytes = maxPendingBytes
+        self.maxRecoveryBytes = maxRecoveryBytes
         self.makeSink = makeSink
     }
 
-    private var spoolURL: URL {
+    var spoolURL: URL {
         baseDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
+    }
+
+    var claimedURL: URL {
+        baseDirectory.appending(path: "recovery-claimed.raw", directoryHint: .notDirectory)
     }
 
     /// Starts a fresh spool for a new recording. Best-effort: if the file
@@ -137,17 +150,10 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         return SpoolHandle(session: session)
     }
 
-    /// Queues one chunk for the spool. Safe to call from the audio tap
-    /// thread: it never touches the disk and never waits on it.
-    func append(_ samples: [Float]) {
-        guard !samples.isEmpty, let session = current.withLock({ $0 }) else { return }
-        enqueue(samples, in: session)
-    }
-
-    /// Like `append(_:)`, but only if `handle`'s recording is still the one being
-    /// spooled. The check and the hand-over to the writer happen under the same
-    /// lock `beginSpool` and `endSpool` take, so a late chunk from a recording
-    /// that has ended is dropped rather than written into its successor.
+    /// Queues one chunk for `handle`'s spool if that recording is still the
+    /// active one. The check and hand-over happen under the same lock
+    /// `beginSpool` and `endSpool` take, so a late chunk from a recording that
+    /// has ended is dropped rather than written into its successor.
     func append(_ samples: [Float], to handle: SpoolHandle) {
         guard !samples.isEmpty else { return }
         current.withLock { slot in
@@ -219,25 +225,5 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         let drained = DispatchWorkItem {}
         queue.async(execute: drained)
         return drained.wait(timeout: .now() + timeout) == .success
-    }
-
-    /// Synchronous by design: must fully claim (read, then delete) any
-    /// orphaned file before this process's first `beginSpool()` call ever
-    /// runs, so a new recording starting moments after launch can't
-    /// overwrite the very file this is trying to recover — call this before
-    /// hotkey monitoring activates, not from inside a `Task`.
-    ///
-    /// Discards a recording too short to be worth transcribing, using the
-    /// same floor a live dictation's VAD trim uses.
-    func claimOrphanedRecording() -> [Float]? {
-        // Anything already queued must land before the file is read.
-        queue.sync {}
-        let url = spoolURL
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        try? FileManager.default.removeItem(at: url)
-        let samples = data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-        guard samples.count >= SpeechTrimming.minimumTranscribableSamples else { return nil }
-        Log.audio.info("Recovered an orphaned recording from a previous session: \(samples.count, privacy: .public) samples")
-        return samples
     }
 }

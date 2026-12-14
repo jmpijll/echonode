@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added missing English and Dutch localizations for the audio-file Shortcuts intent, aligned "Speech Engine" / Dutch catalog phrasing, removed orphaned catalog entries, and added VoiceOver labels to icon-only Settings remove buttons and the Standing Instruction editor.
 - A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare mouse-button listener. On return, the Fn key checks whether it is still held, while a spare mouse button always ends its hold because extra buttons cannot be queried. Recovery never starts a recording by itself, and ending a monitor or changing the watched mouse button ends an active hold cleanly.
 - If the live speech engine rejects audio or reports cancellation mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
+- History deletion now commits the metadata change before removing kept audio files, surfaces failed audio deletions so periodic reconciliation can retry them, and fails closed if reading linked recordings fails.
+- Crash-recovery recordings now move to a dedicated claimed file that stays on disk until recovery durably saves to History (or confirms silence), validates file bounds and alignment cleanly, and retries on the next launch after cancellation or a transient failure without duplicating entries.
+- Settings → Library now shows a notice when EchoNode falls back to in-memory storage instead of persisting History to disk, and Library stats distinguish database fetch errors from an empty history instead of reporting zero words.
 
 ## [4.3.1] - 2026-12-14
 
