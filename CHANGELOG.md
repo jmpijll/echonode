@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Updated FluidAudio from 0.18.3 to 0.18.7. The update repairs missed speech near the end of long Parakeet recordings, preserves the final audio frame in Unified dictation, and improves custom vocabulary matching around punctuation. It also corrects how Meeting Notes groups speaker segments.
+
 ## [4.3.0] - 2026-11-09
 
 ### Changed
