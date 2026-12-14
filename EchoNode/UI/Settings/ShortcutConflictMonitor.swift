@@ -11,14 +11,20 @@ import Observation
     ]
 
     private(set) var assignments: [ShortcutPurpose: KeyboardShortcuts.Shortcut] = [:]
+    private let reader: @MainActor (KeyboardShortcuts.Name) -> KeyboardShortcuts.Shortcut?
 
-    init() {
+    init(
+        reader: @escaping @MainActor (KeyboardShortcuts.Name) -> KeyboardShortcuts.Shortcut? = {
+            KeyboardShortcuts.getShortcut(for: $0)
+        }
+    ) {
+        self.reader = reader
         refresh()
     }
 
     func refresh() {
         assignments = Self.names.reduce(into: [:]) { result, entry in
-            result[entry.key] = KeyboardShortcuts.getShortcut(for: entry.value)
+            result[entry.key] = reader(entry.value)
         }
     }
 

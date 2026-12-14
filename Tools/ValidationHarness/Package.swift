@@ -37,7 +37,8 @@ let package = Package(
                 "HarnessGate",
                 .product(name: "FluidAudio", package: "FluidAudio"),
                 .product(name: "WhisperKit", package: "argmax-oss-swift")
-            ]
+            ],
+            swiftSettings: [.define("VALIDATION_HARNESS")]
         ),
         .executableTarget(name: "ValidationHarness", dependencies: ["HarnessCore"]),
         .executableTarget(name: "ValidationHarnessResearch", dependencies: ["HarnessCore"]),

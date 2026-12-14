@@ -32,7 +32,7 @@ private struct Stores {
             OnboardingPointer.presentPending(settings: settings, shortcut: OnboardingPointer.shortcut(settings: settings))
         }
     )
-    let shortcutConflicts = ShortcutConflictMonitor()
+    let shortcutConflicts: ShortcutConflictMonitor
     let permissions: PermissionsService
     let launchAtLogin = LaunchAtLoginService()
     let audioCapture: AudioCaptureService
@@ -138,6 +138,7 @@ private struct Stores {
         startsServices: Bool = true
     ) {
         self.settings = settings
+        shortcutConflicts = startsServices ? ShortcutConflictMonitor() : ShortcutConflictMonitor(reader: { _ in nil })
         self.permissions = permissions
         self.voiceEnrollment = voiceEnrollment
         audioCapture = AudioCaptureService(settings: settings, recovery: recordingRecovery)
@@ -168,7 +169,7 @@ private struct Stores {
         commandPrewarmer = DictationPrewarmer(appState: appState, polisher: commandSession)
         let hud = HUDPanelController(appState: appState, audio: audioCapture, settings: settings)
         let insertion = InsertionService(inProcessSink: inProcessTextSink)
-        let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
+        let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud, live: startsServices)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
         let transcriber = DictationOutcomeBuilder(
@@ -323,10 +324,11 @@ private struct Stores {
     }
 
     private static func makeAfterInsertion(
-        appState: AppState, settings: SettingsStore, stores: Stores, hud: HUDPanelController
+        appState: AppState, settings: SettingsStore, stores: Stores, hud: HUDPanelController, live: Bool
     ) -> AfterInsertion {
+        let shortcut: any UndoShortcutArming = live ? UndoKeyboardShortcut() : NoOpUndoShortcut()
         let undo = CleanupUndoOffer(
-            appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: UndoKeyboardShortcut(),
+            appState: appState, undoer: CleanupUndoer(), history: stores.history, shortcut: shortcut,
             present: { hud.showUndoOffer() }, dismissPill: { hud.hide() }, flash: { hud.flash($0) }
         )
         let offer = LanguageSuggestionOffer(
