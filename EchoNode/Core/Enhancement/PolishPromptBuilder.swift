@@ -63,7 +63,7 @@ nonisolated enum PolishPromptBuilder {
         let tone: ToneStyle
         let languageHint: LanguageHint?
         /// A persistent, user-authored style preference (Settings →
-        /// AI Polish), empty meaning none. Deliberately the *last* thing
+        /// Cleanup), empty meaning none. Deliberately the *last* thing
         /// `instructions` states, after every critical rule, and explicitly
         /// framed as subordinate to them — see `instructions`'s doc comment
         /// for what that framing does and doesn't guarantee in practice.

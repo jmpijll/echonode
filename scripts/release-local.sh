@@ -29,9 +29,26 @@ TAG="v$VERSION"
 
 cd "$(dirname "$0")/.."
 
-if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+if [ -n "$(git status --porcelain)" ]; then
+  echo "error: git working tree is not clean. Commit or stash changes before releasing." >&2
+  exit 1
+fi
+
+if ! TAG_COMMIT=$(git rev-parse --verify --quiet "$TAG^{commit}"); then
   echo "error: tag $TAG does not exist locally. Create and push it first:" >&2
   echo "  git tag -a $TAG -m '...' && git push origin $TAG" >&2
+  exit 1
+fi
+
+HEAD_COMMIT=$(git rev-parse HEAD)
+if [ "$HEAD_COMMIT" != "$TAG_COMMIT" ]; then
+  echo "error: HEAD ($HEAD_COMMIT) does not match $TAG ($TAG_COMMIT). Check out $TAG before releasing." >&2
+  exit 1
+fi
+
+PROJECT_VERSION=$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*//p' project.yml | head -1 | tr -d "\"'" | awk '{print $1}')
+if [ "$PROJECT_VERSION" != "$VERSION" ]; then
+  echo "error: project.yml MARKETING_VERSION (${PROJECT_VERSION:-<missing>}) does not match requested version ($VERSION)." >&2
   exit 1
 fi
 
