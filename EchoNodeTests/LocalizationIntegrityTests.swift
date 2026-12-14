@@ -109,6 +109,28 @@ struct LocalizationIntegrityTests {
         )
     }
 
+    @Test func formatSpecifierParityRejectsSwapsDropsAndRetypes() {
+        func agree(_ key: String, _ translation: String) -> Bool {
+            FormatSpecifiers.agree(key: FormatSpecifiers.parse(key), translation: FormatSpecifiers.parse(translation))
+        }
+        // Accepted: identical arguments, a named reorder, an escaped percent,
+        // and a changed precision (formatting only, not an argument).
+        #expect(agree("%@ %@", "%@ %@"))
+        #expect(agree("%@ %@", "%1$@ %2$@"), "implicit and named arguments may describe the same list")
+        #expect(agree("%1$@ %2$lld", "%2$lld %1$@"), "a translation may reorder named arguments")
+        #expect(agree("%@", "100%% %@"))
+        #expect(agree("%.2f", "%.3f"))
+        // Rejected: swapped positional arguments, an index outside the
+        // source's range, a reused index (dropped argument) and retyped or
+        // re-lengthened conversions.
+        #expect(!agree("%1$@ %2$lld", "%2$@ %1$lld"), "swapped positional arguments")
+        #expect(!agree("%1$@", "%2$@"), "position outside the source range")
+        #expect(!agree("%1$@", "%1$@ %1$@"), "duplicate positional argument")
+        #expect(!agree("%@ %@", "%1$@ %1$@"), "dropped argument")
+        #expect(!agree("%lld", "%d"), "length modifier")
+        #expect(!agree("%@", "%d"), "conversion type")
+    }
+
     @Test func representativeLookupsResolveAtRuntime() throws {
         let catalog = try LocalizationCatalog(url: catalogURL)
         for key in ["Microphone", "Dictation", "Search Settings"] {

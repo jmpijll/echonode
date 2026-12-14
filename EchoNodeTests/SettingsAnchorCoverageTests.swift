@@ -21,17 +21,29 @@ struct SettingsAnchorCoverageTests {
         SettingsAnchor(tab: .words, label: "Learned words fallback")
     ]
 
+    /// Every Swift file under the Settings directory, recursively, so a pane
+    /// moved into its own subfolder is still scanned.
+    private func settingsSourceFiles() throws -> [URL] {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let settingsDirectory = root.appendingPathComponent("EchoNode/UI/Settings")
+        guard let enumerator = FileManager.default.enumerator(
+            at: settingsDirectory, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+        ) else { throw CocoaError(.fileReadNoSuchFile) }
+        var files: [URL] = []
+        for case let file as URL in enumerator where file.pathExtension == "swift" {
+            files.append(file)
+        }
+        return files.sorted { $0.path < $1.path }
+    }
+
     /// Every static `.settingsAnchor(.tab, "Label")` in the settings views,
     /// including both branches of a ternary. A dynamic label (the pending
     /// scroll request's own target) contributes no literal and is skipped.
     private func sourceAnchors() throws -> Set<SettingsAnchor> {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let settingsDirectory = root.appendingPathComponent("EchoNode/UI/Settings")
-        let files = try FileManager.default.contentsOfDirectory(at: settingsDirectory, includingPropertiesForKeys: nil)
         let tabPattern = try NSRegularExpression(pattern: #"\.(\w+)\s*,"#)
         let labelPattern = try NSRegularExpression(pattern: #""([^"]*)""#)
         var anchors = Set<SettingsAnchor>()
-        for file in files where file.pathExtension == "swift" {
+        for file in try settingsSourceFiles() {
             let source = try String(contentsOf: file, encoding: .utf8)
             for argument in anchorArguments(in: source) {
                 let full = NSRange(argument.startIndex..., in: argument)
@@ -87,13 +99,10 @@ struct SettingsAnchorCoverageTests {
     }
 
     @Test func everySearchEntryHasAnAnchorInItsPane() throws {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let settingsDirectory = root.appendingPathComponent("EchoNode/UI/Settings")
-        let files = try FileManager.default.contentsOfDirectory(at: settingsDirectory, includingPropertiesForKeys: nil)
         let pattern = try NSRegularExpression(pattern: #"\.settingsAnchor\(\.(\w+),\s*"([^"]+)"\)"#)
         var anchors = Set<SettingsAnchor>()
         var unknownTabs: [String] = []
-        for file in files where file.pathExtension == "swift" {
+        for file in try settingsSourceFiles() {
             let source = try String(contentsOf: file, encoding: .utf8)
             let range = NSRange(source.startIndex..., in: source)
             for match in pattern.matches(in: source, range: range) {

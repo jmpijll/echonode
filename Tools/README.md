@@ -86,10 +86,11 @@ swift run -c release ValidationHarnessResearch ambient-vocab
 the shared engine loaders, runners and corpus stay in `HarnessCore`, so both
 executables measure the same real construction.
 
-The audio loader validates a file's frame count and duration before allocating
-(`AudioFileLimits`): empty, negative, non-finite or longer-than-30-minute files
-fail with a typed diagnostic instead of trapping on an `AVAudioFrameCount`
-conversion. Its checks run offline in `HarnessCoreTests`.
+The audio loader validates a file's frame count, channel count, duration and
+PCM byte budget before allocating (`AudioFileLimits`): empty, negative,
+non-finite or longer-than-30-minute files, and input buffers over 512 MiB, fail
+with a typed diagnostic instead of trapping on an `AVAudioFrameCount`
+conversion or exhausting memory. Its checks run offline in `HarnessCoreTests`.
 
 Offline gate tests (no models, no network, no permissions):
 

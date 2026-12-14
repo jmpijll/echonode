@@ -67,4 +67,35 @@ struct AudioFileLimitsTests {
         // 30 s at 44.1 kHz converts to 480,000 frames at 16 kHz.
         #expect(try AudioFileLimits.outputCapacity(seconds: 30) == 480_000)
     }
+
+    @Test func aNonFiniteOrZeroTargetSampleRateIsRejected() {
+        for rate in [Double.nan, .infinity, -.infinity, 0, -16000] {
+            #expect(throws: AudioFileLimit.self) {
+                try AudioFileLimits.outputCapacity(seconds: 30, targetSampleRate: rate)
+            }
+        }
+    }
+
+    @Test func aReasonableInputBufferIsAccepted() throws {
+        // 10 s of 48 kHz stereo Float32 is 3.84 MB.
+        #expect(try AudioFileLimits.inputByteCount(frames: 480_000, channels: 2) == 480_000 * 2 * 4)
+        #expect(try AudioFileLimits.inputByteCount(frames: 480_000, channels: 1) == 480_000 * 4)
+    }
+
+    @Test func anOversizedInputBufferIsRejected() {
+        // 34,000,000 frames × 4 channels × 4 bytes = 544 MB, past the 512 MiB cap.
+        #expect(throws: AudioFileLimit.self) {
+            try AudioFileLimits.inputByteCount(frames: 34_000_000, channels: 4)
+        }
+        // A frame × channel product that would overflow Int64 fails shut too.
+        #expect(throws: AudioFileLimit.self) {
+            try AudioFileLimits.inputByteCount(frames: .max, channels: .max)
+        }
+    }
+
+    @Test func aFileWithNoChannelsIsRejected() {
+        #expect(throws: AudioFileLimit.invalidChannelCount(0)) {
+            try AudioFileLimits.inputByteCount(frames: 96000, channels: 0)
+        }
+    }
 }

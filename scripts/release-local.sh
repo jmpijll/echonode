@@ -34,19 +34,24 @@ TAG="v$VERSION"
 cd "$(dirname "$0")/.."
 
 NOTES_FILE="release_notes.md"
-# Temporary artifacts never outlive a failed run: the extracted notes, the
-# notarization zip and the archive/export tree are all rebuildable. A DMG is
-# removed only when the run failed, and only after it had been started.
+# Artifacts are disposable until they are verified. Once the DMG and the app
+# bundle have passed their checks, a later failure (e.g. the upload's network or
+# auth) keeps them, so a retry does not rebuild or re-notarize.
+KEEP_ARTIFACTS_ON_ERROR=0
 cleanup() {
   local status=$?
   trap - EXIT
   rm -f "$NOTES_FILE" build/export/EchoNode.zip
   if [ "$status" -ne 0 ]; then
-    rm -rf build
-    if [ -n "${DMG:-}" ]; then
-      rm -f "$DMG"
+    if [ "$KEEP_ARTIFACTS_ON_ERROR" -eq 1 ]; then
+      echo "error: release-local exited $status; keeping the verified artifacts ($DMG, build/)." >&2
+    else
+      rm -rf build
+      if [ -n "${DMG:-}" ]; then
+        rm -f "$DMG"
+      fi
+      echo "error: release-local exited $status; temporary build artifacts were removed." >&2
     fi
-    echo "error: release-local exited $status; temporary build artifacts were removed." >&2
   fi
   exit "$status"
 }
@@ -162,7 +167,7 @@ if ! hdiutil verify "$DMG" > /dev/null; then
   exit 1
 fi
 APP="build/export/EchoNode.app"
-if ! codesign --verify --deep --strict --verbose=2 "$APP"; then
+if ! codesign --verify --deep --strict "$APP"; then
   echo "error: packaged app failed codesign verification: $APP" >&2
   exit 1
 fi
@@ -171,6 +176,9 @@ if [ "$BUNDLE_VERSION" != "$VERSION" ]; then
   echo "error: packaged app is version '$BUNDLE_VERSION', expected $VERSION." >&2
   exit 1
 fi
+# Past this point the DMG, its signature and its version are all verified, so a
+# publishing failure keeps them for a retry instead of deleting the work.
+KEEP_ARTIFACTS_ON_ERROR=1
 
 echo "==> Extracting release notes from CHANGELOG.md"
 NOTES=$(awk -v ver="## [$VERSION]" '

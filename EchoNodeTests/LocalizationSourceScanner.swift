@@ -4,8 +4,9 @@ import Foundation
 /// `LocalizationIntegrityTests` can prove every runtime key has a catalog
 /// entry. Interpolations become the `%@` they produce at runtime; expressions
 /// the compiler resolves dynamically (`String(localized: someValue)`) are
-/// deliberately skipped, and a literal this parser cannot read is reported
-/// instead of silently ignored.
+/// deliberately skipped; comments are ignored; and a literal this parser
+/// cannot read (including a raw string) is reported instead of silently
+/// ignored.
 enum SwiftSourceScanner {
     struct Literal {
         let key: String
@@ -14,7 +15,8 @@ enum SwiftSourceScanner {
     }
 
     static func localizedKeys(in source: String, file: String) -> (keys: [Literal], unparseable: [String]) {
-        let characters = Array(source)
+        // A commented-out call is not a runtime key, and must not fail the gate.
+        let characters = codeOnly(source)
         let needle = Array("String(localized:")
         var keys: [Literal] = []
         var unparseable: [String] = []
@@ -41,11 +43,83 @@ enum SwiftSourceScanner {
                 }
                 keys.append(Literal(key: literal.text, file: file, line: line))
                 search = literal.end
+            } else if cursor < characters.count, characters[cursor] == "#" {
+                // A raw string (`#"…"#`) is a literal this parser does not
+                // decode; report it rather than letting the key go unchecked.
+                unparseable.append("\(file):\(line) raw string literal")
+                search = cursor + 1
             } else {
                 search = cursor
             }
         }
         return (keys, unparseable)
+    }
+
+    /// Replaces `//` and (possibly nested) `/* … */` comments with spaces,
+    /// keeping every newline so reported line numbers stay correct.
+    private static func codeOnly(_ source: String) -> [Character] {
+        let characters = Array(source)
+        var result: [Character] = []
+        var cursor = 0
+        var inString = false
+        while cursor < characters.count {
+            let character = characters[cursor]
+            if inString {
+                result.append(character)
+                if character == "\\", cursor + 1 < characters.count {
+                    result.append(characters[cursor + 1])
+                    cursor += 2
+                } else {
+                    if character == "\"" {
+                        inString = false
+                    }
+                    cursor += 1
+                }
+                continue
+            }
+            if character == "\"" {
+                inString = true
+                result.append(character)
+                cursor += 1
+            } else if character == "/", cursor + 1 < characters.count, characters[cursor + 1] == "/" {
+                while cursor < characters.count, characters[cursor] != "\n" {
+                    result.append(" ")
+                    cursor += 1
+                }
+            } else if character == "/", cursor + 1 < characters.count, characters[cursor + 1] == "*" {
+                let skipped = skipBlockComment(characters, from: cursor)
+                result.append(contentsOf: skipped.replacement)
+                cursor = skipped.end
+            } else {
+                result.append(character)
+                cursor += 1
+            }
+        }
+        return result
+    }
+
+    /// Consumes a (possibly nested) block comment, returning spaces with the
+    /// original newlines preserved.
+    private static func skipBlockComment(_ characters: [Character], from start: Int)
+        -> (replacement: [Character], end: Int) {
+        var result: [Character] = [" ", " "]
+        var cursor = start + 2
+        var depth = 1
+        while cursor < characters.count, depth > 0 {
+            if characters[cursor] == "/", cursor + 1 < characters.count, characters[cursor + 1] == "*" {
+                depth += 1
+                result.append(contentsOf: [" ", " "])
+                cursor += 2
+            } else if characters[cursor] == "*", cursor + 1 < characters.count, characters[cursor + 1] == "/" {
+                depth -= 1
+                result.append(contentsOf: [" ", " "])
+                cursor += 2
+            } else {
+                result.append(characters[cursor] == "\n" ? "\n" : " ")
+                cursor += 1
+            }
+        }
+        return (result, cursor)
     }
 
     private struct Parsed {
