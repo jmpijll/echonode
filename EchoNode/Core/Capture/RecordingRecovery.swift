@@ -86,10 +86,11 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// total by stopping and restarting recordings.
     private let pendingBytes = Atomic<Int>(0)
     let queue = DispatchQueue(label: "nl.jmpijll.echonode.recovery-writer", qos: .utility)
-    private let baseDirectory: URL
+    let baseDirectory: URL
     private let makeSink: SinkFactory
     private let maxPendingBytes: Int
     let maxRecoveryBytes: Int
+    let removeClaimedFile: @Sendable (URL) throws -> Void
 
     /// `baseDirectory` defaults to the real app-support directory; tests
     /// inject a temporary one so the spool → claim → acknowledge contract gets
@@ -99,20 +100,22 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         baseDirectory: URL = ModelStorage.appSupportDirectory,
         maxPendingBytes: Int = 4 << 20,
         maxRecoveryBytes: Int = RecordingRecovery.defaultMaxRecoveryBytes,
-        makeSink: @escaping SinkFactory = { FileRecoverySink(url: $0) }
+        makeSink: @escaping SinkFactory = { FileRecoverySink(url: $0) },
+        removeClaimedFile: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
     ) {
         self.baseDirectory = baseDirectory
         self.maxPendingBytes = maxPendingBytes
         self.maxRecoveryBytes = maxRecoveryBytes
         self.makeSink = makeSink
+        self.removeClaimedFile = removeClaimedFile
     }
 
     var spoolURL: URL {
         baseDirectory.appending(path: "recovery.raw", directoryHint: .notDirectory)
     }
 
-    var claimedURL: URL {
-        baseDirectory.appending(path: "recovery-claimed.raw", directoryHint: .notDirectory)
+    var legacyClaimedURL: URL {
+        baseDirectory.appending(path: Self.legacyClaimedFileName, directoryHint: .notDirectory)
     }
 
     /// Starts a fresh spool for a new recording. Best-effort: if the file

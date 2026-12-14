@@ -163,7 +163,9 @@ private struct Stores {
         let storage = Self.resolveStorage(modelContainer: modelContainer, isUsingVolatileStorage: isUsingVolatileStorage)
         self.modelContainer = storage.container
         self.isUsingVolatileStorage = storage.isVolatile
-        stores = Self.makeStores(context: storage.container.mainContext, settings: settings, recordings: recordings)
+        stores = Self.makeStores(
+            context: storage.container.mainContext, settings: settings, recordings: recordings, isPersistent: !storage.isVolatile
+        )
 
         dictationPrewarmer = DictationPrewarmer(appState: appState, polisher: foundationModelsPolisher)
         commandPrewarmer = DictationPrewarmer(appState: appState, polisher: commandSession)
@@ -306,9 +308,16 @@ private struct Stores {
         )
     }
 
-    private static func makeStores(context: ModelContext, settings: SettingsStore, recordings: RecordingFiles) -> Stores {
+    private static func makeStores(
+        context: ModelContext, settings: SettingsStore, recordings: RecordingFiles, isPersistent: Bool
+    ) -> Stores {
         Stores(
-            history: HistoryStore(context: context, recordings: recordings, keepsRecordings: { settings.keepRecordings }),
+            history: HistoryStore(
+                context: context,
+                recordings: isPersistent ? recordings : nil,
+                isPersistent: isPersistent,
+                keepsRecordings: { settings.keepRecordings }
+            ),
             dictionary: DictionaryStore(context: context),
             snippets: SnippetStore(context: context),
             appCategories: AppCategoryStore(context: context),

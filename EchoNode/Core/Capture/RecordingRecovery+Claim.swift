@@ -1,15 +1,25 @@
+import Darwin
 import Foundation
 
-/// Durable two-phase claim and bounded validation for orphaned recovery spools.
+/// Durable two-phase claim and bounded TOCTOU-safe validation for orphaned recovery spools.
 nonisolated extension RecordingRecovery {
-    /// An orphaned recording moved to the claimed path so it remains durable on
-    /// disk until recovery explicitly finishes and calls `acknowledge()`.
+    static let legacyClaimedFileName = "recovery-claimed.raw"
+    private static let claimedPrefix = "recovery-claimed-"
+    private static let claimedSuffix = ".raw"
+
+    /// An orphaned recording moved to a unique claimed path so it remains
+    /// durable on disk until recovery explicitly finishes and calls `acknowledge()`.
     struct ClaimedRecording: Sendable {
+        /// Stable identifier derived from the unique claimed filename, persisted
+        /// on `DictationHistoryEntry.recoveryID` to prevent duplicate entries if
+        /// the app crashes or fails to unlink between History save and acknowledge.
+        let id: String
         let samples: [Float]
         let url: URL
         private let onAcknowledge: @Sendable () -> Bool
 
-        init(samples: [Float], url: URL, acknowledge: @escaping @Sendable () -> Bool) {
+        init(id: String, samples: [Float], url: URL, acknowledge: @escaping @Sendable () -> Bool) {
+            self.id = id
             self.samples = samples
             self.url = url
             onAcknowledge = acknowledge
@@ -40,108 +50,211 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    /// Synchronous by design: atomically claims any orphaned spool into
-    /// `claimedURL` before hotkey monitoring activates, so a new recording's
-    /// `beginSpool()` can write to `spoolURL` while the claimed audio stays
-    /// durable on disk until `ClaimedRecording.acknowledge()` removes it.
-    ///
-    /// If a previous launch claimed a recording and did not finish recovering
-    /// it, that `claimedURL` is recovered first without losing it.
-    func claimOrphanedRecording() -> ClaimedRecording? {
-        claimOrphanedRecordingResult().recording
+    static func isClaimedFileName(_ name: String) -> Bool {
+        if name == legacyClaimedFileName {
+            return true
+        }
+        return name.hasPrefix(claimedPrefix) && name.hasSuffix(claimedSuffix)
+            && name.count > claimedPrefix.count + claimedSuffix.count
     }
 
-    /// Same two-phase durable claim as `claimOrphanedRecording()`, returning a
-    /// typed diagnostic for missing, short, truncated, oversized, or unreadable
-    /// spool files.
-    func claimOrphanedRecordingResult() -> ClaimResult {
+    /// Synchronous by design: atomically claims any orphaned active spool into a
+    /// unique `recovery-claimed-<UUID>.raw` file AND collects any already-claimed
+    /// spools from earlier interrupted launches, ordered oldest-first.
+    ///
+    /// Call before hotkey monitoring activates so a new recording's `beginSpool()`
+    /// can safely write to `recovery.raw` without overwriting any pending orphan.
+    func claimOrphanedRecordings() -> [ClaimedRecording] {
+        claimOrphanedRecordingsResult().compactMap(\.recording)
+    }
+
+    /// Same multi-spool durable claim as `claimOrphanedRecordings()`, returning
+    /// typed diagnostics for every discovered claimed/orphaned spool file.
+    func claimOrphanedRecordingsResult() -> [ClaimResult] {
         // Anything already queued must land before the file is moved or read.
         queue.sync {}
-        let fileManager = FileManager.default
-        if fileManager.fileExists(atPath: claimedURL.path) {
-            let priorResult = readClaimedFile(at: claimedURL)
-            switch priorResult {
-            case .claimed, .unreadable:
-                return priorResult
+        var results: [ClaimResult] = []
+        if let moveFailure = promoteActiveSpoolIfPresent() {
+            results.append(moveFailure)
+        }
+        for url in existingClaimedURLsOldestFirst() {
+            let result = readClaimedFile(at: url)
+            switch result {
             case .tooShort, .truncated, .oversized:
-                _ = removeFile(at: claimedURL)
-                if !fileManager.fileExists(atPath: spoolURL.path) {
-                    return priorResult
-                }
+                _ = removeFile(at: url)
+                results.append(result)
+            case .claimed, .unreadable:
+                results.append(result)
             case .none:
                 break
             }
         }
-        guard fileManager.fileExists(atPath: spoolURL.path) else { return .none }
-        do {
-            try fileManager.moveItem(at: spoolURL, to: claimedURL)
-        } catch {
-            Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
-            return .unreadable(error.localizedDescription)
-        }
-        let result = readClaimedFile(at: claimedURL)
-        switch result {
-        case .tooShort, .truncated, .oversized:
-            _ = removeFile(at: claimedURL)
-        case .claimed, .none, .unreadable:
-            break
-        }
-        return result
+        return results
     }
 
-    /// Unlinks the claimed recovery file once recovery completes durably.
+    /// Convenience wrapper returning the oldest claimed recording, if any.
+    func claimOrphanedRecording() -> ClaimedRecording? {
+        claimOrphanedRecordings().first
+    }
+
+    /// Convenience wrapper returning the first claim diagnostic, or `.none`.
+    func claimOrphanedRecordingResult() -> ClaimResult {
+        claimOrphanedRecordingsResult().first ?? .none
+    }
+
+    /// Unlinks a specific claimed recovery file once recovery completes durably.
     @discardableResult
-    func acknowledgeClaimedRecording(at url: URL? = nil) -> Bool {
-        let target = (url ?? claimedURL).standardizedFileURL
-        guard target == claimedURL.standardizedFileURL else { return false }
+    func acknowledgeClaimedRecording(at url: URL) -> Bool {
+        let target = url.standardizedFileURL
+        let parent = target.deletingLastPathComponent().standardizedFileURL
+        guard parent == baseDirectory.standardizedFileURL, Self.isClaimedFileName(target.lastPathComponent) else {
+            return false
+        }
         return removeFile(at: target)
     }
 
+    private func promoteActiveSpoolIfPresent() -> ClaimResult? {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: spoolURL.path) else { return nil }
+        let uniqueName = "\(Self.claimedPrefix)\(UUID().uuidString)\(Self.claimedSuffix)"
+        let destination = baseDirectory.appending(path: uniqueName, directoryHint: .notDirectory)
+        do {
+            try fileManager.moveItem(at: spoolURL, to: destination)
+            return nil
+        } catch {
+            if Self.isMissingFileError(error) {
+                return nil
+            }
+            Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
+            return .unreadable(error.localizedDescription)
+        }
+    }
+
+    private func existingClaimedURLsOldestFirst() -> [URL] {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: baseDirectory.path)) ?? [])
+            .filter(Self.isClaimedFileName)
+        let dated: [(url: URL, modified: Date)] = names.map { name in
+            let url = baseDirectory.appending(path: name, directoryHint: .notDirectory)
+            let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date ?? .distantPast
+            return (url, modified)
+        }
+        return dated.sorted { lhs, rhs in
+            if lhs.modified != rhs.modified {
+                return lhs.modified < rhs.modified
+            }
+            return lhs.url.lastPathComponent < rhs.url.lastPathComponent
+        }.map(\.url)
+    }
+
+    /// Opens the claimed file once with `O_RDONLY | O_NOFOLLOW`, validates type
+    /// and size via `fstat` on that descriptor, and reads at most
+    /// `maxRecoveryBytes + 1` bytes from the same descriptor (no TOCTOU race).
     private func readClaimedFile(at url: URL) -> ClaimResult {
-        let attributes: [FileAttributeKey: Any]
-        do {
-            attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        } catch {
-            if Self.isMissingFileError(error) {
-                return .none
+        switch openValidatedDescriptor(at: url) {
+        case let .failure(result):
+            return result
+        case let .success(opened):
+            defer { Darwin.close(opened.fd) }
+            switch readBoundedBytes(from: opened.fd, expectedSize: opened.size) {
+            case let .failure(result):
+                return result
+            case let .success(data):
+                if let invalid = validateByteCount(data.count) {
+                    return invalid
+                }
+                var samples = [Float](repeating: 0, count: data.count / MemoryLayout<Float>.size)
+                _ = samples.withUnsafeMutableBytes { destination in
+                    data.copyBytes(to: destination)
+                }
+                let id = url.lastPathComponent
+                Log.audio.info("Claimed an orphaned recording from a previous session: \(samples.count, privacy: .public) samples")
+                return .claimed(
+                    ClaimedRecording(id: id, samples: samples, url: url) { [self] in
+                        acknowledgeClaimedRecording(at: url)
+                    }
+                )
             }
-            Log.audio.error("Could not inspect claimed recording spool: \(error.localizedDescription, privacy: .public)")
-            return .unreadable(error.localizedDescription)
         }
-        guard attributes[.type] as? FileAttributeType == .typeRegular else {
+    }
+
+    private enum DescriptorResult {
+        case success(fd: Int32, size: Int)
+        case failure(ClaimResult)
+    }
+
+    private func openValidatedDescriptor(at url: URL) -> DescriptorResult {
+        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW)
+        if fd < 0 {
+            return .failure(openErrorResult(code: errno))
+        }
+        var statInfo = stat()
+        guard Darwin.fstat(fd, &statInfo) == 0 else {
+            let message = String(cString: strerror(errno))
+            Darwin.close(fd)
+            Log.audio.error("Could not inspect claimed recording spool: \(message, privacy: .public)")
+            return .failure(.unreadable(message))
+        }
+        guard (statInfo.st_mode & S_IFMT) == S_IFREG else {
+            Darwin.close(fd)
             Log.audio.error("Claimed recording spool is not a regular file; skipping recovery")
-            return .unreadable("Not a regular file")
+            return .failure(.unreadable("Not a regular file"))
         }
-        guard let byteCount = (attributes[.size] as? NSNumber)?.intValue, byteCount >= 0 else {
+        guard statInfo.st_size >= 0 else {
+            Darwin.close(fd)
             Log.audio.error("Could not determine claimed recording spool size")
-            return .unreadable("Missing file size")
+            return .failure(.unreadable("Invalid file size"))
         }
-        if let invalid = validateByteCount(byteCount) {
-            return invalid
+        if statInfo.st_size > Int64(maxRecoveryBytes) {
+            let reported = Int(min(statInfo.st_size, Int64(Int.max)))
+            Darwin.close(fd)
+            Log.audio.error(
+                "Discarding oversized recovery spool (\(reported, privacy: .public) bytes > \(self.maxRecoveryBytes, privacy: .public))"
+            )
+            return .failure(.oversized(byteCount: reported, maxBytes: maxRecoveryBytes))
         }
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            if Self.isMissingFileError(error) {
-                return .none
+        return .success(fd: fd, size: Int(statInfo.st_size))
+    }
+
+    private func openErrorResult(code: Int32) -> ClaimResult {
+        if code == ENOENT {
+            return .none
+        }
+        if code == ELOOP {
+            Log.audio.error("Claimed recording spool is a symbolic link; skipping recovery")
+            return .unreadable("Symbolic link")
+        }
+        let message = String(cString: strerror(code))
+        Log.audio.error("Could not open claimed recording spool: \(message, privacy: .public)")
+        return .unreadable(message)
+    }
+
+    private enum ReadResult {
+        case success(Data)
+        case failure(ClaimResult)
+    }
+
+    private func readBoundedBytes(from fd: Int32, expectedSize: Int) -> ReadResult {
+        let readLimit = maxRecoveryBytes < Int.max ? maxRecoveryBytes + 1 : Int.max
+        var data = Data(capacity: min(expectedSize, maxRecoveryBytes))
+        var chunk = [UInt8](repeating: 0, count: 65536)
+        while data.count < readLimit {
+            let toRead = min(chunk.count, readLimit - data.count)
+            let count = chunk.withUnsafeMutableBytes { buffer in
+                Darwin.read(fd, buffer.baseAddress, toRead)
             }
-            Log.audio.error("Could not read claimed recording spool: \(error.localizedDescription, privacy: .public)")
-            return .unreadable(error.localizedDescription)
-        }
-        if let invalid = validateByteCount(data.count) {
-            return invalid
-        }
-        var samples = [Float](repeating: 0, count: data.count / MemoryLayout<Float>.size)
-        _ = samples.withUnsafeMutableBytes { destination in
-            data.copyBytes(to: destination)
-        }
-        Log.audio.info("Claimed an orphaned recording from a previous session: \(samples.count, privacy: .public) samples")
-        return .claimed(
-            ClaimedRecording(samples: samples, url: url) { [self] in
-                acknowledgeClaimedRecording(at: url)
+            if count > 0 {
+                data.append(chunk, count: count)
+            } else if count == 0 {
+                return .success(data)
+            } else if errno == EINTR {
+                continue
+            } else {
+                let message = String(cString: strerror(errno))
+                Log.audio.error("Could not read claimed recording spool: \(message, privacy: .public)")
+                return .failure(.unreadable(message))
             }
-        )
+        }
+        return .success(data)
     }
 
     private func validateByteCount(_ byteCount: Int) -> ClaimResult? {
@@ -166,7 +279,7 @@ nonisolated extension RecordingRecovery {
 
     private func removeFile(at url: URL) -> Bool {
         do {
-            try FileManager.default.removeItem(at: url)
+            try removeClaimedFile(url)
             return true
         } catch {
             if Self.isMissingFileError(error) {

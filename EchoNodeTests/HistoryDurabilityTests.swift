@@ -20,7 +20,7 @@ struct HistoryDurabilityTests {
 
     // MARK: - Commit metadata before deleting audio
 
-    @Test func failedSaveDuringDeletePreservesAudioFileAndRow() async throws {
+    @Test func failedSaveDuringDeletePreservesAudioFileAndRowInStore() async throws {
         let container = try makeContainer()
         let directory = try makeDirectory()
         let files = RecordingFiles(directory: directory)
@@ -53,11 +53,12 @@ struct HistoryDurabilityTests {
         #expect(!store.lastSaveSucceeded)
         #expect(files.contains(audioName), "audio file must never be unlinked when DB save fails")
         #expect(store.recordingsRevision == revisionBefore)
-        let remaining = try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
-        #expect(remaining.map(\.text) == ["keep my audio"])
+        let freshEntries = try ModelContext(container).fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(freshEntries.map(\.text) == ["keep my audio"])
+        #expect(freshEntries.map(\.audioFileName) == [audioName])
     }
 
-    @Test func failedSaveDuringDeleteAllLeavesAudioFilesIntactOnDisk() async throws {
+    @Test func failedSaveDuringDeleteAllPreservesRowsAudioLinksAndFilesInFreshContext() async throws {
         let container = try makeContainer()
         let directory = try makeDirectory()
         let files = RecordingFiles(directory: directory)
@@ -95,6 +96,9 @@ struct HistoryDurabilityTests {
         #expect(files.contains(firstName))
         #expect(files.contains(secondName))
         #expect(store.recordingsRevision == revisionBefore)
+        let freshEntries = try ModelContext(container).fetch(FetchDescriptor<DictationHistoryEntry>())
+        #expect(Set(freshEntries.map(\.text)) == ["one", "two"])
+        #expect(Set(freshEntries.compactMap(\.audioFileName)) == [firstName, secondName])
     }
 
     @Test func failedAudioUnlinkIsSurfacedAndRetriedOnNextReconcile() async throws {
@@ -176,25 +180,43 @@ struct HistoryDurabilityTests {
         #expect(minimalFallback.isVolatile)
     }
 
-    @Test func appDependenciesExposesVolatileStorageStatus() throws {
+    @Test func volatileFallbackIsolatesHistoryStoreFromPersistentRecordingsDirectory() async throws {
         let suiteName = "test.volatile.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
 
         let tempDirectory = try GeneratedAudioFile.makeDirectory()
+        let recordings = RecordingFiles(directory: tempDirectory.appending(path: "Recordings", directoryHint: .isDirectory))
+        let existingFirst = try recordings.write(KeptRecordingsRig.audio)
+        let existingSecond = try recordings.write(KeptRecordingsRig.audio)
+        let settings = SettingsStore(defaults: defaults, hasCustomShortcut: { false })
+        settings.keepRecordings = true
+
         let dependencies = AppDependencies(
-            settings: SettingsStore(defaults: defaults, hasCustomShortcut: { false }),
+            settings: settings,
             permissions: PermissionsService { (.notDetermined, .notDetermined) },
             modelContainer: AppDependencies.makeModelContainer(inMemory: true),
             isUsingVolatileStorage: true,
             voiceEnrollment: VoiceEnrollmentStore(fileURL: tempDirectory.appending(path: "enrollment.f32")),
-            recordings: RecordingFiles(directory: tempDirectory.appending(path: "Recordings")),
+            recordings: recordings,
             recordingRecovery: RecordingRecovery(baseDirectory: tempDirectory),
             startsServices: false
         )
 
         #expect(dependencies.isUsingVolatileStorage)
+        #expect(!dependencies.history.isPersistent)
+        #expect(dependencies.history.recordings == nil)
+
+        // Even with an empty in-memory DB, neither reconcile nor deleteAll may
+        // touch kept recordings belonging to the real on-disk DB.
+        await dependencies.history.reconcileRecordings()
+        await dependencies.history.deleteAll()
+        settings.keepRecordings = false
+        await dependencies.history.reconcileRecordings()
+
+        #expect(recordings.contains(existingFirst))
+        #expect(recordings.contains(existingSecond))
     }
 
     // MARK: - Explicit background lifecycle owner
@@ -233,6 +255,56 @@ struct HistoryDurabilityTests {
         #expect(!lifecycle.hasActiveTasks)
         #expect(launchCancelled.withLock { $0 })
         #expect(reconcileCount.withLock { $0 } == 1, "no further reconciliation runs after cancellation")
+    }
+
+    @Test func replacingARunningLifecycleTaskKeepsItJoinableOnStop() async {
+        let firstUnwindGate = ManualReleaseGate()
+        let secondGate = AsyncGate()
+        let firstFinished = Mutex(false)
+        let secondFinished = Mutex(false)
+        let lifecycle = AppLifecycleTasks()
+
+        lifecycle.startLaunchWork {
+            await firstUnwindGate.waitIgnoringCancellation()
+            firstFinished.withLock { $0 = true }
+        }
+        await firstUnwindGate.waitUntilEntered()
+
+        // Replacing cancels the first task, which still needs to unwind.
+        lifecycle.startLaunchWork {
+            _ = try? await secondGate.waitCancellable()
+            secondFinished.withLock { $0 = true }
+        }
+        await secondGate.waitUntilWaiting()
+
+        let stopTask = Task { await lifecycle.stop() }
+        // Give `stop()` a moment to cancel the second task while the first is still unwinding.
+        for _ in 0 ..< 20 where !secondFinished.withLock({ $0 }) {
+            await Task.yield()
+        }
+        #expect(secondFinished.withLock { $0 })
+        #expect(!firstFinished.withLock { $0 })
+        #expect(lifecycle.hasActiveTasks, "replaced task must remain tracked until it finishes")
+
+        await firstUnwindGate.release()
+        await stopTask.value
+
+        #expect(firstFinished.withLock { $0 })
+        #expect(!lifecycle.hasActiveTasks)
+    }
+
+    @Test func preCancelledLaunchWorkNeverRunsItsBody() async {
+        let ran = Mutex(false)
+        let lifecycle = AppLifecycleTasks()
+
+        lifecycle.startLaunchWork {
+            ran.withLock { $0 = true }
+        }
+        lifecycle.cancel()
+        await lifecycle.wait()
+
+        #expect(!ran.withLock { $0 })
+        #expect(!lifecycle.hasActiveTasks)
     }
 }
 
@@ -275,5 +347,38 @@ private actor AsyncGate {
     private func cancelSleeper() {
         sleeper?.resume(throwing: CancellationError())
         sleeper = nil
+    }
+}
+
+/// Non-cancellable gate simulating a task performing cleanup work after cancel.
+private actor ManualReleaseGate {
+    private var entered = false
+    private var released = false
+    private var entryWatchers: [CheckedContinuation<Void, Never>] = []
+    private var waiter: CheckedContinuation<Void, Never>?
+
+    func waitUntilEntered() async {
+        guard !entered else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            entryWatchers.append(continuation)
+        }
+    }
+
+    func waitIgnoringCancellation() async {
+        entered = true
+        for watcher in entryWatchers {
+            watcher.resume()
+        }
+        entryWatchers = []
+        guard !released else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiter = continuation
+        }
+    }
+
+    func release() {
+        released = true
+        waiter?.resume()
+        waiter = nil
     }
 }

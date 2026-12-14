@@ -35,10 +35,15 @@ final nonisolated class DictationHistoryEntry {
     /// the polished text in the field; `text` then holds the raw transcript,
     /// so the stats count what actually stayed in the document.
     var cleanupUndone: Bool = false
+    /// Stable identifier of the crash-recovery spool this entry came from, or
+    /// `nil` for ordinary dictations. Prevents creating duplicate entries if
+    /// the app crashes or fails to unlink the claimed spool after saving.
+    /// Additive with a `nil` default so existing stores migrate lightweight.
+    var recoveryID: String?
 
     init(
         text: String, rawText: String, timestamp: Date, targetAppBundleID: String?, duration: TimeInterval, engine: String,
-        confidenceData: Data? = nil
+        confidenceData: Data? = nil, recoveryID: String? = nil
     ) {
         self.text = text
         self.rawText = rawText
@@ -47,5 +52,6 @@ final nonisolated class DictationHistoryEntry {
         self.duration = duration
         self.engine = engine
         self.confidenceData = confidenceData
+        self.recoveryID = recoveryID
     }
 }

@@ -4,101 +4,128 @@ import SwiftData
 import Synchronization
 import Testing
 
+private final nonisolated class RecoveryAtomicFlag: Sendable {
+    private let flag = Mutex(false)
+
+    var value: Bool {
+        get { flag.withLock { $0 } }
+        set { flag.withLock { $0 = newValue } }
+    }
+}
+
+private struct RecoverySyntheticFailure: Error {}
+
+private struct RecoveryFakeVAD: VoiceActivityDetecting {
+    let speechPresent: Bool
+
+    func speechRanges(in samples: [Float], whisperMode _: Bool) async throws -> [Range<Int>] {
+        speechPresent ? [0 ..< samples.count] : []
+    }
+}
+
+private struct RecoveryNoPolishWarmup: DictationModelPrewarming {
+    var isAvailable: Bool {
+        false
+    }
+
+    func prewarm(recordingID _: UUID) async {}
+    func discardPrewarm(recordingID _: UUID) async {}
+}
+
+private actor RecoveryStubEngine: TranscriptionEngine, StreamingTranscriptionEngine {
+    private var mode: Mode
+    private(set) var transcribeCount = 0
+
+    enum Mode: Sendable {
+        case succeed(String)
+        case succeedSequence([String])
+        case fail
+        case blockUntilCancelled
+    }
+
+    init(mode: Mode) {
+        self.mode = mode
+    }
+
+    func setMode(_ next: Mode) {
+        mode = next
+    }
+
+    var isReady: Bool {
+        true
+    }
+
+    var modelDirectory: URL? {
+        nil
+    }
+
+    func prepare(progress _: @escaping @Sendable (Double) -> Void) async throws {}
+    func removeDownload(knownDirectory _: URL?) async throws {}
+
+    func transcribe(
+        _ samples: [Float],
+        language _: DictationLanguage,
+        terms _: [VocabularyBoostTerm],
+        includeWordConfidence _: Bool
+    ) async throws -> Transcript {
+        transcribeCount += 1
+        switch mode {
+        case let .succeed(text):
+            return Transcript(text: text)
+        case var .succeedSequence(queue):
+            let next = queue.isEmpty ? "" : queue.removeFirst()
+            mode = .succeedSequence(queue)
+            return Transcript(text: next)
+        case .fail:
+            throw RecoverySyntheticFailure()
+        case .blockUntilCancelled:
+            try await Task.sleep(for: .seconds(60))
+            return Transcript(text: "never")
+        }
+    }
+
+    func beginSession(language _: DictationLanguage, terms _: [VocabularyBoostTerm], includeWordConfidence _: Bool) async throws {}
+    func appendSamples(_ samples: [Float]) async throws {}
+    func finishSession() async throws -> Transcript {
+        Transcript(text: "")
+    }
+
+    func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {}
+}
+
 /// End-to-end crash-recovery durability tests through `DictationCoordinator`:
-/// verifies that a claimed recovery spool survives transient transcription
-/// failures, cancellation, and failed History saves, and is acknowledged only
-/// after durable History persistence (or confirmed silence) without duplication.
+/// verifies that claimed recovery spools survive transient transcription
+/// failures, cancellation, volatile storage, and failed History saves, are
+/// deduplicated across crash-between-save-and-unlink, and handle multiple
+/// orphaned spools independently.
 @MainActor
 struct RecoveryDurabilityTests {
-    private struct SyntheticFailure: Error {}
-
-    private struct FakeVAD: VoiceActivityDetecting {
-        let speechPresent: Bool
-
-        func speechRanges(in samples: [Float], whisperMode _: Bool) async throws -> [Range<Int>] {
-            speechPresent ? [0 ..< samples.count] : []
-        }
-    }
-
-    private struct NoPolishWarmup: DictationModelPrewarming {
-        var isAvailable: Bool {
-            false
-        }
-
-        func prewarm(recordingID _: UUID) async {}
-        func discardPrewarm(recordingID _: UUID) async {}
-    }
-
-    private actor StubEngine: TranscriptionEngine, StreamingTranscriptionEngine {
-        private var mode: Mode
-
-        enum Mode: Sendable {
-            case succeed(String)
-            case fail
-            case blockUntilCancelled
-        }
-
-        init(mode: Mode) {
-            self.mode = mode
-        }
-
-        func setMode(_ next: Mode) {
-            mode = next
-        }
-
-        var isReady: Bool {
-            true
-        }
-
-        var modelDirectory: URL? {
-            nil
-        }
-
-        func prepare(progress _: @escaping @Sendable (Double) -> Void) async throws {}
-        func removeDownload(knownDirectory _: URL?) async throws {}
-
-        func transcribe(
-            _ samples: [Float],
-            language _: DictationLanguage,
-            terms _: [VocabularyBoostTerm],
-            includeWordConfidence _: Bool
-        ) async throws -> Transcript {
-            switch mode {
-            case let .succeed(text):
-                return Transcript(text: text)
-            case .fail:
-                throw SyntheticFailure()
-            case .blockUntilCancelled:
-                try await Task.sleep(for: .seconds(60))
-                return Transcript(text: "never")
-            }
-        }
-
-        func beginSession(language _: DictationLanguage, terms _: [VocabularyBoostTerm], includeWordConfidence _: Bool) async throws {}
-        func appendSamples(_ samples: [Float]) async throws {}
-        func finishSession() async throws -> Transcript {
-            Transcript(text: "")
-        }
-
-        func setPartialCallback(_ callback: @escaping @Sendable (String) -> Void) async {}
-    }
-
     @MainActor
     private final class Rig {
         let directory: URL
         let recovery: RecordingRecovery
         let container: ModelContainer
         let history: HistoryStore
-        let engine: StubEngine
+        let engine: RecoveryStubEngine
         let coordinator: DictationCoordinator
         let state = AppState()
         let suiteName = "RecoveryDurabilityTests.\(UUID().uuidString)"
         let defaults: UserDefaults
-        var failHistorySave = false
+        private let failHistorySaveBox = RecoveryAtomicFlag()
+        private let failUnlinkBox = RecoveryAtomicFlag()
 
-        init(engineMode: StubEngine.Mode, speechPresent: Bool = true) throws {
+        init(engineMode: RecoveryStubEngine.Mode, speechPresent: Bool = true, isPersistent: Bool = true) throws {
             directory = try GeneratedAudioFile.makeDirectory()
-            recovery = RecordingRecovery(baseDirectory: directory)
+            let failUnlinkBox = failUnlinkBox
+            recovery = RecordingRecovery(
+                baseDirectory: directory,
+                removeClaimedFile: { url in
+                    if failUnlinkBox.value {
+                        throw RecoverySyntheticFailure()
+                    }
+                    try FileManager.default.removeItem(at: url)
+                }
+            )
             container = AppDependencies.makeModelContainer(inMemory: true)
             defaults = try #require(UserDefaults(suiteName: suiteName))
             defaults.removePersistentDomain(forName: suiteName)
@@ -107,21 +134,21 @@ struct RecoveryDurabilityTests {
             settings.cleanupIntensity = .off
             settings.soundFeedbackEnabled = false
             settings.muteSystemAudioWhileDictating = false
-            let engine = StubEngine(mode: engineMode)
+            let engine = RecoveryStubEngine(mode: engineMode)
             self.engine = engine
 
-            let failBox = Mutex(false)
+            let failSaveBox = failHistorySaveBox
             let history = HistoryStore(
                 context: container.mainContext,
+                isPersistent: isPersistent,
                 saveContext: { ctx in
-                    if failBox.withLock({ $0 }) {
-                        throw SyntheticFailure()
+                    if failSaveBox.value {
+                        throw RecoverySyntheticFailure()
                     }
                     try ctx.save()
                 }
             )
             self.history = history
-            setFailHistorySave = { fail in failBox.withLock { $0 = fail } }
             coordinator = Self.makeCoordinator(
                 CoordinatorInputs(
                     state: state, settings: settings, container: container, history: history,
@@ -137,7 +164,7 @@ struct RecoveryDurabilityTests {
             let history: HistoryStore
             let recovery: RecordingRecovery
             let directory: URL
-            let engine: StubEngine
+            let engine: RecoveryStubEngine
             let speechPresent: Bool
         }
 
@@ -160,7 +187,7 @@ struct RecoveryDurabilityTests {
                 polisher: FoundationModelsPolisher(), translator: DictationTranslator()
             )
             let builder = DictationOutcomeBuilder(
-                settings: inputs.settings, vad: FakeVAD(speechPresent: inputs.speechPresent), modelManager: manager,
+                settings: inputs.settings, vad: RecoveryFakeVAD(speechPresent: inputs.speechPresent), modelManager: manager,
                 appOverrides: overrides, enhancer: enhancer, streamingController: controller,
                 vocabulary: vocabulary, vocabularyBoosting: VocabularyBoostingModel()
             )
@@ -185,19 +212,20 @@ struct RecoveryDurabilityTests {
                 languageSuggestion: LanguageSuggestionOffer(
                     appState: inputs.state, settings: inputs.settings, present: {}, dismissPill: {}, flash: { _ in }
                 ),
-                prewarmer: DictationPrewarmer(appState: inputs.state, polisher: NoPolishWarmup())
+                prewarmer: DictationPrewarmer(appState: inputs.state, polisher: RecoveryNoPolishWarmup())
             )
         }
 
-        private let setFailHistorySave: (Bool) -> Void
-
         func setHistorySaveFailing(_ failing: Bool) {
-            failHistorySave = failing
-            setFailHistorySave(failing)
+            failHistorySaveBox.value = failing
         }
 
-        func seedOrphanedSpool() -> [Float] {
-            let samples = Array(repeating: Float(0.35), count: SpeechTrimming.minimumTranscribableSamples + 200)
+        func setClaimedUnlinkFailing(_ failing: Bool) {
+            failUnlinkBox.value = failing
+        }
+
+        func seedOrphanedSpool(sampleValue: Float = 0.35) -> [Float] {
+            let samples = Array(repeating: sampleValue, count: SpeechTrimming.minimumTranscribableSamples + 200)
             let spool = recovery.beginSpool()
             recovery.append(samples, to: spool)
             #expect(recovery.waitUntilIdle(timeout: 2))
@@ -205,7 +233,7 @@ struct RecoveryDurabilityTests {
         }
 
         func entries() throws -> [DictationHistoryEntry] {
-            try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>())
+            try container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>(sortBy: [SortDescriptor(\.timestamp)]))
         }
 
         isolated deinit {
@@ -217,26 +245,84 @@ struct RecoveryDurabilityTests {
         let rig = try Rig(engineMode: .fail)
         let samples = rig.seedOrphanedSpool()
 
-        // First launch: claims spool, transcription fails transiently -> claimed file MUST stay on disk.
         let firstClaim = try #require(rig.recovery.claimOrphanedRecording())
         #expect(firstClaim.samples == samples)
         await rig.coordinator.recoverPendingRecording(firstClaim)
 
         #expect(try rig.entries().isEmpty)
-        #expect(FileManager.default.fileExists(atPath: rig.recovery.claimedURL.path))
+        #expect(FileManager.default.fileExists(atPath: firstClaim.url.path))
 
-        // Second launch: claims the surviving file, transcription succeeds -> saved to History and unlinked.
         await rig.engine.setMode(.succeed("Recovered after transient failure"))
         let relaunchedRecovery = RecordingRecovery(baseDirectory: rig.directory)
         let secondClaim = try #require(relaunchedRecovery.claimOrphanedRecording())
         #expect(secondClaim.samples == samples)
         await rig.coordinator.recoverPendingRecording(secondClaim)
 
-        #expect(try rig.entries().map(\.text) == ["Recovered after transient failure."])
-        #expect(!FileManager.default.fileExists(atPath: relaunchedRecovery.claimedURL.path))
+        let saved = try rig.entries()
+        #expect(saved.map(\.text) == ["Recovered after transient failure."])
+        #expect(saved.first?.recoveryID == secondClaim.id)
+        #expect(!FileManager.default.fileExists(atPath: secondClaim.url.path))
+        #expect(relaunchedRecovery.claimOrphanedRecordings().isEmpty)
+    }
 
-        // Third launch: nothing left to recover, so no duplicate History row is ever created.
-        #expect(relaunchedRecovery.claimOrphanedRecording() == nil)
+    @Test func volatileStorageSavePreservesClaimedSpoolForNextPersistentLaunch() async throws {
+        let rig = try Rig(engineMode: .succeed("Saved while volatile"), isPersistent: false)
+        _ = rig.seedOrphanedSpool()
+
+        let claimed = try #require(rig.recovery.claimOrphanedRecording())
+        await rig.coordinator.recoverPendingRecording(claimed)
+
+        #expect(try rig.entries().map(\.text) == ["Saved while volatile."])
+        #expect(FileManager.default.fileExists(atPath: claimed.url.path), "volatile save must keep claimed spool on disk")
+    }
+
+    @Test func unlinkFailureAfterSaveDeduplicatesAndCleansUpOnSecondLaunch() async throws {
+        let rig = try Rig(engineMode: .succeed("Saved before unlink failed"))
+        _ = rig.seedOrphanedSpool()
+        rig.setClaimedUnlinkFailing(true)
+
+        // Launch 1: commits History row with `recoveryID`, but unlink fails so the claimed file stays on disk.
+        let firstClaim = try #require(rig.recovery.claimOrphanedRecording())
+        await rig.coordinator.recoverPendingRecording(firstClaim)
+
+        #expect(try rig.entries().map(\.text) == ["Saved before unlink failed."])
+        #expect(FileManager.default.fileExists(atPath: firstClaim.url.path))
+        #expect(await rig.engine.transcribeCount == 1)
+
+        // Launch 2: recognizes `recoveryID` already exists, cleans up the leftover file without re-transcribing or duplicating.
+        rig.setClaimedUnlinkFailing(false)
+        let secondClaim = try #require(rig.recovery.claimOrphanedRecording())
+        #expect(secondClaim.id == firstClaim.id)
+        await rig.coordinator.recoverPendingRecording(secondClaim)
+
+        #expect(try rig.entries().map(\.text) == ["Saved before unlink failed."])
+        #expect(!FileManager.default.fileExists(atPath: secondClaim.url.path))
+        #expect(await rig.engine.transcribeCount == 1, "already-saved recovery spool skips redundant transcription")
+    }
+
+    @Test func bothPriorClaimedSpoolAndNewerOrphanAreRecoveredIndependently() async throws {
+        let rig = try Rig(engineMode: .succeedSequence(["First orphan", "Second orphan"]))
+        _ = rig.seedOrphanedSpool(sampleValue: 0.2)
+        let priorClaim = try #require(rig.recovery.claimOrphanedRecording())
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)],
+            ofItemAtPath: priorClaim.url.path
+        )
+
+        // A second recording also crashes before the first claimed file is acknowledged.
+        _ = rig.seedOrphanedSpool(sampleValue: 0.6)
+
+        let relaunched = RecordingRecovery(baseDirectory: rig.directory)
+        let claimed = relaunched.claimOrphanedRecordings()
+        #expect(claimed.count == 2)
+        for item in claimed {
+            await rig.coordinator.recoverPendingRecording(item)
+        }
+
+        let entries = try rig.entries()
+        #expect(entries.map(\.text) == ["First orphan.", "Second orphan."])
+        #expect(Set(entries.compactMap(\.recoveryID)) == Set(claimed.map(\.id)))
+        #expect(relaunched.claimOrphanedRecordings().isEmpty)
     }
 
     @Test func cancelledRecoveryKeepsClaimedSpoolIntactForNextLaunch() async throws {
@@ -255,7 +341,7 @@ struct RecoveryDurabilityTests {
 
         #expect(rig.state.phase == .idle)
         #expect(try rig.entries().isEmpty)
-        #expect(FileManager.default.fileExists(atPath: rig.recovery.claimedURL.path))
+        #expect(FileManager.default.fileExists(atPath: claimed.url.path))
     }
 
     @Test func failedHistorySaveKeepsClaimedSpoolIntactForRetry() async throws {
@@ -268,7 +354,7 @@ struct RecoveryDurabilityTests {
 
         #expect(!rig.history.lastSaveSucceeded)
         #expect(try rig.entries().isEmpty)
-        #expect(FileManager.default.fileExists(atPath: rig.recovery.claimedURL.path))
+        #expect(FileManager.default.fileExists(atPath: claimed.url.path))
     }
 
     @Test func confirmedSilenceAcknowledgesAndRemovesClaimedSpool() async throws {
@@ -279,6 +365,6 @@ struct RecoveryDurabilityTests {
         await rig.coordinator.recoverPendingRecording(claimed)
 
         #expect(try rig.entries().isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: rig.recovery.claimedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: claimed.url.path))
     }
 }

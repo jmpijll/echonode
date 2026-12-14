@@ -53,11 +53,14 @@ struct HistorySchemaMigrationTests {
         #expect(rows.first?.timestamp == stamp)
         #expect(rows.first?.duration == 2.5)
         #expect(rows.first?.audioFileName == nil)
+        #expect(rows.first?.recoveryID == nil)
 
-        // The migrated store accepts the new field.
+        // The migrated store accepts the new fields.
         rows.first?.audioFileName = "1700000000-X.m4a"
+        rows.first?.recoveryID = "recovery-claimed-1.raw"
         try container.mainContext.save()
         let reread = try ModelContext(container).fetch(FetchDescriptor<DictationHistoryEntry>())
         #expect(reread.first?.audioFileName == "1700000000-X.m4a")
+        #expect(reread.first?.recoveryID == "recovery-claimed-1.raw")
     }
 }

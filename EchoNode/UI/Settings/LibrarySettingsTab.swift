@@ -68,12 +68,13 @@ struct LibrarySettingsTab: View {
                                             .microphoneSectionRequest.target.label : "Insights fallback"
                                     )
                             }
-                        } else if insights.lastLoadFailed {
-                            Text("Stats are temporarily unavailable.")
+                        } else if !insights.lastLoadFailed {
+                            InsightsStripPlaceholder()
+                        }
+                        if insights.lastLoadFailed {
+                            Label("Stats are temporarily unavailable.", systemImage: "exclamationmark.triangle.fill")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                        } else {
-                            InsightsStripPlaceholder()
                         }
                         TextField("Search dictations", text: $searchText)
                             .settingsAnchor(.library, "Search dictations")
