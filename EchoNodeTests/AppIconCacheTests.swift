@@ -100,13 +100,13 @@ struct AppIconCacheTests {
         let calls = Calls()
         let started = AsyncSignal()
         let joined = AsyncSignal()
-        let release = DispatchSemaphore(value: 0)
+        let release = AsyncSignal()
 
         let cache = AppIconCache(
             loader: { id in
                 calls.record(id)
                 started.signal()
-                release.wait()
+                await release.wait()
                 return NSImage(size: NSSize(width: 1, height: 1))
             },
             onJoinInFlight: {
@@ -148,16 +148,16 @@ struct AppIconCacheTests {
     @Test func anInFlightLoadForAPrunedBundleIDNeverRepopulatesTheCache() async {
         let removedStarted = AsyncSignal()
         let keptStarted = AsyncSignal()
-        let releaseRemoved = DispatchSemaphore(value: 0)
-        let releaseKept = DispatchSemaphore(value: 0)
+        let releaseRemoved = AsyncSignal()
+        let releaseKept = AsyncSignal()
 
         let cache = AppIconCache { id in
             if id == "com.example.removed" {
                 removedStarted.signal()
-                releaseRemoved.wait()
+                await releaseRemoved.wait()
             } else {
                 keptStarted.signal()
-                releaseKept.wait()
+                await releaseKept.wait()
             }
             return NSImage(size: NSSize(width: 1, height: 1))
         }
@@ -179,6 +179,58 @@ struct AppIconCacheTests {
         #expect(cache.cached("com.example.removed") == nil)
         #expect(keptResult != nil)
         #expect(cache.cached("com.example.kept") === keptResult)
+    }
+
+    @Test func anAsyncLoaderIsAwaitedWithoutBlockingTheCaller() async {
+        let loaderStarted = AsyncSignal()
+        let releaseLoader = AsyncSignal()
+        let cache = AppIconCache(loader: { _ in
+            loaderStarted.signal()
+            await releaseLoader.wait()
+            return NSImage(size: NSSize(width: 1, height: 1))
+        })
+
+        let load = Task { await cache.icon(for: "com.example.async") }
+        await loaderStarted.wait()
+
+        // The loader is suspended, not running synchronously: the cache stays
+        // empty and the caller remains free to observe it.
+        #expect(cache.cached("com.example.async") == nil)
+
+        releaseLoader.signal()
+        #expect(await load.value != nil)
+        #expect(cache.cached("com.example.async") != nil)
+    }
+
+    @Test func aColdWorkspaceIconLookupAwaitsTheAsyncDirectoryScan() async throws {
+        let scanStarted = AsyncSignal()
+        let allowScanFinish = DispatchSemaphore(value: 0)
+        let iconDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: iconDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: iconDirectory) }
+
+        let directory = InstalledApplicationDirectory(scanner: {
+            scanStarted.signal()
+            allowScanFinish.wait()
+            return [
+                InstalledApplication(
+                    bundleID: "com.example.async",
+                    displayName: "Async",
+                    bundlePath: iconDirectory.path
+                )
+            ]
+        })
+
+        let lookup = Task { await AppIconCache.workspaceIcon(forBundleID: "com.example.async", in: directory) }
+        await scanStarted.wait()
+        // The lookup is suspended on the async single-flight scan; it has not
+        // taken a synchronous snapshot (there is none yet) or finished.
+        #expect(directory.cached == nil)
+
+        allowScanFinish.signal()
+        #expect(await lookup.value != nil)
+        #expect(directory.cached?.map(\.bundleID) == ["com.example.async"])
     }
 
     @Test func thumbnailsAreOneBitmapSizedForTheLargestDrawing() throws {

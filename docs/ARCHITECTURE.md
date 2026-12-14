@@ -149,7 +149,7 @@ EchoNode/                  App source (directory glob in project.yml — new fil
 │   ├── CrossLanguage/     DictationTranslator — on-device "speak Dutch, insert English" translation via Apple's `Translation` framework, between cleanup and AI polish (M54)
 │   ├── VoiceLock/         VoiceEnrollmentRecorder, VoiceEnrollmentStore, VoiceLockModel, VoiceLockDiarizer, VoiceLock — speaker verification and enrollment (M51)
 │   ├── AppOverrides/      SwiftData AppOverride + URLOverride models + AppOverrideStore — per-app disable/engine/language/intensity (M8), nested per-site rules (M19)
-│   └── Apps/              InstalledApplicationDirectory — scans /Applications for the bundle-ID picker + history app names (M13)
+│   └── Apps/              InstalledApplicationDirectory — scans /Applications for the bundle-ID picker + history app names (M13), and AppIconCache — LRU app-icon thumbnails resolved through the async directory load
 EchoNodeTests/             Unit tests (Swift Testing), hosted by the app with its startup disabled
 Tools/                     Standalone packages, not part of `make build`: ValidationHarness (the `make validate` release gate and WER benchmark), ModelWatch (candidate-model sandbox), PolishBench and LLMPolishBench (cleanup quality and latency), LatencyAnalysis and StopLatency (latency studies) — see Tools/README.md
 Support/                   Generated Info.plist + entitlements (gitignored; source of truth is project.yml)
