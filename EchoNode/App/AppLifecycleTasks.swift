@@ -5,11 +5,11 @@ import Foundation
 /// - the periodic recording-reconciliation loop (runs immediately, then every
 ///   `reconcileInterval` while the app stays open), and
 /// - the launch preparation and crash-recovery task (prepares the selected
-///   models, then recovers any claimed orphaned recording).
+///   models, then recovers any claimed orphaned recordings).
 ///
-/// Holding both tasks explicitly lets termination (`cancel()`) and tests
-/// (`cancel()` / `wait()` / `stop()`) tear them down cleanly instead of leaving
-/// untracked fire-and-forget tasks running.
+/// Retains every started task — including cancelled/replaced ones still
+/// unwinding — so termination (`cancel()`) and tests (`wait()` / `stop()`)
+/// can join every task cleanly without orphaning in-flight work.
 @MainActor
 final class AppLifecycleTasks {
     typealias Sleep = @Sendable (Duration) async throws -> Void
@@ -18,11 +18,12 @@ final class AppLifecycleTasks {
 
     private let reconcileInterval: Duration
     private let sleep: Sleep
-    private var reconciliationTask: Task<Void, Never>?
-    private var launchTask: Task<Void, Never>?
+    private var currentReconciliationID: UUID?
+    private var currentLaunchID: UUID?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
 
     var hasActiveTasks: Bool {
-        reconciliationTask != nil || launchTask != nil
+        !tasks.isEmpty
     }
 
     init(
@@ -34,17 +35,21 @@ final class AppLifecycleTasks {
     }
 
     isolated deinit {
-        reconciliationTask?.cancel()
-        launchTask?.cancel()
+        cancel()
     }
 
-    /// Starts the periodic recording reconciliation loop. Replaces any
-    /// previously started loop.
+    /// Starts the periodic recording reconciliation loop. Cancels any prior
+    /// loop while keeping it tracked until it finishes unwinding.
     func startReconciliation(_ reconcile: @escaping @MainActor () async -> Void) {
-        reconciliationTask?.cancel()
+        if let previous = currentReconciliationID {
+            tasks[previous]?.cancel()
+        }
+        let id = UUID()
+        currentReconciliationID = id
         let interval = reconcileInterval
         let sleep = sleep
-        reconciliationTask = Task {
+        tasks[id] = Task { [weak self] in
+            defer { self?.finishTask(id) }
             while !Task.isCancelled {
                 await reconcile()
                 guard !Task.isCancelled else { break }
@@ -57,39 +62,54 @@ final class AppLifecycleTasks {
         }
     }
 
-    /// Starts the one-shot launch preparation and crash-recovery work.
-    /// Replaces any previously started launch task.
+    /// Starts the one-shot launch preparation and crash-recovery work. Cancels
+    /// any prior launch task while keeping it tracked until it finishes, and
+    /// skips invoking `work` if already cancelled before the task starts.
     func startLaunchWork(_ work: @escaping @MainActor () async -> Void) {
-        launchTask?.cancel()
-        launchTask = Task {
+        if let previous = currentLaunchID {
+            tasks[previous]?.cancel()
+        }
+        let id = UUID()
+        currentLaunchID = id
+        tasks[id] = Task { [weak self] in
+            defer { self?.finishTask(id) }
+            guard !Task.isCancelled else { return }
             await work()
         }
     }
 
-    /// Cancels both background tasks.
+    /// Cancels all tracked background tasks.
     func cancel() {
-        reconciliationTask?.cancel()
-        launchTask?.cancel()
+        for task in tasks.values {
+            task.cancel()
+        }
     }
 
-    /// Awaits both background tasks and clears their references once done.
+    /// Awaits every tracked background task (including cancelled/replaced ones
+    /// still unwinding) until none remain active.
     func wait() async {
-        let reconciliation = reconciliationTask
-        let launch = launchTask
-        await reconciliation?.value
-        await launch?.value
-        if reconciliationTask == reconciliation {
-            reconciliationTask = nil
-        }
-        if launchTask == launch {
-            launchTask = nil
+        while !tasks.isEmpty {
+            let pending = Array(tasks.values)
+            for task in pending {
+                await task.value
+            }
         }
     }
 
-    /// Cancels both background tasks and waits for them to finish.
+    /// Cancels all tracked background tasks and waits for them to finish.
     func stop() async {
         cancel()
         await wait()
+    }
+
+    private func finishTask(_ id: UUID) {
+        tasks[id] = nil
+        if currentReconciliationID == id {
+            currentReconciliationID = nil
+        }
+        if currentLaunchID == id {
+            currentLaunchID = nil
+        }
     }
 }
 
@@ -122,15 +142,17 @@ extension AppDependencies {
     /// Starts monitoring, hotkey activation, and background launch tasks once
     /// at the end of app construction.
     func activateAndKickOffLaunchTasks() {
-        // Crash recovery must atomically claim any orphaned spool before hotkey
-        // monitoring activates — otherwise a hotkey pressed moments after launch
-        // could start a fresh recording (and overwrite `recovery.raw`) before
-        // launch recovery claims it.
-        let claimedRecording = audioCapture.recovery.claimOrphanedRecording()
+        // Crash recovery must atomically claim every orphaned spool before
+        // hotkey monitoring activates — otherwise a hotkey pressed moments
+        // after launch could overwrite `recovery.raw` before launch recovery
+        // claims it.
+        let claimedRecordings = audioCapture.recovery.claimOrphanedRecordings()
 
-        let history = history
-        lifecycleTasks.startReconciliation {
-            await history.reconcileRecordings()
+        if !isUsingVolatileStorage {
+            let history = history
+            lifecycleTasks.startReconciliation {
+                await history.reconcileRecordings()
+            }
         }
 
         modelManager.startMonitoring()
@@ -140,37 +162,8 @@ extension AppDependencies {
         commandMode.activate()
         scratchpad.activate()
 
-        let settings = settings
-        let modelManager = modelManager
-        let dictationPrewarmer = dictationPrewarmer
-        let vad = vad
-        let vocabularyBoosting = vocabularyBoosting
-        let voiceLockModel = voiceLockModel
-        let dictation = dictation
-        lifecycleTasks.startLaunchWork {
-            let engine = settings.transcriptionEngine
-            let prepared = await modelManager.prepare(engine)
-            guard !Task.isCancelled else { return }
-            if prepared, !engine.isStreaming {
-                dictationPrewarmer.preloadVAD(vad, whisperMode: settings.whisperModeEnabled)
-            }
-            if settings.vocabularyBoostingEnabled {
-                await vocabularyBoosting.prepare()
-            }
-            guard !Task.isCancelled else { return }
-            if settings.voiceLockEnabled {
-                await voiceLockModel.prepare()
-            }
-            guard !Task.isCancelled else { return }
-            if let claimedRecording {
-                if prepared {
-                    await dictation.recoverPendingRecording(claimedRecording)
-                } else {
-                    Log.audio.warning(
-                        "Skipping launch recovery because the speech engine is not ready; keeping recovery spool for retry"
-                    )
-                }
-            }
+        lifecycleTasks.startLaunchWork { [weak self] in
+            await self?.runLaunchPreparation(claimedRecordings: claimedRecordings)
         }
 
         let lifecycleTasks = lifecycleTasks
@@ -183,5 +176,32 @@ extension AppDependencies {
         }
 
         Self.setShared(self)
+    }
+
+    private func runLaunchPreparation(claimedRecordings: [RecordingRecovery.ClaimedRecording]) async {
+        let engine = settings.transcriptionEngine
+        let prepared = await modelManager.prepare(engine)
+        guard !Task.isCancelled else { return }
+        if prepared, !engine.isStreaming {
+            dictationPrewarmer.preloadVAD(vad, whisperMode: settings.whisperModeEnabled)
+        }
+        if settings.vocabularyBoostingEnabled {
+            await vocabularyBoosting.prepare()
+        }
+        guard !Task.isCancelled else { return }
+        if settings.voiceLockEnabled {
+            await voiceLockModel.prepare()
+        }
+        guard !Task.isCancelled, !claimedRecordings.isEmpty else { return }
+        guard prepared else {
+            Log.audio.warning(
+                "Skipping launch recovery because the speech engine is not ready; keeping recovery spool for retry"
+            )
+            return
+        }
+        for claimed in claimedRecordings {
+            guard !Task.isCancelled else { break }
+            await dictation.recoverPendingRecording(claimed)
+        }
     }
 }

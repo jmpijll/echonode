@@ -27,8 +27,12 @@ final nonisolated class HistoryWriteSerial: Sendable {
 
 @MainActor @Observable final class HistoryStore {
     @ObservationIgnored let context: ModelContext
-    /// `nil` means recordings are never kept (tests, the screenshot run).
+    /// `nil` means recordings are never kept (tests, the screenshot run, or
+    /// volatile in-memory storage fallback).
     @ObservationIgnored let recordings: RecordingFiles?
+    /// `true` when this store persists to disk; `false` when backed only by a
+    /// volatile in-memory fallback container.
+    @ObservationIgnored let isPersistent: Bool
     @ObservationIgnored let keepsRecordings: @MainActor () -> Bool
     /// Awaited on the sweep's own executor before the folder is listed. Nothing
     /// in production waits here; a test uses it to hold a sweep open and record
@@ -62,6 +66,7 @@ final nonisolated class HistoryWriteSerial: Sendable {
 
     /// - Parameters:
     ///   - recordings: where kept recordings live; `nil` keeps none.
+    ///   - isPersistent: whether the backing SwiftData store persists across launches.
     ///   - keepsRecordings: whether "Keep recordings for 7 days" is on right now.
     ///   - beforeSweep: see `beforeSweep`; tests only.
     ///   - saveContext: commits the SwiftData context; injectable for fault tests.
@@ -69,6 +74,7 @@ final nonisolated class HistoryWriteSerial: Sendable {
     init(
         context: ModelContext,
         recordings: RecordingFiles? = nil,
+        isPersistent: Bool = true,
         keepsRecordings: @escaping @MainActor () -> Bool = { false },
         beforeSweep: @escaping @Sendable () async -> Void = {},
         saveContext: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() },
@@ -78,6 +84,7 @@ final nonisolated class HistoryWriteSerial: Sendable {
     ) {
         self.context = context
         self.recordings = recordings
+        self.isPersistent = isPersistent
         self.keepsRecordings = keepsRecordings
         self.beforeSweep = beforeSweep
         performSave = saveContext
@@ -102,7 +109,7 @@ final nonisolated class HistoryWriteSerial: Sendable {
     @discardableResult
     func record(
         text: String, rawText: String, targetAppBundleID: String?, duration: TimeInterval, engine: String,
-        tokenTimings: [TokenTiming]? = nil, audio: [Float]? = nil
+        tokenTimings: [TokenTiming]? = nil, audio: [Float]? = nil, recoveryID: String? = nil
     ) -> DictationHistoryEntry {
         let confidenceData = tokenTimings.flatMap { try? JSONEncoder().encode($0) }
         let entry = DictationHistoryEntry(
@@ -112,7 +119,8 @@ final nonisolated class HistoryWriteSerial: Sendable {
             targetAppBundleID: targetAppBundleID,
             duration: duration,
             engine: engine,
-            confidenceData: confidenceData
+            confidenceData: confidenceData,
+            recoveryID: recoveryID
         )
         context.insert(entry)
         guard save() else {
@@ -123,6 +131,21 @@ final nonisolated class HistoryWriteSerial: Sendable {
             attachAudio(audio, to: entry, in: recordings)
         }
         return entry
+    }
+
+    /// Whether a History entry with `recoveryID` already exists. Returns `nil`
+    /// if the fetch fails so callers can fail closed rather than assume empty.
+    func containsRecoveryEntry(id recoveryID: String) -> Bool? {
+        var descriptor = FetchDescriptor<DictationHistoryEntry>(
+            predicate: #Predicate { $0.recoveryID == recoveryID }
+        )
+        descriptor.fetchLimit = 1
+        do {
+            return try !performFetch(context, descriptor).isEmpty
+        } catch {
+            Log.app.error("Failed to check existing recovery entry: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     /// The text of the most recent entry, for putting it back on the clipboard.
@@ -168,19 +191,23 @@ final nonisolated class HistoryWriteSerial: Sendable {
 
     /// Clears History: every entry, and every kept recording with it.
     ///
-    /// Metadata is committed before any destructive file cleanup: if clearing
-    /// or saving the rows fails, kept audio stays untouched. Once committed,
-    /// in-flight encodes are invalidated synchronously before the first
-    /// suspension point and the off-main-actor sweep protects recordings
-    /// started from that point on via `PurgeExclusions`.
+    /// Rows are staged individually on `context` (not via SwiftData's batch
+    /// `delete(model:)`, which can delete directly from the store before
+    /// `save()`/`rollback()` run) and committed before any destructive file
+    /// cleanup. Once committed, in-flight encodes are invalidated synchronously
+    /// before the first suspension point and the off-main-actor sweep protects
+    /// recordings started from that point on via `PurgeExclusions`.
     @discardableResult
     func deleteAll() async -> Bool {
+        let entries: [DictationHistoryEntry]
         do {
-            try context.delete(model: DictationHistoryEntry.self)
+            entries = try performFetch(context, FetchDescriptor<DictationHistoryEntry>())
         } catch {
-            Log.app.error("Failed to clear dictation history: \(error.localizedDescription, privacy: .public)")
-            context.rollback()
+            Log.app.error("Failed to fetch dictation history to clear: \(error.localizedDescription, privacy: .public)")
             return false
+        }
+        for entry in entries {
+            context.delete(entry)
         }
         guard save() else {
             context.rollback()

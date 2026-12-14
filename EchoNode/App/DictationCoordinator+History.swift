@@ -70,7 +70,9 @@ extension DictationCoordinator {
     /// one (a voice that didn't match, a rejected review) keeps its text but
     /// not its sound, and neither does a recovered or cancelled recording.
     @discardableResult
-    func recordOnly(_ capture: CapturedDictation, targeting bundleID: String?, audio: [Float]? = nil) -> DictationHistoryEntry? {
+    func recordOnly(
+        _ capture: CapturedDictation, targeting bundleID: String?, audio: [Float]? = nil, recoveryID: String? = nil
+    ) -> DictationHistoryEntry? {
         guard !capture.transcript.isEmpty else { return nil }
         return history.record(
             text: capture.transcript,
@@ -79,7 +81,8 @@ extension DictationCoordinator {
             duration: capture.duration,
             engine: capture.engine.rawValue,
             tokenTimings: capture.tokenTimings,
-            audio: audio
+            audio: audio,
+            recoveryID: recoveryID
         )
     }
 
@@ -93,11 +96,12 @@ extension DictationCoordinator {
     /// Holds `.recoveringRecording` for the whole transcription so a hotkey
     /// press during it is refused instead of overlapping the same engine.
     /// The claimed spool file stays on disk and is only acknowledged once
-    /// recovery reaches a durable terminal outcome (saved to History, or
-    /// confirmed silence / empty transcript) — never on cancellation,
-    /// transient transcription failure, or failed History save.
+    /// recovery reaches a durable terminal outcome (persisted to on-disk
+    /// History, already present under `claimed.id`, or confirmed silence /
+    /// empty transcript) — never on cancellation, transient transcription
+    /// failure, volatile storage, or failed History save.
     func recoverPendingRecording(_ claimed: RecordingRecovery.ClaimedRecording) async {
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, shouldTranscribeClaimedRecording(claimed) else { return }
         guard await appState.enterWhenIdle(.recoveringRecording) else { return }
         defer { appState.transition(to: .idle) }
         let (outcome, _) = await transcriber.transcribeOutcome(from: claimed.samples, to: .none)
@@ -105,14 +109,39 @@ extension DictationCoordinator {
             Log.audio.info("Launch recovery was cancelled; keeping claimed recording for next launch")
             return
         }
+        finishClaimedRecovery(claimed, outcome: outcome)
+    }
+
+    private func shouldTranscribeClaimedRecording(_ claimed: RecordingRecovery.ClaimedRecording) -> Bool {
+        guard history.isPersistent else { return true }
+        switch history.containsRecoveryEntry(id: claimed.id) {
+        case true:
+            Log.audio.info("Claimed recovery spool already saved to History; cleaning up leftover spool")
+            claimed.acknowledge()
+            return false
+        case nil:
+            Log.audio.warning("Could not verify whether claimed recording was already saved; keeping spool for retry")
+            return false
+        case false:
+            return true
+        }
+    }
+
+    private func finishClaimedRecovery(_ claimed: RecordingRecovery.ClaimedRecording, outcome: CaptureOutcome) {
         switch outcome {
         case let .transcribed(capture) where !capture.transcript.isEmpty:
-            recordOnly(capture, targeting: nil)
+            recordOnly(capture, targeting: nil, recoveryID: claimed.id)
             guard history.lastSaveSucceeded else {
                 Log.audio.error("Recovered dictation could not be saved to History; keeping claimed recording for retry")
                 return
             }
-            claimed.acknowledge()
+            if history.isPersistent {
+                claimed.acknowledge()
+            } else {
+                Log.audio.warning(
+                    "Recovered dictation saved to volatile storage only; keeping claimed recording for next persistent launch"
+                )
+            }
             setOutcome(.recovered(capture))
         case .silence, .transcribed:
             claimed.acknowledge()

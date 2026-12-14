@@ -13,11 +13,17 @@ struct RecordingRecoveryTests {
 
     /// Long enough to clear `SpeechTrimming.minimumTranscribableSamples`
     /// (0.3s at the app's target sample rate).
-    private func transcribableSamples() -> [Float] {
-        Array(repeating: Float(0.5), count: SpeechTrimming.minimumTranscribableSamples + 100)
+    private func transcribableSamples(value: Float = 0.5) -> [Float] {
+        Array(repeating: value, count: SpeechTrimming.minimumTranscribableSamples + 100)
     }
 
-    @Test func claimAtomicallyMovesSpoolToClaimedFileAndReadsBackTheSameSamples() throws {
+    private func claimedFileNames(in directory: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter(RecordingRecovery.isClaimedFileName)
+            .sorted()
+    }
+
+    @Test func claimAtomicallyMovesSpoolToUniqueClaimedFileAndReadsBackTheSameSamples() throws {
         let directory = try makeTempDirectory()
         let recovery = RecordingRecovery(baseDirectory: directory)
         let samples = transcribableSamples()
@@ -28,8 +34,9 @@ struct RecordingRecoveryTests {
         let claimed = try #require(recovery.claimOrphanedRecording())
         #expect(claimed.samples == samples)
         #expect(!FileManager.default.fileExists(atPath: recovery.spoolURL.path))
-        #expect(FileManager.default.fileExists(atPath: recovery.claimedURL.path))
-        #expect(claimed.url == recovery.claimedURL)
+        #expect(FileManager.default.fileExists(atPath: claimed.url.path))
+        #expect(RecordingRecovery.isClaimedFileName(claimed.url.lastPathComponent))
+        #expect(claimed.id == claimed.url.lastPathComponent)
     }
 
     @Test func unacknowledgedClaimSurvivesNextLaunchUntilAcknowledged() throws {
@@ -44,14 +51,64 @@ struct RecordingRecoveryTests {
         #expect(firstClaim.samples == samples)
 
         // Simulating a second launch after an interrupted recovery: the claimed
-        // file is still on disk and is recovered again without losing audio.
+        // file is still on disk with the exact same stable ID.
         let relaunched = RecordingRecovery(baseDirectory: directory)
         let secondClaim = try #require(relaunched.claimOrphanedRecording())
         #expect(secondClaim.samples == samples)
+        #expect(secondClaim.id == firstClaim.id)
 
         #expect(secondClaim.acknowledge())
-        #expect(!FileManager.default.fileExists(atPath: relaunched.claimedURL.path))
-        #expect(relaunched.claimOrphanedRecording() == nil)
+        #expect(!FileManager.default.fileExists(atPath: secondClaim.url.path))
+        #expect(relaunched.claimOrphanedRecordings().isEmpty)
+    }
+
+    @Test func bothPriorClaimedSpoolAndNewerActiveSpoolArePreservedInOrder() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let older = transcribableSamples(value: 0.25)
+        let newer = transcribableSamples(value: 0.75)
+
+        let firstSpool = recovery.beginSpool()
+        recovery.append(older, to: firstSpool)
+        let priorClaim = try #require(recovery.claimOrphanedRecording())
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_700_000_000)],
+            ofItemAtPath: priorClaim.url.path
+        )
+
+        // A second recording crashes before the prior claimed recording was acknowledged.
+        let secondSpool = recovery.beginSpool()
+        recovery.append(newer, to: secondSpool)
+        #expect(recovery.waitUntilIdle(timeout: 2))
+
+        let relaunched = RecordingRecovery(baseDirectory: directory)
+        let claimed = relaunched.claimOrphanedRecordings()
+
+        #expect(claimed.count == 2)
+        #expect(claimed[0].id == priorClaim.id)
+        #expect(claimed[0].samples == older)
+        #expect(claimed[1].samples == newer)
+        #expect(claimed[0].id != claimed[1].id)
+        #expect(!FileManager.default.fileExists(atPath: relaunched.spoolURL.path))
+
+        #expect(claimed[0].acknowledge())
+        #expect(claimed[1].acknowledge())
+        #expect(try claimedFileNames(in: directory).isEmpty)
+    }
+
+    @Test func legacyClaimedSpoolFileIsStillRecovered() throws {
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let samples = transcribableSamples(value: 0.4)
+        try samples.withUnsafeBytes { raw in
+            try Data(raw).write(to: recovery.legacyClaimedURL)
+        }
+
+        let claimed = try #require(recovery.claimOrphanedRecording())
+        #expect(claimed.samples == samples)
+        #expect(claimed.id == RecordingRecovery.legacyClaimedFileName)
+        #expect(claimed.acknowledge())
+        #expect(!FileManager.default.fileExists(atPath: recovery.legacyClaimedURL.path))
     }
 
     @Test func aNewRecordingCanUseTheActiveSpoolWhileAClaimedRecoveryIsStillPending() throws {
@@ -72,9 +129,9 @@ struct RecordingRecoveryTests {
         recovery.endSpool()
         #expect(recovery.waitUntilIdle(timeout: 2))
 
-        #expect(FileManager.default.fileExists(atPath: recovery.claimedURL.path))
+        #expect(FileManager.default.fileExists(atPath: claimed.url.path))
         #expect(claimed.acknowledge())
-        #expect(!FileManager.default.fileExists(atPath: recovery.claimedURL.path))
+        #expect(!FileManager.default.fileExists(atPath: claimed.url.path))
     }
 
     @Test func endSpoolDeletesTheFileSoNothingIsClaimedAfterANormalEnd() throws {
@@ -84,11 +141,12 @@ struct RecordingRecoveryTests {
 
         recovery.endSpool()
 
-        #expect(recovery.claimOrphanedRecording() == nil)
+        #expect(recovery.claimOrphanedRecordings().isEmpty)
     }
 
     @Test func recordingsShorterThanTheTranscribableFloorAreDiscarded() throws {
-        let recovery = try RecordingRecovery(baseDirectory: makeTempDirectory())
+        let directory = try makeTempDirectory()
+        let recovery = RecordingRecovery(baseDirectory: directory)
         let tooShort = Array(repeating: Float(0.5), count: SpeechTrimming.minimumTranscribableSamples - 1)
 
         let spool = recovery.beginSpool()
@@ -100,7 +158,7 @@ struct RecordingRecoveryTests {
         } else {
             Issue.record("Expected .tooShort, got \(result)")
         }
-        #expect(!FileManager.default.fileExists(atPath: recovery.claimedURL.path))
+        #expect(try claimedFileNames(in: directory).isEmpty)
     }
 
     @Test func truncatedMisalignedSpoolIsRejectedCleanlyWithoutCrashing() throws {
@@ -116,7 +174,7 @@ struct RecordingRecoveryTests {
         } else {
             Issue.record("Expected .truncated, got \(result)")
         }
-        #expect(!FileManager.default.fileExists(atPath: recovery.claimedURL.path))
+        #expect(try claimedFileNames(in: directory).isEmpty)
         #expect(!FileManager.default.fileExists(atPath: recovery.spoolURL.path))
     }
 
@@ -134,7 +192,25 @@ struct RecordingRecoveryTests {
         } else {
             Issue.record("Expected .oversized, got \(result)")
         }
-        #expect(!FileManager.default.fileExists(atPath: recovery.claimedURL.path))
+        #expect(try claimedFileNames(in: directory).isEmpty)
+    }
+
+    @Test func symbolicLinkSpoolIsRefusedWithoutFollowingTarget() throws {
+        let directory = try makeTempDirectory()
+        let outside = try makeTempDirectory().appending(path: "outside.raw")
+        try transcribableSamples().withUnsafeBytes { raw in
+            try Data(raw).write(to: outside)
+        }
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        try FileManager.default.createSymbolicLink(at: recovery.spoolURL, withDestinationURL: outside)
+
+        let result = recovery.claimOrphanedRecordingResult()
+        if case .unreadable = result {
+            // Expected: O_NOFOLLOW rejects the symlink cleanly.
+        } else {
+            Issue.record("Expected .unreadable for symbolic link, got \(result)")
+        }
+        #expect(FileManager.default.fileExists(atPath: outside.path))
     }
 
     @Test func claimingWithNoSpoolFileReturnsNone() throws {
