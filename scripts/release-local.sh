@@ -25,6 +25,10 @@ REPO="jmpijll/echonode"
 
 VERSION="${1:?Usage: scripts/release-local.sh <version, e.g. 1.9.0>}"
 VERSION="${VERSION#v}"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "error: invalid version ($VERSION). Expected X.Y.Z (e.g. 4.3.1)." >&2
+  exit 1
+fi
 TAG="v$VERSION"
 
 cd "$(dirname "$0")/.."
@@ -49,8 +53,9 @@ fi
 
 SPEC_JSON="$(xcodegen dump --spec project.yml --type json)"
 PROJECT_VERSION="$(printf '%s' "$SPEC_JSON" | python3 -I -c '
-import json, sys
+import json, re, sys
 
+semver = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 spec = json.load(sys.stdin)
 settings = spec.get("settings") or {}
 target_settings = (spec.get("targets") or {}).get("EchoNode", {}).get("settings") or {}
@@ -67,8 +72,8 @@ seen = []
 for name, layer in layers:
     if "MARKETING_VERSION" in layer:
         val = layer["MARKETING_VERSION"]
-        if not isinstance(val, str) or not val or any(c.isspace() for c in val):
-            raise SystemExit(f"error: invalid MARKETING_VERSION in {name}: {val!r}")
+        if not isinstance(val, str) or not semver.fullmatch(val):
+            raise SystemExit(f"error: invalid MARKETING_VERSION in {name}: {val!r} (expected X.Y.Z)")
         seen.append((name, val))
         resolved = val
 
