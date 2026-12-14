@@ -9,10 +9,17 @@ struct EngineLanguageSupportTests {
     /// `DictationLanguage.selectable` without Auto-detect.
     private let picker = Set(DictationLanguage.selectable.compactMap(\.isoCode))
 
-    @Test(arguments: [TranscriptionEngineKind.parakeet, .parakeetUltra, .whisper, .nemotronStreaming])
-    func everyOtherEngineCoversTheWholePicker(engine: TranscriptionEngineKind) async {
+    @Test func whisperCoversThePicker() async {
+        #expect(await EngineLanguageSupport.codes(for: .whisper) == picker)
+    }
+
+    @Test(arguments: [TranscriptionEngineKind.parakeet, .parakeetUltra, .nemotronStreaming])
+    func checkpointLanguagesExcludeScriptFiltersWithoutAModelLanguage(engine: TranscriptionEngineKind) async {
         let codes = await EngineLanguageSupport.codes(for: engine)
-        #expect(codes == picker)
+        #expect(codes.count == 25)
+        #expect(codes.isSubset(of: picker))
+        #expect(codes.isDisjoint(with: ["bs", "be", "sr"]))
+        #expect(codes.isSuperset(of: ["en", "nl", "de", "fr", "es"]))
     }
 
     @Test func appleSpeechIsNarrowedToWhatDictationTranscriberSupports() async {
@@ -25,7 +32,7 @@ struct EngineLanguageSupportTests {
     }
 
     /// The reason this type exists: Apple covers fewer locales than the picker
-    /// offers (`EngineLanguageSupport`'s doc comment names the seven). If a
+    /// offers. If a
     /// future macOS closes the gap, this fails so the comment gets updated
     /// rather than quietly going stale.
     @Test func appleSpeechLeavesOutLanguagesItCannotTranscribe() async {

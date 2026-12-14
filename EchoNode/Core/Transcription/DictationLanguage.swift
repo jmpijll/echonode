@@ -32,9 +32,8 @@ nonisolated struct DictationLanguage: Hashable, Identifiable {
 
     static let auto = DictationLanguage(isoCode: nil)
 
-    /// Parakeet v3's 25 supported languages — WhisperKit accepts the same
-    /// ISO codes and supports many more; this list is the picker scope and
-    /// can grow independently of the engines.
+    /// General picker shared by Settings, onboarding and app overrides.
+    /// Switch suggestions narrow this list to the active model's languages.
     static let selectable: [DictationLanguage] = [.auto] + Language.allCases
         .map { DictationLanguage(isoCode: $0.rawValue) }
         .sorted { $0.displayName < $1.displayName }
