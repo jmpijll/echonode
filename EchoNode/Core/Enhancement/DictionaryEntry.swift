@@ -2,7 +2,7 @@ import SwiftData
 
 /// A personal-dictionary correction: what the ASR engine says vs. what the
 /// user actually meant (e.g. a misheard name or piece of jargon). Either
-/// added manually (Settings → Dictionary) or auto-learned from a short
+/// added manually (Settings → Words) or auto-learned from a short
 /// Command Mode rewrite (`CorrectionHeuristic`).
 @Model
 final class DictionaryEntry {

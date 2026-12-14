@@ -24,7 +24,7 @@ private struct Stores {
     private(set) static var shared: AppDependencies?
 
     let appState = AppState()
-    let settings = SettingsStore()
+    let settings: SettingsStore
     @ObservationIgnored lazy var onboardingPointerRetry = OnboardingPointerRetry(
         appState: appState,
         isPending: { [settings] in settings.onboardingPointerPending },
@@ -119,24 +119,28 @@ private struct Stores {
     }
 
     /// - Parameters:
+    ///   - settings: user preferences store; standard defaults by default.
     ///   - permissions: where the permission states come from; live TCC by default.
     ///   - modelContainer: the SwiftData container; the on-disk store by default.
     ///   - voiceEnrollment: where the enrolled voice is stored; the app-support file by default.
     ///   - recordings: where "Keep recordings" stores audio; the app-support folder by default.
-    ///   - startsServices: whether launch recovery, the shortcut listeners and
-    ///     the model preparation run. Off only for the screenshot run, which
-    ///     must touch no real state, audio or permissions; it then does not
-    ///     publish `shared` either.
+    ///   - recordingRecovery: shared crash-recovery spool; app-support default.
+    ///   - startsServices: whether launch recovery, listeners, monitoring and
+    ///     model preparation run. Off for screenshot runs and tests; leaves
+    ///     `shared` unset too.
     init(
+        settings: SettingsStore = SettingsStore(),
         permissions: PermissionsService = PermissionsService(),
         modelContainer: ModelContainer = AppDependencies.makeModelContainer(),
         voiceEnrollment: VoiceEnrollmentStore = VoiceEnrollmentStore(),
         recordings: RecordingFiles = RecordingFiles(directory: RecordingFiles.defaultDirectory),
+        recordingRecovery: RecordingRecovery = RecordingRecovery(),
         startsServices: Bool = true
     ) {
+        self.settings = settings
         self.permissions = permissions
         self.voiceEnrollment = voiceEnrollment
-        audioCapture = AudioCaptureService(settings: settings)
+        audioCapture = AudioCaptureService(settings: settings, recovery: recordingRecovery)
         hotkeys = HotkeyService(settings: settings)
         // Shared with DictationCoordinator below — one instance each, so
         // ModelManager's prepare/download/status/removeDownload machinery
@@ -152,8 +156,7 @@ private struct Stores {
         engineSelector = Self.makeEngineSelector(settings: settings, modelManager: modelManager, downloads: startsServices)
         let streamingController = StreamingDictationController(
             engines: [.nemotronStreaming: nemotronStreaming, .appleSpeech: appleSpeechStreaming],
-            appState: appState,
-            prepare: { [modelManager] kind in await modelManager.prepare(kind) }
+            appState: appState, prepare: { [modelManager] kind in await modelManager.prepare(kind) }
         )
         self.modelContainer = modelContainer
         stores = Self.makeStores(context: modelContainer.mainContext, settings: settings, recordings: recordings)
@@ -168,14 +171,12 @@ private struct Stores {
         let offers = Self.makeAfterInsertion(appState: appState, settings: settings, stores: stores, hud: hud)
         let soundFeedback = SoundFeedback(settings: settings)
         let systemAudioMuter = SystemAudioMuter(settings: settings)
-        let enhancer = Self.makeEnhancer(
-            stores: stores, settings: settings, polisher: foundationModelsPolisher, translator: dictationTranslator
-        )
-
         let transcriber = DictationOutcomeBuilder(
             settings: settings, vad: vad, modelManager: modelManager, appOverrides: stores.appOverrides,
-            enhancer: enhancer, streamingController: streamingController,
-            vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
+            enhancer: Self.makeEnhancer(
+                stores: stores, settings: settings, polisher: foundationModelsPolisher, translator: dictationTranslator
+            ),
+            streamingController: streamingController, vocabulary: stores.vocabulary, vocabularyBoosting: vocabularyBoosting
         )
         dictation = DictationCoordinator(
             appState: appState, settings: settings, permissions: permissions, hotkeys: hotkeys,
@@ -240,7 +241,7 @@ private struct Stores {
         // `beginSpool()`) before this ever gets to read the very file it's
         // trying to recover. See `RecordingRecovery.claimOrphanedRecording`'s
         // doc comment.
-        let recoveredSamples = RecordingRecovery().claimOrphanedRecording()
+        let recoveredSamples = audioCapture.recovery.claimOrphanedRecording()
 
         // Kept recordings expire after 7 days: sweep now, then every few hours
         // for a session that stays open longer.
@@ -253,7 +254,8 @@ private struct Stores {
         }
 
         // The app has exactly one composition root, created at launch — this
-        // is where both hotkey-driven loops (and the scratchpad toggle) come alive.
+        // is where monitoring and hotkey-driven loops come alive.
+        modelManager.startMonitoring()
         dictationPrewarmer.startMonitoring()
         commandPrewarmer.startMonitoring()
         dictation.activate()
@@ -307,7 +309,6 @@ private struct Stores {
             isIdle: { appState.phase == .idle }
         )
         modelManager.onEngineUnloaded = { _ in vocabularyBoosting.invalidateRescorerCache() }
-        modelManager.startMonitoring()
         return modelManager
     }
 

@@ -6,7 +6,7 @@ Longer answers than the [README](../README.md) has room for.
 An internet connection is needed for initial model downloads, including Whisper's tokenizer and the separate speaker models for Meeting Notes. Once the required models are available, processing runs locally without a network connection.
 
 **Where does my audio and transcript data go?**
-Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](PRIVACY.md). History is stored locally in SwiftData and can be cleared at any time from the History window. Audio is only kept if you opt in to "Keep recordings for 7 days", and then only on this Mac.
+Nowhere. Speech recognition and AI enhancement both run on-device — see [Privacy](PRIVACY.md). History is stored locally in SwiftData and can be cleared at any time from **Settings → Library**. Audio is only kept if you opt in to "Keep recordings for 7 days", and then only on this Mac.
 
 **Why do I have to grant Microphone/Accessibility access again after rebuilding from source?**
 This only happens for ad-hoc builds — building without a Developer ID certificate (`CODE_SIGNING_ALLOWED=NO`) gives the app a new signature on every rebuild, and macOS ties TCC permissions to the exact signature, so each rebuild looks like a new app to the system. The onboarding flow (Setup & Permissions…) detects this and walks you through re-granting. Builds signed with a stable Developer ID certificate — including the notarized DMG releases from the [Releases page](https://github.com/jmpijll/echonode/releases) — keep the same signature across rebuilds and updates, so permissions persist. See [docs/SIGNING.md](SIGNING.md).

@@ -49,7 +49,7 @@ import Observation
     /// Called after an engine's model has been released from memory, so
     /// caches built on top of it can drop their state.
     @ObservationIgnored var onEngineUnloaded: ((TranscriptionEngineKind) -> Void)?
-    private var memoryPressureSource: (any DispatchSourceMemoryPressure)?
+    @ObservationIgnored private(set) var memoryPressureSource: (any DispatchSourceMemoryPressure)?
 
     init(
         settings: SettingsStore,
@@ -207,8 +207,8 @@ import Observation
     /// memory pressure. Both only ever *request* an unload; it runs once the
     /// app is idle (`requestInactiveEngineUnload`).
     func startMonitoring() {
-        observeEngineAndIdleState()
         guard memoryPressureSource == nil else { return }
+        observeEngineAndIdleState()
         let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
         source.setEventHandler { [weak self] in
             Task { @MainActor [weak self] in

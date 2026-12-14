@@ -69,7 +69,7 @@ nonisolated enum AudioCaptureError: Error, LocalizedError {
     private static let retryInterval = Duration.seconds(1)
     private static let maximumRetries = 20
     /// Crash-recovery spool — see `RecordingRecovery`'s doc comment.
-    private let recovery: RecordingRecovery
+    @ObservationIgnored let recovery: RecordingRecovery
 
     /// - Parameters:
     ///   - devices: the connected input devices.
