@@ -19,9 +19,7 @@ struct RecordingHUDView: View {
     var onFlashAction: (HUDFlashAction) -> Void = { _ in }
     var onSizeChange: (CGSize) -> Void = { _ in }
 
-    private static let barCount = 24
-
-    @State private var levelHistory = [Float](repeating: 0, count: barCount)
+    @State private var waveformHistory = HUDWaveformHistory()
     @State private var isHovering = false
     @State private var elapsed: TimeInterval = 0
 
@@ -51,13 +49,7 @@ struct RecordingHUDView: View {
         .fixedSize()
         .onGeometryChange(for: CGSize.self, of: \.size) { onSizeChange($0) }
         .onChange(of: audio.level) { _, newLevel in
-            levelHistory.removeFirst()
-            levelHistory.append(newLevel)
-        }
-        .onChange(of: appState.recordingStartedAt) { _, startedAt in
-            if startedAt != nil {
-                levelHistory = [Float](repeating: 0, count: Self.barCount)
-            }
+            waveformHistory.append(newLevel, for: appState.recordingStartedAt)
         }
         .task(id: appState.recordingStartedAt) { await trackElapsed() }
     }
@@ -352,15 +344,17 @@ struct RecordingHUDView: View {
 
     /// Scrolling bar meter: each bar shows one recent level sample.
     private var waveform: some View {
-        HStack(alignment: .center, spacing: 2) {
-            ForEach(levelHistory.indices, id: \.self) { index in
+        let levels = waveformHistory.levels(for: appState.recordingStartedAt)
+        return HStack(alignment: .center, spacing: 2) {
+            ForEach(levels.indices, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 1)
                     .fill(appState.hudMode == .command ? AnyShapeStyle(RecordingHUDMetrics.commandTint) : AnyShapeStyle(.tint))
-                    .frame(width: 3, height: CGFloat(4 + levelHistory[index] * 22))
+                    .frame(width: 3, height: CGFloat(4 + levels[index] * 22))
             }
         }
-        .animation(.easeOut(duration: 0.08), value: levelHistory)
+        .animation(.easeOut(duration: 0.08), value: levels)
         .frame(maxWidth: .infinity)
+        .id(appState.recordingStartedAt)
     }
 }
 

@@ -14,6 +14,9 @@ struct HUDPanelControllerTests {
         let audio: AudioCaptureService
         let hud: HUDPanelController
         let screenBox: ScreenBox
+        private let suiteName: String
+        private let defaults: UserDefaults
+        private let tempDirectory: URL
 
         final class ScreenBox {
             var visibleFrame: NSRect?
@@ -22,20 +25,37 @@ struct HUDPanelControllerTests {
                 visibleFrame = frame
             }
         }
+
+        init(visibleFrame: NSRect) throws {
+            suiteName = "HUDPanelControllerTests.\(UUID().uuidString)"
+            defaults = try #require(UserDefaults(suiteName: suiteName))
+            defaults.removePersistentDomain(forName: suiteName)
+            settings = SettingsStore(defaults: defaults)
+            appState = AppState()
+            tempDirectory = FileManager.default.temporaryDirectory
+                .appending(path: "HUDPanelControllerTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: tempDirectory, withIntermediateDirectories: true)
+            audio = AudioCaptureService(
+                settings: settings,
+                devices: AudioInputDeviceMonitor(listing: { [] }, defaultListing: { nil }),
+                recovery: RecordingRecovery(baseDirectory: tempDirectory)
+            )
+            let box = ScreenBox(visibleFrame)
+            screenBox = box
+            hud = HUDPanelController(
+                appState: appState, audio: audio, settings: settings, visibleFrame: { box.visibleFrame }
+            )
+        }
+
+        func cleanup() {
+            hud.hide()
+            defaults.removePersistentDomain(forName: suiteName)
+            try? FileManager.default.removeItem(at: tempDirectory)
+        }
     }
 
     private func makeHarness(visibleFrame: NSRect = primaryFrame) throws -> Harness {
-        let suiteName = "HUDPanelControllerTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defaults.removePersistentDomain(forName: suiteName)
-        let settings = SettingsStore(defaults: defaults)
-        let appState = AppState()
-        let audio = AudioCaptureService(settings: settings)
-        let box = Harness.ScreenBox(visibleFrame)
-        let hud = HUDPanelController(
-            appState: appState, audio: audio, settings: settings, visibleFrame: { box.visibleFrame }
-        )
-        return Harness(appState: appState, settings: settings, audio: audio, hud: hud, screenBox: box)
+        try Harness(visibleFrame: visibleFrame)
     }
 
     // MARK: - Geometry
@@ -66,7 +86,7 @@ struct HUDPanelControllerTests {
 
     @Test func edgeClampingDuringResizeDoesNotOverwriteSavedDragOffset() throws {
         let harness = try makeHarness()
-        defer { harness.hud.hide() }
+        defer { harness.cleanup() }
 
         harness.settings.hudOffsetX = 592
         harness.settings.hudOffsetY = 0
@@ -91,18 +111,25 @@ struct HUDPanelControllerTests {
         #expect(harness.hud.panelFrame?.origin == NSPoint(x: 1200, y: 24))
     }
 
-    @Test func genuineUserDragUpdatesSavedOffset() throws {
+    @Test func nonUserRelocationPreservesOffsetWhileConfirmedUserDragUpdatesIt() throws {
         let harness = try makeHarness()
-        defer { harness.hud.hide() }
+        defer { harness.cleanup() }
 
+        harness.settings.hudOffsetX = 420
+        harness.settings.hudOffsetY = 60
         harness.appState.transition(to: .recording)
         harness.hud.show()
         harness.hud.pillResized(to: CGSize(width: 220, height: 44))
 
-        // Simulate a user drag moving the window outside `position(_:size:)`.
-        let draggedOrigin = NSPoint(x: 800, y: 120)
+        // AppKit relocating the window (e.g. display disconnect) fires `windowDidMove` outside a user drag.
         let panel = try #require(NSApp.windows.first { $0.delegate === harness.hud })
-        panel.setFrameOrigin(draggedOrigin)
+        panel.setFrameOrigin(NSPoint(x: 100, y: 100))
+        #expect(harness.settings.hudOffsetX == 420)
+        #expect(harness.settings.hudOffsetY == 60)
+
+        // A confirmed user drag updates the saved offset.
+        let draggedOrigin = NSPoint(x: 800, y: 120)
+        harness.hud.performUserDragForTesting(to: draggedOrigin)
 
         let expected = HUDPanelGeometry.offset(for: draggedOrigin, size: panel.frame.size, in: Self.primaryFrame)
         #expect(harness.settings.hudOffsetX == Double(expected.x))
@@ -111,9 +138,9 @@ struct HUDPanelControllerTests {
 
     // MARK: - Pre-show sizing, display changes, and empty content
 
-    @Test func showPositionsBeforeOrderingFrontAndHonorsPreShowSizeAndDisplayChanges() throws {
+    @Test func showPositionsBeforeOrderFrontAndHonorsPreShowSizeAndDisplayChanges() throws {
         let harness = try makeHarness()
-        defer { harness.hud.hide() }
+        defer { harness.cleanup() }
 
         // Size measured before the panel has ever been shown must be remembered.
         harness.hud.pillResized(to: CGSize(width: 310, height: 44))
@@ -123,9 +150,10 @@ struct HUDPanelControllerTests {
         let expectedSize = CGSize(width: 314, height: 44)
         let firstExpected = HUDPanelGeometry.frame(for: expectedSize, in: Self.primaryFrame, offset: .zero)
         #expect(harness.hud.isPanelVisible)
+        #expect(harness.hud.orderFrontFrames.last == firstExpected)
         #expect(harness.hud.panelFrame == firstExpected)
 
-        // Hiding, updating size while hidden, and moving to another display positions cleanly on next show.
+        // Hiding, updating size while hidden, and moving to another display positions cleanly before ordering front.
         harness.hud.hide()
         harness.hud.pillResized(to: CGSize(width: 260, height: 44))
         harness.screenBox.visibleFrame = Self.secondaryFrame
@@ -135,23 +163,50 @@ struct HUDPanelControllerTests {
             for: CGSize(width: 264, height: 44), in: Self.secondaryFrame, offset: .zero
         )
         #expect(harness.hud.isPanelVisible)
+        #expect(harness.hud.orderFrontFrames.last == secondExpected)
         #expect(harness.hud.panelFrame == secondExpected)
     }
 
-    @Test func zeroSizeOrdersOutOnlyWhenNothingIsDisplayed() throws {
+    @Test func zeroSizeKeepsVisibleForActiveContentAndOrdersOutWhenIdleEmpty() throws {
         let harness = try makeHarness()
-        defer { harness.hud.hide() }
+        defer { harness.cleanup() }
 
-        // While recording (non-empty resolved content), a transient `.zero` measurement keeps the panel up.
+        // Active recording
         harness.appState.transition(to: .recording)
         harness.hud.show()
+        harness.hud.pillResized(to: .zero)
         #expect(harness.hud.isPanelVisible)
 
+        // Active review card
+        harness.appState.transition(to: .transcribing)
+        harness.appState.transition(to: .reviewingLowConfidence)
+        harness.hud.showReview()
+        harness.hud.pillResized(to: .zero)
+        #expect(harness.hud.isPanelVisible)
+
+        // Active flash while idle
+        harness.appState.transition(to: .idle)
+        harness.hud.flash(.noSpeech)
+        harness.hud.pillResized(to: .zero)
+        #expect(harness.hud.isPanelVisible)
+
+        // Active undo offer while idle
+        harness.appState.requestCleanupUndo = {}
+        harness.hud.showUndoOffer()
+        harness.hud.pillResized(to: .zero)
+        #expect(harness.hud.isPanelVisible)
+        harness.appState.requestCleanupUndo = nil
+
+        // Active language suggestion while idle
+        harness.appState.languageSuggestion = LanguageSuggestionPrompt(
+            languageName: "German", switchLanguage: {}, disableSuggestions: {}
+        )
+        harness.hud.showLanguageSuggestion()
         harness.hud.pillResized(to: .zero)
         #expect(harness.hud.isPanelVisible)
 
         // Once idle with no flash/offer (`HUDPillContent.resolve == nil`), `.zero` orders the panel out.
-        harness.appState.transition(to: .idle)
+        harness.appState.languageSuggestion = nil
         harness.hud.pillResized(to: .zero)
         #expect(!harness.hud.isPanelVisible)
     }
