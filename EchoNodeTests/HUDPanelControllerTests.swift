@@ -14,6 +14,7 @@ struct HUDPanelControllerTests {
         let audio: AudioCaptureService
         let hud: HUDPanelController
         let screenBox: ScreenBox
+        let mouseBox: MouseBox
         private let suiteName: String
         private let defaults: UserDefaults
         private let tempDirectory: URL
@@ -24,6 +25,10 @@ struct HUDPanelControllerTests {
             init(_ frame: NSRect?) {
                 visibleFrame = frame
             }
+        }
+
+        final class MouseBox {
+            var isPrimaryButtonDown = false
         }
 
         init(visibleFrame: NSRect) throws {
@@ -40,10 +45,14 @@ struct HUDPanelControllerTests {
                 devices: AudioInputDeviceMonitor(listing: { [] }, defaultListing: { nil }),
                 recovery: RecordingRecovery(baseDirectory: tempDirectory)
             )
-            let box = ScreenBox(visibleFrame)
-            screenBox = box
+            let screen = ScreenBox(visibleFrame)
+            let mouse = MouseBox()
+            screenBox = screen
+            mouseBox = mouse
             hud = HUDPanelController(
-                appState: appState, audio: audio, settings: settings, visibleFrame: { box.visibleFrame }
+                appState: appState, audio: audio, settings: settings,
+                visibleFrame: { screen.visibleFrame },
+                isPrimaryMouseButtonDown: { mouse.isPrimaryButtonDown }
             )
         }
 
@@ -58,7 +67,14 @@ struct HUDPanelControllerTests {
         try Harness(visibleFrame: visibleFrame)
     }
 
-    // MARK: - Geometry
+    private func mouseEvent(_ type: NSEvent.EventType, windowNumber: Int, clickCount: Int = 1) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(
+            with: type, location: NSPoint(x: 10, y: 10), modifierFlags: [], timestamp: 0,
+            windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: clickCount, pressure: 1
+        ))
+    }
+
+    // MARK: - Geometry & Drag Gate
 
     @Test func defaultOriginCentersNearBottomOfVisibleFrame() {
         let size = CGSize(width: 224, height: 44)
@@ -80,6 +96,31 @@ struct HUDPanelControllerTests {
         let interiorOffset = CGPoint(x: 180, y: 95)
         let placed = HUDPanelGeometry.frame(for: size, in: Self.primaryFrame, offset: interiorOffset)
         #expect(HUDPanelGeometry.offset(for: placed.origin, size: size, in: Self.primaryFrame) == interiorOffset)
+    }
+
+    @Test func dragGatePersistsFinalReleaseMoveThenDisarms() {
+        var gate = HUDDragGate()
+        let unarmedMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
+        #expect(!unarmedMove)
+
+        gate.beginDrag()
+        let heldMove = gate.consumeMove(isPrimaryMouseButtonDown: true)
+        #expect(heldMove)
+        #expect(gate.isAwaitingUserDrag)
+
+        gate.handleScreenChange(isPrimaryMouseButtonDown: true)
+        #expect(gate.isAwaitingUserDrag)
+
+        let releaseMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
+        #expect(releaseMove)
+        #expect(!gate.isAwaitingUserDrag)
+
+        let postReleaseMove = gate.consumeMove(isPrimaryMouseButtonDown: false)
+        #expect(!postReleaseMove)
+
+        gate.beginDrag()
+        gate.handleScreenChange(isPrimaryMouseButtonDown: false)
+        #expect(!gate.isAwaitingUserDrag)
     }
 
     // MARK: - Drag-offset preservation
@@ -111,7 +152,40 @@ struct HUDPanelControllerTests {
         #expect(harness.hud.panelFrame?.origin == NSPoint(x: 1200, y: 24))
     }
 
-    @Test func nonUserRelocationPreservesOffsetWhileConfirmedUserDragUpdatesIt() throws {
+    @Test func asyncPerformDragPersistsMovesUntilReleaseThenIgnoresRelocations() throws {
+        let harness = try makeHarness()
+        defer { harness.cleanup() }
+
+        harness.appState.transition(to: .recording)
+        harness.hud.show()
+        harness.hud.pillResized(to: CGSize(width: 220, height: 44))
+        let panel = try #require(NSApp.windows.first { $0.delegate === harness.hud })
+
+        // `performDrag(with:)` hands off to Window Server and returns before `windowDidMove` fires.
+        harness.mouseBox.isPrimaryButtonDown = true
+        harness.hud.beginUserDragForTesting()
+
+        let midDragOrigin = NSPoint(x: 740, y: 80)
+        panel.setFrameOrigin(midDragOrigin)
+        let midExpected = HUDPanelGeometry.offset(for: midDragOrigin, size: panel.frame.size, in: Self.primaryFrame)
+        #expect(harness.settings.hudOffsetX == Double(midExpected.x))
+        #expect(harness.settings.hudOffsetY == Double(midExpected.y))
+
+        // Final Window Server move arrives after mouse release — persisted once, then gate disarms.
+        harness.mouseBox.isPrimaryButtonDown = false
+        let finalDragOrigin = NSPoint(x: 800, y: 120)
+        panel.setFrameOrigin(finalDragOrigin)
+        let finalExpected = HUDPanelGeometry.offset(for: finalDragOrigin, size: panel.frame.size, in: Self.primaryFrame)
+        #expect(harness.settings.hudOffsetX == Double(finalExpected.x))
+        #expect(harness.settings.hudOffsetY == Double(finalExpected.y))
+
+        // A later AppKit relocation (e.g. display disconnect) must not overwrite the saved drag offset.
+        panel.setFrameOrigin(NSPoint(x: 100, y: 100))
+        #expect(harness.settings.hudOffsetX == Double(finalExpected.x))
+        #expect(harness.settings.hudOffsetY == Double(finalExpected.y))
+    }
+
+    @Test func plainClickAndScreenParameterChangeDoNotArmOffsetPersistence() throws {
         let harness = try makeHarness()
         defer { harness.cleanup() }
 
@@ -120,20 +194,30 @@ struct HUDPanelControllerTests {
         harness.appState.transition(to: .recording)
         harness.hud.show()
         harness.hud.pillResized(to: CGSize(width: 220, height: 44))
-
-        // AppKit relocating the window (e.g. display disconnect) fires `windowDidMove` outside a user drag.
         let panel = try #require(NSApp.windows.first { $0.delegate === harness.hud })
+
+        // Plain left click must not arm drag persistence for an unrelated move.
+        try panel.sendEvent(mouseEvent(.leftMouseDown, windowNumber: panel.windowNumber))
+        try panel.sendEvent(mouseEvent(.leftMouseUp, windowNumber: panel.windowNumber))
         panel.setFrameOrigin(NSPoint(x: 100, y: 100))
         #expect(harness.settings.hudOffsetX == 420)
         #expect(harness.settings.hudOffsetY == 60)
 
-        // A confirmed user drag updates the saved offset.
-        let draggedOrigin = NSPoint(x: 800, y: 120)
-        harness.hud.performUserDragForTesting(to: draggedOrigin)
+        // Screen-parameter changes disarm any armed drag and preserve the saved offset.
+        harness.hud.beginUserDragForTesting()
+        NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        panel.setFrameOrigin(NSPoint(x: 140, y: 140))
+        #expect(harness.settings.hudOffsetX == 420)
+        #expect(harness.settings.hudOffsetY == 60)
 
-        let expected = HUDPanelGeometry.offset(for: draggedOrigin, size: panel.frame.size, in: Self.primaryFrame)
-        #expect(harness.settings.hudOffsetX == Double(expected.x))
-        #expect(harness.settings.hudOffsetY == Double(expected.y))
+        // Double-click resets offsets to 0 and does not arm drag persistence for a later move.
+        try panel.sendEvent(mouseEvent(.leftMouseDown, windowNumber: panel.windowNumber, clickCount: 2))
+        try panel.sendEvent(mouseEvent(.leftMouseUp, windowNumber: panel.windowNumber, clickCount: 2))
+        #expect(harness.settings.hudOffsetX == 0)
+        #expect(harness.settings.hudOffsetY == 0)
+        panel.setFrameOrigin(NSPoint(x: 180, y: 180))
+        #expect(harness.settings.hudOffsetX == 0)
+        #expect(harness.settings.hudOffsetY == 0)
     }
 
     // MARK: - Pre-show sizing, display changes, and empty content
@@ -141,6 +225,9 @@ struct HUDPanelControllerTests {
     @Test func showPositionsBeforeOrderFrontAndHonorsPreShowSizeAndDisplayChanges() throws {
         let harness = try makeHarness()
         defer { harness.cleanup() }
+
+        var orderFrontFrames: [NSRect] = []
+        harness.hud.onOrderFrontForTesting = { orderFrontFrames.append($0) }
 
         // Size measured before the panel has ever been shown must be remembered.
         harness.hud.pillResized(to: CGSize(width: 310, height: 44))
@@ -150,7 +237,7 @@ struct HUDPanelControllerTests {
         let expectedSize = CGSize(width: 314, height: 44)
         let firstExpected = HUDPanelGeometry.frame(for: expectedSize, in: Self.primaryFrame, offset: .zero)
         #expect(harness.hud.isPanelVisible)
-        #expect(harness.hud.orderFrontFrames.last == firstExpected)
+        #expect(orderFrontFrames.last == firstExpected)
         #expect(harness.hud.panelFrame == firstExpected)
 
         // Hiding, updating size while hidden, and moving to another display positions cleanly before ordering front.
@@ -163,7 +250,7 @@ struct HUDPanelControllerTests {
             for: CGSize(width: 264, height: 44), in: Self.secondaryFrame, offset: .zero
         )
         #expect(harness.hud.isPanelVisible)
-        #expect(harness.hud.orderFrontFrames.last == secondExpected)
+        #expect(orderFrontFrames.last == secondExpected)
         #expect(harness.hud.panelFrame == secondExpected)
     }
 
