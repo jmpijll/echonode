@@ -96,22 +96,29 @@ struct AppIconCacheTests {
         #expect(cache.cached("com.example.removed") == nil)
     }
 
-    @Test func concurrentRequestsForTheSameBundleIDCoalesceToOneLoad() async {
+    @Test func concurrentRequestsForTheSameBundleIDCoalesceToOneLoadDeterministically() async {
         let calls = Calls()
         let started = AsyncSignal()
+        let joined = AsyncSignal()
         let release = DispatchSemaphore(value: 0)
 
-        let cache = AppIconCache { id in
-            calls.record(id)
-            started.signal()
-            release.wait()
-            return NSImage(size: NSSize(width: 1, height: 1))
-        }
+        let cache = AppIconCache(
+            loader: { id in
+                calls.record(id)
+                started.signal()
+                release.wait()
+                return NSImage(size: NSSize(width: 1, height: 1))
+            },
+            onJoinInFlight: {
+                joined.signal()
+            }
+        )
 
         let firstTask = Task { await cache.icon(for: "com.example.shared") }
         await started.wait()
         let secondTask = Task { await cache.icon(for: "com.example.shared") }
-        await Task.yield()
+        // Deterministically confirm the second caller attached to the in-flight request before releasing.
+        await joined.wait()
         release.signal()
 
         let first = await firstTask.value

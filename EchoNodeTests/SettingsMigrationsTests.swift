@@ -51,8 +51,30 @@ struct SettingsMigrationsTests {
         #expect(result.fnKeyMode == .hybrid)
         #expect(result.keyboardShortcutMode == .toggle)
         #expect(result.mouseButtonMode == .toggle)
-        // Primary shortcut derived from existing setup (fn disabled, mouse enabled).
+        // Primary shortcut derived in memory without writing to UserDefaults.
         #expect(result.primaryHotkeySource == .mouseButton)
+        #expect(defaults.object(forKey: SettingsStore.Keys.primaryHotkeySource) == nil)
+    }
+
+    @Test func absentPrimaryHotkeySourceIsNotPersistedAndRederivesUntilExplicitlyChosen() throws {
+        let defaults = try makeDefaults()
+        defaults.set(false, forKey: SettingsStore.Keys.fnKeyEnabled)
+
+        let first = SettingsStore(defaults: defaults, hasCustomShortcut: { true }, connectedDevices: { [] })
+        #expect(first.primaryHotkeySource == .keyboardShortcut)
+        #expect(defaults.object(forKey: SettingsStore.Keys.primaryHotkeySource) == nil)
+
+        // Without an explicit write, changing the setup still re-derives on the next launch.
+        first.mouseButtonEnabled = true
+        let second = SettingsStore(defaults: defaults, hasCustomShortcut: { false }, connectedDevices: { [] })
+        #expect(second.primaryHotkeySource == .mouseButton)
+        #expect(defaults.object(forKey: SettingsStore.Keys.primaryHotkeySource) == nil)
+
+        // Once explicitly chosen, it persists across launches regardless of live shortcut state.
+        second.primaryHotkeySource = .keyboardShortcut
+        #expect(defaults.string(forKey: SettingsStore.Keys.primaryHotkeySource) == HotkeySource.keyboardShortcut.rawValue)
+        let third = SettingsStore(defaults: defaults, hasCustomShortcut: { false }, connectedDevices: { [] })
+        #expect(third.primaryHotkeySource == .keyboardShortcut)
     }
 
     @Test func invalidStoredValuesFallBackSafelyWithoutClobberingFutureKeys() throws {
@@ -108,10 +130,10 @@ struct SettingsMigrationsTests {
         #expect(first.uncertainWordsMode == .flagAfterInserting)
         #expect(first.microphoneRanking == [RankedMicrophone(uid: "built-in-uid", name: "MacBook Pro Microphone"), .systemDefault])
 
-        // Re-initializing with completely different live callbacks keeps every migrated choice intact.
+        // Re-initializing after legacy keys were migrated keeps every migrated value intact.
         let second = SettingsStore(
             defaults: defaults,
-            hasCustomShortcut: { false },
+            hasCustomShortcut: { true },
             connectedDevices: { [] }
         )
         #expect(second.transcriptionEngine == first.transcriptionEngine)

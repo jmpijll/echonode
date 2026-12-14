@@ -24,14 +24,17 @@ import SwiftUI
     private var nextRequestID: UInt64 = 0
     private var pruneGeneration: UInt64 = 0
     private let maxEntries: Int
+    private let onJoinInFlight: (@MainActor () -> Void)?
     private let loader: @Sendable (String) -> NSImage?
 
     init(
         maxEntries: Int = AppIconCache.defaultMaxEntries,
-        loader: @escaping @Sendable (String) -> NSImage? = AppIconCache.workspaceIcon(forBundleID:)
+        loader: @escaping @Sendable (String) -> NSImage? = AppIconCache.workspaceIcon(forBundleID:),
+        onJoinInFlight: (@MainActor () -> Void)? = nil
     ) {
         self.maxEntries = max(0, maxEntries)
         self.loader = loader
+        self.onJoinInFlight = onJoinInFlight
     }
 
     var count: Int {
@@ -59,6 +62,7 @@ import SwiftUI
             return image
         }
         if let existing = inFlight[bundleID] {
+            onJoinInFlight?()
             return await existing.task.value
         }
 

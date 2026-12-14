@@ -94,7 +94,7 @@ nonisolated enum SettingsSearchIndex {
     static func results(
         for query: String,
         appBundleIDs: [String],
-        displayName: (String) -> String = InstalledApplicationDirectory.displayName(forBundleID:),
+        displayName: (String) -> String = InstalledApplicationDirectory.cachedDisplayName(forBundleID:),
         localize: (String) -> String = localized
     ) -> [(tab: SettingsTab, matchedLabels: [SearchableSetting])] {
         guard !query.isEmpty else { return [] }

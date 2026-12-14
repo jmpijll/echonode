@@ -83,6 +83,7 @@ private struct SettingsSidebarIcon: View {
 struct SettingsView: View {
     @Environment(AppDependencies.self) private var dependencies
     @State private var searchQuery = ""
+    @State private var installedApps: [InstalledApplication] = InstalledApplicationDirectory.cachedAll()
     @Query private var appOverrides: [AppOverride]
 
     /// A single static window size — a per-pane height would resize (and
@@ -109,9 +110,14 @@ struct SettingsView: View {
 
     var body: some View {
         @Bindable var dependencies = dependencies
+        let installedNames = Dictionary(
+            installedApps.map { ($0.bundleID, $0.displayName) },
+            uniquingKeysWith: { first, _ in first }
+        )
         let results = SettingsSearchIndex.results(
             for: searchQuery,
-            appBundleIDs: appOverrides.map(\.bundleID)
+            appBundleIDs: appOverrides.map(\.bundleID),
+            displayName: { installedNames[$0] ?? InstalledApplicationDirectory.cachedDisplayName(forBundleID: $0) }
         )
 
         NavigationSplitView(columnVisibility: .constant(.all)) {
@@ -154,6 +160,9 @@ struct SettingsView: View {
             .navigationTitle(dependencies.selectedSettingsTab.title)
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+        .task {
+            installedApps = await InstalledApplicationDirectory.loadAll()
+        }
     }
 
     private func sidebarRow(_ tab: SettingsTab, matchedLabels: [SearchableSetting] = []) -> some View {

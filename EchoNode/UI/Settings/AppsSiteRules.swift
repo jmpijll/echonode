@@ -169,6 +169,6 @@ private struct AddURLOverrideRow: View {
     }
 
     private var appName: String {
-        InstalledApplicationDirectory.displayName(forBundleID: appOverride.bundleID)
+        InstalledApplicationDirectory.cachedDisplayName(forBundleID: appOverride.bundleID)
     }
 }
