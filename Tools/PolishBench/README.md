@@ -21,9 +21,10 @@ python3 Tools/PolishBench/run.py --sample 0 \
 
 `--self-test` runs offline (no Foundation Models inference): it checks the Auto
 language configuration and the input decoders. A malformed request or
-`--check-safety` line — bad JSON, a missing field, a non-string value, an
-unknown tone — is reported on stderr with its line number and field, and the
-probe exits non-zero instead of trapping.
+`--check-safety` line — bad JSON, a missing or unknown field, a non-string
+value, an unknown tone, an invalid `intensity`/`hintMode`/`variant` — is
+reported on stderr with its line number and field, and the probe exits non-zero
+instead of trapping.
 
 `--sample 0` requires all 300 FLEURS records, exactly 60 per language, and
 includes all 105 fixtures by default, including the 15 agreement cases.

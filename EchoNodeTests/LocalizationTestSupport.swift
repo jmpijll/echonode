@@ -126,12 +126,21 @@ enum FormatSpecifiers {
         } else {
             cursor = index + 1
         }
-        cursor = skipFlagsWidthAndLength(characters, from: cursor)
-        guard cursor < characters.count else { return (nil, cursor) }
-        return (FormatPlaceholder(position: position, conversion: String(characters[cursor])), cursor + 1)
+        cursor = flagsWidthAndPrecisionEnd(characters, from: cursor)
+        // The length modifier is part of the conversion: `%lld` and `%d` take
+        // different argument types, so they must not compare equal.
+        var end = cursor
+        if end + 1 < characters.count, ["hh", "ll"].contains(String(characters[end ... end + 1])) {
+            end += 2
+        } else if end < characters.count, "hlqLjzt".contains(characters[end]) {
+            end += 1
+        }
+        guard end < characters.count else { return (nil, end) }
+        return (FormatPlaceholder(position: position, conversion: String(characters[cursor ... end])), end + 1)
     }
 
-    private static func skipFlagsWidthAndLength(_ characters: [Character], from start: Int) -> Int {
+    /// Skips flags, field width and precision, stopping at the length modifier.
+    private static func flagsWidthAndPrecisionEnd(_ characters: [Character], from start: Int) -> Int {
         var cursor = start
         while cursor < characters.count, "-+ 0#'".contains(characters[cursor]) {
             cursor += 1
@@ -145,24 +154,16 @@ enum FormatSpecifiers {
                 cursor += 1
             }
         }
-        if cursor + 1 < characters.count, ["hh", "ll"].contains(String(characters[cursor ... cursor + 1])) {
-            return cursor + 2
-        }
-        if cursor < characters.count, "hlqLjzt".contains(characters[cursor]) {
-            return cursor + 1
-        }
         return cursor
     }
 
-    /// A translation may reorder arguments only by naming them explicitly;
-    /// otherwise the ordered conversions must match the source exactly.
+    /// Positional arguments must map to the same conversion everywhere, so a
+    /// translation may reorder them (naming them explicitly) but never swap
+    /// their types, point outside the source's range or reuse one index for
+    /// two arguments.
     static func agree(key: [FormatPlaceholder], translation: [FormatPlaceholder]) -> Bool {
-        let keyConversions = key.map(\.conversion)
-        let translationConversions = translation.map(\.conversion)
-        guard keyConversions.sorted() == translationConversions.sorted() else { return false }
-        guard keyConversions != translationConversions else { return true }
-        let namesArguments = key.contains { $0.position != nil } || translation.contains { $0.position != nil }
-        return namesArguments && positions(key) == positions(translation)
+        guard key.map(\.conversion).sorted() == translation.map(\.conversion).sorted() else { return false }
+        return positions(key) == positions(translation)
     }
 
     static func describe(_ placeholders: [FormatPlaceholder]) -> String {

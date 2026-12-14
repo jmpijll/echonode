@@ -91,7 +91,9 @@ enum InputError: Error, CustomStringConvertible {
     case notAJSONObject(kind: String, line: Int)
     case missingField(kind: String, line: Int, field: String)
     case wrongType(kind: String, line: Int, field: String, expected: String)
+    case unknownField(kind: String, line: Int, field: String)
     case invalidTone(kind: String, line: Int, value: String)
+    case invalidValue(kind: String, line: Int, field: String, value: String, allowed: [String])
     case invalidRequest(line: Int, detail: String)
 
     var description: String {
@@ -102,8 +104,12 @@ enum InputError: Error, CustomStringConvertible {
             "\(kind) line \(line): missing field '\(field)'"
         case let .wrongType(kind, line, field, expected):
             "\(kind) line \(line): field '\(field)' must be \(expected)"
+        case let .unknownField(kind, line, field):
+            "\(kind) line \(line): unknown field '\(field)'"
         case let .invalidTone(kind, line, value):
             "\(kind) line \(line): invalid tone '\(value)'"
+        case let .invalidValue(kind, line, field, value, allowed):
+            "\(kind) line \(line): invalid \(field) '\(value)' (expected one of \(allowed.joined(separator: ", ")))"
         case let .invalidRequest(line, detail):
             "request line \(line): \(detail)"
         }
@@ -208,13 +214,31 @@ enum InputError: Error, CustomStringConvertible {
         }
     }
 
-    /// Strict decode for one `--check-safety` line: every field must exist,
-    /// be a string, and name a real tone.
+    /// The keys a safety line may carry. An unknown one is a typo in the
+    /// driver, not a field to ignore.
+    static let safetyFieldsAllowed: Set<String> = ["input", "output", "tone"]
+    /// The keys a request line may carry.
+    static let requestFieldsAllowed: Set<String> = [
+        "id", "text", "language", "intensity", "variant", "reference", "autoHint", "hintMode"
+    ]
+    static let hintModesAllowed: Set<String> = ["none", "explicit", "detected", "auto"]
+    /// Whole variant names that are not built from the composition tokens.
+    static let namedVariants: Set<String> = ["baseline", "rules", "keep-guarded", "casual-guarded", "formal-guarded"]
+    /// Composition tokens a variant may combine (e.g. `short-language-greedy-cap`).
+    static let variantTokens: Set<String> = [
+        "gate", "gate2", "short", "language", "sentinel", "compact", "decision", "strict", "edits", "greedy", "cap"
+    ]
+
+    /// Strict decode for one `--check-safety` line: no unknown fields, every
+    /// field must exist and be a string, and the tone must be real.
     static func safetyFields(from line: String, line lineNumber: Int) throws -> SafetyFields {
         guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
               let fields = object as? [String: Any]
         else {
             throw InputError.notAJSONObject(kind: "safety input", line: lineNumber)
+        }
+        if let unknown = Set(fields.keys).subtracting(safetyFieldsAllowed).sorted().first {
+            throw InputError.unknownField(kind: "safety input", line: lineNumber, field: unknown)
         }
         func text(_ field: String) throws -> String {
             guard let value = fields[field] else {
@@ -234,16 +258,57 @@ enum InputError: Error, CustomStringConvertible {
         return SafetyFields(input: input, output: output, tone: tone)
     }
 
-    /// Strict decode for one request line, naming the line and, where the
-    /// decoder knows it, the missing or mistyped field.
+    /// Strict decode for one request line: unknown fields and unvalidated
+    /// enum-like values fail with a line/field diagnostic instead of being
+    /// silently ignored or defaulted.
     static func decodedRequest(from line: String, line lineNumber: Int) throws -> Request {
+        let data = Data(line.utf8)
+        guard let object = try? JSONSerialization.jsonObject(with: data),
+              let fields = object as? [String: Any]
+        else {
+            throw InputError.notAJSONObject(kind: "request", line: lineNumber)
+        }
+        if let unknown = Set(fields.keys).subtracting(requestFieldsAllowed).sorted().first {
+            throw InputError.unknownField(kind: "request", line: lineNumber, field: unknown)
+        }
+        let request: Request
         do {
-            return try JSONDecoder().decode(Request.self, from: Data(line.utf8))
+            request = try JSONDecoder().decode(Request.self, from: data)
         } catch let error as DecodingError {
             throw InputError.invalidRequest(line: lineNumber, detail: describe(error))
         } catch {
             throw InputError.invalidRequest(line: lineNumber, detail: "\(error)")
         }
+        let intensities = CleanupIntensity.allCases.map(\.rawValue)
+        guard intensities.contains(request.intensity) else {
+            throw InputError.invalidValue(
+                kind: "request", line: lineNumber, field: "intensity", value: request.intensity, allowed: intensities
+            )
+        }
+        if let hintMode = request.hintMode, !hintModesAllowed.contains(hintMode) {
+            throw InputError.invalidValue(
+                kind: "request", line: lineNumber, field: "hintMode", value: hintMode,
+                allowed: hintModesAllowed.sorted()
+            )
+        }
+        guard isKnownVariant(request.variant) else {
+            throw InputError.invalidValue(
+                kind: "request", line: lineNumber, field: "variant", value: request.variant,
+                allowed: (namedVariants.sorted()) + ["<token combination of \(variantTokens.sorted().joined(separator: "-"))>"]
+            )
+        }
+        return request
+    }
+
+    /// A variant is a known whole name, or a hyphen-joined combination of the
+    /// known research knobs. A bogus name is rejected rather than silently
+    /// measured as a casual baseline.
+    static func isKnownVariant(_ variant: String) -> Bool {
+        if namedVariants.contains(variant) {
+            return true
+        }
+        let tokens = variant.split(separator: "-").map(String.init)
+        return !tokens.isEmpty && tokens.allSatisfy(variantTokens.contains)
     }
 
     static func describe(_ error: DecodingError) -> String {
@@ -329,12 +394,52 @@ enum InputError: Error, CustomStringConvertible {
         try expectInputError("not an object", mentions: ["line 2", "JSON object"]) {
             _ = try safetyFields(from: "not json at all", line: 2)
         }
+        try expectInputError("unknown safety field", mentions: ["line 5", "unknown field 'extra'"]) {
+            _ = try safetyFields(from: #"{"input": "a", "output": "b", "tone": "casual", "extra": 1}"#, line: 5)
+        }
         try expectInputError("request missing a field", mentions: ["request line 9", "'text'"]) {
             _ = try decodedRequest(from: #"{"id": "x"}"#, line: 9)
+        }
+        try expectInputError("unknown request field", mentions: ["request line 6", "unknown field 'bogus'"]) {
+            _ = try decodedRequest(from: #"{"id": "x", "bogus": true}"#, line: 6)
+        }
+        try expectInputError("invalid intensity", mentions: ["line 11", "invalid intensity 'extreme'"]) {
+            _ = try decodedRequest(from: Self.requestLine(intensity: "extreme"), line: 11)
+        }
+        try expectInputError("invalid hintMode", mentions: ["line 12", "invalid hintMode 'guess'"]) {
+            _ = try decodedRequest(from: Self.requestLine(hintMode: "guess"), line: 12)
+        }
+        try expectInputError("invalid variant", mentions: ["line 13", "invalid variant 'sarcastic'"]) {
+            _ = try decodedRequest(from: Self.requestLine(variant: "sarcastic"), line: 13)
         }
 
         let valid = try safetyFields(from: #"{"input": "a", "output": "b", "tone": "casual"}"#, line: 1)
         guard valid.tone == .casual, valid.input == "a", valid.output == "b" else { throw BenchError.configuration }
+        // Every documented variant must still be accepted: whole names and
+        // composed tokens alike.
+        for variant in Self.namedVariants.union(["short-language-greedy-cap", "decision-strict-greedy-cap", "edits"]) {
+            guard isKnownVariant(variant) else {
+                diagnostic("self-test: known variant '\(variant)' was rejected")
+                throw BenchError.configuration
+            }
+        }
+        let request = try decodedRequest(from: Self.requestLine(), line: 1)
+        guard request.intensity == "standard", request.hintMode == "explicit", request.variant == "baseline" else {
+            throw BenchError.configuration
+        }
+    }
+
+    /// A minimal valid request line, with one optional field overridden.
+    static func requestLine(
+        intensity: String = "standard", hintMode: String = "explicit", variant: String = "baseline"
+    ) -> String {
+        "{\"id\": \"configuration-check\", \"text\": \"Hello\", \"language\": \"en\", "
+            + "\"intensity\": \"\(intensity)\", \"variant\": \"\(variant)\", "
+            + "\"reference\": \"Hello\", \"autoHint\": false, \"hintMode\": \"\(hintMode)\"}"
+    }
+
+    private static func diagnostic(_ message: String) {
+        FileHandle.standardError.write(Data("polish-bench: \(message)\n".utf8))
     }
 
     private static func expectInputError(
@@ -345,12 +450,12 @@ enum InputError: Error, CustomStringConvertible {
         } catch let error as InputError {
             let description = error.description
             guard mentions.allSatisfy(description.contains) else {
-                print("self-test: \(label) diagnostic was \(description)")
+                diagnostic("self-test: \(label) diagnostic was \(description)")
                 throw BenchError.configuration
             }
             return
         }
-        print("self-test: \(label) input was accepted")
+        diagnostic("self-test: \(label) input was accepted")
         throw BenchError.configuration
     }
 

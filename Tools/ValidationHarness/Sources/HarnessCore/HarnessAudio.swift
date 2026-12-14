@@ -13,6 +13,8 @@ public enum AudioFileLimit: Error, Equatable, CustomStringConvertible {
     case indeterminateDuration(String)
     case tooLong(seconds: Double, maximum: Double)
     case unrepresentableFrameCount(Int64)
+    case invalidChannelCount(AVAudioChannelCount)
+    case inputTooLarge(bytes: Int64, maximum: Int64)
 
     public var description: String {
         switch self {
@@ -23,6 +25,9 @@ public enum AudioFileLimit: Error, Equatable, CustomStringConvertible {
             "the audio file is \(String(format: "%.1f", seconds)) s long; the harness decodes at most \(Int(maximum)) s"
         case let .unrepresentableFrameCount(frames):
             "\(frames) frames do not fit AVAudioFrameCount and cannot be read in one buffer"
+        case let .invalidChannelCount(channels): "the audio file reports \(channels) channels"
+        case let .inputTooLarge(bytes, maximum):
+            "the decoded input would need \(bytes) bytes of PCM; the harness allocates at most \(maximum)"
         }
     }
 }
@@ -33,6 +38,9 @@ public enum AudioFileLimits {
     /// throughput replay is 180 s). 30 minutes leaves headroom for a real
     /// dictation test while still bounding the allocation.
     public static let maximumDuration: TimeInterval = 30 * 60
+    /// Hard cap on the input PCM buffer (`frames × channels × 4` bytes) before
+    /// `AVAudioPCMBuffer` is asked to allocate it.
+    public static let maximumInputBytes: Int64 = 512 * 1024 * 1024
 
     /// Validates a decoded file's frame count before any buffer is allocated.
     /// `AVAudioFrameCount(length)` traps for a negative or >`UInt32.max` value,
@@ -67,11 +75,31 @@ public enum AudioFileLimits {
         guard seconds <= maximumDuration else {
             throw AudioFileLimit.tooLong(seconds: seconds, maximum: maximumDuration)
         }
+        guard targetSampleRate.isFinite, targetSampleRate > 0 else {
+            throw AudioFileLimit.indeterminateDuration("target sample rate \(targetSampleRate)")
+        }
         let frames = (seconds * targetSampleRate).rounded(.up)
-        guard frames.isFinite, frames <= Double(AVAudioFrameCount.max) else {
+        guard frames.isFinite else {
+            throw AudioFileLimit.indeterminateDuration("\(seconds) s at \(targetSampleRate) Hz")
+        }
+        guard frames <= Double(AVAudioFrameCount.max) else {
             throw AudioFileLimit.unrepresentableFrameCount(Int64(frames))
         }
         return AVAudioFrameCount(frames)
+    }
+
+    /// The input buffer's size, checked before it is allocated. Overflow and
+    /// absurd files fail instead of trapping or exhausting memory.
+    @discardableResult
+    public static func inputByteCount(frames: AVAudioFrameCount, channels: AVAudioChannelCount) throws -> Int64 {
+        guard channels > 0 else {
+            throw AudioFileLimit.invalidChannelCount(channels)
+        }
+        let (bytes, overflow) = Int64(frames).multipliedReportingOverflow(by: Int64(channels) * 4)
+        guard !overflow, bytes <= maximumInputBytes else {
+            throw AudioFileLimit.inputTooLarge(bytes: overflow ? Int64.max : bytes, maximum: maximumInputBytes)
+        }
+        return bytes
     }
 }
 
@@ -98,6 +126,8 @@ public func loadSamples(from url: URL) throws -> [Float] {
     let inputFrames = try AudioFileLimits.frameCapacity(
         length: file.length, sampleRate: file.processingFormat.sampleRate
     )
+    // Bound the input PCM allocation before `AVAudioPCMBuffer` asks for it.
+    try AudioFileLimits.inputByteCount(frames: inputFrames, channels: file.processingFormat.channelCount)
     let seconds = Double(file.length) / file.processingFormat.sampleRate
     guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: sampleRate, channels: 1, interleaved: false)
     else { throw NSError(domain: "m44", code: 2) }
@@ -116,7 +146,16 @@ public func loadSamples(from url: URL) throws -> [Float] {
         }
         try file.read(into: inputBuffer)
         var error: NSError?
+        // The converter may ask for input more than once; handing it the same
+        // whole buffer again would duplicate the audio, so feed it exactly
+        // once and report end of stream afterwards.
+        var fedInput = false
         converter.convert(to: buffer, error: &error) { _, status in
+            guard !fedInput else {
+                status.pointee = .endOfStream
+                return nil
+            }
+            fedInput = true
             status.pointee = .haveData
             return inputBuffer
         }
