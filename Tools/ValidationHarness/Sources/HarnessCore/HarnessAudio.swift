@@ -83,7 +83,7 @@ public enum AudioFileLimits {
             throw AudioFileLimit.indeterminateDuration("\(seconds) s at \(targetSampleRate) Hz")
         }
         guard frames <= Double(AVAudioFrameCount.max) else {
-            throw AudioFileLimit.unrepresentableFrameCount(Int64(frames))
+            throw AudioFileLimit.unrepresentableFrameCount(Int64(exactly: frames) ?? .max)
         }
         return AVAudioFrameCount(frames)
     }

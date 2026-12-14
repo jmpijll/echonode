@@ -36,7 +36,8 @@ cd "$(dirname "$0")/.."
 NOTES_FILE="release_notes.md"
 # Artifacts are disposable until they are verified. Once the DMG and the app
 # bundle have passed their checks, a later failure (e.g. the upload's network or
-# auth) keeps them, so a retry does not rebuild or re-notarize.
+# auth) keeps them so you can finish the upload manually (gh release create)
+# without rebuilding or re-notarizing.
 KEEP_ARTIFACTS_ON_ERROR=0
 cleanup() {
   local status=$?
