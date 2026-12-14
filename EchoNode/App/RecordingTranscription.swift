@@ -4,6 +4,15 @@ import Foundation
 /// Capture's accumulator/spool remain authoritative. If inference falls behind,
 /// process the newest prefix once instead of decoding every queued snapshot.
 @MainActor final class RecordingTranscription {
+    /// Chunks held while the main actor is too busy to drain the input. The
+    /// tap thread yields synchronously, so without a bound a stalled consumer
+    /// (a long polish call, a debugger pause) could accumulate unbounded PCM
+    /// copies. Newest wins: the preview may lose an old chunk, but it can
+    /// never grow without limit, and a dropped chunk makes the preview differ
+    /// from the authoritative capture audio, so the final path simply decodes
+    /// the real clip instead of reusing it.
+    private static let defaultBacklogLimit = 8
+
     private let continuation: AsyncStream<[Float]>.Continuation
     private let intervalSamples: Int
     private let process: @MainActor ([Float]) async -> Void
@@ -20,8 +29,14 @@ import Foundation
         }
     #endif
 
-    init(intervalSamples: Int = 16000, process: @escaping @MainActor ([Float]) async -> Void) {
-        let (input, continuation) = AsyncStream<[Float]>.makeStream()
+    init(
+        intervalSamples: Int = 16000, backlogLimit: Int = defaultBacklogLimit,
+        process: @escaping @MainActor ([Float]) async -> Void
+    ) {
+        // `.bufferingNewest(0)` means unbounded, so clamp the hard floor.
+        let (input, continuation) = AsyncStream<[Float]>.makeStream(
+            bufferingPolicy: .bufferingNewest(max(1, backlogLimit))
+        )
         self.continuation = continuation
         self.intervalSamples = intervalSamples
         self.process = process

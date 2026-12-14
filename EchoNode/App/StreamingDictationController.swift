@@ -3,6 +3,12 @@ import Foundation
 /// Owns each streaming attempt independently. Cancellation releases the caller
 /// without waiting for an SDK load. An engine-wide lease covers each session,
 /// including late cleanup, across live and batch callers.
+///
+/// The captured-chunk stream is deliberately unbounded: every chunk must reach
+/// the engine in order, so a bounded policy would silently drop speech and
+/// return a transcript with holes. A slow engine delays live text instead; the
+/// authoritative final audio is accumulated separately by capture and is never
+/// lost. See `RecordingTranscription` for the bounded speculative preview.
 @MainActor final class StreamingDictationController {
     private final class Attempt {
         let id = UUID()

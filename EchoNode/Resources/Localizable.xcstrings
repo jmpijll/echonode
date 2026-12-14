@@ -7568,6 +7568,54 @@
           }
         }
       }
+    },
+    "This audio file is longer than two hours. Choose a shorter recording.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This audio file is longer than two hours. Choose a shorter recording."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit audiobestand is langer dan twee uur. Kies een kortere opname."
+          }
+        }
+      }
+    },
+    "This audio file ends before its stated length, so it may be incomplete. Try another copy of the file.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This audio file ends before its stated length, so it may be incomplete. Try another copy of the file."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit audiobestand eindigt eerder dan de opgegeven lengte en is mogelijk onvolledig. Probeer een andere kopie van het bestand."
+          }
+        }
+      }
+    },
+    "The speech engine could not reserve memory for audio. Try again, or restart EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The speech engine could not reserve memory for audio. Try again, or restart EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De spraakengine kon geen geheugen voor audio reserveren. Probeer het opnieuw of start EchoNode opnieuw."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

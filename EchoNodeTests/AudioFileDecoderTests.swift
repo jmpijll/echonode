@@ -112,4 +112,56 @@ struct AudioFileDecoderTests {
             _ = try await task.value
         }
     }
+
+    @Test func aFileOverTheInjectedMaximumDurationIsRejectedBeforeDecoding() async throws {
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let url = try GeneratedAudioFile.writeTone(in: directory, seconds: 2)
+
+        await #expect(throws: AudioFileDecodingError.fileTooLong) {
+            _ = try await AudioFileDecoder.decode(fileURL: url, maximumDuration: 1)
+        }
+    }
+
+    @Test func aFileThatEndsBeforeItsDeclaredLengthIsReportedAsTruncated() async throws {
+        let directory = try GeneratedAudioFile.makeDirectory()
+        let url = try writeCompressedTone(in: directory, seconds: 8)
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let size = try #require(attributes[.size] as? NSNumber).intValue
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: UInt64(size - 1000))
+        try handle.close()
+
+        await #expect(throws: AudioFileDecodingError.truncated) {
+            _ = try await AudioFileDecoder.decode(fileURL: url, chunkFrames: 4096)
+        }
+    }
+
+    /// AAC carries its duration in the container, so cutting the file's tail
+    /// leaves a header that still advertises the full length. WAV's header is
+    /// recomputed from the actual file size and cannot express that mismatch.
+    private func writeCompressedTone(in directory: URL, seconds: Double) throws -> URL {
+        let url = directory.appending(path: "tone.m4a", directoryHint: .notDirectory)
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: 44100.0,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 64000
+        ]
+        let file = try AVAudioFile(forWriting: url, settings: settings)
+        let totalFrames = Int(44100 * seconds)
+        let step = 44100
+        var written = 0
+        while written < totalFrames {
+            let frames = min(step, totalFrames - written)
+            let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(frames)))
+            buffer.frameLength = AVAudioFrameCount(frames)
+            let channel = try #require(buffer.floatChannelData)[0]
+            for index in 0 ..< frames {
+                channel[index] = 0.5 * Float(sin(2 * Double.pi * 440 * Double(written + index) / 44100))
+            }
+            try file.write(from: buffer)
+            written += frames
+        }
+        return url
+    }
 }

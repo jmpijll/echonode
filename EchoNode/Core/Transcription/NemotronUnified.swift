@@ -2,6 +2,17 @@ import AVFoundation
 import FluidAudio
 import Foundation
 
+/// The shared path also builds without the app's other error types (the file
+/// is symlinked into the validation tools), so a failed PCM allocation has its
+/// own clean error here instead of a force unwrap that traps.
+nonisolated enum NemotronUnifiedError: Error, LocalizedError {
+    case audioBufferUnavailable
+
+    var errorDescription: String? {
+        String(localized: "The speech engine could not reserve memory for audio. Try again, or restart EchoNode.")
+    }
+}
+
 /// Shared with ValidationHarness so the regression column scores the shipped path.
 nonisolated enum NemotronUnified {
     static func language(_ code: String?) -> NemotronUnifiedLanguage {
@@ -68,14 +79,27 @@ nonisolated enum NemotronUnified {
         language == .auto ? 5600 : 0
     }
 
+    /// A guarded 16 kHz mono buffer. `AVAudioPCMBuffer` allocation can fail
+    /// under memory pressure; returning a clean error keeps the app alive
+    /// instead of trapping on a force unwrap.
+    private static func buffer(frames: Int) throws -> AVAudioPCMBuffer {
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false
+        ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)) else {
+            throw NemotronUnifiedError.audioBufferUnavailable
+        }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        guard buffer.floatChannelData != nil else { throw NemotronUnifiedError.audioBufferUnavailable }
+        return buffer
+    }
+
     static func reset(_ manager: StreamingUnifiedAsrManager, language: NemotronUnifiedLanguage) async throws {
         try await manager.reset()
         let count = primerSampleCount(for: language)
         guard count > 0 else { return }
-        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
-        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
-        buffer.frameLength = AVAudioFrameCount(count)
-        buffer.floatChannelData![0].initialize(repeating: 0, count: count)
+        let buffer = try buffer(frames: count)
+        guard let channel = buffer.floatChannelData?[0] else { throw NemotronUnifiedError.audioBufferUnavailable }
+        channel.initialize(repeating: 0, count: count)
         // Less than one window: buffer the primer without running an encoder.
         try await manager.appendAudio(buffer)
     }
@@ -94,15 +118,21 @@ nonisolated enum NemotronUnified {
 
     static func append(_ samples: [Float], to manager: StreamingUnifiedAsrManager) async throws {
         guard !samples.isEmpty else { return }
-        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
         // Bound temporary PCM storage and check cancellation while draining queued capture.
         for start in stride(from: 0, to: samples.count, by: 2560) {
             try Task.checkCancellation()
             let count = min(2560, samples.count - start)
-            let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
+            guard let format = AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false
+            ), let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)) else {
+                throw NemotronUnifiedError.audioBufferUnavailable
+            }
             buffer.frameLength = AVAudioFrameCount(count)
-            samples.withUnsafeBufferPointer { source in
-                buffer.floatChannelData![0].update(from: source.baseAddress! + start, count: count)
+            try samples.withUnsafeBufferPointer { source in
+                guard let base = source.baseAddress, let destination = buffer.floatChannelData?[0] else {
+                    throw NemotronUnifiedError.audioBufferUnavailable
+                }
+                destination.update(from: base + start, count: count)
             }
             try await manager.appendAudio(buffer)
             try await manager.processBufferedAudio()
