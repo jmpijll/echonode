@@ -44,8 +44,9 @@ struct BenchRecord: Codable {
 }
 
 let arguments = CommandLine.arguments
-guard arguments.count >= 4, ["lite", "unified", "legacy"].contains(arguments[2]) || arguments[2].hasPrefix("stream-") else {
-    print("Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|legacy|stream-70_7_7> <modelsDir>")
+guard arguments.count >= 4,
+      ["lite", "unified", "legacy", "cohere-nano", "phonon"].contains(arguments[2]) || arguments[2].hasPrefix("stream-") else {
+    print("Usage: swift run -c release ModelWatch <manifest.json> <lite|unified|legacy|cohere-nano|phonon|stream-70_7_7> <modelsDir>")
     exit(1)
 }
 
@@ -61,6 +62,12 @@ if arguments.contains("--lock") || arguments.contains("--final-replay") {
         print("Auto-policy experiments use the app's stream-70_7_7 configuration")
         exit(1)
     }
+}
+
+if ["cohere-nano", "phonon"].contains(mode),
+   ["--realtime", "--trace", "--primer", "--prefix-handoff"].contains(where: arguments.contains) {
+    print("Streaming flags require a streaming model")
+    exit(1)
 }
 
 let autoPrompt = arguments.contains("--auto")
@@ -84,10 +91,16 @@ let modelsDir = URL(fileURLWithPath: arguments[3], isDirectory: true)
 let engineName = switch mode {
 case "legacy": "Nemotron 3.5 Streaming Multilingual*"
 case "lite": "Nemotron 3.5 Transcribe Lite*"
+case "cohere-nano": "Cohere Transcribe 2 Nano*"
+case "phonon": "Phonon 2.5*"
 case "unified": "Nemotron Unified 0.6B*"
 default: "Nemotron Unified 0.6B \(mode)*"
 }
 if arguments.contains("--download-only") {
+    guard mode == "unified" || mode.hasPrefix("stream-") else {
+        print("--download-only fetches Nemotron Unified models. Supply local weights for " + mode + ".")
+        exit(1)
+    }
     let directory = modelsDir.appendingPathComponent(Repo.nemotronUnified.folderName)
     if !NemotronUnified.isComplete(directory) {
         try await ModelHub.download(
@@ -108,6 +121,29 @@ var transcribe: (_ samples: [Float], _ language: String) async throws -> String
 var lastFinishSeconds = 0.0
 var finishTimes: [Double] = []
 switch mode {
+case "cohere-nano":
+    let models = try await CoherePipeline.loadModels(
+        encoderDir: modelsDir, decoderDir: modelsDir, vocabDir: modelsDir, model: .transcribe2Nano
+    )
+    let pipeline = CoherePipeline()
+    transcribe = { samples, code in
+        let language = CohereAsrConfig.Language(rawValue: code)
+        guard autoPrompt || language != nil else {
+            throw NSError(domain: "bench", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unsupported Cohere language: " + code])
+        }
+        let result = try await pipeline.transcribeLong(audio: samples, models: models, language: autoPrompt ? nil : language)
+        guard result.cappedWindows == 0 else {
+            throw NSError(domain: "bench", code: 4, userInfo: [NSLocalizedDescriptionKey: "Cohere exhausted its decoder window"])
+        }
+        return result.text
+    }
+case "phonon":
+    let models = try AsrModels.loadLocal(from: modelsDir, version: .phonon25)
+    let manager = AsrManager(config: .default, models: models)
+    transcribe = { samples, code in
+        var state = try await TdtDecoderState(decoderLayers: manager.decoderLayerCount)
+        return try await manager.transcribe(samples, decoderState: &state, language: autoPrompt ? nil : Language(rawValue: code)).text
+    }
 case "legacy":
     // Cached reference for the before/after Auto comparison. Mirrors the old
     // app's 1120 ms tier, 350 ms primer and generic leaked-token filter.

@@ -2,7 +2,7 @@ import FluidAudio
 import Foundation
 
 /// Measures the same Auto session helper compiled by the app and harness.
-final class FinalReplayExperiment {
+actor FinalReplayExperiment {
     private let directory: URL
     private var primary: StreamingUnifiedAsrManager?
 

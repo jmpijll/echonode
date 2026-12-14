@@ -54,7 +54,7 @@ struct AutoLockMetrics: Codable {
 /// The old manager stays resident while loading its replacement, as in the
 /// app. Prefix mode keeps Auto as a fallback when replay disagrees with text
 /// already on screen. Immediate mode measures that disagreement explicitly.
-final class AutoLockExperiment {
+actor AutoLockExperiment {
     private let directory: URL
     private let configuration: AutoLockConfiguration
     private var auto: StreamingUnifiedAsrManager?

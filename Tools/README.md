@@ -30,14 +30,14 @@ mean WER per engine × language against `baseline.json`. It **fails closed**
 a skipped item, an engine load or recognition error, a non-finite/negative
 WER, or a WER regression past `max(+3 points, 1.5× baseline)` all fail the
 gate. The required coverage is fixed in `Bench` before any task is built —
-the six standing engines × the five standing languages × profile, never read
+the seven engine paths × the five standing languages × profile, never read
 from the baseline and never derived from the tasks that were constructed — and
 the constructed task list must match the canonical corpus manifest, so a
 truncated baseline, task list or result set all fail instead of shrinking the
 check. Results are matched to the manifest on the whole item identity (id,
 language, profile), so a relabelled result cannot cover a different item, and
 one outside the canonical set is reported as an unexpected identity. The pass
-line reports the cells actually compared (30 clean cells) and the items
+line reports the cells actually compared (35 clean cells) and the items
 actually measured — never the baseline's total cell count. Re-record
 the baseline only deliberately, with `bench --write-baseline`; the gate never
 writes it.
@@ -123,13 +123,15 @@ explicit-path CTC fallback on the standing multilingual jargon cases. Use the is
 ## ModelWatch/ — FluidAudio candidate sandbox
 
 The standing place to audition new speech models that FluidAudio supports before the app or the
-main harness bumps. It pins its own FluidAudio version (0.18.3), reads the harness's
+main harness bumps. It pins its own FluidAudio version (0.18.7), reads the harness's
 `export-manifest` output and writes a gitignored `modelwatch-<mode>-report.json` in the bench
 record shape. Modes: `lite` (Nemotron 3.5 Transcribe Lite), `unified` (Nemotron Unified 0.6B
 offline), `legacy` (cached Nemotron 3.5 reference) and `stream-<left>_<chunk>_<right>` (its streaming encoder, fed 160 ms buffers). Pass a
 scratch models directory, never the app's model cache. Streaming mode loads cached files locally.
-Use `--auto` to compare the Auto prompt against explicit languages, and `--primer` to test
-350 ms of leading silence. Reports have separate `-auto` / `-primer` suffixes. The probe logs
+For offline candidates, `cohere-nano` takes the q8 directory containing the v3 encoder, v4 decoder, vocabulary and word-alignment files.
+`phonon` takes the directory containing the Phonon‑2.5 ANE encoder and its companion files. Both use the manifest language by default.
+Use `--auto` to omit the language hint. For streaming models, `--primer` tests 350 ms of leading silence.
+Reports have separate `-auto` / `-primer` suffixes. The streaming probe logs
 partial count and prefix rewrites, confidence range, detected language, and manager-switch time.
 `--switch-test` repeats one clip per language three times with the app's candidate-before-cleanup order.
 For Auto-policy experiments, `--trace` retains audio-clock partials and language confidence

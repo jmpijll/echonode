@@ -13,7 +13,7 @@ let package = Package(
     name: "ModelWatch",
     platforms: [.macOS("15.0")],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.3", traits: ["Diarizer"])
+        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.7", traits: ["Diarizer"])
     ],
     targets: [
         .executableTarget(
