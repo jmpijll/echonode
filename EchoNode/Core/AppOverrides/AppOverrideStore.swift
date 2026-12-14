@@ -75,6 +75,10 @@ import SwiftData
         return BrowserURLReader.currentURL(forBundleID: bundleID)
     }
 
+    private nonisolated static let invalidHostCharacters = CharacterSet(charactersIn: "@/?#")
+        .union(.whitespacesAndNewlines)
+        .union(.controlCharacters)
+
     /// Extracts a clean lowercased host from a typed or pasted site pattern
     /// (e.g. `"https://mail.google.com/inbox"`, `"mail.google.com/inbox"`,
     /// or `"mail.google.com."` → `"mail.google.com"`). Returns `nil` when no
@@ -82,10 +86,23 @@ import SwiftData
     nonisolated static func normalizedHostPattern(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        let candidate = trimmed.contains("://") ? trimmed : "https://\(trimmed)"
+        let candidate = hasLeadingScheme(trimmed) ? trimmed : "https://\(trimmed)"
         guard let rawHost = URLComponents(string: candidate)?.host else { return nil }
         let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
-        return host.isEmpty ? nil : host
+        guard !host.isEmpty, host.rangeOfCharacter(from: Self.invalidHostCharacters) == nil else { return nil }
+        return host
+    }
+
+    /// Checks for a leading RFC 3986 scheme (`^[A-Za-z][A-Za-z0-9+.-]*://`) so
+    /// a `"://"` inside a query string (e.g. `example.com/path?next=https://other`)
+    /// is not mistaken for a scheme.
+    private nonisolated static func hasLeadingScheme(_ string: String) -> Bool {
+        guard let delimiter = string.range(of: "://") else { return false }
+        let scheme = string[..<delimiter.lowerBound]
+        guard let first = scheme.first, first.isASCII, first.isLetter else { return false }
+        return scheme.dropFirst().allSatisfy { char in
+            char.isASCII && (char.isLetter || char.isNumber || char == "+" || char == "-" || char == ".")
+        }
     }
 
     /// Finds or creates the override record for `bundleID` and applies
@@ -128,6 +145,14 @@ import SwiftData
         save()
     }
 
+    /// Mutates an existing site rule by object identity so legacy stores holding
+    /// duplicate normalized patterns (e.g. `example.com` and `example.com.`)
+    /// always edit the exact row the user interacted with.
+    func updateURLOverride(_ rule: URLOverride, _ mutate: (URLOverride) -> Void) {
+        mutate(rule)
+        save()
+    }
+
     func deleteURLOverride(_ override: URLOverride, from appOverride: AppOverride) {
         appOverride.urlOverrides.removeAll { $0 === override }
         context.delete(override)
@@ -138,9 +163,9 @@ import SwiftData
     /// specific to least specific) — an exact host match, or `url`'s host
     /// being a subdomain of the rule's pattern (`mail.google.com` matches
     /// both `mail.google.com` and `google.com`, in that order, while a
-    /// `google.com` tab does not match `mail.google.com`). Each property
-    /// resolves through this list in order before falling back to the app
-    /// override.
+    /// `google.com` tab does not match `mail.google.com`). Equal-length
+    /// legacy duplicates tie-break deterministically, preferring an exact
+    /// canonical `urlPattern == normalized` match and then lexical order.
     private func matchingURLOverrides(_ appOverride: AppOverride, url: String?) -> [URLOverride] {
         guard let url,
               let rawHost = URLComponents(string: url)?.host,
@@ -152,7 +177,17 @@ import SwiftData
                 guard host == pattern || host.hasSuffix(".\(pattern)") else { return nil }
                 return (rule, pattern)
             }
-            .sorted { $0.pattern.count > $1.pattern.count }
+            .sorted { lhs, rhs in
+                if lhs.pattern.count != rhs.pattern.count {
+                    return lhs.pattern.count > rhs.pattern.count
+                }
+                let lhsCanonical = lhs.rule.urlPattern == lhs.pattern
+                let rhsCanonical = rhs.rule.urlPattern == rhs.pattern
+                if lhsCanonical != rhsCanonical {
+                    return lhsCanonical
+                }
+                return lhs.rule.urlPattern < rhs.rule.urlPattern
+            }
             .map(\.rule)
     }
 

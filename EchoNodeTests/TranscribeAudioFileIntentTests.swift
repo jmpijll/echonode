@@ -49,11 +49,15 @@ struct TranscribeAudioFileIntentTests {
 
         for key in [
             "Audio File",
+            "Dictation for this site",
+            "Disabled",
+            "Enabled",
             "EchoNode isn't ready yet — try again in a moment.",
             "EchoNode's Speech Engine is still downloading — try again once it's ready."
         ] {
             #expect(strings[key] != nil, "Missing catalog key: \(key)")
         }
+        #expect(strings["Disable dictation for this site"] == nil)
 
         let incomplete = strings.compactMap { key, entry -> String? in
             guard let localizations = entry["localizations"] as? [String: Any],

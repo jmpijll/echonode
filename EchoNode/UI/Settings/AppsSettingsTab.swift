@@ -60,7 +60,7 @@ struct AppsSettingsTab: View {
             if case .toneDefaults = requestedSelection {
                 requestedSelection = listEntries.first.map { .app($0.bundleID) }
             }
-        } else if ["Site Rules", "Disable dictation for this site", "Detect Current URL"].contains(request.target.label),
+        } else if ["Site Rules", "Dictation for this site", "Detect Current URL"].contains(request.target.label),
                   let browser = listEntries.first(where: { BrowserURLReader.isKnownBrowser($0.bundleID) }) {
             requestedSelection = .app(browser.bundleID)
         }
@@ -186,7 +186,7 @@ struct AppsSettingsTab: View {
                     SiteRulesRows(override: override, store: dependencies.appOverrides)
                 }
                 .settingsAnchor(.apps, "Site Rules")
-                .settingsAnchor(.apps, override.urlOverrides.isEmpty ? "Disable dictation for this site" : "Site rule fallback")
+                .settingsAnchor(.apps, override.urlOverrides.isEmpty ? "Dictation for this site" : "Site rule fallback")
             }
             Section {
                 Button(role: .destructive) {
@@ -327,7 +327,7 @@ private struct AppOverrideRow: View {
 
     private var selectableEngines: [TranscriptionEngineKind] {
         let current = override.transcriptionEngine.flatMap(TranscriptionEngineKind.init(persisted:))
-        return dependencies.settings.selectableEngines(including: current)
+        return dependencies.settings.overrideSelectableEngines(including: current)
     }
 
     private var transcriptionEngineBinding: Binding<TranscriptionEngineKind?> {
