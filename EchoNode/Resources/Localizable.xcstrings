@@ -2177,6 +2177,22 @@
         }
       }
     },
+    "Draft notes could not be generated. The speaker transcript is ready below.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft notes could not be generated. The speaker transcript is ready below."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De conceptnotities konden niet worden gemaakt. Het transcript met sprekers staat hieronder."
+          }
+        }
+      }
+    },
     "Draft notes could not be generated. The speaker transcript was saved.": {
       "localizations": {
         "en": {
@@ -5485,22 +5501,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Het aantal sprekers kan onjuist zijn. De notities zijn een concept; controleer ze aan de hand van de opname."
-          }
-        }
-      }
-    },
-    "Speaker name": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Speaker name"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Naam van spreker"
           }
         }
       }

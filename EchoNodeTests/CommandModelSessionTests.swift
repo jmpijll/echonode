@@ -85,9 +85,52 @@ struct CommandModelSessionTests {
         ) == .cancelled)
     }
 
+    /// A cancelled task never reaches the model, so no prompt is ever generated
+    /// for it.
+    @Test func aTaskCancelledBeforeGenerationNeverCallsTheModel() async {
+        let recorder = GenerationRecorder()
+        let session = CommandModelSession(availability: { true }, generate: { _, _ in
+            await recorder.recordCall()
+            return "Rewritten text"
+        })
+        let run = Task { () -> CommandModelResult in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await session.run(instruction: "Make it shorter", selectedText: "text")
+        }
+        #expect(await run.value == .cancelled)
+        #expect(await recorder.calls == 0)
+    }
+
+    /// A task cancelled while the model is answering must never deliver that
+    /// answer to insertion or History.
+    @Test func aTaskCancelledWhileTheModelAnswersNeverSucceeds() async {
+        let session = CommandModelSession(availability: { true }, generate: { _, _ in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return "Rewritten text"
+        })
+        let run = Task { () -> CommandModelResult in
+            await session.run(instruction: "Make it shorter", selectedText: "text")
+        }
+        #expect(await run.value == .cancelled)
+        #if DEBUG
+            // The response was never recorded as a fresh demand response.
+            #expect(await session.latencyResponseCount == 0)
+        #endif
+    }
+
     @Test func otherFailuresKeepTheFrameworksDescription() async {
         #expect(await failingSession { StubError(message: "The model refused.") }.run(
             instruction: "Make it shorter", selectedText: "text"
         ) == .failed("The model refused."))
+    }
+}
+
+/// Counts model calls, so a test can prove a cancelled task never reached the
+/// response closure.
+private actor GenerationRecorder {
+    private(set) var calls = 0
+
+    func recordCall() {
+        calls += 1
     }
 }

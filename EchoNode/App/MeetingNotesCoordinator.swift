@@ -41,7 +41,10 @@ nonisolated enum MeetingNotesStage: Equatable {
     private let cancelPreparation: @MainActor () -> Void
     private var task: Task<Void, Never>?
     /// The run currently allowed to publish; `nil` between runs.
-    private var activeRunID: UUID?
+    private(set) var activeRunID: UUID?
+    /// Progress is accepted until terminal cleanup begins, so a callback landing
+    /// while `finish()` is suspended cannot repopulate `progress`.
+    private(set) var acceptsProgress = false
     private(set) var stage: MeetingNotesStage = .idle
     private(set) var result: MeetingNotesResult?
     /// The stage that threw, kept after `stage` becomes `.failed` so a
@@ -72,6 +75,7 @@ nonisolated enum MeetingNotesStage: Equatable {
         guard task == nil, appState.phase == .idle, canStart(), appState.transition(to: .transcribingFile) else { return false }
         let runID = UUID()
         activeRunID = runID
+        acceptsProgress = true
         result = nil
         error = nil
         failedStage = nil
@@ -88,6 +92,7 @@ nonisolated enum MeetingNotesStage: Equatable {
     func reset() {
         guard task == nil else { return }
         activeRunID = nil
+        acceptsProgress = false
         result = nil
         error = nil
         failedStage = nil
@@ -106,14 +111,22 @@ nonisolated enum MeetingNotesStage: Equatable {
 
     /// A progress callback that only publishes for `runID` while it is still
     /// `stage`. The stage check alone would let a late callback from a previous
-    /// run write into a newer run that happens to hold the same stage.
+    /// run write into a newer run that happens to hold the same stage, so the run
+    /// identity and the live-progress flag are both required.
     private func progressCallback(runID: UUID, stage expected: MeetingNotesStage) -> @Sendable (Int, Int) -> Void {
         { [weak self] completed, total in
             Task { @MainActor [weak self] in
-                guard let self, activeRunID == runID, stage == expected, total > 0 else { return }
-                progress = Double(completed) / Double(total)
+                self?.applyProgress(completed: completed, total: total, runID: runID, stage: expected)
             }
         }
+    }
+
+    /// The single gate every progress callback goes through: only the run that is
+    /// still active, in the stage the progress belongs to, and only until terminal
+    /// cleanup starts, may publish.
+    func applyProgress(completed: Int, total: Int, runID: UUID, stage expected: MeetingNotesStage) {
+        guard acceptsProgress, activeRunID == runID, stage == expected, total > 0 else { return }
+        progress = Double(completed) / Double(total)
     }
 
     private func transcriptLines(fileURL: URL, runID: UUID) async throws -> ([MeetingTranscriptLine], TimeInterval) {
@@ -133,6 +146,7 @@ nonisolated enum MeetingNotesStage: Equatable {
         var completed: MeetingNotesResult?
         var thrown: (any Error)?
         var thrownDuring: MeetingNotesStage?
+        var wasCancelled = false
         do {
             let (lines, duration) = try await transcriptLines(fileURL: fileURL, runID: runID)
             var notes: [String] = []
@@ -154,16 +168,23 @@ nonisolated enum MeetingNotesStage: Equatable {
             }
             completed = MeetingNotesResult(lines: lines, notes: notes, duration: duration, notesFailed: notesFailed)
         } catch {
+            // A stage that threw `CancellationError` is a cancellation even if it
+            // did not cancel the surrounding task (a dependency closing early),
+            // never a plain failure.
+            wasCancelled = error is CancellationError
             thrown = error
             thrownDuring = stage
         }
+        // Stop accepting progress before cleanup: a late callback from this run
+        // must not repopulate `progress` while `finish()` is suspended.
+        acceptsProgress = false
         progress = nil
         // Final cleanup runs before any terminal state is published: the run can
         // still be cancelled while it finishes, so a `.completed` published
         // first would have to be retracted right after.
         await finish()
         progress = nil
-        if Task.isCancelled || activeRunID != runID {
+        if Task.isCancelled || wasCancelled || activeRunID != runID {
             stage = .cancelled
         } else if let completed {
             result = completed
