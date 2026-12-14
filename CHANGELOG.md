@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.1] - 2026-12-14
+
 ### Fixed
 
 - Updated FluidAudio from 0.18.3 to 0.18.7. The update repairs missed speech near the end of long Parakeet recordings, preserves the final audio frame in Unified dictation, and improves custom vocabulary matching around punctuation. It also corrects how Meeting Notes groups speaker segments.
@@ -709,7 +711,8 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.3.0...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.3.1...HEAD
+[4.3.1]: https://github.com/jmpijll/echonode/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/jmpijll/echonode/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/jmpijll/echonode/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/jmpijll/echonode/compare/v4.0.0...v4.1.0
