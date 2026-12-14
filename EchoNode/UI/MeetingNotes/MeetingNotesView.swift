@@ -22,9 +22,13 @@ struct MeetingNotesView: View {
                 if running {
                     Button("Cancel") { controller.coordinator.cancel() }
                     if let progress = controller.coordinator.progress {
-                        ProgressView(value: progress).frame(width: 120)
+                        ProgressView(value: progress)
+                            .frame(width: 120)
+                            .accessibilityLabel(Text(progressLabel))
                     } else {
-                        ProgressView().controlSize(.small)
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(Text(progressLabel))
                     }
                 }
                 stageLabel
@@ -32,9 +36,8 @@ struct MeetingNotesView: View {
             if let failure = controller.failure {
                 Text(failure).foregroundStyle(.red)
             }
-            if controller.coordinator.result?.notesFailed == true {
-                Text("Draft notes could not be generated. The speaker transcript was saved.")
-                    .foregroundStyle(.orange)
+            if let warning = controller.warning {
+                Text(warning).foregroundStyle(.orange)
             }
             if controller.coordinator.result != nil {
                 if !controller.speakers.isEmpty {
@@ -46,10 +49,17 @@ struct MeetingNotesView: View {
                 }
                 HStack {
                     if !controller.speakers.isEmpty {
-                        Button("Save Names") { controller.saveNames() }
+                        Button("Save Names") { Task { await controller.save() } }
+                            .disabled(controller.isSaving)
                     }
+                    // Always available once there is a result: with no speakers it
+                    // is still the only way to create or retry the Markdown export.
+                    Button(controller.saveFailed ? String(localized: "Retry Save") : String(localized: "Save Markdown…")) {
+                        Task { await controller.save() }
+                    }
+                    .disabled(controller.isSaving)
                     Button("Copy") { controller.copy() }
-                    if let destination = controller.destination {
+                    if let destination = controller.savedDestination {
                         Text(destination.lastPathComponent).lineLimit(1)
                     }
                 }
@@ -66,12 +76,26 @@ struct MeetingNotesView: View {
             ForEach(controller.speakers, id: \.self) { speaker in
                 HStack {
                     Text(speaker)
-                    TextField("Speaker name", text: Binding(
+                    // The label names the speaker it renames, so VoiceOver reads
+                    // "Name for S1" instead of an identical "Speaker name" per row.
+                    TextField(String(localized: "Name for \(speaker)"), text: Binding(
                         get: { controller.names[speaker, default: speaker] },
                         set: { controller.names[speaker] = $0 }
                     ))
                 }
             }
+        }
+    }
+
+    /// What a progress indicator announces: the stage in progress, not the
+    /// passive label beside it.
+    private var progressLabel: String {
+        switch controller.coordinator.stage {
+        case .transcribing: String(localized: "Transcribing the recording")
+        case .releasingSpeechModel: String(localized: "Releasing speech models")
+        case .diarizing: String(localized: "Identifying speakers")
+        case .summarizing: String(localized: "Writing draft notes")
+        case .idle, .completed, .cancelled, .failed: String(localized: "Meeting notes progress")
         }
     }
 

@@ -307,10 +307,20 @@ import Observation
             let instruction = TextNormalizer.normalize(FillerWordRemover.remove(from: transcript.text, language: enhancementLanguage))
             guard !instruction.isEmpty else { return .silence }
 
-            guard let result = await commandSession.run(instruction: instruction, selectedText: selection) else {
+            switch await commandSession.run(instruction: instruction, selectedText: selection) {
+            case let .succeeded(text):
+                return .completed(CommandResult(instruction: instruction, text: text, engine: engine))
+            case .unavailable:
                 return .unavailable
+            case .contextTooLong:
+                return .contextTooLong
+            case .cancelled:
+                return .cancelled
+            case .emptyOutput:
+                return .emptyOutput
+            case let .failed(message):
+                return .failed(message)
             }
-            return .completed(CommandResult(instruction: instruction, text: result, engine: engine))
         } catch {
             Log.asr.error("Command Mode transcription failed: \(error.localizedDescription, privacy: .public)")
             return .failed(error.localizedDescription)

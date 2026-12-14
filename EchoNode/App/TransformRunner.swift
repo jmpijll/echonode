@@ -20,12 +20,18 @@ final class TransformRunner {
 
     /// Runs a saved Transform preset's instruction via Foundation Models.
     /// Does not insert/record — the caller decides whether/when to, since
-    /// that only happens for a successful `.transformCompleted` outcome.
+    /// that only happens for a successful `.transformCompleted` outcome. A
+    /// failure keeps the selection untouched and names what actually went
+    /// wrong instead of blaming availability for all of them.
     func presetOutcome(_ preset: TransformPreset, selection: String, commandSession: any CommandModelRunning) async -> CommandOutcome {
-        guard let result = await commandSession.run(instruction: preset.instruction, selectedText: selection) else {
-            return .unavailable
+        switch await commandSession.run(instruction: preset.instruction, selectedText: selection) {
+        case let .succeeded(text): .transformCompleted(presetName: preset.name, text: text)
+        case .unavailable: .unavailable
+        case .contextTooLong: .contextTooLong
+        case .cancelled: .cancelled
+        case .emptyOutput: .emptyOutput
+        case let .failed(message): .failed(message)
         }
-        return .transformCompleted(presetName: preset.name, text: result)
     }
 
     /// Inserts a Transform/casing result into the frontmost app and

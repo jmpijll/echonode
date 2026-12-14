@@ -35,19 +35,19 @@ private struct StubVAD: VoiceActivityDetecting {
 
 private actor StubCommandModel: CommandModelRunning {
     let available: Bool
-    let output: String?
+    let result: CommandModelResult
 
-    init(available: Bool = true, output: String? = "Rewritten text") {
+    init(available: Bool = true, result: CommandModelResult = .succeeded("Rewritten text")) {
         self.available = available
-        self.output = output
+        self.result = result
     }
 
     nonisolated var isAvailable: Bool {
         available
     }
 
-    func run(instruction: String, selectedText: String?) async -> String? {
-        output
+    func run(instruction: String, selectedText: String?) async -> CommandModelResult {
+        result
     }
 }
 
@@ -75,7 +75,7 @@ struct CommandModeTransformHUDTests {
         private let defaults: UserDefaults
         private let tempDirectory: URL
 
-        init(selectedText: String = "hello world", modelOutput: String? = "Rewritten text") throws {
+        init(selectedText: String = "hello world", modelResult: CommandModelResult = .succeeded("Rewritten text")) throws {
             suiteName = "CommandModeTransformHUDTests.\(UUID().uuidString)"
             defaults = try #require(UserDefaults(suiteName: suiteName))
             defaults.removePersistentDomain(forName: suiteName)
@@ -129,7 +129,7 @@ struct CommandModeTransformHUDTests {
                 audio: audio, hud: hud, vad: StubVAD(), modelManager: modelManager, insertion: insertion,
                 history: history, dictionary: DictionaryStore(context: container.mainContext),
                 appOverrides: AppOverrideStore(context: container.mainContext),
-                commandSession: StubCommandModel(output: modelOutput), soundFeedback: SoundFeedback(settings: settings),
+                commandSession: StubCommandModel(result: modelResult), soundFeedback: SoundFeedback(settings: settings),
                 systemAudioMuter: SystemAudioMuter(settings: settings),
                 transformRunner: TransformRunner(insertion: insertion, history: history),
                 prewarmer: DictationPrewarmer(appState: appState, polisher: NoOpPrewarming(), allowsPrewarming: { false }),
@@ -148,9 +148,9 @@ struct CommandModeTransformHUDTests {
 
     private func makeHarness(
         selectedText: String = "hello world",
-        modelOutput: String? = "Rewritten text"
+        modelResult: CommandModelResult = .succeeded("Rewritten text")
     ) throws -> Harness {
-        try Harness(selectedText: selectedText, modelOutput: modelOutput)
+        try Harness(selectedText: selectedText, modelResult: modelResult)
     }
 
     private func showActiveUndoOffer(in harness: Harness) {
@@ -203,8 +203,8 @@ struct CommandModeTransformHUDTests {
         #expect(harness.hud.isPanelVisible)
     }
 
-    @Test func runTransformHidesHUDWhenModelReturnsNilAfterEnteringGenerating() async throws {
-        let harness = try makeHarness(modelOutput: nil)
+    @Test func runTransformHidesHUDWhenTheModelProducesNothing() async throws {
+        let harness = try makeHarness(modelResult: .emptyOutput)
         defer { harness.cleanup() }
         showActiveUndoOffer(in: harness)
 
@@ -212,9 +212,55 @@ struct CommandModeTransformHUDTests {
         await harness.coordinator.runTransform(preset)
 
         #expect(harness.appState.phase == .idle)
-        if case .unavailable = harness.coordinator.lastOutcome {} else {
-            Issue.record("Expected unavailable outcome")
+        if case .emptyOutput = harness.coordinator.lastOutcome {} else {
+            Issue.record("Expected an empty-output outcome")
         }
         #expect(!harness.hud.isPanelVisible)
+    }
+
+    /// Every failure keeps the selection exactly as it was: nothing is inserted,
+    /// nothing is written to History, and the status names what went wrong
+    /// instead of blaming Apple Intelligence for all of them.
+    @Test(arguments: [
+        CommandModelResult.unavailable, .contextTooLong, .cancelled, .emptyOutput, .failed("The model refused.")
+    ])
+    func aFailedModelResultLeavesTheSelectionUntouched(failed result: CommandModelResult) async throws {
+        let harness = try makeHarness(modelResult: result)
+        defer { harness.cleanup() }
+
+        let preset = TransformPreset(name: "Polish", instruction: "Improve clarity", sortOrder: 0)
+        await harness.coordinator.runTransform(preset)
+
+        #expect(harness.appState.phase == .idle)
+        #expect(harness.platform.accessibilityWrites.isEmpty)
+        #expect(harness.platform.pasteboardString == nil)
+        #expect(harness.platform.field?.text == "hello world")
+        #expect(harness.platform.selectedTextValue == "hello world")
+        try #expect(harness.container.mainContext.fetch(FetchDescriptor<DictationHistoryEntry>()).isEmpty)
+        switch (result, harness.coordinator.lastOutcome) {
+        case (.unavailable, .unavailable), (.contextTooLong, .contextTooLong),
+             (.cancelled, .cancelled), (.emptyOutput, .emptyOutput):
+            break
+        case let (.failed(expected), .failed(actual)):
+            #expect(actual == expected)
+        default:
+            Issue.record("Outcome \(String(describing: harness.coordinator.lastOutcome)) does not match \(result)")
+        }
+    }
+
+    @Test func aSuccessfulTransformStillRewritesTheSelection() async throws {
+        let harness = try makeHarness(modelResult: .succeeded("Rewritten text"))
+        defer { harness.cleanup() }
+
+        let preset = TransformPreset(name: "Polish", instruction: "Improve clarity", sortOrder: 0)
+        await harness.coordinator.runTransform(preset)
+
+        #expect(harness.platform.accessibilityWrites == ["Rewritten text"])
+        if case let .transformCompleted(name, text) = harness.coordinator.lastOutcome {
+            #expect(name == "Polish")
+            #expect(text == "Rewritten text")
+        } else {
+            Issue.record("Expected a completed transform")
+        }
     }
 }

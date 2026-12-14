@@ -107,7 +107,7 @@
                 let before = configuration.command ? await command.latencyResponseCount : await polisher.latencyResponseCount
                 let start = ContinuousClock.now
                 let result: String? = if configuration.command {
-                    await command.run(instruction: "Make this text more concise.", selectedText: input)
+                    await commandText(command.run(instruction: "Make this text more concise.", selectedText: input))
                 } else {
                     await polisher.polish(input, context: nil, configuration: configurationForPolish)
                 }
@@ -225,6 +225,14 @@
                 }
                 try await Task.sleep(for: .seconds(30), tolerance: .zero)
             }
+        }
+
+        /// The study only measures latency, so any typed failure is just "no text".
+        private static func commandText(_ result: CommandModelResult) -> String? {
+            if case let .succeeded(text) = result {
+                return text
+            }
+            return nil
         }
 
         private static func seconds(since start: ContinuousClock.Instant) -> Double {
