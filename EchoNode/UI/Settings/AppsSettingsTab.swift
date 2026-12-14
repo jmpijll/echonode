@@ -14,6 +14,7 @@ struct AppsSettingsTab: View {
 
     @State private var requestedSelection: AppsPaneSelection?
     @State private var newBundleID = ""
+    @State private var installedApps: [InstalledApplication] = InstalledApplicationDirectory.cachedAll()
 
     private static let listWidth: CGFloat = 220
 
@@ -42,6 +43,9 @@ struct AppsSettingsTab: View {
             giveCategorizedAppsAnOverride()
             selectRequestedApp()
         }
+        .task {
+            installedApps = await InstalledApplicationDirectory.loadAll()
+        }
         .onChange(of: dependencies.microphoneSectionRequest.count) { selectRequestedApp() }
         .onChange(of: overrides.map(\.bundleID)) { _, bundleIDs in
             AppIconCache.shared.prune(keeping: Set(bundleIDs))
@@ -68,7 +72,7 @@ struct AppsSettingsTab: View {
 
     private var listEntries: [AppListEntry] {
         let installed = Dictionary(
-            InstalledApplicationDirectory.all().map { ($0.bundleID, $0.displayName) },
+            installedApps.map { ($0.bundleID, $0.displayName) },
             uniquingKeysWith: { first, _ in first }
         )
         return AppsListModel.entries(bundleIDs: overrides.map(\.bundleID)) { installed[$0] ?? $0 }
@@ -201,6 +205,7 @@ struct AppsSettingsTab: View {
     private func addPickedApp() {
         let bundleID = newBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !bundleID.isEmpty else { return }
+        installedApps = InstalledApplicationDirectory.cachedAll()
         dependencies.appOverrides.update(bundleID: bundleID) { _ in }
         requestedSelection = .app(bundleID)
         newBundleID = ""

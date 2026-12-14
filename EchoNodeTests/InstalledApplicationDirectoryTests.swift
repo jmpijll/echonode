@@ -4,17 +4,23 @@ import os
 import Testing
 
 struct InstalledApplicationDirectoryTests {
-    private final nonisolated class AsyncSignal: @unchecked Sendable {
+    private final nonisolated class AsyncCountdown: @unchecked Sendable {
         private struct State {
-            var signaled = false
+            var remaining: Int
             var waiters: [CheckedContinuation<Void, Never>] = []
         }
 
-        private let state = OSAllocatedUnfairLock(initialState: State())
+        private let state: OSAllocatedUnfairLock<State>
+
+        init(count: Int) {
+            state = OSAllocatedUnfairLock(initialState: State(remaining: max(0, count)))
+        }
 
         func signal() {
             let waiters: [CheckedContinuation<Void, Never>] = state.withLock { state in
-                state.signaled = true
+                guard state.remaining > 0 else { return [] }
+                state.remaining -= 1
+                guard state.remaining == 0 else { return [] }
                 let pending = state.waiters
                 state.waiters = []
                 return pending
@@ -27,7 +33,7 @@ struct InstalledApplicationDirectoryTests {
         func wait() async {
             await withCheckedContinuation { continuation in
                 let shouldResume = state.withLock { state -> Bool in
-                    if state.signaled {
+                    if state.remaining == 0 {
                         return true
                     }
                     state.waiters.append(continuation)
@@ -40,12 +46,16 @@ struct InstalledApplicationDirectoryTests {
         }
     }
 
-    private nonisolated static func app(_ name: String, bundleID: String) -> InstalledApplication {
-        InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: "/Applications/\(name).app")
+    private nonisolated static func app(
+        _ name: String,
+        bundleID: String,
+        path: String? = nil
+    ) -> InstalledApplication {
+        InstalledApplication(bundleID: bundleID, displayName: name, bundlePath: path ?? "/Applications/\(name).app")
     }
 
-    @Test func concurrentColdLoadsShareASingleScan() async {
-        let scanStarted = AsyncSignal()
+    @Test func cachedLookupsNeverTriggerOrBlockOnAColdScanWhileAsyncLoadPopulatesCache() async {
+        let scanStarted = AsyncCountdown(count: 1)
         let allowScanFinish = DispatchSemaphore(value: 0)
         let scanCount = OSAllocatedUnfairLock(initialState: 0)
 
@@ -53,11 +63,50 @@ struct InstalledApplicationDirectoryTests {
             scanCount.withLock { $0 += 1 }
             scanStarted.signal()
             allowScanFinish.wait()
-            return [
-                Self.app("Zed", bundleID: "dev.zed.Zed"),
-                Self.app("Alpha", bundleID: "com.example.alpha")
-            ]
+            return [Self.app("Safari", bundleID: "com.apple.Safari")]
         }
+
+        // Synchronous cached lookups on a cold directory must not trigger a scan.
+        #expect(directory.cachedAll().isEmpty)
+        #expect(directory.cachedDisplayName(forBundleID: "com.apple.Safari") == "com.apple.Safari")
+        #expect(scanCount.withLock { $0 } == 0)
+
+        // Start a cold background scan and verify cached lookups still return immediately without blocking.
+        let loadTask = Task { await directory.loadAll() }
+        await scanStarted.wait()
+
+        #expect(directory.cachedAll().isEmpty)
+        #expect(directory.cachedDisplayName(forBundleID: "com.apple.Safari") == "com.apple.Safari")
+
+        allowScanFinish.signal()
+        let loaded = await loadTask.value
+
+        #expect(loaded.map(\.bundleID) == ["com.apple.Safari"])
+        #expect(directory.cachedAll().map(\.bundleID) == ["com.apple.Safari"])
+        #expect(directory.cachedDisplayName(forBundleID: "com.apple.Safari") == "Safari")
+        #expect(scanCount.withLock { $0 } == 1)
+    }
+
+    @Test func concurrentColdLoadsShareASingleScanDeterministically() async {
+        let scanStarted = AsyncCountdown(count: 1)
+        let followersJoined = AsyncCountdown(count: 5)
+        let allowScanFinish = DispatchSemaphore(value: 0)
+        let scanCount = OSAllocatedUnfairLock(initialState: 0)
+
+        let directory = InstalledApplicationDirectory(
+            scanner: {
+                scanCount.withLock { $0 += 1 }
+                scanStarted.signal()
+                allowScanFinish.wait()
+                return [
+                    Self.app("Zed", bundleID: "dev.zed.Zed"),
+                    Self.app("Alpha", bundleID: "com.example.alpha")
+                ]
+            },
+            onJoinInFlightScan: {
+                followersJoined.signal()
+            }
+        )
 
         let results = await withTaskGroup(of: [InstalledApplication].self, returning: [[InstalledApplication]].self) { group in
             for _ in 0 ..< 6 {
@@ -66,7 +115,8 @@ struct InstalledApplicationDirectoryTests {
                 }
             }
             await scanStarted.wait()
-            try? await Task.sleep(for: .milliseconds(30))
+            // Wait until all 5 sibling callers have genuinely attached to the in-flight scan.
+            await followersJoined.wait()
             allowScanFinish.signal()
 
             var collected: [[InstalledApplication]] = []
@@ -83,23 +133,29 @@ struct InstalledApplicationDirectoryTests {
         }
     }
 
-    @Test func concurrentSyncAndAsyncColdCallersShareASingleScan() async {
-        let scanStarted = AsyncSignal()
+    @Test func concurrentSyncAndAsyncColdCallersShareASingleScanDeterministically() async {
+        let scanStarted = AsyncCountdown(count: 1)
+        let followerJoined = AsyncCountdown(count: 1)
         let allowScanFinish = DispatchSemaphore(value: 0)
         let scanCount = OSAllocatedUnfairLock(initialState: 0)
 
-        let directory = InstalledApplicationDirectory {
-            scanCount.withLock { $0 += 1 }
-            scanStarted.signal()
-            allowScanFinish.wait()
-            return [Self.app("Notes", bundleID: "com.apple.Notes")]
-        }
+        let directory = InstalledApplicationDirectory(
+            scanner: {
+                scanCount.withLock { $0 += 1 }
+                scanStarted.signal()
+                allowScanFinish.wait()
+                return [Self.app("Notes", bundleID: "com.apple.Notes")]
+            },
+            onJoinInFlightScan: {
+                followerJoined.signal()
+            }
+        )
 
         let syncTask = Task.detached { directory.all() }
         let asyncTask = Task { await directory.loadAll() }
 
         await scanStarted.wait()
-        try? await Task.sleep(for: .milliseconds(30))
+        await followerJoined.wait()
         allowScanFinish.signal()
 
         let syncResult = await syncTask.value
@@ -111,7 +167,7 @@ struct InstalledApplicationDirectoryTests {
     }
 
     @Test func concurrentRegistrationsAndInFlightScanNeverLoseAnApp() async {
-        let scanStarted = AsyncSignal()
+        let scanStarted = AsyncCountdown(count: 1)
         let allowScanFinish = DispatchSemaphore(value: 0)
 
         let directory = InstalledApplicationDirectory {
@@ -149,6 +205,52 @@ struct InstalledApplicationDirectoryTests {
         let afterWarmRegistrations = directory.all()
         let allExpectedIDs = Set(["com.apple.mail"] + (0 ..< 24).map { "com.example.custom.\($0)" })
         #expect(Set(afterWarmRegistrations.map(\.bundleID)) == allExpectedIDs)
+    }
+
+    @Test func registeringAnAlternateCopyOfAScannedBundleIDSurvivesRefreshThatDropsOriginal() async {
+        let refreshStarted = AsyncCountdown(count: 1)
+        let allowRefreshFinish = DispatchSemaphore(value: 0)
+        let scanStep = OSAllocatedUnfairLock(initialState: 0)
+
+        let originalMail = Self.app("Mail", bundleID: "com.apple.mail", path: "/Applications/Mail.app")
+        let alternateMail = Self.app("Mail Beta", bundleID: "com.apple.mail", path: "/Users/test/Apps/Mail.app")
+
+        let directory = InstalledApplicationDirectory {
+            let step = scanStep.withLock { value -> Int in
+                value += 1
+                return value
+            }
+            if step == 1 {
+                return [originalMail]
+            }
+            if step == 2 {
+                refreshStarted.signal()
+                allowRefreshFinish.wait()
+                // Refreshed scan omits originalMail completely.
+                return [Self.app("Safari", bundleID: "com.apple.Safari")]
+            }
+            // Third scan re-includes originalMail; the explicit registration must still win without duplicates.
+            return [originalMail, Self.app("Safari", bundleID: "com.apple.Safari")]
+        }
+
+        let initial = await directory.loadAll()
+        #expect(initial == [originalMail])
+
+        // Start a refresh that will drop originalMail, and register alternateMail mid-refresh.
+        let refreshTask = Task { await directory.refresh() }
+        await refreshStarted.wait()
+        directory.register(alternateMail)
+        allowRefreshFinish.signal()
+
+        let afterDropRefresh = await refreshTask.value
+        let matchingAfterDrop = afterDropRefresh.filter { $0.bundleID == "com.apple.mail" }
+        #expect(matchingAfterDrop == [alternateMail])
+        #expect(Set(afterDropRefresh.map(\.bundleID)) == ["com.apple.mail", "com.apple.Safari"])
+
+        // A later refresh that includes originalMail again keeps alternateMail with no duplicates.
+        let afterRestoreRefresh = await directory.refresh()
+        let matchingAfterRestore = afterRestoreRefresh.filter { $0.bundleID == "com.apple.mail" }
+        #expect(matchingAfterRestore == [alternateMail])
     }
 
     @Test func refreshPicksUpNewAppsAndPreservesRegisteredOnes() async {

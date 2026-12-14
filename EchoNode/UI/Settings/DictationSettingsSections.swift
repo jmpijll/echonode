@@ -13,41 +13,65 @@ nonisolated enum SpokenLanguagesSelection {
         )
     }
 
-    /// Toggles `code` inside `current`. Once the user narrows to a specific set,
-    /// keeps at least one language selected (turn off "Suggest switching
-    /// language" to disable suggestions altogether).
+    /// Unique supported codes from `current`, ordered according to `orderedCodes`.
+    /// Unsupported codes and duplicates are removed so the editor, summary, and
+    /// last-language guard operate strictly on selectable languages. Returns `nil`
+    /// when `current` is `nil` ("All languages").
+    static func normalized(_ current: [String]?, orderedCodes: [String]) -> [String]? {
+        guard let current else { return nil }
+        let supported = Set(orderedCodes)
+        var seen = Set<String>()
+        let uniqueSupported = current
+            .map { $0.lowercased() }
+            .filter { supported.contains($0) && seen.insert($0).inserted }
+        let order = Dictionary(uniqueKeysWithValues: orderedCodes.enumerated().map { ($1, $0) })
+        return uniqueSupported.sorted { (order[$0] ?? .max) < (order[$1] ?? .max) }
+    }
+
+    /// Toggles `code` inside `current`. Bases selection on unique supported
+    /// codes so duplicates or unsupported saved codes can never bypass the
+    /// last-language guard (turn off "Suggest switching language" to disable
+    /// suggestions altogether).
     static func toggling(_ code: String, in current: [String]?, orderedCodes: [String]) -> [String] {
-        guard var codes = current else {
-            return [code]
+        let normalizedCode = code.lowercased()
+        guard Set(orderedCodes).contains(normalizedCode) else {
+            return normalized(current, orderedCodes: orderedCodes) ?? []
         }
-        if codes.contains(code) {
+        guard var codes = normalized(current, orderedCodes: orderedCodes) else {
+            return [normalizedCode]
+        }
+        if codes.contains(normalizedCode) {
             guard codes.count > 1 else { return codes }
-            codes.removeAll { $0 == code }
+            codes.removeAll { $0 == normalizedCode }
         } else {
-            codes.append(code)
+            codes.append(normalizedCode)
         }
         let order = Dictionary(uniqueKeysWithValues: orderedCodes.enumerated().map { ($1, $0) })
         return codes.sorted { (order[$0] ?? .max) < (order[$1] ?? .max) }
     }
 
-    /// Whether `code` can currently be deselected without leaving an empty set.
-    static func canDeselect(_ code: String, in current: [String]?) -> Bool {
-        guard let current, current.contains(code) else { return true }
-        return current.count > 1
+    /// Whether `code` can currently be deselected without leaving zero supported languages.
+    static func canDeselect(_ code: String, in current: [String]?, orderedCodes: [String]) -> Bool {
+        let normalizedCode = code.lowercased()
+        guard let active = normalized(current, orderedCodes: orderedCodes),
+              active.contains(normalizedCode)
+        else { return true }
+        return active.count > 1
     }
 
     /// Compact summary shown on the Settings row.
     static func summary(
         for codes: [String]?,
+        orderedCodes: [String] = orderedCodes(systemCode: nil),
         displayName: (String) -> String = { DictationLanguage(isoCode: $0).displayName }
     ) -> String {
-        guard let codes else {
+        guard let active = normalized(codes, orderedCodes: orderedCodes) else {
             return String(localized: "All languages")
         }
-        guard !codes.isEmpty else {
+        guard !active.isEmpty else {
             return String(localized: "No languages selected")
         }
-        let names = codes.map(displayName)
+        let names = active.map(displayName)
         if names.count <= 3 {
             return names.joined(separator: ", ")
         }
@@ -108,7 +132,7 @@ private struct SpokenLanguagesRow: View {
     var body: some View {
         LabeledContent("Languages you speak") {
             HStack(spacing: 8) {
-                Text(SpokenLanguagesSelection.summary(for: spokenLanguageCodes))
+                Text(SpokenLanguagesSelection.summary(for: spokenLanguageCodes, orderedCodes: orderedCodes))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -123,7 +147,8 @@ private struct SpokenLanguagesRow: View {
     }
 
     private var popoverContent: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let activeCodes = SpokenLanguagesSelection.normalized(spokenLanguageCodes, orderedCodes: orderedCodes)
+        return VStack(alignment: .leading, spacing: 10) {
             Text("EchoNode only suggests switching to languages you select here.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -132,8 +157,12 @@ private struct SpokenLanguagesRow: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(orderedCodes, id: \.self) { code in
-                        let isSelected = spokenLanguageCodes?.contains(code) == true
-                        let canDeselect = SpokenLanguagesSelection.canDeselect(code, in: spokenLanguageCodes)
+                        let isSelected = activeCodes?.contains(code) == true
+                        let canDeselect = SpokenLanguagesSelection.canDeselect(
+                            code,
+                            in: spokenLanguageCodes,
+                            orderedCodes: orderedCodes
+                        )
                         Toggle(
                             DictationLanguage(isoCode: code).displayName,
                             isOn: Binding(

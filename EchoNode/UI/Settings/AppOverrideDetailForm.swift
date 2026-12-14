@@ -54,12 +54,20 @@ struct AppOverrideDetailForm: View {
 
 private struct AppDetailHeader: View {
     let bundleID: String
+    @State private var loadedName: (bundleID: String, name: String)?
+
+    private var displayName: String {
+        if let loadedName, loadedName.bundleID == bundleID {
+            return loadedName.name
+        }
+        return InstalledApplicationDirectory.cachedDisplayName(forBundleID: bundleID)
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             AppIconView(bundleID: bundleID, size: 40)
             VStack(alignment: .leading, spacing: 2) {
-                Text(InstalledApplicationDirectory.displayName(forBundleID: bundleID))
+                Text(displayName)
                     .font(.headline)
                 Text(bundleID)
                     .font(.caption)
@@ -68,6 +76,12 @@ private struct AppDetailHeader: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .task(id: bundleID) {
+            let targetID = bundleID
+            _ = await InstalledApplicationDirectory.loadAll()
+            guard !Task.isCancelled, targetID == bundleID else { return }
+            loadedName = (targetID, InstalledApplicationDirectory.cachedDisplayName(forBundleID: targetID))
+        }
     }
 }
 

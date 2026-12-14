@@ -24,9 +24,12 @@ nonisolated struct InstalledApplication: Identifiable, Hashable {
 /// resolve app names without a first lookup stalling the main actor.
 ///
 /// Cold callers share a single in-flight scan instead of scanning
-/// `/Applications` redundantly, and externally browsed apps added via
-/// `register(_:)` are merged atomically under the same lock so concurrent
-/// scans, refreshes, or registrations can never drop an entry.
+/// `/Applications` redundantly. UI views should read `cachedAll()` /
+/// `cachedDisplayName(forBundleID:)` synchronously and warm the directory with
+/// `loadAll()` in `.task` so the main actor never blocks on filesystem I/O.
+/// Externally browsed apps added via `register(_:)` are stored independently of
+/// the latest scan snapshot and merged atomically so concurrent scans, refreshes,
+/// or duplicate bundle IDs can never drop an explicit registration.
 final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
     static let shared = InstalledApplicationDirectory()
 
@@ -46,9 +49,14 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
 
     private let state = OSAllocatedUnfairLock<State>(initialState: State())
     private let scanner: @Sendable () -> [InstalledApplication]
+    private let onJoinInFlightScan: (@Sendable () -> Void)?
 
-    init(scanner: @escaping @Sendable () -> [InstalledApplication] = InstalledApplicationDirectory.scanStandardDirectories) {
+    init(
+        scanner: @escaping @Sendable () -> [InstalledApplication] = InstalledApplicationDirectory.scanStandardDirectories,
+        onJoinInFlightScan: (@Sendable () -> Void)? = nil
+    ) {
         self.scanner = scanner
+        self.onJoinInFlightScan = onJoinInFlightScan
     }
 
     /// Already-loaded apps if a scan has completed; `nil` while cold.
@@ -56,8 +64,26 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
         state.withLock { $0.merged }
     }
 
+    /// Non-blocking snapshot of known apps (the last merged scan, or any
+    /// explicitly registered apps while cold). Never scans or blocks.
+    func cachedAll() -> [InstalledApplication] {
+        state.withLock { state in
+            if let merged = state.merged {
+                return merged
+            }
+            return Self.sortedByName(Array(state.registered.values))
+        }
+    }
+
+    /// Non-blocking friendly name lookup from the cached snapshot, falling back
+    /// to `bundleID` when the cache is cold or the app isn't installed.
+    func cachedDisplayName(forBundleID bundleID: String) -> String {
+        cachedAll().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
+    }
+
     /// Returns cached installed apps, running at most one single-flight scan
-    /// across concurrent cold callers.
+    /// across concurrent cold callers. Intended for background callers; main-actor
+    /// views should use `cachedAll()` + `loadAll()`.
     func all() -> [InstalledApplication] {
         enum Action {
             case cached([InstalledApplication])
@@ -82,6 +108,7 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
         case let .cached(apps):
             return apps
         case let .wait(waiter):
+            onJoinInFlightScan?()
             waiter.semaphore.wait()
             return waiter.result
         case .scan:
@@ -119,6 +146,7 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
 
         switch action {
         case let .wait(waiter):
+            onJoinInFlightScan?()
             waiter.semaphore.wait()
             return waiter.result
         case .scan:
@@ -132,21 +160,18 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
         await runAsyncScan(forceRefresh: true)
     }
 
-    /// A friendly name for `bundleID`, for surfaces (like History rows)
+    /// A friendly name for `bundleID`, for background surfaces (like Insights)
     /// that only stored the identifier — falls back to the identifier
     /// itself if the app can't be found (e.g. it was since uninstalled).
     func displayName(forBundleID bundleID: String) -> String {
         all().first(where: { $0.bundleID == bundleID })?.displayName ?? bundleID
     }
 
-    /// Adds an app found via `makeApplication(at:)` to the cache atomically so
-    /// concurrent scans, refreshes, or registrations can never drop it.
+    /// Adds an app found via `makeApplication(at:)` independently of the latest
+    /// scan snapshot and merges it atomically so concurrent scans, refreshes, or
+    /// duplicate bundle IDs can never drop the registration.
     func register(_ app: InstalledApplication) {
         state.withLock { state in
-            guard state.registered[app.bundleID] == nil else { return }
-            if let scanned = state.scanned, scanned.contains(where: { $0.bundleID == app.bundleID }) {
-                return
-            }
             state.registered[app.bundleID] = app
             if let scanned = state.scanned {
                 state.merged = Self.merge(scanned: scanned, registered: state.registered)
@@ -158,6 +183,14 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
 
     static var cached: [InstalledApplication]? {
         shared.cached
+    }
+
+    static func cachedAll() -> [InstalledApplication] {
+        shared.cachedAll()
+    }
+
+    static func cachedDisplayName(forBundleID bundleID: String) -> String {
+        shared.cachedDisplayName(forBundleID: bundleID)
     }
 
     static func all() -> [InstalledApplication] {
@@ -225,7 +258,7 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
             case let .cached(apps):
                 continuation.resume(returning: apps)
             case .wait:
-                break
+                onJoinInFlightScan?()
             case .startScan:
                 DispatchQueue.global(qos: .userInitiated).async {
                     _ = self.finishScan(self.scanner())
@@ -311,16 +344,15 @@ final nonisolated class InstalledApplicationDirectory: @unchecked Sendable {
         scanned: [InstalledApplication],
         registered: [String: InstalledApplication]
     ) -> [InstalledApplication] {
-        var seen = Set<String>()
-        var combined: [InstalledApplication] = []
-        combined.reserveCapacity(scanned.count + registered.count)
-        for app in scanned where seen.insert(app.bundleID).inserted {
-            combined.append(app)
+        var byBundleID: [String: InstalledApplication] = [:]
+        byBundleID.reserveCapacity(scanned.count + registered.count)
+        for app in scanned where byBundleID[app.bundleID] == nil {
+            byBundleID[app.bundleID] = app
         }
-        for app in registered.values where seen.insert(app.bundleID).inserted {
-            combined.append(app)
+        for (bundleID, app) in registered {
+            byBundleID[bundleID] = app
         }
-        return sortedByName(combined)
+        return sortedByName(Array(byBundleID.values))
     }
 
     private static func sortedByName(_ apps: [InstalledApplication]) -> [InstalledApplication] {

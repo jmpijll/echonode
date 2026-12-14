@@ -3,6 +3,7 @@ import SwiftUI
 struct HistoryRow: View {
     @Environment(AppDependencies.self) private var dependencies
     let entry: DictationHistoryEntry
+    @State private var loadedAppName: (bundleID: String, name: String)?
 
     /// Only worth a second line when it actually differs — most of the time
     /// cleanup/polish barely touches the transcript, so showing an identical
@@ -39,7 +40,10 @@ struct HistoryRow: View {
     private var metadataLine: String {
         var parts: [String] = []
         if let bundleID = entry.targetAppBundleID {
-            parts.append(InstalledApplicationDirectory.displayName(forBundleID: bundleID))
+            let name = loadedAppName?.bundleID == bundleID
+                ? loadedAppName?.name ?? bundleID
+                : InstalledApplicationDirectory.cachedDisplayName(forBundleID: bundleID)
+            parts.append(name)
         }
         if entry.duration > 0 {
             parts.append("\(entry.duration.formatted(.number.precision(.fractionLength(1))))s")
@@ -119,6 +123,15 @@ struct HistoryRow: View {
                 Button("Copy Original") { copy(entry.rawText) }
             }
             TranscribeAgainMenu(entry: entry)
+        }
+        .task(id: entry.targetAppBundleID) {
+            guard let bundleID = entry.targetAppBundleID else {
+                loadedAppName = nil
+                return
+            }
+            _ = await InstalledApplicationDirectory.loadAll()
+            guard !Task.isCancelled, entry.targetAppBundleID == bundleID else { return }
+            loadedAppName = (bundleID, InstalledApplicationDirectory.cachedDisplayName(forBundleID: bundleID))
         }
     }
 

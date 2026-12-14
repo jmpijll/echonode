@@ -15,7 +15,7 @@ struct AppPickerField: View {
     let placeholder: String
     @State private var isPresented = false
     @State private var searchText = ""
-    @State private var installedApps: [InstalledApplication] = InstalledApplicationDirectory.cached ?? []
+    @State private var installedApps: [InstalledApplication] = InstalledApplicationDirectory.cachedAll()
 
     private var selectedApp: InstalledApplication? {
         installedApps.first { $0.bundleID == bundleID }
@@ -132,7 +132,7 @@ struct AppPickerField: View {
               let app = InstalledApplicationDirectory.makeApplication(at: url)
         else { return }
         InstalledApplicationDirectory.register(app)
-        installedApps = InstalledApplicationDirectory.cached ?? installedApps
+        installedApps = InstalledApplicationDirectory.cachedAll()
         bundleID = app.bundleID
     }
 }
