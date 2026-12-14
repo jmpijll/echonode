@@ -30,6 +30,10 @@ private final nonisolated class WriteSerial: Sendable {
     /// `nil` means recordings are never kept (tests, the screenshot run).
     @ObservationIgnored let recordings: RecordingFiles?
     @ObservationIgnored private let keepsRecordings: @MainActor () -> Bool
+    /// Awaited on the sweep's own executor before the folder is listed. Nothing
+    /// in production waits here; a test uses it to hold a sweep open and record
+    /// a dictation while it runs.
+    @ObservationIgnored private let beforeSweep: @Sendable () async -> Void
     @ObservationIgnored private var pendingWrites: [UUID: Task<Void, Never>] = [:]
     /// Which "epoch" of decisions a write belongs to. A write remembers the
     /// value from when it started and may only attach its file if it is still
@@ -38,6 +42,7 @@ private final nonisolated class WriteSerial: Sendable {
     /// switched back on before it finishes.
     @ObservationIgnored private var writeGeneration = 0
     @ObservationIgnored private let writeSerial = WriteSerial()
+    @ObservationIgnored private let purgeExclusions = PurgeExclusions()
 
     /// Bumps whenever kept audio is added or removed, so the "space used" line
     /// knows to re-measure.
@@ -49,10 +54,17 @@ private final nonisolated class WriteSerial: Sendable {
     /// - Parameters:
     ///   - recordings: where kept recordings live; `nil` keeps none.
     ///   - keepsRecordings: whether "Keep recordings for 7 days" is on right now.
-    init(context: ModelContext, recordings: RecordingFiles? = nil, keepsRecordings: @escaping @MainActor () -> Bool = { false }) {
+    ///   - beforeSweep: see `beforeSweep`; tests only.
+    init(
+        context: ModelContext,
+        recordings: RecordingFiles? = nil,
+        keepsRecordings: @escaping @MainActor () -> Bool = { false },
+        beforeSweep: @escaping @Sendable () async -> Void = {}
+    ) {
         self.context = context
         self.recordings = recordings
         self.keepsRecordings = keepsRecordings
+        self.beforeSweep = beforeSweep
     }
 
     /// `engine` is a plain string, not `TranscriptionEngineKind` — most
@@ -116,16 +128,21 @@ private final nonisolated class WriteSerial: Sendable {
         }
         context.delete(entry)
         save()
+        // The row is gone, so its cached decode and highlight must not stay in
+        // memory.
+        ConfidenceHighlightCache.shared.removeAll()
     }
 
     /// Clears History: every entry, and every kept recording with it.
     ///
-    /// Two orderings matter here. Invalidating in-flight encodes happens
+    /// Three orderings matter here. Invalidating in-flight encodes happens
     /// synchronously, before the first suspension point, so a write that
     /// finishes while the files are being deleted still sees a stale
-    /// generation and removes its own file. Clearing the rows first also makes
-    /// the Library update at once and leaves no entry pointing at a file, so a
-    /// crash mid-delete only leaves unlinked files for the launch sweep.
+    /// generation and removes its own file. Clearing the rows first makes the
+    /// Library update at once and leaves no entry pointing at a file, so a
+    /// crash mid-delete only leaves unlinked files for the launch sweep. And
+    /// the sweep that follows protects the names of recordings made from that
+    /// point on, so a dictation recorded while this runs keeps its file.
     ///
     /// The deletion itself runs off the main actor — enumerating the folder,
     /// checking each path and unlinking the files is real disk work, and the
@@ -139,11 +156,12 @@ private final nonisolated class WriteSerial: Sendable {
             Log.app.error("Failed to clear dictation history: \(error.localizedDescription, privacy: .public)")
         }
         if let recordings {
-            await Self.removeAll(recordings)
+            await sweep(recordings)
         }
         // Bumped after the files are gone, so the "space used" line that keys
         // on it re-measures the emptied folder rather than a half-deleted one.
         recordingsRevision += 1
+        ConfidenceHighlightCache.shared.removeAll()
     }
 
     /// Replaces an entry's text with another transcription of the same audio
@@ -157,6 +175,8 @@ private final nonisolated class WriteSerial: Sendable {
         entry.confidenceData = nil
         save()
         textEdits += 1
+        // The highlight the cache holds describes the text that is now gone.
+        ConfidenceHighlightCache.shared.removeAll()
     }
 
     // MARK: - Kept recordings
@@ -165,15 +185,29 @@ private final nonisolated class WriteSerial: Sendable {
         writeGeneration += 1
     }
 
+    /// One folder sweep, with the names of recordings still being written held
+    /// back. The exclusion set is registered before the first suspension point,
+    /// so an encode that starts from here on reserves its name in a set this
+    /// sweep reads.
+    private func sweep(_ recordings: RecordingFiles) async {
+        let purge = purgeExclusions.register()
+        defer { purgeExclusions.unregister(purge) }
+        await Self.removeAll(recordings, excluding: purgeExclusions, before: beforeSweep)
+    }
+
     private func attachAudio(_ audio: [Float], to entry: DictationHistoryEntry, in recordings: RecordingFiles) {
         let id = UUID()
         let generation = writeGeneration
+        // Reserved here, before the encode starts: a sweep already running must
+        // not unlink this file once it exists.
+        let name = RecordingFiles.fileName(date: recordings.now(), id: id)
+        purgeExclusions.protect(name)
         writeSerial.bump()
         pendingWrites[id] = Task { [weak self] in
-            let name = await Self.writeRecording(audio, using: recordings)
+            let written = await Self.writeRecording(audio, named: name, using: recordings)
             guard let self else { return }
             pendingWrites[id] = nil
-            guard let name else { return }
+            guard written else { return }
             // History was cleared or keeping was turned off while the file was
             // being encoded, or the entry itself was deleted: nothing may
             // point at the file then, and it must not outlive that decision.
@@ -189,12 +223,13 @@ private final nonisolated class WriteSerial: Sendable {
 
     /// Encoding is CPU and disk work, so it runs on the concurrent pool.
     @concurrent
-    private static func writeRecording(_ audio: [Float], using recordings: RecordingFiles) async -> String? {
+    private static func writeRecording(_ audio: [Float], named name: String, using recordings: RecordingFiles) async -> Bool {
         do {
-            return try recordings.write(audio)
+            try recordings.write(audio, named: name)
+            return true
         } catch {
             Log.audio.error("Could not keep the recording: \(error.localizedDescription, privacy: .public)")
-            return nil
+            return false
         }
     }
 
@@ -220,7 +255,7 @@ private final nonisolated class WriteSerial: Sendable {
             await deleteUnlinkedRecordings()
         } else {
             invalidatePendingWrites()
-            await Self.removeAll(recordings)
+            await sweep(recordings)
         }
         forgetMissingRecordings()
     }
@@ -253,7 +288,7 @@ private final nonisolated class WriteSerial: Sendable {
     private static func removeUnlinked(
         _ recordings: RecordingFiles, keeping: Set<String>, serial: WriteSerial, seen: Int
     ) async {
-        recordings.removeAll(except: keeping) { serial.current == seen }
+        recordings.removeAll(except: keeping, while: { serial.current == seen })
     }
 
     /// Turning "Keep recordings" off: deletes every kept recording and clears
@@ -263,13 +298,16 @@ private final nonisolated class WriteSerial: Sendable {
     func deleteAllRecordings() async {
         guard let recordings else { return }
         invalidatePendingWrites()
-        await Self.removeAll(recordings)
+        await sweep(recordings)
         forgetMissingRecordings()
     }
 
     @concurrent
-    private static func removeAll(_ recordings: RecordingFiles) async {
-        recordings.removeAll()
+    private static func removeAll(
+        _ recordings: RecordingFiles, excluding exclusions: PurgeExclusions, before: @Sendable () async -> Void
+    ) async {
+        await before()
+        recordings.removeAll(excluding: exclusions.protects)
     }
 
     /// Checked on the main actor at the moment of clearing, so it can't race

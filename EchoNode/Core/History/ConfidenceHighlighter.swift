@@ -73,38 +73,64 @@ nonisolated enum ConfidenceHighlighter {
     }
 }
 
-/// Character-offset view of one transcript: where each character sits, and
-/// every offset at which each character occurs.
+/// Character-offset view of one transcript: where each character sits, every
+/// offset at which each character occurs, and the same for each two-character
+/// sequence.
 ///
 /// The straightforward implementation asks `String.range(of:range:)` once per
-/// token, so a token missing from the remaining text searches all of it — and
-/// a long transcript whose timings no longer match it (vocabulary boosting
-/// rewrites words after the timings are computed) makes that O(tokens × text).
-/// Anchoring each search on the token's rarest character and checking only
-/// those candidate offsets keeps the same leftmost, forward-only match order
-/// at a cost that follows the text once plus the few candidates per token.
+/// token, so a token missing from the remaining text searches all of it, which
+/// makes a long transcript whose timings no longer match it (vocabulary boosting
+/// rewrites words after the timings are computed) cost O(tokens × text). This
+/// instead indexes the text once and searches each token through the occurrence
+/// list of one of its own characters or character pairs — its rarest one — while
+/// still checking the candidates in ascending order so the match stays the
+/// leftmost, forward-only one the scan found.
+///
+/// That is not an unconditional linear bound: a transcript made of one repeated
+/// character (or a token whose rarest anchor still occurs everywhere) leaves a
+/// long candidate list to verify, so highly repetitive input remains the slow
+/// case, at a bounded multiple of the text per such token. A two-character
+/// anchor is what keeps ordinary common-letter misses cheap — a bigram that
+/// never occurs rejects a token outright, and a bigram that does occur is far
+/// more selective than either of its letters.
 private nonisolated struct SearchIndex {
+    /// Two characters, as they appear in the text.
+    private struct Pair: Hashable {
+        let first: Character
+        let second: Character
+    }
+
     /// `starts[offset]` is character `offset`'s `String.Index`;
     /// `starts[count]` is `endIndex`.
     private let starts: [String.Index]
     /// Ascending character offsets where each character occurs.
-    private let positions: [Character: [Int]]
+    private let characters: [Character: [Int]]
+    /// Ascending character offsets where each character pair starts.
+    private let pairs: [Pair: [Int]]
     private let text: String
 
     init(_ text: String) {
         var starts: [String.Index] = []
-        var positions: [Character: [Int]] = [:]
+        var characters: [Character: [Int]] = [:]
+        var pairs: [Pair: [Int]] = [:]
         starts.reserveCapacity(text.count + 1)
-        positions.reserveCapacity(64)
+        characters.reserveCapacity(64)
+        var previous: Character?
         var offset = 0
         for index in text.indices {
+            let character = text[index]
             starts.append(index)
-            positions[text[index], default: []].append(offset)
+            characters[character, default: []].append(offset)
+            if let previous {
+                pairs[Pair(first: previous, second: character), default: []].append(offset - 1)
+            }
+            previous = character
             offset += 1
         }
         starts.append(text.endIndex)
         self.starts = starts
-        self.positions = positions
+        self.characters = characters
+        self.pairs = pairs
         self.text = text
     }
 
@@ -142,13 +168,19 @@ private nonisolated struct SearchIndex {
         return result
     }
 
-    /// Which of the token's characters to anchor on (its own offset, plus the
-    /// ascending offsets where it occurs). `nil` when any character of the
-    /// token never occurs in the text, so no match is possible.
+    /// Which occurrence list to search for this token (where it starts inside
+    /// the token, plus the ascending offsets where that key occurs): the rarest
+    /// of its character pairs, or the character itself for a one-character
+    /// token. `nil` when any key of the token never occurs in the text, since no
+    /// match is possible then.
     private func anchor(of token: [Character]) -> (offset: Int, candidates: [Int])? {
+        guard token.count > 1 else {
+            guard let only = token.first, let candidates = characters[only] else { return nil }
+            return (0, candidates)
+        }
         var best: (offset: Int, candidates: [Int])?
-        for (offset, character) in token.enumerated() {
-            guard let candidates = positions[character], !candidates.isEmpty else { return nil }
+        for offset in 0 ..< token.count - 1 {
+            guard let candidates = pairs[Pair(first: token[offset], second: token[offset + 1])] else { return nil }
             if candidates.count < (best?.candidates.count ?? Int.max) {
                 best = (offset, candidates)
             }

@@ -60,12 +60,26 @@ nonisolated struct RecordingFiles: Sendable {
         url(for: name).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
 
+    /// The name of the recording written at `date` by the write called `id`.
+    /// Exposed so a caller can reserve the name before the (slow) encode
+    /// starts: `HistoryStore` protects a name that way so a folder sweep
+    /// already running cannot unlink the file while it is still being written.
+    static func fileName(date: Date, id: UUID) -> String {
+        "\(Int(date.timeIntervalSince1970))-\(id.uuidString).\(fileExtension)"
+    }
+
     /// Encodes 16 kHz mono `samples` and returns the new file's name. Written
     /// under a temporary name and moved into place, so a crash mid-write can't
     /// leave a half-written recording that looks playable.
     func write(_ samples: [Float]) throws -> String {
-        guard !directoryIsSymbolicLink else { throw CocoaError(.fileWriteInvalidFileName) }
-        let name = "\(Int(now().timeIntervalSince1970))-\(UUID().uuidString).\(Self.fileExtension)"
+        try write(samples, named: Self.fileName(date: now(), id: UUID()))
+    }
+
+    /// Encodes `samples` as the recording called `name` — the same write, for a
+    /// caller that reserved the name in advance.
+    @discardableResult
+    func write(_ samples: [Float], named name: String) throws -> String {
+        guard !directoryIsSymbolicLink, Self.isRecordingName(name) else { throw CocoaError(.fileWriteInvalidFileName) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let final = directory.appending(path: name, directoryHint: .notDirectory)
         let partial = directory.appending(path: name + Self.partialSuffix, directoryHint: .notDirectory)
@@ -124,12 +138,20 @@ nonisolated struct RecordingFiles: Sendable {
     }
 
     /// Deletes every kept recording (including leftovers of an interrupted
-    /// write), except the ones named in `keeping`. `shouldContinue` is asked
-    /// before each delete, so a caller sweeping in the background can stop the
-    /// moment something else starts writing.
-    func removeAll(except keeping: Set<String> = [], while shouldContinue: () -> Bool = { true }) {
+    /// write), except the ones named in `keeping` and the ones `excluding`
+    /// claims. `excluding` is asked immediately before each file is unlinked,
+    /// so a recording that was reserved after the folder was listed — a
+    /// dictation recorded while this sweep runs — is left alone. `shouldContinue`
+    /// is asked before each delete, so a caller sweeping in the background can
+    /// stop the moment something else starts writing.
+    func removeAll(
+        except keeping: Set<String> = [],
+        while shouldContinue: () -> Bool = { true },
+        excluding excluded: @Sendable (String) -> Bool = { _ in false }
+    ) {
         for name in allNames() where !keeping.contains(name) {
             guard shouldContinue() else { return }
+            guard !excluded(name) else { continue }
             remove(name)
         }
     }
