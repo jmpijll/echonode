@@ -120,9 +120,19 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         queue.async {
             previous?.sink?.close()
             previous?.sink = nil
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            FileManager.default.createFile(atPath: url.path, contents: nil)
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            } catch {
+                Log.audio.error("Recording backup directory could not be created: \(error.localizedDescription, privacy: .public)")
+            }
+            guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
+                Log.audio.error("Recording backup file could not be created; this recording has no crash recovery")
+                return
+            }
             session.sink = makeSink(url)
+            if session.sink == nil {
+                Log.audio.error("Recording backup file could not be opened; this recording has no crash recovery")
+            }
         }
         return SpoolHandle(session: session)
     }

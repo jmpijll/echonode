@@ -14,6 +14,9 @@ import Foundation
         var lease: (gate: EngineSessionGate, id: UUID)?
         var continuation: AsyncStream<[Float]>.Continuation?
         var feed: Task<Void, Never>?
+        /// The first non-cancellation error from `appendSamples`, rethrown by
+        /// `finish()` so a failed stream can't pass as a complete transcript.
+        var feedError: (any Error)?
 
         init(clock: any Clock<Duration>) {
             deadline = AutoStopTimer(clock: clock)
@@ -130,16 +133,7 @@ import Foundation
                 attempt.lease = (gate, lease)
                 adopted = true
                 attempt.engine = engine
-                attempt.feed = Task {
-                    for await samples in input {
-                        guard !Task.isCancelled else { break }
-                        do {
-                            try await engine.appendSamples(samples)
-                        } catch {
-                            Log.asr.error("Streaming chunk failed: \(error.localizedDescription, privacy: .public)")
-                        }
-                    }
-                }
+                startFeed(attempt, engine: engine, input: input)
                 attempt.deadline.cancel()
                 attempt.waiter?.resume()
                 attempt.waiter = nil
@@ -149,6 +143,25 @@ import Foundation
             }
         }
         attempt.start = start
+    }
+
+    /// Consumes captured chunks in order. A chunk the engine rejects stops the
+    /// feed and is remembered for `finish()` to rethrow, rather than letting a
+    /// truncated stream pass as a complete transcript.
+    private func startFeed(_ attempt: Attempt, engine: any StreamingTranscriptionEngine, input: AsyncStream<[Float]>) {
+        attempt.feed = Task {
+            for await samples in input {
+                guard !Task.isCancelled else { break }
+                do {
+                    try await engine.appendSamples(samples)
+                } catch {
+                    guard !(error is CancellationError), !Task.isCancelled else { break }
+                    Log.asr.error("Streaming chunk failed: \(error.localizedDescription, privacy: .public)")
+                    attempt.feedError = error
+                    break
+                }
+            }
+        }
     }
 
     /// Synchronously invalidates the generation and resumes preparation's
@@ -195,6 +208,12 @@ import Foundation
                 if let lease = attempt.lease {
                     lease.gate.release(lease.id)
                 }
+            }
+            if let feedError = attempt.feedError {
+                // The engine never received the rest of the recording: close the
+                // session, then fail instead of returning a truncated transcript.
+                _ = try? await engine.finishSession()
+                throw feedError
             }
             return try await engine.finishSession()
         }
