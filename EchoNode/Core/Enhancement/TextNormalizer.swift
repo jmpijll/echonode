@@ -37,8 +37,11 @@ nonisolated enum TextNormalizer {
         guard !result.isEmpty else { return result }
 
         result = replacing(collapseWhitespaceRegex, in: result, template: " ")
-        result = replacing(spaceBeforePunctuationRegex, in: result, template: "$1")
+        // Strip before collapsing spaces before punctuation: otherwise
+        // ". .NET" fuses into "..NET" and ". ./script" into "../script",
+        // and the detached stray run is no longer recognizable.
         result = strippingLeadingPunctuation(result)
+        result = replacing(spaceBeforePunctuationRegex, in: result, template: "$1")
 
         guard applySentenceCasing else { return result }
 

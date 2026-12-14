@@ -160,11 +160,14 @@ struct CorrectionCandidateFilterTests {
     }
 
     /// The 3...32 bound counts graphemes, so a 32-grapheme decomposed name is
-    /// at the boundary while 33 is rejected.
+    /// at the boundary while 33 is rejected. "N\u{0308}" has no precomposed
+    /// NFC code point, so it stays two scalars per grapheme and would trip any
+    /// regression back to scalar counting (32 graphemes would read as 64).
     @Test func theLengthBoundaryCountsGraphemesNotScalars() {
-        let decomposed = String(repeating: "E\u{0301}", count: 32)
+        let decomposed = String(repeating: "N\u{0308}", count: 32)
+        #expect(decomposed.precomposedStringWithCanonicalMapping.unicodeScalars.count == 64)
         #expect(CorrectionCandidateFilter.looksLikeNameOrTerm(decomposed))
-        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm(String(repeating: "E\u{0301}", count: 33)))
+        #expect(!CorrectionCandidateFilter.looksLikeNameOrTerm(String(repeating: "N\u{0308}", count: 33)))
     }
 
     /// `CharacterSet.letters` matches combining marks on Darwin, so a single

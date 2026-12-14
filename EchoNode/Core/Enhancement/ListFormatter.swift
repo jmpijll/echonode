@@ -103,7 +103,9 @@ nonisolated enum ListFormatter {
 
     /// Common title and Latin abbreviations whose period is not a sentence
     /// boundary ("Dr. Second", "e.g. this"). Compared already lowercased.
-    private static let abbreviations = ["dr", "mr", "mrs", "ms", "prof", "st", "sr", "jr", "vs", "etc", "e.g", "i.e"]
+    /// "etc" is deliberately absent: it commonly ends a sentence ("…, etc."),
+    /// so its period must be able to introduce a new ordinal.
+    private static let abbreviations = ["dr", "mr", "mrs", "ms", "prof", "st", "sr", "jr", "vs", "e.g", "i.e"]
 
     /// Splits at `,` or `.` only when whitespace or the end of the text
     /// follows, so a decimal ("3.50"), a domain ("mail.google.com") or a title
