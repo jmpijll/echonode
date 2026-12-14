@@ -29,6 +29,15 @@ import KeyboardShortcuts
     }
 }
 
+/// Used when services are disabled (screenshot runs, tests) so no global
+/// shortcut handler is registered against `KeyboardShortcuts`.
+@MainActor final class NoOpUndoShortcut: UndoShortcutArming {
+    var onTrigger: (() -> Void)?
+
+    func arm() {}
+    func disarm() {}
+}
+
 /// Where an insertion is headed, with the field as it was just before.
 struct InsertionTarget {
     let element: AXUIElement?
@@ -61,7 +70,7 @@ struct PendingCleanupUndo {
     private let appState: AppState
     private let undoer: CleanupUndoer
     private let history: HistoryStore
-    private let shortcut: any UndoShortcutArming
+    let shortcut: any UndoShortcutArming
     private let timer: AutoStopTimer
     private let present: () -> Void
     private let dismissPill: () -> Void

@@ -1,4 +1,4 @@
-#if DEBUG
+#if DEBUG || VALIDATION_HARNESS
     import Foundation
 
     /// Timing probes require an explicit, disposable copy. Canonicalize both

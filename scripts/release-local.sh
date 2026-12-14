@@ -29,12 +29,13 @@ TAG="v$VERSION"
 
 cd "$(dirname "$0")/.."
 
-if [ -n "$(git status --porcelain)" ]; then
+STATUS="$(git status --porcelain --untracked-files=normal)"
+if [ -n "$STATUS" ]; then
   echo "error: git working tree is not clean. Commit or stash changes before releasing." >&2
   exit 1
 fi
 
-if ! TAG_COMMIT=$(git rev-parse --verify --quiet "$TAG^{commit}"); then
+if ! TAG_COMMIT=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}"); then
   echo "error: tag $TAG does not exist locally. Create and push it first:" >&2
   echo "  git tag -a $TAG -m '...' && git push origin $TAG" >&2
   exit 1
@@ -46,9 +47,84 @@ if [ "$HEAD_COMMIT" != "$TAG_COMMIT" ]; then
   exit 1
 fi
 
-PROJECT_VERSION=$(sed -n 's/^[[:space:]]*MARKETING_VERSION:[[:space:]]*//p' project.yml | head -1 | tr -d "\"'" | awk '{print $1}')
+PROJECT_VERSION=$(python3 -I - <<'PY'
+import re
+
+def parse_scalar(raw: str) -> str:
+    s = raw.strip()
+    if not s:
+        raise ValueError("empty MARKETING_VERSION")
+    if s[0] in ("'", '"'):
+        q = s[0]
+        m = re.fullmatch(rf'{q}([^{q}]*){q}(?:\s+#.*)?', s)
+        if not m:
+            raise ValueError(f"invalid quoted MARKETING_VERSION: {s!r}")
+        val = m.group(1)
+    else:
+        val = re.sub(r'\s+#.*$', '', s).strip()
+        if any(c.isspace() for c in val) or '#' in val:
+            raise ValueError(f"unexpected trailing tokens in MARKETING_VERSION: {s!r}")
+    if not val or any(c.isspace() for c in val):
+        raise ValueError(f"invalid MARKETING_VERSION scalar: {val!r}")
+    return val
+
+with open("project.yml", encoding="utf-8") as f:
+    lines = f.readlines()
+
+in_settings = False
+settings_indent = -1
+settings_child_indent = None
+in_base = False
+base_indent = -1
+base_child_indent = None
+found = None
+
+for lineno, line in enumerate(lines, 1):
+    stripped = line.lstrip(" \t")
+    if not stripped or stripped.startswith("#") or stripped in ("\n", "\r\n"):
+        continue
+    indent = len(line) - len(stripped)
+    if "\t" in line[:indent]:
+        raise ValueError(f"tab indentation on line {lineno}")
+    body = stripped.rstrip("\r\n")
+
+    if in_base and indent <= base_indent:
+        in_base = False
+        base_child_indent = None
+    if in_settings and indent <= settings_indent:
+        in_settings = False
+        settings_child_indent = None
+
+    if not in_settings:
+        if indent == 0 and re.fullmatch(r'settings\s*:(?:\s+#.*)?', body):
+            in_settings = True
+            settings_indent = indent
+        continue
+
+    if settings_child_indent is None:
+        settings_child_indent = indent
+    if not in_base:
+        if indent == settings_child_indent and re.fullmatch(r'base\s*:(?:\s+#.*)?', body):
+            in_base = True
+            base_indent = indent
+        continue
+
+    if base_child_indent is None:
+        base_child_indent = indent
+    if indent == base_child_indent:
+        m = re.match(r'^MARKETING_VERSION\s*:(.*)$', body)
+        if m:
+            if found is not None:
+                raise ValueError("duplicate settings.base.MARKETING_VERSION")
+            found = parse_scalar(m.group(1))
+
+if found is None:
+    raise ValueError("missing settings.base.MARKETING_VERSION")
+print(found)
+PY
+)
 if [ "$PROJECT_VERSION" != "$VERSION" ]; then
-  echo "error: project.yml MARKETING_VERSION (${PROJECT_VERSION:-<missing>}) does not match requested version ($VERSION)." >&2
+  echo "error: project.yml MARKETING_VERSION ($PROJECT_VERSION) does not match requested version ($VERSION)." >&2
   exit 1
 fi
 

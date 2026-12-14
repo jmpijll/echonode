@@ -44,10 +44,24 @@ struct AppDependenciesSeamTests {
         #expect(AppDependencies.shared == nil)
         #expect(dependencies.modelManager.memoryPressureSource == nil)
         #expect(dependencies.audioCapture.recovery === recovery)
+        #expect(dependencies.dictation.cleanupUndo.shortcut is NoOpUndoShortcut)
+        dependencies.shortcutConflicts.refresh()
+        #expect(dependencies.shortcutConflicts.assignments.isEmpty)
         #expect(FileManager.default.fileExists(atPath: spoolURL.path))
 
         let claimed = dependencies.audioCapture.recovery.claimOrphanedRecording()
         #expect(claimed == samples)
         #expect(!FileManager.default.fileExists(atPath: spoolURL.path))
+    }
+
+    @Test func shortcutConflictMonitorUsesInjectedReaderInsteadOfLiveDefaults() {
+        var readNames: [String] = []
+        let monitor = ShortcutConflictMonitor { name in
+            readNames.append(name.rawValue)
+            return nil
+        }
+
+        #expect(monitor.assignments.isEmpty)
+        #expect(readNames.count == 4)
     }
 }
