@@ -67,6 +67,11 @@ import Observation
         func setRecordingStartForScreenshot(secondsAgo: TimeInterval) {
             recordingStartedAt = Date(timeIntervalSinceNow: -secondsAgo)
         }
+
+        /// Test seam: replaces the wait between idle polls, so a test can hold
+        /// a waiter and release it at an exact point instead of sleeping on the
+        /// wall clock.
+        @ObservationIgnored var pollWaitForTesting: ((Duration) async throws -> Void)?
     #endif
 
     /// Which kind of recording the HUD is showing. Command Mode sets it for
@@ -134,12 +139,28 @@ import Observation
     /// while waiting, so the caller never releases a phase it does not hold.
     func enterWhenIdle(_ phase: AppPhase, pollInterval: Duration = .milliseconds(250)) async -> Bool {
         while self.phase != .idle {
+            if Task.isCancelled {
+                return false
+            }
             do {
-                try await Task.sleep(for: pollInterval)
+                try await waitForPollInterval(pollInterval)
             } catch {
                 return false
             }
         }
         return !Task.isCancelled && transition(to: phase)
+    }
+
+    /// The wait between idle polls. `Task.sleep` throws on cancellation; the
+    /// explicit check in `enterWhenIdle` also covers a test seam whose wait
+    /// returns normally after the task was cancelled.
+    private func waitForPollInterval(_ interval: Duration) async throws {
+        #if DEBUG
+            if let pollWaitForTesting {
+                try await pollWaitForTesting(interval)
+                return
+            }
+        #endif
+        try await Task.sleep(for: interval)
     }
 }

@@ -1,5 +1,44 @@
 @testable import EchoNode
+import os
 import Testing
+
+/// A one-shot async signal, so a test releases a waiting caller at an exact
+/// point instead of sleeping for a guess at how long it needs.
+private final class AsyncSignal: @unchecked Sendable {
+    private struct State {
+        var signaled = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func signal() {
+        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>] in
+            state.signaled = true
+            let pending = state.waiters
+            state.waiters = []
+            return pending
+        }
+        for waiter in waiters {
+            waiter.resume()
+        }
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let alreadySignaled = state.withLock { state -> Bool in
+                if state.signaled {
+                    return true
+                }
+                state.waiters.append(continuation)
+                return false
+            }
+            if alreadySignaled {
+                continuation.resume()
+            }
+        }
+    }
+}
 
 @MainActor
 struct AppStateTests {
@@ -69,11 +108,19 @@ struct AppStateCaptureReservationTests {
         let state = AppState()
         state.transition(to: .recording)
 
-        let entered = Task { await state.enterWhenIdle(.recoveringRecording, pollInterval: .milliseconds(5)) }
-        try? await Task.sleep(for: .milliseconds(40))
+        let waiterReachedItsPoll = AsyncSignal()
+        let releaseWaiter = AsyncSignal()
+        state.pollWaitForTesting = { _ in
+            waiterReachedItsPoll.signal()
+            await releaseWaiter.wait()
+        }
+
+        let entered = Task { await state.enterWhenIdle(.recoveringRecording) }
+        await waiterReachedItsPoll.wait()
         #expect(state.phase == .recording, "live dictation is never displaced")
 
         state.transition(to: .idle)
+        releaseWaiter.signal()
         #expect(await entered.value)
         #expect(state.phase == .recoveringRecording)
         #expect(!state.transition(to: .recording), "a hotkey during recovery is refused")
@@ -83,9 +130,17 @@ struct AppStateCaptureReservationTests {
         let state = AppState()
         state.transition(to: .recording)
 
-        let waiter = Task { await state.enterWhenIdle(.recoveringRecording, pollInterval: .milliseconds(5)) }
-        try? await Task.sleep(for: .milliseconds(20))
+        let waiterReachedItsPoll = AsyncSignal()
+        let releaseWaiter = AsyncSignal()
+        state.pollWaitForTesting = { _ in
+            waiterReachedItsPoll.signal()
+            await releaseWaiter.wait()
+        }
+
+        let waiter = Task { await state.enterWhenIdle(.recoveringRecording) }
+        await waiterReachedItsPoll.wait()
         waiter.cancel()
+        releaseWaiter.signal()
 
         #expect(await waiter.value == false)
         #expect(state.phase == .recording, "a cancelled waiter must not transition, or its caller would release someone else's phase")
