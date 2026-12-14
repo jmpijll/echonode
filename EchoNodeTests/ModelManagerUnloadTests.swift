@@ -119,15 +119,20 @@ private struct RemovalFailure: Error {}
     }
 
     @Test func aPrepareArrivingMidUnloadWaitsAndThenReloads() async {
-        let parakeet = FakeEngine(unloadDelay: .milliseconds(60))
+        let parakeet = FakeEngine(blockUnload: true)
         let fixture = makeFixture(parakeet: parakeet)
         let (manager, settings) = (fixture.manager, fixture.settings)
         _ = await manager.prepare(.parakeet)
         settings.transcriptionEngine = .whisper
+        var reachedUnloadWait = false
+        manager.prepareWillWaitForUnloadForTesting = { _ in reachedUnloadWait = true }
 
         async let unloading: Void = manager.requestInactiveEngineUnload()
         #expect(await waitUntil { await parakeet.events.contains("unload") })
-        let reloaded = await manager.prepare(.parakeet)
+        let queued = Task { await manager.prepare(.parakeet) }
+        #expect(await waitUntil { reachedUnloadWait })
+        await parakeet.finishUnload()
+        let reloaded = await queued.value
         await unloading
 
         #expect(reloaded)
@@ -213,9 +218,7 @@ private struct RemovalFailure: Error {}
         async let unloading: Void = manager.requestInactiveEngineUnload()
         #expect(await waitUntil { await parakeet.events.contains("unload") })
         let queued = Task { await manager.prepare(.parakeet) }
-        while !reachedUnloadWait {
-            await Task.yield()
-        }
+        #expect(await waitUntil { reachedUnloadWait })
         queued.cancel()
         await parakeet.finishUnload()
         await unloading
@@ -237,9 +240,7 @@ private struct RemovalFailure: Error {}
         async let unloading: Void = manager.requestInactiveEngineUnload()
         #expect(await waitUntil { await parakeet.events.contains("unload") })
         let queued = Task { await manager.prepare(.parakeet) }
-        while !reachedUnloadWait {
-            await Task.yield()
-        }
+        #expect(await waitUntil { reachedUnloadWait })
 
         // The queued prepare is not registered yet, but the unload owns the
         // engine: removal must still refuse instead of deleting files mid-wait.

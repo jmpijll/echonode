@@ -134,8 +134,9 @@ typealias CaptureSessionRecoverer = @MainActor (
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         // Removing the tap stops new callbacks but does not wait for one that
-        // already entered. `finish()` takes the processor's conversion lock,
-        // so it flushes the resampler only after that callback has returned.
+        // already entered. `AudioTapProcessor.finish()` drains that callback
+        // through its gate (append + `onSamples` included) before flushing the
+        // resampler's tail.
         processor.finish()
     }
 

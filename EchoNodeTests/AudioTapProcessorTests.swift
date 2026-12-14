@@ -95,6 +95,7 @@ struct AudioTapProcessorTests {
         let release = DispatchSemaphore(value: 0)
         let finishEntered = DispatchSemaphore(value: 0)
         let finished = DispatchSemaphore(value: 0)
+        let finishReturned = Mutex(false)
         let converted = Mutex(0)
         processor.processWillPublishForTesting = {
             let count = converted.withLock { value -> Int in
@@ -125,12 +126,15 @@ struct AudioTapProcessorTests {
 
         Thread.detachNewThread {
             processor.finish()
+            finishReturned.withLock { $0 = true }
             finished.signal()
         }
         #expect(finishEntered.wait(timeout: .now() + 5) == .success, "finish reached its wait before the callback published")
+        #expect(!finishReturned.withLock { $0 }, "finish must stay blocked while the callback is publishing")
 
         release.signal()
         #expect(finished.wait(timeout: .now() + 5) == .success)
+        #expect(finishReturned.withLock { $0 })
 
         let chunks = delivered.withLock { $0 }
         #expect(chunks.count >= 2)
