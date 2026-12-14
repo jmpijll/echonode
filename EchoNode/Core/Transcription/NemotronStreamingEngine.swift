@@ -18,6 +18,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
     private var autoSession: NemotronAutoSession?
     private var managerLanguage = NemotronUnifiedLanguage.auto
     private var appendedSampleCount = 0
+    private var shortAudio: [Float] = []
 
     init(
         cachedModelsDirectory: URL? = nil, modelsRoot: URL? = nil, loadBackend: BackendLoader? = nil,
@@ -120,6 +121,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         }
         vocabularyApplied = false
         appendedSampleCount = 0
+        shortAudio = []
         if !terms.isEmpty, let (context, models) = await vocabulary(terms) {
             do {
                 try await manager.configureVocabularyBoosting(
@@ -145,6 +147,11 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
         if let autoSession {
             try await autoSession.appendSamples(samples)
         } else {
+            if appendedSampleCount <= NemotronUnified.shortClipLimit {
+                shortAudio.append(contentsOf: samples)
+            } else if !shortAudio.isEmpty {
+                shortAudio = []
+            }
             try await NemotronUnified.append(samples, to: manager)
         }
     }
@@ -161,8 +168,11 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
             text = result.text
             timings = result.timings
         } else {
-            text = try await manager.finish()
-            timings = await NemotronUnified.audioTimings(manager.consumeTokenTimings(), language: managerLanguage)
+            let captured = shortAudio
+            shortAudio = []
+            let result = try await NemotronUnified.finish(manager, language: managerLanguage, shortAudio: captured)
+            text = result.text
+            timings = result.timings
         }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, appendedSampleCount >= 16000 {
             let seconds = Double(appendedSampleCount) / 16000
@@ -202,6 +212,7 @@ actor NemotronStreamingEngine: TranscriptionEngine, StreamingTranscriptionEngine
 
     func unload() async {
         loadGeneration.invalidate()
+        shortAudio = []
         let abandoned = manager
         manager = nil
         let session = autoSession

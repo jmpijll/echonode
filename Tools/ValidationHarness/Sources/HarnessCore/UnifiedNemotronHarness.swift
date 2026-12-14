@@ -37,8 +37,8 @@ actor UnifiedNemotronHarness {
         }
         try await NemotronUnified.reset(manager, language: self.language)
         try await NemotronUnified.append(samples, to: manager)
-        let text = try await manager.finish()
-        return await (text, NemotronUnified.audioTimings(manager.consumeTokenTimings(), language: self.language))
+        let result = try await NemotronUnified.finish(manager, language: self.language, shortAudio: samples)
+        return (result.text, result.timings)
     }
 
     func reset() async throws {

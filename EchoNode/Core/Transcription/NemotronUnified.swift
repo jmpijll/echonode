@@ -109,6 +109,47 @@ nonisolated enum NemotronUnified {
         }
     }
 
+    static let shortClipLimit = 16000
+
+    /// A short final window can decode to nothing on FluidAudio 0.18.7.
+    /// Retry an otherwise empty utterance with one extra 160 ms audio packet.
+    static func finish(
+        _ backend: any NemotronAutoBackend, language: NemotronUnifiedLanguage, shortAudio: [Float]
+    ) async throws -> NemotronAutoSession.Result {
+        let first = try await backend.finish()
+        let timings = await audioTimings(backend.consumeTokenTimings(), language: language)
+        let original = NemotronAutoSession.Result(text: first, timings: timings)
+        guard first.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !shortAudio.isEmpty, shortAudio.count <= shortClipLimit,
+              shortAudio.contains(where: { $0 != 0 }) else { return original }
+
+        let text: String
+        let replay: [TokenTiming]
+        do {
+            try Task.checkCancellation()
+            try await backend.reset(language: language)
+            try await backend.appendSamples(shortAudio)
+            try await backend.appendSamples(Array(repeating: 0, count: 2560))
+            text = try await backend.finish()
+            replay = await audioTimings(backend.consumeTokenTimings(), language: language)
+            try Task.checkCancellation()
+        } catch {
+            try Task.checkCancellation()
+            if error is CancellationError {
+                throw error
+            }
+            return original
+        }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return original }
+        let duration = Double(shortAudio.count) / 16000
+        return .init(text: text, timings: replay.map {
+            TokenTiming(
+                token: $0.token, tokenId: $0.tokenId, startTime: min(duration, $0.startTime),
+                endTime: min(duration, $0.endTime), confidence: $0.confidence
+            )
+        })
+    }
+
     /// Unified does not emit a language ID. Use the app's text-language detector
     /// for polish, never report the requested prompt as a detected language.
     static func detectedLanguage(_ text: String) -> String? {

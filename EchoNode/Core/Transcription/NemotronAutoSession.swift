@@ -133,6 +133,7 @@ actor NemotronAutoSession {
         try checkActive()
         finished = true
         partials.close()
+        let shortAudio = sampleCount <= NemotronUnified.shortClipLimit ? retained : []
         retained = []
         // Transfer cleanup ownership to this invocation. Cancellation can close
         // publication while an SDK finish is suspended, without double cleanup.
@@ -158,14 +159,15 @@ actor NemotronAutoSession {
                 return result
             }
         }
-        return try await collect(primary, language: .auto)
+        return try await collect(primary, language: .auto, shortAudio: shortAudio)
     }
 
-    private func collect(_ backend: any NemotronAutoBackend, language: NemotronUnifiedLanguage) async throws -> Result {
-        let text = try await backend.finish()
-        let timings = await backend.consumeTokenTimings()
+    private func collect(
+        _ backend: any NemotronAutoBackend, language: NemotronUnifiedLanguage, shortAudio: [Float] = []
+    ) async throws -> Result {
+        let result = try await NemotronUnified.finish(backend, language: language, shortAudio: shortAudio)
         try checkUncancelled()
-        return Result(text: text, timings: NemotronUnified.audioTimings(timings, language: language))
+        return result
     }
 
     func cancel() async {

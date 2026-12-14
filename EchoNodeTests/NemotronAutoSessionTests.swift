@@ -5,6 +5,38 @@ import Synchronization
 import Testing
 
 struct NemotronAutoSessionTests {
+    @Test func emptyShortFinalRetriesOnceAndKeepsTimingsWithinTheRecording() async throws {
+        let backend = AutoSessionBackend(partial: "", final: "")
+        await backend.setRetryResult("Hi.", timing: TokenTiming(
+            token: "Hi", tokenId: 1, startTime: 0.4, endTime: 0.9, confidence: 0.8
+        ))
+        let samples = Array(repeating: Float(0.1), count: 8000)
+        let result = try await NemotronUnified.finish(backend, language: .en, shortAudio: samples)
+        #expect(result.text == "Hi.")
+        #expect(result.timings.first?.startTime == 0.4)
+        #expect(result.timings.first?.endTime == 0.5)
+        #expect(await backend.audio == samples + Array(repeating: 0, count: 2560))
+        #expect(await backend.finishCount == 2)
+    }
+
+    @Test func aNonemptyFinalAndSilentOrLongAudioSkipReplay() async throws {
+        let audible = AutoSessionBackend(partial: "", final: "Yes")
+        _ = try await NemotronUnified.finish(audible, language: .en, shortAudio: [1])
+        #expect(await audible.finishCount == 1)
+        for samples in [[Float](), [0], Array(repeating: 1, count: NemotronUnified.shortClipLimit + 1)] {
+            let backend = AutoSessionBackend(partial: "", final: "")
+            _ = try await NemotronUnified.finish(backend, language: .auto, shortAudio: samples)
+            #expect(await backend.finishCount == 1)
+        }
+    }
+
+    @Test func failedOptionalShortReplayPreservesTheOriginalEmptyResult() async throws {
+        let backend = AutoSessionBackend(partial: "", final: "", failAppendAt: 1)
+        let result = try await NemotronUnified.finish(backend, language: .fr, shortAudio: [1])
+        #expect(result.text.isEmpty)
+        #expect(await backend.finishCount == 1)
+    }
+
     @Test func replayKeepsOpeningAudioAndAutoPartialsWhileUsingTheExplicitFinal() async throws {
         let primary = AutoSessionBackend(partial: "one two three four five", final: "auto final")
         let explicit = AutoSessionBackend(partial: "different explicit partial", final: "explicit final")
@@ -150,6 +182,8 @@ struct NemotronAutoSessionTests {
 private actor AutoSessionBackend: NemotronAutoBackend {
     var partial: String
     let final: String
+    private var retryResult: (String, TokenTiming)?
+    private(set) var finishCount = 0
     private(set) var audio: [Float] = []
     private(set) var cleanups = 0
     let failAppendAt: Int?
@@ -182,7 +216,16 @@ private actor AutoSessionBackend: NemotronAutoBackend {
         self.callback = callback
     }
 
+    func setRetryResult(_ text: String, timing: TokenTiming) {
+        retryResult = (text, timing)
+    }
+
     func finish() async throws -> String {
+        finishCount += 1
+        if finishCount == 2, let retryResult {
+            timings = [retryResult.1]
+            return retryResult.0
+        }
         if failFinish {
             throw AutoSessionFailure.injected
         }
