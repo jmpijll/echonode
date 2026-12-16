@@ -22,6 +22,13 @@
 # release.yml's own ad-hoc fallback path uses. See docs/SIGNING.md
 # ("Local release notarization") for how to create a profile — that's a
 # one-time step you run yourself, never something to hand an agent.
+#
+# Sparkle (ADR 0009): the app's nested Sparkle helpers are signed with the same
+# identity before notarizing, and the release carries a signed appcast.xml next
+# to the DMG. The appcast is signed with the EdDSA key in the login Keychain
+# (created once with the pinned `generate_keys`, docs/SIGNING.md), which the
+# script looks for before it builds anything. It is verified against the public
+# key inside the built app before the release is published.
 set -euo pipefail
 
 REPO="jmpijll/echonode"
@@ -37,6 +44,7 @@ TAG="v$VERSION"
 cd "$(dirname "$0")/.."
 
 NOTES_FILE="release_notes.md"
+APPCAST="dist/appcast.xml"
 # Artifacts are disposable until they are verified. Once the DMG and the app
 # bundle have passed their checks, a later failure (e.g. the upload's network or
 # auth) keeps them so you can finish the upload manually (gh release create)
@@ -54,6 +62,7 @@ cleanup() {
       if [ -n "${DMG:-}" ]; then
         rm -f "$DMG"
       fi
+      rm -f "$APPCAST"
       echo "error: release-local exited $status; temporary build artifacts were removed." >&2
     fi
   fi
@@ -125,6 +134,26 @@ scripts/generate-project.sh
 echo "==> Checking the Sparkle public key"
 scripts/check-sparkle-key.sh
 
+echo "==> Installing the pinned Sparkle tools"
+scripts/sparkle-tools.sh install
+SPARKLE_BIN="$(scripts/sparkle-tools.sh path)"
+
+# `generate_keys -p` only prints the public half of the Keychain item. Never run
+# `generate_keys` without -p here: it would create a key when none exists.
+echo "==> Checking the Sparkle signing key in the login Keychain"
+if ! KEYCHAIN_PUBLIC_KEY="$("$SPARKLE_BIN/generate_keys" -p 2>&1)"; then
+  echo "error: no Sparkle signing key in the login Keychain ($KEYCHAIN_PUBLIC_KEY)." >&2
+  echo "       Create one once, yourself, with: $SPARKLE_BIN/generate_keys (docs/SIGNING.md)." >&2
+  exit 1
+fi
+PROJECT_PUBLIC_KEY="$(xcodebuild -project EchoNode.xcodeproj -scheme EchoNode -configuration Release -showBuildSettings 2>/dev/null |
+  sed -nE 's/^ *SPARKLE_PUBLIC_ED_KEY = (.*)$/\1/p' | sort -u)"
+if [ "$KEYCHAIN_PUBLIC_KEY" != "$PROJECT_PUBLIC_KEY" ]; then
+  echo "error: the Keychain's Sparkle key ($KEYCHAIN_PUBLIC_KEY) is not SPARKLE_PUBLIC_ED_KEY in project.yml ($PROJECT_PUBLIC_KEY)." >&2
+  echo "       The app would reject every update signed with it." >&2
+  exit 1
+fi
+
 echo "==> Building archive (Release configuration, Developer ID signing)"
 rm -rf build
 xcodebuild archive \
@@ -136,6 +165,17 @@ xcodebuild archive \
 echo "==> Exporting app from archive"
 mkdir -p build/export
 cp -R build/EchoNode.xcarchive/Products/Applications/EchoNode.app build/export/
+
+# Xcode leaves Sparkle's helpers ad-hoc signed, which notarization rejects. Use the
+# identity the app was just signed with, so the helpers cannot get another one.
+echo "==> Signing Sparkle's helpers"
+SIGNATURE_INFO="$(codesign -dvv build/export/EchoNode.app 2>&1)"
+IDENTITY="$(sed -n 's/^Authority=\(Developer ID Application: .*\)$/\1/p' <<< "$SIGNATURE_INFO" | head -n 1)"
+if [ -z "$IDENTITY" ]; then
+  echo "error: build/export/EchoNode.app is not signed with a Developer ID Application identity." >&2
+  exit 1
+fi
+scripts/sign-sparkle.sh build/export/EchoNode.app "$IDENTITY"
 
 NOTARIZED=false
 if [ -n "${NOTARY_PROFILE:-}" ]; then
@@ -183,17 +223,19 @@ NOTES=$(awk -v ver="## [$VERSION]" '
 if [ -z "$NOTES" ]; then
   NOTES="See [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md) for details."
 fi
+# The appcast shows these notes in the update window, without the Gatekeeper caveat below.
+printf '%s\n' "$NOTES" > build/changelog-notes.md
 if [ "$NOTARIZED" != "true" ]; then
+  echo "warning: this build is not notarized, and the appcast will offer it to every installed copy." >&2
   GATEKEEPER_NOTE='⚠️ **This build is not notarized** (built locally without a notarytool profile). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`.'
   NOTES=$(printf '%s\n\n%s' "$NOTES" "$GATEKEEPER_NOTE")
 fi
 echo "$NOTES" > "$NOTES_FILE"
 
-echo "==> Publishing GitHub Release"
-gh release create "$TAG" "$DMG" \
-  --verify-tag \
-  --repo "$REPO" \
-  --title "EchoNode $VERSION" \
-  --notes-file "$NOTES_FILE"
+echo "==> Generating the signed appcast"
+scripts/make-appcast.sh "$VERSION" "$APP" "$DMG" build/changelog-notes.md "$APPCAST"
 
-echo "==> Done: $TAG released with $DMG (notarized: $NOTARIZED)"
+echo "==> Publishing GitHub Release"
+GH_REPO="$REPO" scripts/publish-release.sh "$TAG" "EchoNode $VERSION" "$NOTES_FILE" "$DMG" "$APPCAST"
+
+echo "==> Done: $TAG released with $DMG and $APPCAST (notarized: $NOTARIZED)"

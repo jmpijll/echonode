@@ -15,9 +15,12 @@
 # The EdDSA private key comes from one of two places:
 #  - CI: the SPARKLE_ED_PRIVATE_KEY environment variable (the Actions secret). It is
 #    piped to generate_appcast's stdin (`--ed-key-file -`), never written to a file or
-#    put in a command line, and removed from the environment of everything it starts;
+#    put in a command line, and unset before any other command runs;
 #  - on a Mac: the login Keychain item `generate_keys` created, generate_appcast's default.
 set -euo pipefail
+# Take the key out of the environment at once, so no other command inherits it.
+ED_KEY="${SPARKLE_ED_PRIVATE_KEY:-}"
+unset SPARKLE_ED_PRIVATE_KEY
 cd "$(dirname "$0")/.."
 
 VERSION="${1:?usage: make-appcast.sh <X.Y.Z> <EchoNode.app> <EchoNode-X.Y.Z.dmg> <release-notes.md> <appcast.xml>}"
@@ -55,14 +58,14 @@ generate=("$TOOLS/generate_appcast"
   -o "$WORK/appcast.xml")
 # A relative "-" is a file name to generate_appcast when one exists in the directory.
 cd "$WORK"
-if [ -n "${SPARKLE_ED_PRIVATE_KEY:-}" ]; then
-  printf '%s\n' "$SPARKLE_ED_PRIVATE_KEY" | env -u SPARKLE_ED_PRIVATE_KEY "${generate[@]}" --ed-key-file - archives
+if [ -n "$ED_KEY" ]; then
+  printf '%s\n' "$ED_KEY" | "${generate[@]}" --ed-key-file - archives
 else
   "${generate[@]}" archives
 fi
 
 echo "==> Verifying the appcast against the app's public key"
 [ -s "$WORK/appcast.xml" ] || { echo "error: generate_appcast wrote no appcast." >&2; exit 1; }
-env -u SPARKLE_ED_PRIVATE_KEY "$VERIFIER" "$WORK/appcast.xml" "$DMG" "$APP" "$VERSION"
+"$VERIFIER" "$WORK/appcast.xml" "$DMG" "$APP" "$VERSION"
 cp "$WORK/appcast.xml" "$OUT"
 echo "Appcast written to $OUT"

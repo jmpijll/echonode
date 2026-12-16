@@ -9,11 +9,18 @@
 #
 # Signing is env-gated (docs/SIGNING.md), with three outcomes:
 # - all six Developer ID and notary secrets present: the build is signed with
-#   the Developer ID certificate, hardened, notarized and stapled;
+#   the Developer ID certificate, hardened, notarized and stapled, and the
+#   release carries a signed appcast.xml for the in-app updater (ADR 0009),
+#   which needs the SPARKLE_ED_PRIVATE_KEY secret too;
 # - none present (e.g. a fork): an ad-hoc-signed DMG with a Gatekeeper note in
-#   the release body;
+#   the release body and no appcast (a fork's build is never an update);
 # - only some present: the workflow fails early and names the missing secrets,
 #   so a half-configured repo never ships an unexpectedly unsigned build.
+#
+# Sparkle's helpers inside the app are signed before notarizing in both modes.
+# The release is created as a draft, its assets are downloaded back and
+# compared, it is published as the latest release, and the published appcast is
+# fetched anonymously and compared too (scripts/publish-release.sh).
 #
 # scripts/release-local.sh (`make release-local`) does the same on a Mac and
 # is the manual alternative. Use one or the other for a tag, never both: they
@@ -89,24 +96,34 @@ jobs:
           HAS_NOTARY_KEY: ${{ secrets.NOTARY_KEY != '' }}
           HAS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
           HAS_NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID != '' }}
+          HAS_SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' }}
         run: |
-          # All six secrets present: signed and notarized. All absent (a fork,
-          # or secrets removed on purpose): ad-hoc. Anything in between is a
-          # mistake, so stop before building. Only names are printed.
+          # All six secrets present: signed and notarized, with an appcast, so
+          # the Sparkle key must be there too. All absent (a fork, or secrets
+          # removed on purpose): ad-hoc, without an appcast. Anything in
+          # between is a mistake, so stop before building. Only names are printed.
           present=() missing=()
           for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_TEAM_ID NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
             flag="HAS_$name"
             if [ "${!flag}" = "true" ]; then present+=("$name"); else missing+=("$name"); fi
           done
           if [ "${#missing[@]}" -eq 0 ]; then
+            if [ "$HAS_SPARKLE_ED_PRIVATE_KEY" != "true" ]; then
+              echo "::error::SPARKLE_ED_PRIVATE_KEY is not set. A signed release publishes an appcast signed with it (docs/SIGNING.md); set the secret before tagging." >&2
+              exit 1
+            fi
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           elif [ "${#present[@]}" -eq 0 ]; then
-            echo "::warning::No signing secrets are set; building an ad-hoc signed, not notarized DMG."
+            echo "::warning::No signing secrets are set; building an ad-hoc signed, not notarized DMG without an appcast."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Signing secrets are only partly set. Missing: ${missing[*]}. Set all six or remove all six." >&2
             exit 1
           fi
+
+      - name: Install the pinned Sparkle tools
+        if: steps.signing.outputs.enabled == 'true'
+        run: scripts/sparkle-tools.sh install
 
       - name: Import Developer ID certificate
         if: steps.signing.outputs.enabled == 'true'
@@ -163,6 +180,15 @@ jobs:
           mkdir -p build/export
           cp -R build/EchoNode.xcarchive/Products/Applications/EchoNode.app build/export/
 
+      # Xcode leaves Sparkle's helpers ad-hoc signed, which notarization
+      # rejects. The ad-hoc build signs them ad hoc ("-") so its checks match.
+      - name: Sign Sparkle's helpers
+        env:
+          SIGNED: ${{ steps.signing.outputs.enabled }}
+        run: |
+          if [ "$SIGNED" != "true" ]; then IDENTITY="-"; fi
+          scripts/sign-sparkle.sh build/export/EchoNode.app "$IDENTITY"
+
       - name: Notarize and staple
         if: steps.signing.outputs.enabled == 'true'
         env:
@@ -208,23 +234,36 @@ jobs:
             echo "::warning::CHANGELOG.md has no section for $VERSION; the release notes only link to it." >&2
             NOTES="See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details."
           fi
+          # The updater shows these notes without the caveat below.
+          printf '%s\n' "$NOTES" > build/changelog-notes.md
           if [ "${{ steps.signing.outputs.enabled }}" != "true" ]; then
             # Single-quoted on purpose: the backticks below are literal
             # markdown code formatting, not command substitution.
             # shellcheck disable=SC2016
-            GATEKEEPER_NOTE='⚠️ **This build is not notarized** (no Developer ID configured on the repo). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`.'
+            GATEKEEPER_NOTE='⚠️ **This build is not notarized** (no Developer ID configured on the repo). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`. It has no `appcast.xml`, so installed copies of EchoNode are not offered it as an update.'
             NOTES=$(printf '%s\n\n%s' "$NOTES" "$GATEKEEPER_NOTE")
           fi
           echo "$NOTES" > release_notes.md
 
+      # The key comes from the secret on stdin and is never written to a file.
+      # Only this step has it.
+      - name: Generate the signed appcast
+        if: steps.signing.outputs.enabled == 'true'
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: >
+          scripts/make-appcast.sh "$VERSION" build/export/EchoNode.app "dist/EchoNode-$VERSION.dmg"
+          build/changelog-notes.md dist/appcast.xml
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNED: ${{ steps.signing.outputs.enabled }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "dist/EchoNode-$VERSION.dmg" \
-            --verify-tag \
-            --title "EchoNode $VERSION" \
-            --notes-file release_notes.md
+          assets=("dist/EchoNode-$VERSION.dmg")
+          if [ "$SIGNED" = "true" ]; then assets+=(dist/appcast.xml); fi
+          scripts/publish-release.sh "$GITHUB_REF_NAME" "EchoNode $VERSION" release_notes.md "${assets[@]}"
 
       - name: Remove the temporary keychain and keys
         if: always()
