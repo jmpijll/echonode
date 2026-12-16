@@ -12,8 +12,9 @@
 #   the Developer ID certificate, hardened, notarized and stapled, and the
 #   release carries a signed appcast.xml for the in-app updater (ADR 0009),
 #   which needs the SPARKLE_ED_PRIVATE_KEY secret too;
-# - none present (e.g. a fork): an ad-hoc-signed DMG with a Gatekeeper note in
-#   the release body and no appcast (a fork's build is never an update);
+# - none present, in a fork: an ad-hoc-signed DMG with a Gatekeeper note in
+#   the release body and no appcast (a fork's build is never an update). In
+#   jmpijll/echonode itself this outcome is an error;
 # - only some present: the workflow fails early and names the missing secrets,
 #   so a half-configured repo never ships an unexpectedly unsigned build.
 #
@@ -34,6 +35,11 @@ on:
 
 permissions:
   contents: read
+
+# One release at a time: two tags pushed close together must not race for "latest".
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -97,10 +103,13 @@ jobs:
           HAS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
           HAS_NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID != '' }}
           HAS_SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY != '' }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           # All six secrets present: signed and notarized, with an appcast, so
           # the Sparkle key must be there too. All absent (a fork, or secrets
-          # removed on purpose): ad-hoc, without an appcast. Anything in
+          # removed on purpose): ad-hoc, without an appcast, but never in the
+          # canonical repository, whose releases every installed copy is offered.
+          # Anything in
           # between is a mistake, so stop before building. Only names are printed.
           present=() missing=()
           for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_TEAM_ID NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
@@ -114,6 +123,10 @@ jobs:
             fi
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           elif [ "${#present[@]}" -eq 0 ]; then
+            if [ "$REPOSITORY" = "jmpijll/echonode" ]; then
+              echo "::error::No signing secrets are set in $REPOSITORY. Releases of this repository are always signed, notarized and published with an appcast; an ad-hoc build is only for forks. Set all seven secrets (docs/SIGNING.md)." >&2
+              exit 1
+            fi
             echo "::warning::No signing secrets are set; building an ad-hoc signed, not notarized DMG without an appcast."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
