@@ -68,7 +68,7 @@ check_dmg() {
   MOUNT="$WORK/mount"
   hdiutil attach -quiet -nobrowse -readonly -mountpoint "$MOUNT" "$dmg"
   copy="$MOUNT/EchoNode.app"
-  diff -rq "$app" "$copy" > /dev/null || fail "the app in the DMG differs from $app"
+  diff -rq --no-dereference "$app" "$copy" > /dev/null || fail "the app in the DMG differs from $app"
   [ "$(readlink "$MOUNT/Applications")" = /Applications ] || fail "Applications link missing from the DMG"
   cmp -s "$MOUNT/.DS_Store" "$LAYOUT" || fail "window layout missing from the DMG"
   [ "$(stat -f %Lp "$MOUNT")" = 755 ] || fail "DMG root is not mode 755"
