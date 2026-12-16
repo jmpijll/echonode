@@ -545,18 +545,18 @@
         }
       }
     },
-    "Apple's built-in on-device speech recognition — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak.": {
+    "Apple's built-in on-device speech recognition shows your words as you speak. macOS may download a language pack.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple's built-in on-device speech recognition — nothing to download, ready the moment you install EchoNode, and your words appear live as you speak."
+            "value": "Apple's built-in on-device speech recognition shows your words as you speak. macOS may download a language pack."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple's ingebouwde spraakherkenning op je Mac — niets te downloaden, meteen klaar zodra je EchoNode installeert, en je woorden verschijnen live terwijl je praat."
+            "value": "Met de ingebouwde spraakherkenning van Apple zie je je woorden verschijnen terwijl je spreekt. macOS downloadt zo nodig een taalpakket."
           }
         }
       }
@@ -721,18 +721,18 @@
         }
       }
     },
-    "Best for starting right away — nothing to download, and your words appear live.": {
+    "Shows your words as you speak using Apple’s on-device recognition.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Best for starting right away — nothing to download, and your words appear live."
+            "value": "Shows your words as you speak using Apple’s on-device recognition."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Het beste om meteen te beginnen — niets te downloaden, en je woorden verschijnen live."
+            "value": "Met de lokale spraakherkenning van Apple zie je je woorden verschijnen terwijl je spreekt."
           }
         }
       }
@@ -817,18 +817,18 @@
         }
       }
     },
-    "Built into macOS — nothing to download": {
+    "macOS may download a language pack.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Built into macOS — nothing to download"
+            "value": "macOS may download a language pack."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ingebouwd in macOS — niets om te downloaden"
+            "value": "macOS downloadt zo nodig een taalpakket."
           }
         }
       }
@@ -2321,18 +2321,18 @@
         }
       }
     },
-    "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable dictations for 7 days, go to Settings → Library.": {
+    "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable copies of dictations, go to Settings → Library.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable dictations for 7 days, go to Settings → Library."
+            "value": "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable copies of dictations, go to Settings → Library."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode verwerkt je opnames op deze Mac en uploadt ze nooit. Als je de opname gewoon stopt, wordt het tijdelijke herstelbestand verwijderd. Wordt de opname onderbroken, dan kan het bestand bewaard blijven voor herstel. Wil je dictaten 7 dagen kunnen terugluisteren? Ga dan naar Instellingen → Bibliotheek."
+            "value": "EchoNode verwerkt je opnames op deze Mac en uploadt ze nooit. Als je de opname gewoon stopt, wordt het tijdelijke herstelbestand verwijderd. Wordt de opname onderbroken, dan kan het bestand bewaard blijven voor herstel. Wil je dictaten kunnen terugluisteren? Ga dan naar Instellingen → Bibliotheek."
           }
         }
       }
@@ -3873,18 +3873,18 @@
         }
       }
     },
-    "No download": {
+    "Built into macOS": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No download"
+            "value": "Built into macOS"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Geen download"
+            "value": "Ingebouwd in macOS"
           }
         }
       }
@@ -5921,18 +5921,18 @@
         }
       }
     },
-    "The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again with another Speech Engine. It never leaves your device.": {
+    "Replay saved dictations or transcribe them again. EchoNode removes recordings older than 7 days when History can save to disk.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again with another Speech Engine. It never leaves your device."
+            "value": "Replay saved dictations or transcribe them again. EchoNode removes recordings older than 7 days when History can save to disk."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De audio van elk dictaat blijft 7 dagen op deze Mac staan, zodat je het kunt terugluisteren of opnieuw kunt laten transcriberen met een andere spraakengine. Het verlaat je apparaat nooit."
+            "value": "Beluister opgeslagen dictaten of transcribeer ze opnieuw. EchoNode verwijdert opnames ouder dan 7 dagen zodra de geschiedenis weer op schijf kan worden opgeslagen."
           }
         }
       }
@@ -6113,18 +6113,18 @@
         }
       }
     },
-    "This is the part of EchoNode that turns your voice into text, entirely on this Mac. It downloads once; you can change it anytime in Settings, or per app.": {
+    "The Speech Engine turns your voice into text on this Mac. You can change it later in Settings, including for individual apps.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the part of EchoNode that turns your voice into text, entirely on this Mac. It downloads once; you can change it anytime in Settings, or per app."
+            "value": "The Speech Engine turns your voice into text on this Mac. You can change it later in Settings, including for individual apps."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dit is het onderdeel van EchoNode dat je stem omzet in tekst, volledig op deze Mac. Het wordt één keer gedownload; je kunt het altijd aanpassen in Instellingen, of per app."
+            "value": "De spraakengine zet je stem op deze Mac om in tekst. Je kunt later in Instellingen een andere engine kiezen, ook per app."
           }
         }
       }
@@ -6593,18 +6593,18 @@
         }
       }
     },
-    "Turning this off deletes every kept recording from this Mac. The text in your History stays.": {
+    "Turning this off removes kept audio when History can save to disk. Your History text stays.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turning this off deletes every kept recording from this Mac. The text in your History stays."
+            "value": "Turning this off removes kept audio when History can save to disk. Your History text stays."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als je dit uitzet, worden alle bewaarde opnames van deze Mac verwijderd. De tekst in je Geschiedenis blijft staan."
+            "value": "Als je dit uitzet, verwijdert EchoNode bewaarde opnames zodra de geschiedenis op schijf kan worden opgeslagen. De tekst in je geschiedenis blijft bewaard."
           }
         }
       }

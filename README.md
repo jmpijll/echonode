@@ -37,9 +37,9 @@ Open the `.dmg`, drag EchoNode to Applications and open it. The setup window ask
 - **Microphone**, to hear you.
 - **Accessibility**, to type into other apps and to detect the Fn key.
 
-It then downloads a speech model, lets you pick a shortcut (the Fn key by default) and ends with a "Try it" box so you can see it work before you leave. EchoNode lives in the menu bar and has no Dock icon.
+It then sets up your speech engine, lets you pick a shortcut (the Fn key by default) and ends with a "Try it" box so you can see it work before you leave. EchoNode lives in the menu bar and has no Dock icon.
 
-**Disk space.** Models are downloaded the first time you use them and stored in `~/Library/Application Support/EchoNode`. The default, Parakeet Ultra, is about 630 MB. Parakeet is about 480 MB and Whisper about 630 MB. Vocabulary boosting adds about 100 MB if you turn it on. Apple Speech needs no download from EchoNode. After the downloads, everything works offline.
+**Disk space.** Models are downloaded the first time you use them and stored in `~/Library/Application Support/EchoNode`. The default, Parakeet Ultra, is about 630 MB. Parakeet is about 480 MB and Whisper about 630 MB. Vocabulary boosting adds about 100 MB if you turn it on. macOS may download a language pack for Apple Speech. After the downloads, everything works offline.
 
 **AI polish is optional.** It uses Apple Intelligence, so it needs a Mac with Apple Intelligence turned on. Without it, EchoNode still cleans up your text with its built-in rules.
 
@@ -76,7 +76,7 @@ You choose the engine in Settings → Dictation. All of them run on your Mac.
 | **Parakeet Ultra** | 25 European | Default for new installs. NVIDIA Parakeet TDT 0.6B v3, post-trained by moondream. Lower word error rates than Parakeet in our tests. |
 | **Parakeet** | 25 European | NVIDIA Parakeet TDT 0.6B v3. Smaller download. |
 | **Whisper** | 99+ | OpenAI Whisper large-v3-turbo, quantized. The widest language coverage. |
-| **Apple Speech** | Many | Built into macOS, so no model download from EchoNode. Shows live text as you speak. |
+| **Apple Speech** | Many | Built into macOS. A language pack may download on first use. Shows live text as you speak. |
 | **Nemotron** | 25 European | Experimental, hidden until you enable it. Streams live text. Pick a language explicitly for short utterances. |
 
 The word error rates behind these choices were measured on real speech in five languages. See [docs/FAQ.md](docs/FAQ.md) and the reports in [docs/research](docs/research/) for numbers and limits.
@@ -110,8 +110,8 @@ Speech recognition, translation and AI polish run on your Mac. EchoNode does not
 
 - Model downloads use Hugging Face and its download hosts by default. macOS handles Apple language pack downloads.
 - Dictation uses a temporary recovery file, normally removed when you stop. If a recording is interrupted, the file can remain for recovery at launch. EchoNode sweeps quarantined audio older than seven days. Keeping playable dictation audio in the Library is opt-in.
-- History is stored locally and can be cleared in **Settings → Library**.
-- EchoNode can read the target field to verify insertion or provide AI polish context. It can also read a selection you ask it to change. These reads skip password and protected fields.
+- History is stored locally. Clearing it in **Settings → Library** leaves Scratchpad text, dictionary entries and recovery files in place.
+- EchoNode can read the target field to verify insertion or provide AI polish context. It can also read a selection you ask it to change. These reads skip fields identified as secure or protected through Accessibility and fields EchoNode cannot classify.
 
 [Privacy in detail](docs/PRIVACY.md) covers recovery, voice lock, per-site rules, the clipboard and exports. To report a security issue, see [SECURITY.md](SECURITY.md).
 

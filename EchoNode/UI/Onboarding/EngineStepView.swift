@@ -39,8 +39,8 @@ struct EngineStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                This is the part of EchoNode that turns your voice into text, entirely on this Mac. It downloads \
-                once; you can change it anytime in Settings, or per app.
+                The Speech Engine turns your voice into text on this Mac. \
+                You can change it later in Settings, including for individual apps.
                 """
             )
             .multilineTextAlignment(.center)
@@ -113,8 +113,8 @@ private struct EngineDownloadStatus: View {
 
     var body: some View {
         if kind.supports(.noDownload) {
-            Label("Built into macOS — nothing to download", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+            Label("macOS may download a language pack.", systemImage: "arrow.down.circle")
+                .foregroundStyle(.secondary)
                 .font(.callout)
         } else {
             switch status {

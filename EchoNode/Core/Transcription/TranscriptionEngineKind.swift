@@ -95,8 +95,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
             """)
         case .appleSpeech:
             String(localized: """
-            Apple's built-in on-device speech recognition — nothing to download, ready the moment you install \
-            EchoNode, and your words appear live as you speak.
+            Apple's built-in on-device speech recognition shows your words as you speak. macOS may download a language pack.
             """)
         }
     }
@@ -121,7 +120,7 @@ nonisolated enum TranscriptionEngineKind: String, CaseIterable {
         case .parakeetUltra: String(localized: "Best for the most accurate dictation in 25 European languages, including Dutch.")
         case .whisper: String(localized: "Best for languages the others don't cover — 99+ in total.")
         case .nemotronStreaming: String(localized: "Best for watching your words appear live in many languages.")
-        case .appleSpeech: String(localized: "Best for starting right away — nothing to download, and your words appear live.")
+        case .appleSpeech: String(localized: "Shows your words as you speak using Apple’s on-device recognition.")
         }
     }
 
@@ -175,7 +174,7 @@ nonisolated enum EngineFeature: CaseIterable, Hashable {
         case .live: String(localized: "Live text")
         case .vocabulary: String(localized: "Custom vocabulary")
         case .confidence: String(localized: "Confidence signal")
-        case .noDownload: String(localized: "No download")
+        case .noDownload: String(localized: "Built into macOS")
         }
     }
 }

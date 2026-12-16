@@ -90,7 +90,7 @@ private struct EngineCard: View {
         // next to the other engines' real multi-hundred-MB downloads, so
         // they get their own caption instead of the generic "Ready" label.
         if kind.supports(.noDownload) {
-            Text("Built into macOS — nothing to download")
+            Text("macOS may download a language pack.")
         } else {
             switch status {
             case .notDownloaded:
