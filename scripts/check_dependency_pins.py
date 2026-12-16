@@ -41,14 +41,21 @@ NOTICE_SEPARATOR = "\n\n" + "=" * 72 + "\n"
 # ArgmaxCore, whose targets do not depend on it. Direct app pins always need a notice.
 UNLINKED_APP_PACKAGES = {"swift-argument-parser"}
 
-# SHA-256 of each pin's verified license and NOTICE block, including file labels.
-# For each new pin, compare the block to the pinned checkout before recording
-# the digest of the bytes following the package header and its blank line.
+# SHA-256 of each pin's whole notice section: the header (name, version, license
+# label, source URL) and its verified license and NOTICE block, including file
+# labels. For each new pin, compare the section to the pinned checkout before
+# recording its digest.
 NOTICE_DIGESTS = {
-    ("argmax-oss-swift", "1.1.1"): "0444e94bba93c240fabe59d6241f1f05e6454ee0de02601cc9b33c8e0245d1f4",
-    ("fluidaudio", "0.18.7"): "37072a9b8fbf263f4c2918f28b8159f66e95097e2fb6610ea695b4a6a3387d73",
-    ("keyboardshortcuts", "3.1.0"): "7bbfff7667b1eb76f3903ee5cfbf45633100002c30046b4737585953c0bb0c94",
+    ("argmax-oss-swift", "1.1.1"): "4c170cdfa36257060510b2953a40e688fedef4029f8d8a45d837aec1ec59eb95",
+    ("fluidaudio", "0.18.7"): "7032280c35efde52f62f04c946784956d97a683884800703eeac1f34a9e47530",
+    ("keyboardshortcuts", "3.1.0"): "098c5c10a2452d08f1bd2acfe291778ee60c600470e65459fd42d60e7f56635c",
 }
+
+
+# SHA-256 of the "Models downloaded at runtime" section. Update it only after
+# checking each attribution against the model's current card.
+MODEL_ATTRIBUTIONS_HEADING = "Models downloaded at runtime\n"
+MODEL_ATTRIBUTIONS_DIGEST = "cb81b2f6bfc9ecdb8689f0711123298a11c7b08832290c3dab1533e388bdcc7a"
 
 
 class PinError(Exception):
@@ -163,6 +170,12 @@ def validate_notices(app, resolved, document):
             raise PinError(f"{name}: the app lockfile must match the exact project pin ({version})")
 
     sections = {}
+    model_sections = [s for s in document.split(NOTICE_SEPARATOR) if s.startswith(MODEL_ATTRIBUTIONS_HEADING)]
+    if len(model_sections) != 1:
+        raise PinError("model attributions: expected exactly one 'Models downloaded at runtime' section")
+    model_digest = hashlib.sha256(model_sections[0].encode("utf-8")).hexdigest()
+    if model_digest != MODEL_ATTRIBUTIONS_DIGEST:
+        raise PinError(f"model attributions do not match the verified section (SHA-256 {model_digest})")
     for section in document.split(NOTICE_SEPARATOR):
         if not section.startswith("Package: "):
             continue
@@ -175,7 +188,7 @@ def validate_notices(app, resolved, document):
         name = name.lower()
         if name in sections:
             raise PinError(f"{name}: duplicate package notice")
-        sections[name] = (version, body)
+        sections[name] = (version, section)
 
     expected = (resolved.keys() - UNLINKED_APP_PACKAGES) | app.keys()
     for name in sorted(expected):
@@ -184,10 +197,10 @@ def validate_notices(app, resolved, document):
             raise PinError(f"{name}: the app lockfile has no resolved version")
         if name not in sections:
             raise PinError(f"{name}: missing package notice for {version}")
-        notice_version, body = sections[name]
+        notice_version, section = sections[name]
         if notice_version != version:
             raise PinError(f"{name}: notice version {notice_version} differs from resolved version {version}")
-        digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        digest = hashlib.sha256(section.encode("utf-8")).hexdigest()
         if digest != NOTICE_DIGESTS.get((name, version)):
             raise PinError(f"{name} {version}: license and NOTICE text does not match the verified block (SHA-256 {digest})")
     if extra := sorted(sections.keys() - expected):
@@ -248,7 +261,17 @@ def notices_self_test():
     )
     rejects("license and NOTICE text does not match", app, resolved, headers_only)
     rejects("transitive-probe: missing package notice", app, {**resolved, "transitive-probe": "1.0.0"}, document)
-    print("notice checker self-test passed (new direct and transitive pins, changed version, missing license bodies)")
+    relabeled = document.replace("Package: KeyboardShortcuts 3.1.0 (MIT)", "Package: KeyboardShortcuts 3.1.0 (GPL-3.0)", 1)
+    rejects("keyboardshortcuts 3.1.0: license and NOTICE text", app, resolved, relabeled)
+    forked = document.replace("https://github.com/sindresorhus/KeyboardShortcuts", "https://github.com/example/KeyboardShortcuts", 1)
+    rejects("keyboardshortcuts 3.1.0: license and NOTICE text", app, resolved, forked)
+    models = next(s for s in document.split(NOTICE_SEPARATOR) if s.startswith(MODEL_ATTRIBUTIONS_HEADING))
+    without_models = document.replace(NOTICE_SEPARATOR + models, "", 1)
+    rejects("model attributions: expected exactly one", app, resolved, without_models)
+    without_tokenizer = document.replace("whisper-large-v3\n", "whisper-large-v3-removed\n", 1)
+    rejects("model attributions do not match", app, resolved, without_tokenizer)
+    print("notice checker self-test passed (new direct and transitive pins, changed version, missing license bodies, "
+          "license label, source URL, model attributions)")
 
 
 def check_pins():
