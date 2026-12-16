@@ -2321,18 +2321,18 @@
         }
       }
     },
-    "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable copies of dictations, go to Settings → Library.": {
+    "EchoNode processes recordings on this Mac and never uploads them. When you stop or cancel, it tries to delete the backup. If cleanup is interrupted or fails, EchoNode can recover the recording or remove the backup at the next launch. To keep playable copies of dictations, go to Settings → Library.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable copies of dictations, go to Settings → Library."
+            "value": "EchoNode processes recordings on this Mac and never uploads them. When you stop or cancel, it tries to delete the backup. If cleanup is interrupted or fails, EchoNode can recover the recording or remove the backup at the next launch. To keep playable copies of dictations, go to Settings → Library."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode verwerkt je opnames op deze Mac en uploadt ze nooit. Als je de opname gewoon stopt, wordt het tijdelijke herstelbestand verwijderd. Wordt de opname onderbroken, dan kan het bestand bewaard blijven voor herstel. Wil je dictaten kunnen terugluisteren? Ga dan naar Instellingen → Bibliotheek."
+            "value": "EchoNode verwerkt je opnames op deze Mac en uploadt ze nooit. Als je stopt of annuleert, probeert EchoNode het herstelbestand te verwijderen. Als dat mislukt of wordt onderbroken, kan EchoNode bij de volgende start de opname herstellen of het bestand verwijderen. Wil je dictaten kunnen terugluisteren? Ga dan naar Instellingen → Bibliotheek."
           }
         }
       }

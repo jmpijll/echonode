@@ -229,9 +229,8 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     /// delete the file" behind the chunks already queued, so `stop()` can
     /// return its samples even while a write is stalled. A recording started
     /// right afterwards queues behind this cleanup, so it can't see or delete
-    /// this one's file. If the process dies before the cleanup runs (a stalled
-    /// disk, a quit), the file survives and launch recovery treats it as any
-    /// other orphan.
+    /// this one's file. If cleanup is interrupted or fails, launch recovery
+    /// treats a remaining backup as any other orphan.
     func endSpool() {
         let session = current.withLock { slot in
             let old = slot
@@ -239,11 +238,13 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
             return old
         }
         guard let session else { return }
-        queue.async {
+        queue.async { [self] in
             session.sink?.close()
             session.sink = nil
             do {
-                try FileManager.default.removeItem(at: session.url)
+                let base = try openRecoveryDirectory()
+                defer { Darwin.close(base) }
+                _ = removeRegularSpool(at: session.url, in: base)
             } catch {
                 if !Self.isMissingFileError(error) {
                     let name = session.url.lastPathComponent
@@ -270,7 +271,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     }
 }
 
-/// Directory-relative access shared by launch claiming and quarantine.
+/// Directory-relative access for recording backup cleanup, claiming and quarantine.
 nonisolated extension RecordingRecovery {
     func claimedSpoolName(at url: URL) -> String? {
         let target = url.standardizedFileURL
@@ -314,7 +315,8 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    func removeClaimedSpool(at url: URL, named name: String, in base: Int32) -> Bool {
+    func removeRegularSpool(at url: URL, in base: Int32, using remove: (@Sendable (URL) throws -> Void)? = nil) -> Bool {
+        let name = url.lastPathComponent
         do {
             var info = stat()
             guard Darwin.fstatat(base, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw Self.fileSystemError() }
@@ -322,15 +324,15 @@ nonisolated extension RecordingRecovery {
                 Log.audio.error("Refusing to remove a non-regular recovery spool \(name, privacy: .public)")
                 return false
             }
-            guard let removeClaimedFile else { return unlinkRecoveryEntry(name, in: base) }
-            try removeClaimedFile(url)
+            guard let remove else { return unlinkRecoveryEntry(name, in: base) }
+            try remove(url)
             return true
         } catch {
             if Self.isMissingFileError(error) {
                 return true
             }
             Log.audio
-                .error("Failed to remove claimed recovery spool \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                .error("Failed to remove recovery spool \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
             return false
         }
     }

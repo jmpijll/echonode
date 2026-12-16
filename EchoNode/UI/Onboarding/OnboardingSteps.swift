@@ -128,8 +128,8 @@ struct MicrophoneStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. \
-                If recording is interrupted, the backup can remain for recovery. \
+                EchoNode processes recordings on this Mac and never uploads them. When you stop or cancel, it tries to delete the backup. \
+                If cleanup is interrupted or fails, EchoNode can recover the recording or remove the backup at the next launch. \
                 To keep playable copies of dictations, go to Settings → Library.
                 """
             )

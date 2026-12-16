@@ -139,7 +139,7 @@ nonisolated extension RecordingRecovery {
         let result = readClaimedFile(at: reference.url, named: name, in: base)
         switch result {
         case .tooShort, .truncated, .oversized:
-            if removeClaimedSpool(at: reference.url, named: name, in: base) {
+            if removeRegularSpool(at: reference.url, in: base, using: removeClaimedFile) {
                 removeMetadata(forName: name, in: base)
             }
         case let .unreadable(reason):
@@ -198,7 +198,7 @@ nonisolated extension RecordingRecovery {
         do {
             let base = try openRecoveryDirectory()
             defer { Darwin.close(base) }
-            guard removeClaimedSpool(at: url, named: name, in: base) else { return false }
+            guard removeRegularSpool(at: url, in: base, using: removeClaimedFile) else { return false }
             removeMetadata(forName: name, in: base)
             return true
         } catch {
