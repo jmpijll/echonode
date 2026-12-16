@@ -44,11 +44,13 @@ check-pins:
 	python3 -I scripts/check_dependency_pins.py --self-test
 
 # `make lint` is only comparable between machines when the lint tools match.
-# The CI Xcode picker and the release DMG builder self-test here too.
+# The CI Xcode picker, the release DMG builder and the appcast verifier
+# self-test here too.
 check-lint-tools:
 	scripts/lint-tools.sh check
 	scripts/ci-select-xcode.sh --self-test
 	scripts/make-dmg.sh --self-test
+	scripts/verify-appcast.swift --self-test
 
 check-notices: generate
 	xcodebuild -resolvePackageDependencies $(XCODEBUILD_FLAGS)
