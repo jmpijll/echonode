@@ -3,7 +3,7 @@
 Longer answers than the [README](../README.md) has room for.
 
 **Does EchoNode need an internet connection?**
-EchoNode downloads models and supporting files from Hugging Face by default. macOS downloads any Apple speech or translation language packs you need. After those downloads, processing runs offline.
+EchoNode downloads models and supporting files from Hugging Face by default. macOS downloads any Apple speech or translation language packs you need. After those downloads, processing runs offline; only update checks, which you can turn off, contact GitHub.
 
 **Where does my audio and transcript data go?**
 EchoNode processes audio and text on your Mac. You can clear the local transcript history in **Settings → Library**. A normal stop or cancel queues deletion of the temporary recovery file. If recording is interrupted, EchoNode tries to recover it at launch. If History can only save in memory, the file stays available for a later launch or until you discard it from the menu bar. Once a failed recording moves out of the retry queue, EchoNode checks it for deletion seven days after its last write. Saving playable dictation audio separately is optional. See [Privacy](PRIVACY.md) for locations and retention details.
@@ -30,7 +30,7 @@ It supports common formats macOS can read, including MP3, WAV, M4A and AAC, for 
 Only entries with a real recorded audio duration — live dictation and file transcription. Command Mode instructions and Transforms don't currently track a duration (there's no audio session to measure the same way), and multi-speaker Meeting Notes exports are also excluded so meeting transcripts and summaries don't skew your personal dictation totals or Coach rates. "Time saved vs. typing" assumes a fixed average typing speed of 40 words per minute; it's an estimate, not a measurement of your own typing speed.
 
 **How do I know if a new version is out?**
-EchoNode does not check for updates yet, and it never contacts GitHub on its own. Watch the repository's [Releases](https://github.com/jmpijll/echonode/releases) (Watch → Custom → Releases) or check there now and then. In-app updates through Sparkle are planned ([issue #16](https://github.com/jmpijll/echonode/issues/16)); [ADR 0007](decisions/0007-manual-update-check-not-automatic.md) records the earlier design.
+Use **More › Check for Updates…** in the menu bar. EchoNode also asks, once, whether it may check automatically; you can change that in Settings → General → About → **Automatically check for updates**. An update is always yours to install, and it waits while you are dictating. Versions up to 4.4.1 have no updater, so install the first version that has one from [Releases](https://github.com/jmpijll/echonode/releases) by hand. See [Privacy](PRIVACY.md#updates) for what a check sends, and [ADR 0009](decisions/0009-sparkle-in-app-updates.md) for the design.
 
 **Which browsers support per-site rules, and why does macOS ask for another permission?**
 Safari, Chrome, Chrome Canary, Brave, Edge, Vivaldi, Opera and Arc support site rules. EchoNode asks the browser via AppleScript for the active tab’s address in the front window when it has site rules to match or you choose **Detect Current URL**. It uses the hostname to match or fill in a rule. This can trigger the macOS Automation prompt the first time, separate from Microphone and Accessibility permissions. Firefox is unsupported.

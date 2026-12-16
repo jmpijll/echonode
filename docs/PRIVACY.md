@@ -4,7 +4,13 @@ EchoNode processes speech, translation and AI features on your Mac. It has no ac
 
 ## Downloads
 
-EchoNode downloads speech models, Whisper's tokenizer and supporting models for voice detection, vocabulary boosting, voice lock and Meeting Notes. The default source is `huggingface.co` and the storage and CDN hosts it redirects to, including hosts under `hf.co`. The download libraries can use a model mirror configured through the launch environment. If a Hugging Face token is set in that environment, it may be sent with model downloads to the configured registry. Voice lock's downloaded models are stored under `~/Library/Application Support/FluidAudio/Models`. macOS handles Apple's speech and translation language pack downloads. These downloads are the app's only background internet activity. Once the required models and language packs are available, processing works offline. See [Hugging Face's download host list](https://huggingface.co/docs/hub/en/models-downloading#downloading-behind-a-proxy-or-firewall).
+EchoNode downloads speech models, Whisper's tokenizer and supporting models for voice detection, vocabulary boosting, voice lock and Meeting Notes. The default source is `huggingface.co` and the storage and CDN hosts it redirects to, including hosts under `hf.co`. The download libraries can use a model mirror configured through the launch environment. If a Hugging Face token is set in that environment, it may be sent with model downloads to the configured registry. Voice lock's downloaded models are stored under `~/Library/Application Support/FluidAudio/Models`. macOS handles Apple's speech and translation language pack downloads. Besides these downloads, the only background internet activity is the update check described next. Once the required models and language packs are available, processing works offline. See [Hugging Face's download host list](https://huggingface.co/docs/hub/en/models-downloading#downloading-behind-a-proxy-or-firewall).
+
+## Updates
+
+EchoNode checks GitHub for a newer version through Sparkle. A check requests the signed `appcast.xml` of the latest release from `github.com`, and, when you install an update, downloads the update archive from GitHub's release hosts. GitHub sees your IP address and ordinary HTTP metadata, such as the user agent that identifies EchoNode and its version. No dictation content, transcript, setting or telemetry is sent, and system profiling is turned off.
+
+Sparkle asks before it checks on its own, and you can change that in Settings → General → About → **Automatically check for updates**. **Check for Updates…** in the menu bar's More menu checks when you ask. Nothing installs without your choosing Install. Automatic checks wait while you dictate or EchoNode is busy; Check for Updates… runs right away. Updates are verified against a signature before they are unpacked.
 
 ## Recordings and History
 

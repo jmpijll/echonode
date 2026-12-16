@@ -24,6 +24,9 @@ nonisolated enum FileTranscriptionOutcome {
     /// concurrently with them, see `FileTranscriptionCoordinator`'s doc
     /// comment for why.
     case busy
+    /// The app has committed to relaunching to install an update; nothing new
+    /// starts in the meantime.
+    case restartingToUpdate
     case modelPreparing(progress: Double)
     case cancelled
     case failed(String)
@@ -43,6 +46,13 @@ nonisolated enum FileTranscriptionOutcome {
             String(localized: "File transcription was cancelled.")
         case .busy:
             String(localized: "EchoNode is busy with something else right now — try again in a moment.")
+        case .restartingToUpdate:
+            String(
+                localized: """
+                File transcription did not start — EchoNode is restarting to install an update. \
+                If it doesn\u{2019}t restart, quit and reopen EchoNode.
+                """
+            )
         case let .modelPreparing(progress):
             ModelPreparingStatus.message(progress: progress)
         case let .failed(message):
@@ -120,8 +130,9 @@ nonisolated enum FileTranscriptionOutcome {
     @discardableResult
     func transcribeFile(at url: URL, writeSidecar: Bool = true) async -> FileTranscriptionOutcome {
         guard appState.phase == .idle else {
-            setOutcome(.busy)
-            return .busy
+            let refusal: FileTranscriptionOutcome = appState.phase == .installingUpdate ? .restartingToUpdate : .busy
+            setOutcome(refusal)
+            return refusal
         }
         let engine = settings.transcriptionEngine
         switch modelManager.status[engine] ?? .notDownloaded {

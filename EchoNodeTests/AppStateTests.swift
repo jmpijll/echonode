@@ -86,7 +86,7 @@ struct AppStateTests {
 @MainActor
 struct AppStateCaptureReservationTests {
     @Test func enrollmentAndRecoveryAreOnlyReachableFromIdle() {
-        for phase in [AppPhase.enrollingVoice, .recoveringRecording] {
+        for phase in [AppPhase.enrollingVoice, .recoveringRecording, .installingUpdate] {
             #expect(AppPhase.idle.canTransition(to: phase))
             #expect(phase.canTransition(to: .idle))
             for other in AppPhase.allCases where other != .idle {
@@ -99,7 +99,8 @@ struct AppStateCaptureReservationTests {
     @Test func onlyTheReservingPhasesCarryAReservation() {
         #expect(AppPhase.enrollingVoice.captureReservation == .voiceEnrollment)
         #expect(AppPhase.recoveringRecording.captureReservation == .recordingRecovery)
-        for phase in AppPhase.allCases where phase != .enrollingVoice && phase != .recoveringRecording {
+        #expect(AppPhase.installingUpdate.captureReservation == .updateInstall)
+        for phase in AppPhase.allCases where ![.enrollingVoice, .recoveringRecording, .installingUpdate].contains(phase) {
             #expect(phase.captureReservation == nil)
         }
     }

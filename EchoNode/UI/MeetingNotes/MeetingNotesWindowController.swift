@@ -54,7 +54,7 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
     /// The run whose Markdown write is in flight. Scoped to that run, so a
     /// previous run's pending write can never disable the current controls.
     private(set) var savingRunID: UUID?
-    /// Why the last start was refused; `nil` when it was accepted.
+    /// Why the last start or save was refused; `nil` once one is accepted.
     private(set) var failure: String?
     var names: [String: String] = [:]
     var includeNotes = true
@@ -104,7 +104,12 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
     func start() {
         guard let source else { return }
         guard coordinator.start(fileURL: source, includeNotes: includeNotes) else {
-            failure = String(localized: "EchoNode is busy. Try again when it is ready.")
+            failure = coordinator.isRestartingToUpdate
+                ? String(
+                    localized:
+                    "EchoNode is restarting to install an update. If it doesn\u{2019}t restart, quit and reopen EchoNode."
+                )
+                : String(localized: "EchoNode is busy. Try again when it is ready.")
             return
         }
         let runID = UUID()
@@ -116,8 +121,13 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         historySaveFailed = false
         failure = nil
         let taskID = UUID()
+        let coordinator = coordinator
+        coordinator.beginPublication()
         let task = Task { [weak self] in
-            defer { self?.publicationTasks[taskID] = nil }
+            defer {
+                self?.publicationTasks[taskID] = nil
+                coordinator.endPublication()
+            }
             await self?.publish(runID: runID, beside: source)
         }
         publicationTasks[taskID] = task
@@ -233,6 +243,22 @@ nonisolated struct MeetingDocumentExporter: MeetingNotesExporting {
         // The automatic export (or an earlier click) is still writing this run;
         // it publishes the destination, so this click is not a second write.
         guard !isSaving else { return }
+        guard !coordinator.isRestartingToUpdate else {
+            failure = String(
+                localized: """
+                EchoNode is restarting to install an update, so saving has to wait. Copy the notes if you need them. \
+                If it doesn\u{2019}t restart, quit and reopen EchoNode.
+                """
+            )
+            return
+        }
+        // A save needs a result, so the start was accepted: any message here is an
+        // earlier save refusal, and it no longer applies.
+        failure = nil
+        // Until the Markdown file and the History entry are written, the app must
+        // not restart for an update.
+        coordinator.beginPublication()
+        defer { coordinator.endPublication() }
         let text = document
         await export(text, for: runID, beside: source)
         guard self.runID == runID, !saveFailed else { return }

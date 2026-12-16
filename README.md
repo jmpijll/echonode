@@ -30,7 +30,7 @@ Download the latest `.dmg` from [Releases](https://github.com/jmpijll/echonode/r
 | --- | --- |
 | Platform | macOS 26 (Tahoe) or newer, Apple silicon (M1 or later). No Intel support. |
 | Download | Signed and Apple-notarized `.dmg` |
-| Updates | Manual for now: download the new `.dmg` from Releases. In-app updates are planned. |
+| Updates | In the app, through Sparkle: EchoNode asks once whether it may check for updates, and **More › Check for Updates…** checks on demand. Versions up to 4.4.1 have no updater, so install the first version that has one by hand. |
 
 Open the `.dmg`, drag EchoNode to Applications and open it. The setup window asks for two permissions and explains why:
 
@@ -108,7 +108,7 @@ The screenshots use built-in sample data. `scripts/retake-screenshots.sh` regene
 
 Speech recognition, translation and AI polish run on your Mac. EchoNode does not upload recordings or transcripts. There is no account, telemetry or crash reporting.
 
-- Model downloads use Hugging Face and its download hosts by default. macOS handles Apple language pack downloads.
+- Model downloads use Hugging Face and its download hosts by default. macOS handles Apple language pack downloads. Update checks contact GitHub, which sees your IP address and ordinary HTTP metadata, and never include dictation content; system profiling is off.
 - Dictation uses a temporary recovery file, normally removed when you stop. If a recording is interrupted, the file can remain for recovery at launch. EchoNode sweeps quarantined audio older than seven days. Keeping playable dictation audio in the Library is opt-in.
 - History is stored locally. Clearing it in **Settings → Library** leaves Scratchpad text, dictionary entries and recovery files in place.
 - EchoNode can read the target field to verify insertion or provide AI polish context. It can also read a selection you ask it to change. These reads skip fields identified as secure or protected through Accessibility and fields EchoNode cannot classify.

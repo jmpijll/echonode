@@ -657,6 +657,22 @@
         }
       }
     },
+    "Automatically check for updates": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically check for updates"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch controleren op updates"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "en": {
@@ -1377,6 +1393,22 @@
         }
       }
     },
+    "Command Mode did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command Mode did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opdrachtmodus is niet gestart — EchoNode wordt opnieuw opgestart om een update te installeren. Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
+          }
+        }
+      }
+    },
     "Command Mode did not start — voice enrollment was in progress.": {
       "localizations": {
         "en": {
@@ -1965,6 +1997,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dicteren is niet gestart — een herstelde opname werd nog getranscribeerd."
+          }
+        }
+      }
+    },
+    "Dictation did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dictation did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dicteren is niet gestart — EchoNode wordt opnieuw opgestart om een update te installeren. Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
+          }
+        }
+      }
+    },
+    "File transcription did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "File transcription did not start — EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestand transcriberen is niet gestart — EchoNode wordt opnieuw opgestart om een update te installeren. Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
           }
         }
       }
@@ -4881,6 +4945,70 @@
         }
       }
     },
+    "Restarting to update…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restarting to update…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw opstarten voor update…"
+          }
+        }
+      }
+    },
+    "If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
+          }
+        }
+      }
+    },
+    "EchoNode is restarting to install an update, so saving has to wait. Copy the notes if you need them. If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is restarting to install an update, so saving has to wait. Copy the notes if you need them. If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode wordt opnieuw opgestart om een update te installeren, dus opslaan moet even wachten. Kopieer de notities als je ze nodig hebt. Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
+          }
+        }
+      }
+    },
+    "EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode is restarting to install an update. If it doesn’t restart, quit and reopen EchoNode."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EchoNode wordt opnieuw opgestart om een update te installeren. Gebeurt dat niet, stop EchoNode dan en open het opnieuw."
+          }
+        }
+      }
+    },
     "Retry Save": {
       "localizations": {
         "en": {
@@ -6717,6 +6845,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Onbekende spreker"
+          }
+        }
+      }
+    },
+    "Update Available…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Available…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update beschikbaar…"
           }
         }
       }
