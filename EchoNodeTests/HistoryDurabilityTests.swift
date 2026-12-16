@@ -24,13 +24,13 @@ struct HistoryDurabilityTests {
         let container = try makeContainer()
         let directory = try makeDirectory()
         let files = RecordingFiles(directory: directory)
-        var failSaves = false
+        let failSaves = Mutex(false)
         let store = HistoryStore(
             context: container.mainContext,
             recordings: files,
             keepsRecordings: { true },
             saveContext: { context in
-                if failSaves {
+                if failSaves.withLock({ $0 }) {
                     throw SyntheticFailure()
                 }
                 try context.save()
@@ -46,7 +46,7 @@ struct HistoryDurabilityTests {
         #expect(files.contains(audioName))
         let revisionBefore = store.recordingsRevision
 
-        failSaves = true
+        failSaves.withLock { $0 = true }
         let deleted = store.delete(entry)
 
         #expect(!deleted)
@@ -62,13 +62,13 @@ struct HistoryDurabilityTests {
         let container = try makeContainer()
         let directory = try makeDirectory()
         let files = RecordingFiles(directory: directory)
-        var failSaves = false
+        let failSaves = Mutex(false)
         let store = HistoryStore(
             context: container.mainContext,
             recordings: files,
             keepsRecordings: { true },
             saveContext: { context in
-                if failSaves {
+                if failSaves.withLock({ $0 }) {
                     throw SyntheticFailure()
                 }
                 try context.save()
@@ -88,7 +88,7 @@ struct HistoryDurabilityTests {
         let secondName = try #require(second.audioFileName)
         let revisionBefore = store.recordingsRevision
 
-        failSaves = true
+        failSaves.withLock { $0 = true }
         let cleared = await store.deleteAll()
 
         #expect(!cleared)
@@ -137,13 +137,13 @@ struct HistoryDurabilityTests {
         let container = try makeContainer()
         let directory = try makeDirectory()
         let files = RecordingFiles(directory: directory)
-        var failFetches = false
+        let failFetches = Mutex(false)
         let store = HistoryStore(
             context: container.mainContext,
             recordings: files,
             keepsRecordings: { true },
             fetchEntries: { context, descriptor in
-                if failFetches {
+                if failFetches.withLock({ $0 }) {
                     throw SyntheticFailure()
                 }
                 return try context.fetch(descriptor)
@@ -156,7 +156,7 @@ struct HistoryDurabilityTests {
         await store.settleRecordingWrites()
         let linkedName = try #require(linked.audioFileName)
 
-        failFetches = true
+        failFetches.withLock { $0 = true }
         let swept = await store.deleteUnlinkedRecordings()
 
         #expect(!swept)

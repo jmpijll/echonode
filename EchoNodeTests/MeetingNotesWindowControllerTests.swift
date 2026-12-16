@@ -1,6 +1,7 @@
 @testable import EchoNode
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 
 /// A Markdown exporter whose first write is held open, so a test can restart a
@@ -311,12 +312,12 @@ struct MeetingNotesWindowControllerTests {
 
     @Test func historySaveFailureIsSurfacedAndClearedOnRetrySave() async throws {
         struct SyntheticHistorySaveError: Error {}
-        var shouldFailSave = true
+        let shouldFailSave = Mutex(true)
         let container = try makeContainer()
         let history = HistoryStore(
             context: container.mainContext,
             saveContext: { ctx in
-                if shouldFailSave {
+                if shouldFailSave.withLock({ $0 }) {
                     throw SyntheticHistorySaveError()
                 }
                 try ctx.save()
@@ -337,7 +338,7 @@ struct MeetingNotesWindowControllerTests {
         #expect(controller.warning != nil)
         #expect(controller.activePublicationTaskCount == 0)
 
-        shouldFailSave = false
+        shouldFailSave.withLock { $0 = false }
         await controller.save()
 
         #expect(!controller.historySaveFailed)

@@ -84,8 +84,8 @@ struct HistoryClearTests {
         // Only the attach has bumped it: the sweep has not finished.
         #expect(rig.store.recordingsRevision == revisionAfterOld + 1)
 
-        await gate.release()
-        await clear.value
+        gate.release()
+        _ = await clear.value
 
         #expect(rig.store.recordingsRevision == revisionAfterOld + 2)
         #expect(!rig.files.contains(oldName))
@@ -127,8 +127,8 @@ struct HistoryClearTests {
         let partURL = rig.files.directory.appending(path: partName)
         try FileManager.default.copyItem(at: seededURL, to: partURL)
 
-        await gate.release()
-        await clear.value
+        gate.release()
+        _ = await clear.value
 
         #expect(rig.files.contains(partName))
         #expect(!rig.files.contains(seededName))
@@ -176,8 +176,8 @@ struct HistoryClearTests {
         // this sweep's to delete.
         await rig.store.deleteAllRecordings()
 
-        await gate.release()
-        await firstClear.value
+        gate.release()
+        _ = await firstClear.value
 
         #expect(!rig.files.contains(beforeName))
         #expect(!rig.files.contains(duringName))

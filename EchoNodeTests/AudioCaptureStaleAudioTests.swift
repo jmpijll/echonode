@@ -233,17 +233,15 @@ struct AudioCaptureStaleAudioTests {
             let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false))
             let fed = Mutex(0)
             let chunks = 300
-            nonisolated(unsafe) let unsafeProcessor = processor
-            nonisolated(unsafe) let unsafeFormat = format
             // The tap thread feeds ever-increasing values while the attempt is accepted.
             let producer = Task.detached {
                 for index in 0 ..< chunks {
-                    let buffer = AVAudioPCMBuffer(pcmFormat: unsafeFormat, frameCapacity: 160)!
+                    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 160)!
                     buffer.frameLength = 160
                     for frame in 0 ..< 160 {
                         buffer.floatChannelData?[0][frame] = Float(index * 160 + frame) / 100_000
                     }
-                    _ = unsafeProcessor.process(buffer)
+                    _ = processor.process(buffer)
                     fed.withLock { $0 += 1 }
                 }
             }

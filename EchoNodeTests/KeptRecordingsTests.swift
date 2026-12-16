@@ -178,7 +178,7 @@ struct KeptRecordingsTests {
 
         let sweep = Task { await rig.store.deleteUnlinkedRecordings() }
         let entry = rig.record()
-        await sweep.value
+        _ = await sweep.value
         await rig.store.settleRecordingWrites()
 
         #expect(rig.files.contains(orphan))
