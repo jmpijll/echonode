@@ -78,13 +78,29 @@ jobs:
       - name: Determine signing mode
         id: signing
         env:
-          HAS_CERT: ${{ secrets.MACOS_CERTIFICATE != '' }}
-          HAS_TEAM: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE != '' }}
+          HAS_MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD != '' }}
+          HAS_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+          HAS_NOTARY_KEY: ${{ secrets.NOTARY_KEY != '' }}
+          HAS_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
+          HAS_NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID != '' }}
         run: |
-          if [ "$HAS_CERT" = "true" ] && [ "$HAS_TEAM" = "true" ]; then
+          # All six secrets present: signed and notarized. All absent (a fork,
+          # or secrets removed on purpose): ad-hoc. Anything in between is a
+          # mistake, so stop before building. Only names are printed.
+          present=() missing=()
+          for name in MACOS_CERTIFICATE MACOS_CERTIFICATE_PASSWORD APPLE_TEAM_ID NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER_ID; do
+            flag="HAS_$name"
+            if [ "${!flag}" = "true" ]; then present+=("$name"); else missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "${#present[@]}" -eq 0 ]; then
+            echo "::warning::No signing secrets are set; building an ad-hoc signed, not notarized DMG."
             echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Signing secrets are only partly set. Missing: ${missing[*]}. Set all six or remove all six." >&2
+            exit 1
           fi
 
       - name: Import Developer ID certificate
@@ -212,6 +228,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" "dist/EchoNode-$VERSION.dmg" \
+            --verify-tag \
             --title "EchoNode $VERSION" \
             --notes-file release_notes.md
 

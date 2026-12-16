@@ -3,8 +3,9 @@
 # on this Mac — the same steps .github/workflows/release.yml runs on a tag
 # push. Use this script or the workflow for a given tag, never both: they
 # both create the GitHub Release, and the second one fails. Pushing the tag
-# starts the workflow, so run `gh workflow disable Release` before a local
-# release and `gh workflow enable Release` after it.
+# starts the workflow, so run `gh workflow disable Release` BEFORE pushing the
+# tag (disabling afterwards cannot stop a run that already started), and
+# `gh workflow enable Release` after this script, also if it fails.
 #
 # Usage: scripts/release-local.sh <version>   e.g. scripts/release-local.sh 1.9.0
 #
@@ -199,6 +200,7 @@ echo "$NOTES" > "$NOTES_FILE"
 
 echo "==> Publishing GitHub Release"
 gh release create "$TAG" "$DMG" \
+  --verify-tag \
   --repo "$REPO" \
   --title "EchoNode $VERSION" \
   --notes-file "$NOTES_FILE"

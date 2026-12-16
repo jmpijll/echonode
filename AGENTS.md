@@ -31,7 +31,7 @@ make lint      # swiftlint --strict + swiftformat --lint
 
 - **Push at the end of a work phase** rather than after every commit. Each push to a pull request or to `main` runs CI (`.github/workflows/ci.yml`), which repeats the four commands above.
 - After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits. A red CI run is a bug to fix before moving on.
-- Releases run through the tag-triggered `Release` workflow, or through `make release-local VERSION=X.Y.Z` (`scripts/release-local.sh`) as the manual alternative. Use one of them per tag, never both: they both create the GitHub Release for the tag and will collide. See `docs/SIGNING.md`.
+- Releases: choose the path **before** pushing the tag. Default: push the `vX.Y.Z` tag and the `Release` workflow builds and publishes. Manual: run `gh workflow disable Release` first, then push the tag, run `make release-local VERSION=X.Y.Z`, and re-enable the workflow afterwards, also when the script fails. Disabling after the push cannot stop a run that already started, and both paths create the GitHub Release for the tag, so they collide. See `docs/SIGNING.md`.
 
 ## Hard rules
 
