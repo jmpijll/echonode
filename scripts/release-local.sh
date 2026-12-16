@@ -14,14 +14,13 @@
 # This script does not create or push tags — tagging is a release decision,
 # not a packaging step.
 #
-# Notarization is optional and env-gated, exactly like release.yml's own
-# signing-mode detection: set NOTARY_PROFILE to a `xcrun notarytool
-# store-credentials` keychain-profile name to notarize+staple. Without it,
-# the DMG is still Developer-ID-signed (ADR 0008's project.yml default) but
-# not notarized, and the release notes get the same Gatekeeper caveat
-# release.yml's own ad-hoc fallback path uses. See docs/SIGNING.md
-# ("Local release notarization") for how to create a profile — that's a
-# one-time step you run yourself, never something to hand an agent.
+# Notarization is required: set NOTARY_PROFILE to a `xcrun notarytool
+# store-credentials` keychain-profile name, and the script refuses to start
+# without it. The app is notarized and stapled, and `xcrun stapler validate`
+# must pass before the DMG and the appcast are made, so there is no
+# un-notarized publish path (an update is installed on every copy). See
+# docs/SIGNING.md ("Local release notarization") for how to create a profile —
+# that's a one-time step you run yourself, never something to hand an agent.
 #
 # Sparkle (ADR 0009): the app's nested Sparkle helpers are signed with the same
 # identity before notarizing, and the release carries a signed appcast.xml next
@@ -40,6 +39,11 @@ if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 1
 fi
 TAG="v$VERSION"
+
+if [ -z "${NOTARY_PROFILE:-}" ]; then
+  echo "error: NOTARY_PROFILE is not set. A local release is always notarized: set it to your notarytool keychain profile (docs/SIGNING.md)." >&2
+  exit 1
+fi
 
 cd "$(dirname "$0")/.."
 
@@ -177,16 +181,14 @@ if [ -z "$IDENTITY" ]; then
 fi
 scripts/sign-sparkle.sh build/export/EchoNode.app "$IDENTITY"
 
-NOTARIZED=false
-if [ -n "${NOTARY_PROFILE:-}" ]; then
-  echo "==> Notarizing and stapling (keychain profile: $NOTARY_PROFILE)"
-  ditto -c -k --keepParent build/export/EchoNode.app build/export/EchoNode.zip
-  xcrun notarytool submit build/export/EchoNode.zip --keychain-profile "$NOTARY_PROFILE" --wait
-  xcrun stapler staple build/export/EchoNode.app
-  rm build/export/EchoNode.zip
-  NOTARIZED=true
-else
-  echo "==> Skipping notarization (NOTARY_PROFILE not set — see docs/SIGNING.md)"
+echo "==> Notarizing and stapling (keychain profile: $NOTARY_PROFILE)"
+ditto -c -k --keepParent build/export/EchoNode.app build/export/EchoNode.zip
+xcrun notarytool submit build/export/EchoNode.zip --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun stapler staple build/export/EchoNode.app
+rm build/export/EchoNode.zip
+if ! xcrun stapler validate build/export/EchoNode.app; then
+  echo "error: the app has no valid stapled notarization ticket (did notarization succeed?); not releasing." >&2
+  exit 1
 fi
 
 echo "==> Creating DMG"
@@ -223,19 +225,12 @@ NOTES=$(awk -v ver="## [$VERSION]" '
 if [ -z "$NOTES" ]; then
   NOTES="See [CHANGELOG.md](https://github.com/$REPO/blob/main/CHANGELOG.md) for details."
 fi
-# The appcast shows these notes in the update window, without the Gatekeeper caveat below.
-printf '%s\n' "$NOTES" > build/changelog-notes.md
-if [ "$NOTARIZED" != "true" ]; then
-  echo "warning: this build is not notarized, and the appcast will offer it to every installed copy." >&2
-  GATEKEEPER_NOTE='⚠️ **This build is not notarized** (built locally without a notarytool profile). macOS Gatekeeper will show an "unidentified developer" warning on first launch — right-click the app → Open, or run `xattr -d com.apple.quarantine /Applications/EchoNode.app`.'
-  NOTES=$(printf '%s\n\n%s' "$NOTES" "$GATEKEEPER_NOTE")
-fi
 echo "$NOTES" > "$NOTES_FILE"
 
 echo "==> Generating the signed appcast"
-scripts/make-appcast.sh "$VERSION" "$APP" "$DMG" build/changelog-notes.md "$APPCAST"
+scripts/make-appcast.sh "$VERSION" "$APP" "$DMG" "$NOTES_FILE" "$APPCAST"
 
 echo "==> Publishing GitHub Release"
 GH_REPO="$REPO" scripts/publish-release.sh "$TAG" "EchoNode $VERSION" "$NOTES_FILE" "$DMG" "$APPCAST"
 
-echo "==> Done: $TAG released with $DMG and $APPCAST (notarized: $NOTARIZED)"
+echo "==> Done: $TAG released with $DMG and $APPCAST"
