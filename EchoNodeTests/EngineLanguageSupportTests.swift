@@ -22,21 +22,19 @@ struct EngineLanguageSupportTests {
         #expect(codes.isSuperset(of: ["en", "nl", "de", "fr", "es"]))
     }
 
-    @Test func appleSpeechIsNarrowedToWhatDictationTranscriberSupports() async {
-        let codes = await EngineLanguageSupport.codes(for: .appleSpeech)
-        #expect(!codes.isEmpty)
-        #expect(codes.isSubset(of: picker), "never offer a language the picker does not show")
-        // Every language the app's cleanup and translation are tested for is
-        // on macOS 26's list.
-        #expect(codes.isSuperset(of: ["en", "nl", "de", "fr", "es"]))
+    /// Apple covers fewer locales than the picker offers, and regional
+    /// variants share one language code.
+    @Test func appleSpeechOffersOnlyPickerLanguagesItLists() {
+        let locales = ["en_US", "en_GB", "nl_NL", "qaa"].map(Locale.init(identifier:))
+        #expect(EngineLanguageSupport.appleSpeechCodes(from: locales) == ["en", "nl"])
+        #expect(EngineLanguageSupport.appleSpeechCodes(from: []).isEmpty)
     }
 
-    /// The reason this type exists: Apple covers fewer locales than the picker
-    /// offers. If a
-    /// future macOS closes the gap, this fails so the comment gets updated
-    /// rather than quietly going stale.
-    @Test func appleSpeechLeavesOutLanguagesItCannotTranscribe() async {
+    /// The live list depends on the Mac (a CI runner reports fewer locales
+    /// than a configured Mac), so only the guarantee that holds everywhere is
+    /// checked here.
+    @Test func appleSpeechNeverOffersALanguageThePickerDoesNotShow() async {
         let codes = await EngineLanguageSupport.codes(for: .appleSpeech)
-        #expect(!codes.isSuperset(of: ["et", "lv", "lt", "mt", "sl", "bs", "be"]))
+        #expect(codes.isSubset(of: picker))
     }
 }
