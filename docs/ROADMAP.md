@@ -1,31 +1,10 @@
 # Roadmap
 
-Milestones are completed in order; each ends with a tag. Status is kept current here and in [`MILESTONES.md`](MILESTONES.md).
+What is open, what is parked, and what is deliberately out of scope. The current release is 4.4.0; what shipped is in the [CHANGELOG](../CHANGELOG.md), [`MILESTONES.md`](MILESTONES.md) and, for milestones M0–M61, [`archive/HISTORY.md`](archive/HISTORY.md) (frozen as written). Current-state notes and owner-run checks are in [`HANDOFF.md`](HANDOFF.md).
 
-**Shipped milestone history (M0–M61) lives in [`archive/HISTORY.md`](archive/HISTORY.md)** — one section per milestone, frozen as written. This file is forward-looking only: what is open, what is parked, and what is deliberately out of scope.
+## Next
 
-The v4.0.0 cleanup release (the `release:next` issues #1–#14: five-pane Settings, first-run, Esc-cancel, Parakeet Ultra as the default, the fail-closed gate, memory and insertion fixes) shipped as `v4.0.0` (2026-10-27); its record is the [CHANGELOG](../CHANGELOG.md).
-
-## 4.1 feature plan complete (#49)
-
-`v4.1.0` shipped on 2026-10-28 and `v4.2.0` on 2026-11-05 (see the [CHANGELOG](../CHANGELOG.md)). The 4.1
-plan below is fully integrated, including PR #78. The owner checks listed further down remain.
-
-- [x] #41 Silent-microphone warning
-- [x] #42 Ranked microphones and fallback
-- [x] #43 Language-switch suggestions
-- [x] #44 Undo cleanup
-- [x] #45 Opt-in correction learning
-- [x] #46 Opt-in seven-day recordings, replay and re-transcription
-- [x] #59 / #71 Protected-field and AI-polish context safeguards
-- [x] #51 / #62–#67 HUD, menu, onboarding and six-pane Settings improvements
-- [x] #68 File-based Meeting Notes with speakers and optional draft notes
-- [x] #79 Whisper tokenizer storage in Application Support
-- [x] #48 Local meeting-notes research; live capture remains gated below
-- [x] #47 Live-text startup/cancellation fixes and [latency measurements](research/2026-10-speed-pass.md), integrated from PR #78
-
-Owner-run microphone/insertion timing, real meeting processing, HUD VoiceOver and ⓘ keyboard/VoiceOver
-checks remain in [`HANDOFF.md`](HANDOFF.md). Tagging and publishing require explicit owner approval.
+- [ ] **In-app updates with Sparkle (issue #16).** The repository is public. What remains is Sparkle with an EdDSA-signed appcast on GitHub, and restoring the menu's "Check for Updates…" item (`AppInfo.offersUpdateCheck`, now `false`). This replaces the earlier automatic-update-check idea (ADR 0007 describes the old design). It is the owner's call to start.
 
 ## Open — trigger-based, not scheduled
 
@@ -50,23 +29,20 @@ The [December comparison](research/2026-12-model-watch.md) measures the current 
 
 The owner's direction: keep auditioning promising speech models and replace an engine EchoNode still ships when a candidate beats it. Candidates are measured in an isolated package such as `Tools/ModelWatch` (FluidAudio-backed; the removed speech-swift sandbox `Tools/Qwen3Bench` is at tag `v4.2.0`), on the harness's exported FLEURS manifest, next to a same-session `ValidationHarness bench` run of the shipped engines. A replacement needs: lower FLEURS WER than the engine it replaces on en and nl, the same live/offline role and latency, a download that fits a 16 GB Mac alongside the app, and an exact SDK pin the harness can share.
 
+- [ ] **#104 — Cohere Transcribe 2 (6-bit) as an opt-in experimental engine.** Conditional go; [evaluation report](research/2026-12-cohere-transcribe-eval.md). It scored 4.72% against 7.33% paired WER on the same clips, at a 2.14 GiB footprint. Parakeet Ultra stays the default (live partials, several times faster, much smaller). Before shipping it needs four things: explicit Metal math-mode build flags with a metallib check, a post-download warm-up for the 3.5–4.2 s Metal pipeline compile, strict gating to its nine languages, and a clear download-size disclosure plus an owner check on spontaneous speech.
 - [x] **#83 — replace the experimental Nemotron engine with Nemotron Unified 0.6B (streaming, 1.12 s).** Shipped in 4.2.0. Explicit-language FLEURS mean WER is 6.86% vs 10.15% before. Real confidences are enabled; explicit prompts drop the primer, Auto retains it, and the generic tag filter is removed. [Integration measurements](research/2026-10-nemotron-unified-integration.md). Owner-run microphone/AX smoke remains.
 - [x] **#87 — improve Nemotron Auto without rewriting live text.** Auto live text plus an explicit final replay after confident early English, French or Spanish evidence scores 7.11% vs 8.00%, with no language worse on 300 FLEURS clips, zero live rewrites and unchanged paired release latency. It uses more decode work; short/uncertain cases and vocabulary sessions retain Auto. The empty French case is explained, not guessed from an unreliable history prior. [Policy comparisons and limits](research/2026-10-nemotron-auto-lock.md).
 - Rejected 2026-10-29: Nemotron 3.5 Transcribe (34B; the smallest Mac build is 19 GB, and it was no more accurate than Whisper or Parakeet Ultra on our clips). Also rejected: its "Lite" encoder-only port (18.7% WER). Reopen trigger: a Mac build under about 6 GB that beats Whisper on Dutch FLEURS.
 - Worth a column when FluidAudio or a sibling SDK ships one: offline Unified 0.6B as a Parakeet alternative (6.1% vs Parakeet's 6.6%, behind Parakeet Ultra's 5.6%; not a clear win today), and any new multilingual streaming model.
 
-## Beyond v3.0 (parked by the owner, 2026-07-23)
+## Parked (by the owner, 2026-07-23)
 
 - **MCP server** — EchoNode as a voice peripheral for the agent ecosystem (`transcribe_file`/`start_dictation` as MCP tools, mostly plumbing over M30's App Intents). Explicitly moved past v3.0.
 - **Voice-driven actions / dictated computer use** — deferred; future research only. The owner's own framing: viable only with a dedicated second button or wake word (M56 is the enabler), and the far-out version is a small built-in LLM agent doing dictated computer use — "something for later for sure." Voice *editing* (cursor control, "delete last sentence") stays un-pursued per the scope guard: that's Talon's territory.
 
-## Not scheduled (blocked on a precondition)
-
-- [ ] **Public launch, with Sparkle updates (issue #16)** — a history/secrets scan before the repo goes public, then Sparkle with an EdDSA-signed appcast on GitHub and the menu's "Check for Updates…" restored (`AppInfo.offersUpdateCheck`). This supersedes the earlier automatic-update-check idea (ADR 0007 sketches the old design) and is the owner's decision to start; it also revisits the "must stay private" rule in AGENTS.md.
-
 ## Deliberately not pursued (scope guard)
 
-- **Cloud sync, shared/team dictionaries, cross-device scratchpad, remote telemetry** — every one conflicts with the core "nothing ever leaves your Mac" promise. This is the product's moat, not a gap — reinforced by the 2026-07-15 field research: the market leader's biggest documented controversy is transmitting active-window screenshots to its cloud, and its worst organic reviews are cloud-reliability failures.
+- **Cloud sync, shared/team dictionaries, cross-device scratchpad, remote telemetry** — every one conflicts with the core "nothing ever leaves your Mac" promise. EchoNode is local-only by design, so these are out of scope rather than gaps.
 - **Live meeting capture** — step 1 processes existing recordings (#68); live system-audio and microphone capture remains gated on the owner’s real-call test and decisions on microphone ownership, retention and consent. No live captions, calendar access or cloud service is included. Research report: [`docs/research/2026-10-local-meeting-notes.md`](research/2026-10-local-meeting-notes.md).
 - **Style memory (learning tone from the user's edits over time)** *(considered and rejected, 2026-07-15)* — Willow Voice's differentiator. Our explicit per-category tone settings are the honest version of the same idea. *Narrowed 2026-10-27, built in 4.1 (#45):* learning **words** (names) from the user's own corrections is an opt-in (off by default), fully local feature that re-reads only the one field EchoNode just inserted into, for about a minute, never in secure fields or where dictation is off, and stores only the words it adds. Learning tone or style, or reading anything beyond that field, stays rejected.
 - **Windows/iOS/Android ports** — EchoNode is a native macOS app; breadth is Wispr Flow's game.

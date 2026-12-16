@@ -53,8 +53,8 @@ The captures below audit the merged #41, #44 and #46 UI using fixture states. #4
 |---|---|---|
 | HUD, silent-microphone warning | #41 (merged) | Captured below; T2 and T3 share the pill with it, and F1 should cover the warning. |
 | HUD, undo cleanup after inserting | #44 (merged) | Captured below; T2 should fit the existing undo offer. |
-| Settings → General → Microphone | #42 | Not audited beyond the screenshot. The text in [General](#general) about the microphone section will be out of date. |
-| Library | #46 (merged) | Replay controls and Keep recordings are captured in [Library](#library); F10 still applies. |
+| Settings → General → Microphone | #42 | Not audited beyond the screenshot. The text in [General](#settings-general-structure) about the microphone section will be out of date. |
+| Library | #46 (merged) | Replay controls and Keep recordings are captured in [Library](#settings-library); F10 still applies. |
 
 ## Method
 
