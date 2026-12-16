@@ -222,9 +222,9 @@ nonisolated extension RecordingRecovery {
         switch openValidatedDescriptor(at: url) {
         case let .failure(result):
             return result
-        case let .success(opened):
-            defer { Darwin.close(opened.fd) }
-            switch readBoundedBytes(from: opened.fd, expectedSize: opened.size) {
+        case let .success(fd, size):
+            defer { Darwin.close(fd) }
+            switch readBoundedBytes(from: fd, expectedSize: size) {
             case let .failure(result):
                 return result
             case let .success(data):

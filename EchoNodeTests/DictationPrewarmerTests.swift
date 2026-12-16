@@ -1,5 +1,6 @@
 @testable import EchoNode
 import Foundation
+import Synchronization
 import Testing
 
 private actor WarmupPolisher: DictationModelPrewarming {
@@ -72,16 +73,18 @@ private actor WarmupVAD: VoiceActivityPreparing {
     }
 
     @Test func existingPressureSkipsBothModelsAndNormalPressureAllowsTheNextRecording() async {
-        var normal = false
+        let isMemoryPressureNormal = Mutex(false)
         let polisher = WarmupPolisher()
         let vad = WarmupVAD()
-        let warmer = DictationPrewarmer(appState: AppState(), polisher: polisher, allowsPrewarming: { normal })
+        let warmer = DictationPrewarmer(appState: AppState(), polisher: polisher) {
+            isMemoryPressureNormal.withLock { $0 }
+        }
         warmer.beginRecording(intensity: .standard)
         warmer.preloadVAD(vad, whisperMode: false)
         await Task.yield()
         #expect(await polisher.prepared.isEmpty)
         #expect(await vad.modes.isEmpty)
-        normal = true
+        isMemoryPressureNormal.withLock { $0 = true }
         warmer.beginRecording(intensity: .standard)
         await settle { await polisher.prepared.count == 1 }
         warmer.memoryPressureChanged()
