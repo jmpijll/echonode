@@ -91,7 +91,7 @@ make test       # unit tests must pass
 make lint       # swiftlint --strict and swiftformat --lint must be clean
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner for every pull request and every push to `main`, using `build-for-testing` + `test-without-building` so the app and tests share one build. It runs `make lint` (including the dependency-pin check) before it builds. `scripts/ci-select-xcode.sh` picks the newest stable Xcode on the runner image and fails if none is 26.6 or newer. CI builds unsigned, downloads no models and needs no secrets. Run the commands above locally first; CI is the backstop, not the first check.
+CI (`.github/workflows/ci.yml`) runs the same steps on GitHub's `xcode-27` runner image (macOS 27 with Xcode 27) for every pull request and every push to `main`, using `build-for-testing` + `test-without-building` so the app and tests share one build. It runs `make lint` (including the dependency-pin check) before it builds. `scripts/ci-select-xcode.sh` picks the newest stable Xcode on the runner image and fails if none is 27.0 or newer. The release workflow uses the same image, so a tag build gets the same SDK as a local Xcode 27 release, including the macOS 27 code paths. CI builds unsigned, downloads no models and needs no secrets. Run the commands above locally first; CI is the backstop, not the first check.
 
 ## Running the app
 

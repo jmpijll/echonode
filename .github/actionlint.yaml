@@ -1,0 +1,5 @@
+# actionlint's built-in runner labels predate GitHub's Xcode 27 image
+# (`xcode-27`, generally available since October 2026), so list it here.
+self-hosted-runner:
+  labels:
+    - xcode-27

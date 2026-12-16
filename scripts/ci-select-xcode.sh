@@ -16,7 +16,7 @@
 #   scripts/ci-select-xcode.sh --self-test   check the selection rules on fixtures
 set -euo pipefail
 
-required="${REQUIRED_XCODE:-26.6}"
+required="${REQUIRED_XCODE:-27.0}"
 
 is_prerelease() {
   case "$1" in *[Bb]eta* | *[Rr]elease_[Cc]andidate* | *_RC*) return 0 ;; *) return 1 ;; esac
