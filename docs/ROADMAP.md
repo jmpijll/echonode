@@ -4,7 +4,7 @@ What is open, what is parked, and what is deliberately out of scope. The current
 
 ## Next
 
-- [ ] **In-app updates with Sparkle (issue #16).** The app side is built ([ADR 0009](decisions/0009-sparkle-in-app-updates.md): the updater, the menu item, the Settings control, deferral while busy). What remains is the release side: generating and signing the appcast, publishing it with the release, signing Sparkle's nested helpers with `scripts/sign-sparkle.sh`, and the owner's public key in `project.yml`. Then a two-version install test.
+- [ ] **In-app updates with Sparkle (issue #16).** The app side is built ([ADR 0009](decisions/0009-sparkle-in-app-updates.md): the updater, the menu item, the Settings control, deferral while busy), and so is the release tooling: both release paths sign Sparkle's helpers, generate and verify a signed `appcast.xml` and publish it through a draft release. What remains is the owner's key (the public half in `project.yml`, the private half in the `SPARKLE_ED_PRIVATE_KEY` secret and a backup), the first real tag, and a two-version install test.
 
 ## Open — trigger-based, not scheduled
 
