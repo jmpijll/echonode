@@ -57,12 +57,43 @@ check_draft() {
   TMP="$(mktemp -d)"
   gh release download "$TAG" --repo "$REPO" --dir "$TMP"
   expected="$(for asset in "$@"; do basename "$asset"; done | sort)"
-  actual="$(ls "$TMP" | sort)"
+  actual="$(find "$TMP" -mindepth 1 -maxdepth 1 -exec basename {} \; | sort)"
   [ "$expected" = "$actual" ] || fail "the draft holds [$(echo "$actual" | tr '\n' ' ')] instead of [$(echo "$expected" | tr '\n' ' ')]."
   for asset in "$@"; do
     name="$(basename "$asset")"
     [ "$(sha256 "$asset")" = "$(sha256 "$TMP/$name")" ] || fail "$name in the draft differs from the file that was verified."
   done
+}
+
+# Is version $1 strictly newer than $2? Both X.Y.Z, compared per component as numbers.
+is_newer() {
+  local i
+  local -a new old
+  IFS=. read -r -a new <<< "$1"
+  IFS=. read -r -a old <<< "$2"
+  for i in 0 1 2; do
+    if ((10#${new[i]} > 10#${old[i]})); then return 0; fi
+    if ((10#${new[i]} < 10#${old[i]})); then return 1; fi
+  done
+  return 1
+}
+
+# Publishing makes the release "latest", which is what installed apps follow, so it must never move backwards.
+require_newer_than_latest() {
+  local latest
+  if ! latest="$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>&1)"; then
+    case "$latest" in
+      *"not found"* | *"HTTP 404"*) return 0 ;; # no release yet
+      *) fail "could not read the latest release of $REPO: $latest" ;;
+    esac
+  fi
+  [[ "$latest" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "the latest release's tag '$latest' is not vX.Y.Z; not publishing over it."
+  is_newer "${TAG#v}" "${latest#v}" && return 0
+  echo "error: $TAG is not newer than the latest release, $latest, and publishing would make it the latest." >&2
+  echo "       Installed apps follow \"latest\", so this never happens by script. To roll back on purpose, do it by hand:" >&2
+  echo "       upload and verify the older release's assets in a draft, run gh release edit <tag> --repo $REPO --draft=false --latest," >&2
+  echo "       then check that releases/latest/download/appcast.xml serves the feed you meant." >&2
+  exit 1
 }
 
 # What an installed app downloads: no credentials, GitHub's own "latest" redirect.
@@ -87,6 +118,9 @@ publish() {
   local assets=("$dmg")
   REPO="${GH_REPO:-jmpijll/echonode}"
   [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "invalid tag '$TAG'."
+  if [ -z "$appcast" ] && [ "$REPO" = jmpijll/echonode ]; then
+    fail "refusing to publish a release of $REPO without an appcast: installed apps would never be offered it."
+  fi
   if [ -n "$appcast" ]; then
     [ "$(basename "$appcast")" = "$FEED_NAME" ] || fail "the appcast must be named $FEED_NAME: the app's feed URL names it."
     assets+=("$appcast")
@@ -99,11 +133,15 @@ publish() {
   if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
     fail "a release for $TAG already exists. Not touching it."
   fi
+  require_newer_than_latest
   echo "==> Creating the draft release $TAG"
+  # DRAFTED is set only once create has succeeded, so a failed or unclear create never deletes anything.
+  gh release create "$TAG" "${assets[@]}" --repo "$REPO" --verify-tag --draft --title "$title" --notes-file "$notes" \
+    || fail "creating the draft failed. If a draft for $TAG was left behind, check it and delete it by hand: gh release delete $TAG --repo $REPO"
   DRAFTED=1
-  gh release create "$TAG" "${assets[@]}" --repo "$REPO" --verify-tag --draft --title "$title" --notes-file "$notes"
   echo "==> Comparing the draft's assets with the verified files"
   check_draft "${assets[@]}"
+  require_newer_than_latest
   echo "==> Publishing $TAG as the latest release"
   gh release edit "$TAG" --repo "$REPO" --draft=false --latest
   PUBLISHED=1
@@ -126,10 +164,16 @@ self_test() {
 state="$STUB_STATE"
 case "$1 $2" in
   "release view")
+    case "$3" in --*) # no tag: the latest release
+      [ -n "${STUB_LATEST:-}" ] || { echo "release not found" >&2; exit 1; }
+      echo "$STUB_LATEST"; exit 0 ;;
+    esac
+    case " $* " in *" --json "*) ;; *) [ -z "${STUB_VIEW_BLIND:-}" ] || exit 1 ;; esac # the existence check cannot see it
     [ -f "$state/exists" ] || exit 1
     case " $* " in *" --json "*) cat "$state/draft" ;; esac ;;
   "release create")
     echo "create $*" >> "$state/calls"
+    [ -z "${STUB_CREATE_FAIL:-}" ] || exit 1
     touch "$state/exists"
     echo true > "$state/draft"
     mkdir -p "$state/remote"
@@ -176,7 +220,7 @@ STUB
       set -e
       export PATH="$stub:$PATH" GH_REPO=test/repo PUBLISH_RETRY_SLEEP=0
       for assignment in "$@"; do export "${assignment?}"; done
-      [ "${EXISTING:-}" != 1 ] || { touch "$STUB_STATE/exists"; echo false > "$STUB_STATE/draft"; }
+      [ -z "${EXISTING:-}" ] || { touch "$STUB_STATE/exists"; [ "$EXISTING" = draft ] && echo true > "$STUB_STATE/draft" || echo false > "$STUB_STATE/draft"; }
       publish_args=("v1.2.3" "EchoNode 1.2.3" "$work/notes.md" "$work/EchoNode-1.2.3.dmg")
       [ "${NO_APPCAST:-}" = 1 ] || publish_args+=("$work/appcast.xml")
       publish "${publish_args[@]}"
@@ -197,6 +241,14 @@ STUB
   run corrupt-download 1 "create delete" "edit curl" STUB_CORRUPT=EchoNode-1.2.3.dmg
   run corrupt-feed 1 "create delete" "edit" STUB_CORRUPT=appcast.xml
   run already-released 1 "" "create edit delete" EXISTING=1
+  run older-version 1 "" "create edit delete" STUB_LATEST=v1.3.0
+  run same-version 1 "" "create edit delete" STUB_LATEST=v1.2.3
+  run numeric-order 1 "" "create edit delete" STUB_LATEST=v1.2.10
+  run newer-version 0 "create edit" "delete" STUB_LATEST=v1.2.2
+  run newer-than-higher-minor-lower-major 0 "create edit" "delete" STUB_LATEST=v0.99.99
+  run canonical-without-appcast 1 "" "create edit delete" GH_REPO=jmpijll/echonode NO_APPCAST=1
+  run foreign-draft-kept 1 "create" "delete edit" EXISTING=draft STUB_VIEW_BLIND=1 STUB_CREATE_FAIL=1
+  [ -f "$work/state-foreign-draft-kept/exists" ] || { echo "self-test foreign-draft-kept: the existing draft is gone" >&2; status=1; }
   run stale-feed 1 "edit curl" "delete" STUB_SERVED=old
   run feed-missing 1 "edit curl" "delete" STUB_NO_FEED=1
   [ "$status" -eq 0 ] || exit 1
