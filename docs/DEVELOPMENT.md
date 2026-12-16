@@ -28,7 +28,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | `make build` | Generate + `xcodebuild build` (arm64; signs with the Developer ID certificate if it is in the keychain, ADR 0008; otherwise falls back to an unsigned ad-hoc build automatically, see below) |
 | `make test` | Generate + `xcodebuild test` (unit tests, Swift Testing) |
 | `make coverage` | Optional: runs the same tests with code coverage into a throwaway result bundle, prints per-layer line coverage for `Core/`, `App/` and `UI/` via `scripts/check_coverage.py`, and fails when `MIN_CORE` / `MIN_APP` percentage floors are given and missed (`make coverage MIN_CORE=80 MIN_APP=70`). Deliberately separate from `make test` so the normal suite stays fast. |
-| `make lint` | `check-lint-tools` (SwiftLint 0.65.0 and SwiftFormat 0.62.1 exactly), `check-pins`, `check-notices`, then `swiftlint --strict` + `swiftformat --lint .` |
+| `make lint` | `check-lint-tools` (SwiftLint 0.65.0 and SwiftFormat 0.62.1 exactly, plus the offline self-tests of the CI Xcode picker, `scripts/make-dmg.sh`, `scripts/verify-appcast.swift` and `scripts/publish-release.sh`), `check-pins`, `check-notices`, then `swiftlint --strict` + `swiftformat --lint .` |
 | `make check-pins` | Offline pin check (`scripts/check_dependency_pins.py`, fails closed): `project.yml` and `Tools/ValidationHarness/Package.swift` (read through `swift package dump-package`, so multi-line declarations count) must both declare FluidAudio and argmax-oss-swift with the same exact version and traits, `project.yml` must pin KeyboardShortcuts exactly, and the harness `Package.resolved` must record them. It also runs the checker's own negative probes against mutated copies. |
 | `make format` | Apply SwiftFormat to the whole repo |
 | `make validate` | M46's pre-tag regression gate: the synthetic clean corpus through every recognition path (seven gate entries / 35 cells: Parakeet, Parakeet Ultra, Whisper, Apple Speech batch and streaming, and Nemotron explicit and `Nemotron (Auto)`), mean WER per engine × language diffed against `Tools/ValidationHarness/baseline.json`. Fails closed (exit 2) on a missing baseline, a cell absent from the run, skipped input, an engine/recognition error, or any cell regressing beyond tolerance. Needs this machine's downloaded models — local only, never CI. Run before tagging. |
@@ -96,6 +96,15 @@ CI (`.github/workflows/ci.yml`) runs the same steps on GitHub's `xcode-27` runne
 ## Trying the updater
 
 A Debug build never starts the updater, so developing the app schedules no check and shows no consent prompt. To exercise it, launch the built Debug app with `-EchoNodeStartUpdater`. That is the real startup path, against the real feed, so use it only when you mean to. The consent prompt appears on the second launch, **More › Check for Updates…** checks at once, and these three commands reset Sparkle's state, one key each because `defaults delete` takes a single key (this build shares the real app's defaults domain): `defaults delete com.jmpijll.EchoNode SUHasLaunchedBefore`, `defaults delete com.jmpijll.EchoNode SUEnableAutomaticChecks`, `defaults delete com.jmpijll.EchoNode SULastCheckTime`. While `SPARKLE_PUBLIC_ED_KEY` in `project.yml` is the placeholder, Sparkle reports a configuration error instead of checking. Tests never start it: `UpdateDeferralTests` covers when it may interrupt, and `UpdaterConfigurationTests` the keys in the built Info.plist.
+
+## Sparkle release tooling
+
+The release paths sign Sparkle's helpers, generate and verify a signed `appcast.xml`, and publish through a draft release (details and key handling in [SIGNING.md](SIGNING.md)). The pieces are separate scripts, each runnable on its own:
+
+- `scripts/sparkle-tools.sh install` downloads Sparkle's 2.11.0 release archive, checks its pinned SHA-256 and unpacks `generate_appcast`, `sign_update` and `generate_keys` into the gitignored `.tools/sparkle/bin`. `scripts/check_dependency_pins.py` (`make check-pins`) fails if its `SPARKLE_VERSION` differs from the Sparkle pin in `project.yml`, so bump both together, with the new archive's SHA-256.
+- `scripts/make-appcast.sh <X.Y.Z> <app> <dmg> <notes.md> <out>` runs `generate_appcast` and then `scripts/verify-appcast.swift`; the output file only exists if the verifier accepted it. Never point it at the real key to try it: use a throwaway Ed25519 key, an app whose `SUPublicEDKey` is its public half, and `SPARKLE_ED_PRIVATE_KEY` set for that one command.
+- `scripts/verify-appcast.swift <appcast.xml> <dmg> <app> <X.Y.Z>` and `--self-test` (needs only the Swift toolchain, about a second).
+- `scripts/publish-release.sh --self-test` runs the publish flow against stub `gh` and `curl`. Never run the script itself without meaning to publish.
 
 ## Running the app
 
