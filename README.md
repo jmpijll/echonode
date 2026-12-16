@@ -106,15 +106,14 @@ The screenshots use built-in sample data. `scripts/retake-screenshots.sh` regene
 
 ## Privacy
 
-Your audio, transcripts and history never leave your Mac. There is no account, no telemetry and no crash reporting.
+Speech recognition, translation and AI polish run on your Mac. EchoNode does not upload recordings or transcripts. There is no account, telemetry or crash reporting.
 
-- Recognition and AI polish run on-device. EchoNode has no cloud service and asks for no API keys.
-- The only network traffic is downloading speech models and, through macOS, Apple's language packs.
-- Audio is not kept unless you turn on *Keep recordings for 7 days*. While you record, a temporary recovery file exists and is deleted when the dictation ends.
-- History is stored locally and can be cleared at any time.
-- EchoNode reads text from other apps in a few narrow cases (the field you dictate into, for AI polish context; your selection, for Command Mode). It never reads password or protected fields.
+- Model downloads use Hugging Face and its download hosts by default. macOS handles Apple language pack downloads.
+- Dictation uses a temporary recovery file, normally removed when you stop. If a recording is interrupted, the file can remain for recovery at launch. EchoNode sweeps quarantined audio older than seven days. Keeping playable dictation audio in the Library is opt-in.
+- History is stored locally and can be cleared in **Settings → Library**.
+- EchoNode can read the target field to verify insertion or provide AI polish context. It can also read a selection you ask it to change. These reads skip password and protected fields.
 
-[docs/PRIVACY.md](docs/PRIVACY.md) lists every read and what happens to the data. To report a security issue, see [SECURITY.md](SECURITY.md).
+[Privacy in detail](docs/PRIVACY.md) covers recovery, voice lock, per-site rules, the clipboard and exports. To report a security issue, see [SECURITY.md](SECURITY.md).
 
 ## Good to know
 

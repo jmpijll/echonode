@@ -2321,18 +2321,18 @@
         }
       }
     },
-    "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library.": {
+    "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable dictations for 7 days, go to Settings → Library.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; you can choose to keep recordings for 7 days in Settings → Library."
+            "value": "EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. If recording is interrupted, the backup can remain for recovery. To keep playable dictations for 7 days, go to Settings → Library."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode luistert alleen terwijl je dicteert. Audio wordt op deze Mac getranscribeerd en nooit geüpload. Standaard staat het tijdens het opnemen in een tijdelijk herstelbestand dat meteen wordt verwijderd zodra het dictaat klaar is; je kunt er in Instellingen → Bibliotheek voor kiezen om opnames 7 dagen te bewaren."
+            "value": "EchoNode verwerkt je opnames op deze Mac en uploadt ze nooit. Als je de opname gewoon stopt, wordt het tijdelijke herstelbestand verwijderd. Wordt de opname onderbroken, dan kan het bestand bewaard blijven voor herstel. Wil je dictaten 7 dagen kunnen terugluisteren? Ga dan naar Instellingen → Bibliotheek."
           }
         }
       }
@@ -2929,18 +2929,18 @@
         }
       }
     },
-    "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere.": {
+    "Hold a key and speak to put cleaned-up text in the app you're using. Speech recognition and AI cleanup run on this Mac. EchoNode doesn't upload your audio or transcripts.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold a key, speak, and clean text appears in whatever app you're using. Everything — audio, transcription, and AI cleanup — happens on this Mac. Nothing is ever sent anywhere."
+            "value": "Hold a key and speak to put cleaned-up text in the app you're using. Speech recognition and AI cleanup run on this Mac. EchoNode doesn't upload your audio or transcripts."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Houd een toets ingedrukt, spreek, en nette tekst verschijnt in de app die je gebruikt. Alles — audio, transcriptie en AI-verwerking — gebeurt op deze Mac. Er wordt nooit iets verzonden."
+            "value": "Houd een toets ingedrukt en spreek. De opgeschoonde tekst verschijnt in de app die je gebruikt. Spraakherkenning en tekstcorrectie met AI gebeuren op deze Mac. EchoNode uploadt je audio en transcripties nooit."
           }
         }
       }

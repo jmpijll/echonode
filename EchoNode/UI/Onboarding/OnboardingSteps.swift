@@ -95,9 +95,8 @@ struct WelcomeStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                Hold a key, speak, and clean text appears in whatever app you're using. \
-                Everything — audio, transcription, and AI cleanup — happens on this Mac. \
-                Nothing is ever sent anywhere.
+                Hold a key and speak to put cleaned-up text in the app you're using. \
+                Speech recognition and AI cleanup run on this Mac. EchoNode doesn't upload your audio or transcripts.
                 """
             )
             .multilineTextAlignment(.center)
@@ -129,9 +128,9 @@ struct MicrophoneStepView: View {
                 .font(.title2.bold())
             Text(
                 """
-                EchoNode listens only while you dictate. Audio is transcribed on this Mac and never uploaded. \
-                By default it sits in a temporary recovery file while you record and is deleted as soon as the dictation ends; \
-                you can choose to keep recordings for 7 days in Settings → Library.
+                EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. \
+                If recording is interrupted, the backup can remain for recovery. \
+                To keep playable dictations for 7 days, go to Settings → Library.
                 """
             )
             .multilineTextAlignment(.center)
