@@ -154,7 +154,7 @@ struct SettingsAnchorCoverageTests {
             SettingsView.searchIndex.first { $0.label == label }?.tab
         }
         #expect(tab(of: "Translate dictation to another language") == .dictation)
-        #expect(tab(of: "Only transcribe my voice") == .dictation)
+        #expect(tab(of: "Check my voice before inserting") == .dictation)
         #expect(tab(of: "Show experimental Speech Engines") == .dictation)
         #expect(tab(of: "Uncertain words") == .dictation)
         #expect(tab(of: "Standing Instruction") == .cleanup)

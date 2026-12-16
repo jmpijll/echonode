@@ -39,7 +39,7 @@ Open the `.dmg`, drag EchoNode to Applications and open it. The setup window ask
 
 It then sets up your speech engine, lets you pick a shortcut (the Fn key by default) and ends with a "Try it" box so you can see it work before you leave. EchoNode lives in the menu bar and has no Dock icon.
 
-**Disk space.** Models are downloaded the first time you use them and stored in `~/Library/Application Support/EchoNode`. The default, Parakeet Ultra, is about 630 MB. Parakeet is about 480 MB and Whisper about 630 MB. Vocabulary boosting adds about 100 MB if you turn it on. macOS may download a language pack for Apple Speech. After the downloads, everything works offline.
+**Disk space.** EchoNode downloads its speech-engine models on first use and stores them under `~/Library/Application Support/EchoNode`. The default, Parakeet Ultra, is about 630 MB. Parakeet is about 480 MB and Whisper about 630 MB. Vocabulary boosting adds about 100 MB if you turn it on. macOS may download a language pack for Apple Speech. After the downloads, everything works offline.
 
 **AI polish is optional.** It uses Apple Intelligence, so it needs a Mac with Apple Intelligence turned on. Without it, EchoNode still cleans up your text with its built-in rules.
 

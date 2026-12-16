@@ -39,7 +39,7 @@ nonisolated enum SettingsSearchIndex {
         SearchableSetting(tab: .dictation, label: "Uncertain words"),
         SearchableSetting(tab: .dictation, label: "Translate dictation to another language"),
         SearchableSetting(tab: .dictation, label: "Translate into"),
-        SearchableSetting(tab: .dictation, label: "Only transcribe my voice"),
+        SearchableSetting(tab: .dictation, label: "Check my voice before inserting"),
         SearchableSetting(tab: .dictation, label: "Enroll Voice"),
         SearchableSetting(tab: .dictation, label: "Re-enroll"),
         SearchableSetting(tab: .dictation, label: "Speech Engine"),

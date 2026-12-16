@@ -29,12 +29,10 @@ struct VocabularySections: View {
         )
         let learnNote = Text(
             """
-            After each dictation, for about a minute and every few seconds, this feature re-reads the text of the \
-            one field EchoNode just typed into, only while that app is in front and that field is selected. It \
-            reads nothing else, never in password fields, and not in apps or sites where dictation is turned \
-            off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added \
-            below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the \
-            word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.
+            For about a minute after dictation, EchoNode can re-read the field it typed into while the app and field still have focus. \
+            It skips fields identified as secure or protected through Accessibility and apps or sites where dictation is off. \
+            If you replace dictated text with an eligible name or uncommon word, EchoNode can add that word below, marked ✨. \
+            EchoNode holds the field text in memory and saves only the learned word. Learned words help when vocabulary boosting is on.
             """
         )
 
