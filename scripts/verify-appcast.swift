@@ -73,13 +73,19 @@ func splitSignedFeed(_ feed: Data) throws -> (content: Data, signature: Data) {
     guard let end = feed.range(of: Data("-->".utf8), in: start.upperBound ..< feed.endIndex) else {
         throw Failure("the feed's signature block is not closed")
     }
-    let rest = String(decoding: feed[end.upperBound...], as: UTF8.self)
-    try require(rest.allSatisfy(\.isWhitespace), "the feed has data after its signature block")
-    let lines = String(decoding: feed[start.upperBound ..< end.lowerBound], as: UTF8.self).split(separator: "\n")
-    func values(_ key: String) -> [String] {
-        lines.filter { $0.hasPrefix(key) }.map { $0.dropFirst(key.count).trimmingCharacters(in: .whitespaces) }
+    try require(feed[end.upperBound...].allSatisfy { [0x20, 0x09, 0x0A, 0x0D].contains($0) }, "the feed has data after its signature block")
+    // Strict UTF-8, then Foundation's line splitting, which is what SPUExtractAppcastContent uses (enumerateLinesUsingBlock).
+    guard let block = String(data: feed[start.upperBound ..< end.lowerBound], encoding: .utf8) else {
+        throw Failure("the feed's signature block is not valid UTF-8")
     }
-    let signatures = values("edSignature:"), lengths = values("length:")
+    var signatures: [String] = [], lengths: [String] = []
+    block.enumerateLines { line, _ in
+        if line.hasPrefix("edSignature:") {
+            signatures.append(line.dropFirst("edSignature:".count).trimmingCharacters(in: .whitespacesAndNewlines))
+        } else if line.hasPrefix("length:") {
+            lengths.append(line.dropFirst("length:".count).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
     try require(signatures.count == 1 && lengths.count == 1, "the feed's signature block must hold one edSignature and one length")
     let content = feed[feed.startIndex ..< start.lowerBound]
     try require(Int(lengths[0]) == content.count, "the feed's signed length (\(lengths[0])) is not its content length (\(content.count))")
@@ -168,6 +174,7 @@ struct Sample {
     var signedLengthDelta = 0
     var afterSigning: (String) -> String = { $0 }
     var trailer = ""
+    var blockBytes = Data()
 }
 
 func selfTest() throws {
@@ -210,8 +217,9 @@ func selfTest() throws {
         let bytes = Data(content.utf8)
         guard let signer = sample.feedSigner else { return Data(sample.afterSigning(content).utf8) }
         let block = try "<!-- sparkle-signatures:\nedSignature: \(signer.signature(for: bytes).base64EncodedString())\n"
-            + "length: \(bytes.count + sample.signedLengthDelta)\n-->\n"
-        return Data(sample.afterSigning(content).utf8) + Data((block + sample.trailer).utf8)
+            + "length: \(bytes.count + sample.signedLengthDelta)\n"
+        let closing = Data("-->\n".utf8) + Data(sample.trailer.utf8)
+        return Data(sample.afterSigning(content).utf8) + Data(block.utf8) + sample.blockBytes + closing
     }
 
     func attempt(_ sample: Sample, appKey: Curve25519.Signing.PublicKey? = nil, dmg file: URL? = nil) -> String? {
@@ -252,6 +260,13 @@ func selfTest() throws {
         ("an app that trusts another key", "feed's signature does not verify", signed(), other.publicKey, nil),
         ("an unsigned feed", "no embedded signature", Sample(), nil, nil),
         ("a wrong signed length", "signed length", signed { $0.signedLengthDelta = 1 }, nil, nil),
+        (
+            "an invalid byte inside the signature block",
+            "not valid UTF-8",
+            signed { $0.blockBytes = Data("x-note: ".utf8) + Data([0xFF, 0x0A]) },
+            nil,
+            nil
+        ),
         ("data after the signature block", "data after its signature block", signed { $0.trailer = "<item/>" }, nil, nil),
         ("a DMG changed after signing", "DMG's signature does not verify", signed(), nil, tampered),
         ("a DMG signed with another key", "DMG's signature does not verify", signed { $0.enclosureSigner = other }, nil, nil),
