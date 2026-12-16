@@ -24,15 +24,16 @@ implementation facts and gotchas are in [`CODEBASE-NOTES.md`](CODEBASE-NOTES.md)
 - **Owner-run hardware checks:** real microphone capture and insertion timing, Command Mode, Nemotron microphone and Accessibility smoke test, Meeting Notes end to end (including a Dutch window), VoiceOver on the pill and ⓘ popovers, microphone ranking and fallback, and long Dutch and English release-to-visible-text under memory pressure. See [`DEVELOPMENT.md`](DEVELOPMENT.md).
 - **Polish limits:** the AI polish safety check is heuristic and falls back to rule-based cleanup. A cold polish after five idle minutes still takes about 4.6 s. Heavy model runs must hold `/tmp/echonode-heavy-bench.lock`, honor `/tmp/echonode-heavy-bench.next`, and start below a 1-minute load of 3.0 (`Tools/PolishBench/README.md`).
 - **Parked or trigger-based:** per-term vocabulary sensitivity (M43), Whisper vocabulary hints (M59; WhisperKit `promptTokens` still breaks short utterances with word timestamps and Dutch or German text, so run `ValidationHarness whisper-prompt-matrix` before touching it), an MCP server, voice-driven actions. See [`ROADMAP.md`](ROADMAP.md).
-- **SDK pins** live in `project.yml`, `Tools/ValidationHarness/Package.swift` and `Tools/ModelWatch/Package.swift`. `make lint` checks that they agree.
+- **SDK pins** live in `project.yml`, `Tools/ValidationHarness/Package.swift` and `Tools/ModelWatch/Package.swift`. `make lint` checks that the app and the harness agree; ModelWatch is a sandbox and may differ on purpose.
 
 ## Releasing
 
 1. Bump `MARKETING_VERSION` in `project.yml`, add the version's section to `CHANGELOG.md`, update this file, and merge to `main` with a green CI run.
 2. Run `make validate` on a machine with the downloaded models. It is the pre-tag regression gate.
-3. Tag the merge commit (`git tag -a vX.Y.Z -m '...'`) and push the tag. The Release workflow builds, signs, notarizes, verifies and publishes the DMG. Check the DMG on the GitHub Release before announcing it.
-4. Manual alternative: `make release-local VERSION=X.Y.Z` (see [`SIGNING.md`](SIGNING.md)). Use it or the workflow for a given tag, never both: both create the GitHub Release. Run `gh workflow disable Release` first and `gh workflow enable Release` after.
-5. Only the newest release and one rollback stay on GitHub Releases. All git tags stay.
+3. **Choose the path before pushing the tag.** Pushing the tag starts the Release workflow, and disabling it afterwards cannot stop a run that already started. Both paths create the GitHub Release, so one tag uses exactly one of them.
+4. **Default:** tag the merge commit (`git tag -a vX.Y.Z -m '...'`) and push the tag. The workflow builds, signs, notarizes, verifies and publishes the DMG. Check the DMG on the GitHub Release before announcing it.
+5. **Manual:** `gh workflow disable Release`, push the tag, `make release-local VERSION=X.Y.Z` (see [`SIGNING.md`](SIGNING.md)), then `gh workflow enable Release`, also when the script fails. Both paths use `gh release create --verify-tag`, so a tag that is not pushed is an error.
+6. Only the newest release and one rollback stay on GitHub Releases. All git tags stay.
 
 ## Standing rules
 

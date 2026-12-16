@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Crash recovery and History**
 
-- After a crash or force-quit, EchoNode now picks up unfinished recordings at launch, before your shortcuts start working, and loads each one without freezing the app. A recording that cannot be read, or that fails transcription three times, is set aside with a notice instead of being retried forever, and the same recording is never transcribed twice. The menu bar offers **Discard Recovered Recording**.
+- After a crash or force-quit, EchoNode now picks up unfinished recordings at launch, before your shortcuts start working, and loads each one without freezing the app. A recording that cannot be read, or that fails transcription three times, is set aside with a notice instead of being retried forever, and recovery no longer creates duplicate History entries. If History can only be kept in memory at that moment, the recording is kept for a later launch, when it is recovered once storage is back, and the menu bar offers **Discard Recovered Recording** for it.
 - Deleting a History entry, or clearing History, now updates the database first and removes the recordings afterwards. A failure can no longer leave an entry pointing at a missing recording, a recording that could not be deleted is retried later, and if EchoNode cannot tell which recordings are linked it deletes none.
 - Settings → Library shows an alert when deleting an entry or clearing History fails, and a notice when History is only being kept in memory because it cannot be saved to disk. Its statistics now tell a read error apart from an empty History instead of showing zero words.
 - A short on-screen notice appears when a dictation or Command Mode result cannot be saved to History. The text is still inserted.
@@ -52,7 +52,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Dictation, recording and the floating pill**
 
-- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare-mouse-button listener. The Fn key checks whether it is still held when the listener returns, and a spare mouse button always ends its hold, because extra buttons cannot be queried. Recovery never starts a recording by itself.
+- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare-mouse-button listener. The Fn key checks whether it is still held when the listener returns, and a spare mouse button always ends its hold, because extra buttons cannot be queried. Recovery never starts a recording by itself. Changing the watched mouse button, or stopping shortcut monitoring, while a key is held now ends that recording cleanly.
 - If the live speech engine rejects audio or cancels mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
 - Stopping a recording no longer risks dropping its final samples: audio that is already being processed finishes before the recording is wrapped up.
 - Memory use stays bounded while recording: the live preview can no longer build up copies of a long recording, and the final transcription still uses all of the audio.
@@ -417,7 +417,7 @@ M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A r
 
 ## [2.0.0] - 2026-07-17
 
-M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [[`docs/archive/REVIEW-2026-07-17.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md)](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
+M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/archive/REVIEW-2026-07-17.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
 
 ### Fixed
 
