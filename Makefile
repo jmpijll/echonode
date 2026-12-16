@@ -46,6 +46,7 @@ check-pins:
 # `make lint` is only comparable between machines when the lint tools match.
 check-lint-tools:
 	scripts/lint-tools.sh check
+	scripts/ci-select-xcode.sh --self-test
 
 check-notices: generate
 	xcodebuild -resolvePackageDependencies $(XCODEBUILD_FLAGS)
