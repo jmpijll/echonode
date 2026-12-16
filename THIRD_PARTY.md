@@ -2,6 +2,8 @@
 
 EchoNode is MIT-licensed ([LICENSE](LICENSE)). It builds on the open-source packages and the models below.
 
+Read the bundled license texts and model attributions in **Settings → General → About → Acknowledgements**. The app includes the same [third-party notices](EchoNode/Resources/ThirdPartyNotices.txt) in its resources.
+
 ## Swift packages
 
 Pinned exactly in `project.yml`.
@@ -11,6 +13,8 @@ Pinned exactly in `project.yml`.
 | [FluidAudio](https://github.com/FluidInference/FluidAudio) | Parakeet, Nemotron, Silero VAD, vocabulary boosting, speaker diarization | Apache-2.0 |
 | [argmax-oss-swift](https://github.com/argmaxinc/argmax-oss-swift) (WhisperKit) | Whisper speech engine | MIT |
 | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) | Recording and storing global shortcuts | MIT |
+
+FluidAudio's diarizer includes fastcluster (BSD-2-Clause) and VBx (Apache-2.0). ArgmaxCore includes code derived from swift-transformers (Apache-2.0).
 
 ## Models
 

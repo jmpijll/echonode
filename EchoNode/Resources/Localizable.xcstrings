@@ -145,6 +145,22 @@
         }
       }
     },
+    "Acknowledgements": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acknowledgements"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naamsvermeldingen"
+          }
+        }
+      }
+    },
     "Accessibility": {
       "localizations": {
         "en": {
