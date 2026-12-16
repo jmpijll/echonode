@@ -21,15 +21,13 @@ enum AppInfo {
 
     static let repositoryURL = URL(string: "https://github.com/jmpijll/echonode")!
     static let issuesURL = URL(string: "https://github.com/jmpijll/echonode/issues")!
-    /// "Check for Updates…" opens this rather than checking
-    /// in-app — the repo must stay private (`AGENTS.md`), so an anonymous
-    /// in-app version check would always silently fail; the owner's own
-    /// authenticated browser session already has access.
+    /// "Check for Updates…" opens this page in the browser instead of
+    /// checking in-app (ADR 0007). The app makes no automatic network call.
     static let releasesURL = URL(string: "https://github.com/jmpijll/echonode/releases")!
 
-    /// Whether the menu offers "Check for Updates…". Off until the public
-    /// launch brings a real updater; the item and its action stay in place
-    /// so that change is one flag.
+    /// Whether the menu offers "Check for Updates…". Off until in-app
+    /// updates (Sparkle, issue #16) ship; the item and its action stay in
+    /// place so that change is one flag.
     static let offersUpdateCheck = false
 
     static let privacyStatement = String(

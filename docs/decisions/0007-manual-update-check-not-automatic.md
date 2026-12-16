@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-07-15
+- Status note (2026-12-16): the private-repo constraint described below no longer applies, because the repository is public. The decision itself is unchanged for now. In-app updates (Sparkle) are tracked in [issue #16](https://github.com/jmpijll/echonode/issues/16), and `AppInfo.offersUpdateCheck` stays `false` until they ship.
 
 ## Context
 

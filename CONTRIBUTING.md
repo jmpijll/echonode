@@ -29,7 +29,7 @@ make test
 make lint      # swiftlint --strict + swiftformat --lint
 ```
 
-GitHub Actions is currently switched off, so these local checks are the only gate. Please say in the pull request which ones you ran.
+CI (`.github/workflows/ci.yml`) runs the same four steps on every pull request. Please run them locally first and say in the pull request which ones you ran.
 
 ## Conventions
 
