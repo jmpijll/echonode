@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Failed recovery audio is deleted once it is more than seven days old and has left the retry queue. EchoNode checks at launch and every six hours while it is open.
+- Failed recovery audio is deleted once it is more than seven days old and has left the retry queue. EchoNode checks at launch and every six hours while open, and also expires quarantined files dated more than an hour ahead. Recovery retries and quarantine run in the background without following symlinked recovery folders.
 
 ## [4.4.0] - 2026-12-14
 

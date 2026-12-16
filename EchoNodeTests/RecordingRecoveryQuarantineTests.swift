@@ -87,6 +87,74 @@ struct RecordingRecoveryQuarantineTests {
         #expect(!files.fileExists(atPath: source.path))
     }
 
+    @Test func quarantineAndRetryBookkeepingRefuseASymlinkedBase() async throws {
+        let directory = try makeTempDirectory()
+        let outside = try makeTempDirectory()
+        let files = FileManager.default
+        defer {
+            try? files.removeItem(at: directory)
+            try? files.removeItem(at: outside)
+        }
+        let base = directory.appending(path: "recovery", directoryHint: .isDirectory)
+        try files.createSymbolicLink(at: base, withDestinationURL: outside)
+        let recovery = RecordingRecovery(baseDirectory: base)
+        let name = RecordingRecovery.legacyClaimedFileName
+        let outsideSpool = outside.appending(path: name)
+        let outsideSidecar = outside.appending(path: name + ".meta.json")
+        try Data([1]).write(to: outsideSpool)
+        let metadata = Data(#"{"failureCount":2,"volatileRecoveryAnnounced":false}"#.utf8)
+        try metadata.write(to: outsideSidecar)
+        let spool = base.appending(path: name)
+        let reference = RecordingRecovery.ClaimedSpoolReference(id: name, url: spool)
+
+        #expect(!recovery.quarantineClaimedRecording(at: spool, reason: "Test"))
+        #expect(await recovery.recordFailedTranscription(for: reference, reason: "Test"))
+        #expect(try Data(contentsOf: outsideSpool) == Data([1]))
+        #expect(try Data(contentsOf: outsideSidecar) == metadata)
+        #expect(try Set(files.contentsOfDirectory(atPath: outside.path)) == [name, outsideSidecar.lastPathComponent])
+    }
+
+    @Test func quarantineRefusesToMoveOrRemoveANonEmptySpoolDirectory() throws {
+        let directory = try makeTempDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let spool = directory.appending(path: RecordingRecovery.legacyClaimedFileName, directoryHint: .isDirectory)
+        try files.createDirectory(at: spool, withIntermediateDirectories: false)
+        let contents = spool.appending(path: "contents")
+        try Data([42]).write(to: contents)
+        #expect(!recovery.quarantineClaimedRecording(at: spool, reason: "Test"))
+        #expect(!files.fileExists(atPath: recovery.quarantineDirectory.path))
+
+        // Quarantine must still leave the directory alone if the destination
+        // cannot be opened and it would otherwise fall back to unlinking.
+        try Data([1]).write(to: recovery.quarantineDirectory)
+
+        #expect(!recovery.quarantineClaimedRecording(at: spool, reason: "Test"))
+        #expect(try Data(contentsOf: contents) == Data([42]))
+    }
+
+    @Test func quarantineSweepRejectsTimestampsMoreThanAnHourAhead() async throws {
+        let directory = try makeTempDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let quarantine = recovery.quarantineDirectory
+        try files.createDirectory(at: quarantine, withIntermediateDirectories: false)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let withinTolerance = quarantine.appending(path: "recovery-claimed-within.raw")
+        let tooFarAhead = quarantine.appending(path: "recovery-claimed-ahead.raw")
+        try Data([1]).write(to: withinTolerance)
+        try Data([2]).write(to: tooFarAhead)
+        try files.setAttributes([.modificationDate: now.addingTimeInterval(3600)], ofItemAtPath: withinTolerance.path)
+        try files.setAttributes([.modificationDate: now.addingTimeInterval(3601)], ofItemAtPath: tooFarAhead.path)
+
+        await recovery.purgeExpiredQuarantinedRecordings(now: now)
+
+        #expect(try Data(contentsOf: withinTolerance) == Data([1]))
+        #expect(!files.fileExists(atPath: tooFarAhead.path))
+    }
+
     @Test func anOldSpoolExpiresAsSoonAsItEntersQuarantine() throws {
         let directory = try makeTempDirectory()
         let files = FileManager.default

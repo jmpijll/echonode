@@ -24,7 +24,7 @@ nonisolated struct RecordingFiles: Sendable {
     /// A recording dated further ahead than this (a clock that was wrong when
     /// it was written) is treated as expired rather than trusted: its real age
     /// is unknowable, and keeping audio longer than promised is the worse error.
-    private static let futureTolerance: TimeInterval = 60 * 60
+    static let futureTolerance: TimeInterval = 60 * 60
 
     let directory: URL
     let now: @Sendable () -> Date

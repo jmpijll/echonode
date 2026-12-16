@@ -27,14 +27,42 @@ nonisolated extension RecordingRecovery {
         readMetadata(for: reference.url).failureCount
     }
 
-    /// Increments and persists the failed-transcription count for `reference`
-    /// and returns the updated attempt count.
+    /// Await this before processing another spool. The retry update and any
+    /// quarantine run together off the main actor.
+    @concurrent
+    func recordFailedTranscription(for reference: ClaimedSpoolReference, reason: String) async -> Bool {
+        guard let attempts = recordFailure(for: reference, reason: reason) else { return true }
+        return attempts >= Self.maxRetryAttempts
+    }
+
+    /// Accounts for a failed read or transcription, using one validated base
+    /// directory for the sidecar and the quarantine decision.
     @discardableResult
-    func recordFailure(for reference: ClaimedSpoolReference) -> Int {
-        var meta = readMetadata(for: reference.url)
-        meta.failureCount += 1
-        writeMetadata(meta, for: reference.url)
-        return meta.failureCount
+    func recordFailure(for reference: ClaimedSpoolReference, reason: String) -> Int? {
+        guard let name = claimedSpoolName(at: reference.url) else { return nil }
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            let sidecar = name + Self.metadataSuffix
+            var meta = readMetadata(named: sidecar, in: base)
+            if meta.failureCount < Self.maxRetryAttempts {
+                meta.failureCount += 1
+            }
+            writeMetadata(meta, named: sidecar, in: base)
+            let attempts = meta.failureCount
+            if attempts >= Self.maxRetryAttempts {
+                _ = quarantineClaimedSpool(name, in: base, reason: reason)
+            } else {
+                let maxAttempts = Self.maxRetryAttempts
+                Log.audio.warning(
+                    "Recovery attempt \(attempts, privacy: .public)/\(maxAttempts, privacy: .public) failed: \(reason, privacy: .public)"
+                )
+            }
+            return attempts
+        } catch {
+            Log.audio.error("Could not record a recovery failure: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     func isVolatileRecoveryAnnounced(for reference: ClaimedSpoolReference) -> Bool {
@@ -42,9 +70,17 @@ nonisolated extension RecordingRecovery {
     }
 
     func markVolatileRecoveryAnnounced(for reference: ClaimedSpoolReference) {
-        var meta = readMetadata(for: reference.url)
-        meta.volatileRecoveryAnnounced = true
-        writeMetadata(meta, for: reference.url)
+        guard let name = claimedSpoolName(at: reference.url) else { return }
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            let sidecar = name + Self.metadataSuffix
+            var meta = readMetadata(named: sidecar, in: base)
+            meta.volatileRecoveryAnnounced = true
+            writeMetadata(meta, named: sidecar, in: base)
+        } catch {
+            Log.audio.error("Could not record volatile recovery: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// Moves a claimed spool into `QuarantinedRecovery/` (without following
@@ -53,37 +89,56 @@ nonisolated extension RecordingRecovery {
     /// fails.
     @discardableResult
     func quarantineClaimedRecording(at url: URL, reason: String) -> Bool {
-        let target = url.standardizedFileURL
-        let parent = target.deletingLastPathComponent().standardizedFileURL
-        guard parent == baseDirectory.standardizedFileURL, Self.isClaimedFileName(target.lastPathComponent) else {
-            return false
-        }
-        removeMetadata(for: target)
-
-        let name = target.lastPathComponent
+        guard let name = claimedSpoolName(at: url) else { return false }
         do {
             let base = try openRecoveryDirectory()
             defer { Darwin.close(base) }
+            return quarantineClaimedSpool(name, in: base, reason: reason)
+        } catch {
+            Log.audio.error("Could not open recovery directory for quarantine: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    private func claimedSpoolName(at url: URL) -> String? {
+        let target = url.standardizedFileURL
+        guard target.deletingLastPathComponent().standardizedFileURL == baseDirectory.standardizedFileURL,
+              Self.isClaimedFileName(target.lastPathComponent)
+        else { return nil }
+        return target.lastPathComponent
+    }
+
+    private func quarantineClaimedSpool(_ name: String, in base: Int32, reason: String) -> Bool {
+        let sidecar = name + Self.metadataSuffix
+        do {
+            var info = stat()
+            guard Darwin.fstatat(base, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw Self.fileSystemError() }
+            guard info.st_mode & S_IFMT != S_IFDIR else {
+                Log.audio.error("Refusing to quarantine a directory named \(name, privacy: .public)")
+                return false
+            }
             if Darwin.mkdirat(base, Self.quarantineDirectoryName, 0o700) != 0, errno != EEXIST {
                 throw Self.fileSystemError()
             }
             let quarantine = try openQuarantineDirectory(in: base)
             defer { Darwin.close(quarantine) }
             try moveToQuarantine(name, from: base, to: quarantine)
+            unlinkRecoveryEntry(sidecar, in: base)
             let dir = Self.quarantineDirectoryName
             Log.audio.error(
                 "Quarantined recovery spool \(name, privacy: .public) to \(dir, privacy: .public): \(reason, privacy: .public)"
             )
             return true
         } catch {
-            if Self.isMissingFileError(error) {
-                return true
+            if !Self.isMissingFileError(error) {
+                let detail = error.localizedDescription
+                Log.audio.error(
+                    "Could not quarantine recovery spool \(name, privacy: .public): \(detail, privacy: .public); removing instead"
+                )
             }
-            let detail = error.localizedDescription
-            Log.audio.error(
-                "Could not quarantine recovery spool \(name, privacy: .public): \(detail, privacy: .public); removing instead"
-            )
-            return removeFile(at: target)
+            guard unlinkRecoveryEntry(name, in: base) else { return false }
+            unlinkRecoveryEntry(sidecar, in: base)
+            return true
         }
     }
 
@@ -101,7 +156,7 @@ nonisolated extension RecordingRecovery {
                 throw error
             }
             defer { Darwin.closedir(entries) }
-            try purgeQuarantine(entries, in: quarantine, olderThan: now.addingTimeInterval(-RecordingFiles.retention))
+            try purgeQuarantine(entries, in: quarantine, retaining: retentionWindow(now: now))
         } catch {
             if !Self.isMissingFileError(error) {
                 Log.audio.error("Could not sweep quarantined recovery audio: \(error.localizedDescription, privacy: .public)")
@@ -109,7 +164,7 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    private func purgeQuarantine(_ entries: UnsafeMutablePointer<DIR>, in directory: Int32, olderThan cutoff: Date) throws {
+    private func purgeQuarantine(_ entries: UnsafeMutablePointer<DIR>, in directory: Int32, retaining window: ClosedRange<Date>) throws {
         while true {
             errno = 0
             guard let entry = Darwin.readdir(entries) else {
@@ -122,31 +177,44 @@ nonisolated extension RecordingRecovery {
                 bytes.bindMemory(to: CChar.self).baseAddress.flatMap { String(validatingCString: $0) }
             }
             guard let name, Self.isQuarantinedSpoolName(name) else { continue }
-            purgeQuarantinedSpool(name, in: directory, olderThan: cutoff)
+            purgeQuarantinedSpool(name, in: directory, retaining: window)
         }
     }
 
-    private func purgeQuarantinedSpool(_ name: String, in directory: Int32, olderThan cutoff: Date) {
-        // Inspect the entry itself. unlinkat with no flags never follows a link
-        // or recursively removes a directory, even if the entry is replaced.
+    private func retentionWindow(now: Date) -> ClosedRange<Date> {
+        now.addingTimeInterval(-RecordingFiles.retention) ... now.addingTimeInterval(RecordingFiles.futureTolerance)
+    }
+
+    private func purgeQuarantinedSpool(_ name: String, in directory: Int32, retaining window: ClosedRange<Date>) {
+        // Inspect a symbolic link's own timestamp.
         var info = stat()
         guard Darwin.fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
-            logQuarantinePurgeFailure(name, code: errno)
+            let code = errno
+            if code != ENOENT {
+                let detail = String(cString: strerror(code))
+                Log.audio.error("Could not inspect quarantined spool \(name, privacy: .public): \(detail, privacy: .public)")
+            }
             return
         }
         let modified = Date(
             timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9
         )
-        guard info.st_mode & S_IFMT != S_IFDIR, modified < cutoff else { return }
-        if Darwin.unlinkat(directory, name, 0) != 0 {
-            logQuarantinePurgeFailure(name, code: errno)
-        }
+        guard info.st_mode & S_IFMT != S_IFDIR, !window.contains(modified) else { return }
+        unlinkRecoveryEntry(name, in: directory)
     }
 
-    private func logQuarantinePurgeFailure(_ name: String, code: Int32) {
-        guard code != ENOENT else { return }
+    /// No flags: unlink a link itself, and refuse directories even if the
+    /// entry changed after inspection.
+    @discardableResult
+    private func unlinkRecoveryEntry(_ name: String, in directory: Int32) -> Bool {
+        if Darwin.unlinkat(directory, name, 0) == 0 {
+            return true
+        }
+        let code = errno
+        guard code != ENOENT else { return true }
         let detail = String(cString: strerror(code))
-        Log.audio.error("Could not purge quarantined spool \(name, privacy: .public): \(detail, privacy: .public)")
+        Log.audio.error("Could not remove recovery file \(name, privacy: .public): \(detail, privacy: .public)")
+        return false
     }
 
     private static func isQuarantinedSpoolName(_ name: String) -> Bool {
@@ -160,15 +228,16 @@ nonisolated extension RecordingRecovery {
     }
 
     func removeMetadata(for spoolURL: URL) {
-        let url = metadataURL(for: spoolURL)
+        guard let name = claimedSpoolName(at: spoolURL) else { return }
         do {
-            try FileManager.default.removeItem(at: url)
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            unlinkRecoveryEntry(name + Self.metadataSuffix, in: base)
         } catch {
             if !Self.isMissingFileError(error) {
-                let name = url.lastPathComponent
                 let detail = error.localizedDescription
                 Log.audio.error(
-                    "Failed to remove recovery metadata \(name, privacy: .public): \(detail, privacy: .public)"
+                    "Could not open recovery directory to remove metadata \(name, privacy: .public): \(detail, privacy: .public)"
                 )
             }
         }
@@ -177,14 +246,26 @@ nonisolated extension RecordingRecovery {
     private static let maxMetadataBytes = 65536
 
     private func readMetadata(for spoolURL: URL) -> ClaimedSpoolMetadata {
-        let url = metadataURL(for: spoolURL)
-        guard let data = readHardenedMetadataBytes(at: url) else {
+        guard let name = claimedSpoolName(at: spoolURL) else { return ClaimedSpoolMetadata() }
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            return readMetadata(named: name + Self.metadataSuffix, in: base)
+        } catch {
+            if !Self.isMissingFileError(error) {
+                Log.audio.warning("Could not open recovery directory to read metadata: \(error.localizedDescription, privacy: .public)")
+            }
+            return ClaimedSpoolMetadata()
+        }
+    }
+
+    private func readMetadata(named name: String, in base: Int32) -> ClaimedSpoolMetadata {
+        guard let data = readHardenedMetadataBytes(named: name, in: base) else {
             return ClaimedSpoolMetadata()
         }
         do {
             return try JSONDecoder().decode(ClaimedSpoolMetadata.self, from: data)
         } catch {
-            let name = url.lastPathComponent
             let detail = error.localizedDescription
             Log.audio.warning(
                 "Could not decode recovery metadata \(name, privacy: .public): \(detail, privacy: .public)"
@@ -193,11 +274,10 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    private func readHardenedMetadataBytes(at url: URL) -> Data? {
-        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+    private func readHardenedMetadataBytes(named name: String, in base: Int32) -> Data? {
+        let fd = Darwin.openat(base, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         if fd < 0 {
             if errno != ENOENT {
-                let name = url.lastPathComponent
                 let detail = String(cString: strerror(errno))
                 Log.audio.warning("Could not open recovery metadata \(name, privacy: .public): \(detail, privacy: .public)")
             }
@@ -210,7 +290,7 @@ nonisolated extension RecordingRecovery {
               statInfo.st_size >= 0,
               statInfo.st_size <= Int64(Self.maxMetadataBytes)
         else {
-            Log.audio.warning("Ignoring invalid recovery metadata file \(url.lastPathComponent, privacy: .public)")
+            Log.audio.warning("Ignoring invalid recovery metadata file \(name, privacy: .public)")
             return nil
         }
         var data = Data(capacity: Int(statInfo.st_size))
@@ -231,13 +311,20 @@ nonisolated extension RecordingRecovery {
         return nil
     }
 
-    private func writeMetadata(_ metadata: ClaimedSpoolMetadata, for spoolURL: URL) {
-        let url = metadataURL(for: spoolURL)
+    private func writeMetadata(_ metadata: ClaimedSpoolMetadata, named name: String, in base: Int32) {
         do {
             let data = try JSONEncoder().encode(metadata)
-            try data.write(to: url, options: .atomic)
+            // Write a sibling first, then replace the sidecar atomically.
+            let temporary = ".recovery-metadata-\(UUID().uuidString)"
+            let fd = Darwin.openat(base, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, mode_t(0o600))
+            guard fd >= 0 else { throw Self.fileSystemError() }
+            defer {
+                Darwin.close(fd)
+                unlinkRecoveryEntry(temporary, in: base)
+            }
+            try FileHandle(fileDescriptor: fd, closeOnDealloc: false).write(contentsOf: data)
+            guard Darwin.renameat(base, temporary, base, name) == 0 else { throw Self.fileSystemError() }
         } catch {
-            let name = url.lastPathComponent
             let detail = error.localizedDescription
             Log.audio.error(
                 "Could not write recovery metadata \(name, privacy: .public): \(detail, privacy: .public)"
@@ -268,7 +355,7 @@ nonisolated extension RecordingRecovery {
         }
         // An older spool may just have exhausted its retries. Expire it now,
         // rather than waiting for the next sweep.
-        purgeQuarantinedSpool(destination, in: quarantine, olderThan: Date.now.addingTimeInterval(-RecordingFiles.retention))
+        purgeQuarantinedSpool(destination, in: quarantine, retaining: retentionWindow(now: .now))
     }
 
     private static func fileSystemError() -> NSError {

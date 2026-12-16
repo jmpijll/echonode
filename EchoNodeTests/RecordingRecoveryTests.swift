@@ -312,8 +312,8 @@ struct RecordingRecoveryTests {
 
         let reference = try #require(recovery.claimPendingSpoolReferences().references.first)
         #expect(recovery.failureCount(for: reference) == 0)
-        #expect(recovery.recordFailure(for: reference) == 1)
-        #expect(recovery.recordFailure(for: reference) == 2)
+        #expect(recovery.recordFailure(for: reference, reason: "Test") == 1)
+        #expect(recovery.recordFailure(for: reference, reason: "Test") == 2)
         #expect(recovery.failureCount(for: reference) == 2)
         #expect(FileManager.default.fileExists(atPath: recovery.metadataURL(for: reference.url).path))
 
