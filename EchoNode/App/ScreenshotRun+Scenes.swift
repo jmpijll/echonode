@@ -173,7 +173,7 @@
             try write(window, as: "settings-jump-cleanup.png")
             dependencies.selectedSettingsTab = .dictation
             try await pause(0.8)
-            dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .dictation, label: "Only transcribe my voice"))
+            dependencies.microphoneSectionRequest.request(SettingsAnchor(tab: .dictation, label: "Check my voice before inserting"))
             try await pause(1)
             try write(window, as: "settings-jump-dictation.png")
             dependencies.selectedSettingsTab = .library

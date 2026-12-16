@@ -20,7 +20,7 @@ struct UncertainWordsSection: View {
     }
 }
 
-/// Voice lock: only transcribe the enrolled voice.
+/// Voice lock: check the enrolled voice before insertion.
 struct VoiceLockSection: View {
     @Environment(AppDependencies.self) private var dependencies
     @State private var enrollmentRecorder: VoiceEnrollmentRecorder?
@@ -30,19 +30,17 @@ struct VoiceLockSection: View {
         @Bindable var settings = dependencies.settings
         let note = Text(
             """
-            When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in \
-            the room — insertion pauses so you can choose Insert Anyway or Discard before anything is \
-            typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small \
-            one-time model download (well under any Speech Engine's size) happens the first time \
-            you enroll.
+            EchoNode checks your voice after transcription. A mismatch pauses insertion so you can choose Insert Anyway or Discard. \
+            If you discard or the prompt times out, EchoNode still saves the transcript to History. \
+            Enroll your voice below. Enrollment may download a small model.
             """
         )
 
         Section {
             Toggle(isOn: $settings.voiceLockEnabled) {
-                InfoLabel("Only transcribe my voice", note)
+                InfoLabel("Check my voice before inserting", note)
             }
-            .settingsAnchor(.dictation, "Only transcribe my voice")
+            .settingsAnchor(.dictation, "Check my voice before inserting")
             voiceEnrollmentRow
         }
         .sheet(item: $enrollmentRecorder) { recorder in

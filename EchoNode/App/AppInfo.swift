@@ -31,7 +31,7 @@ enum AppInfo {
     static let offersUpdateCheck = false
 
     static let privacyStatement = String(
-        localized: "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+        localized: "EchoNode processes recordings and transcripts on this Mac and doesn't upload them."
     )
 
     /// Whether the running binary is ad-hoc signed (no Developer ID team) —

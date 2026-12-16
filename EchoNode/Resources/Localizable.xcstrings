@@ -337,18 +337,18 @@
         }
       }
     },
-    "After each dictation, for about a minute and every few seconds, this feature re-reads the text of the one field EchoNode just typed into, only while that app is in front and that field is selected. It reads nothing else, never in password fields, and not in apps or sites where dictation is turned off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on.": {
+    "For about a minute after dictation, EchoNode can re-read the field it typed into while the app and field still have focus. It skips fields identified as secure or protected through Accessibility and apps or sites where dictation is off. If you replace dictated text with an eligible name or uncommon word, EchoNode can add that word below, marked ✨. EchoNode holds the field text in memory and saves only the learned word. Learned words help when vocabulary boosting is on.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After each dictation, for about a minute and every few seconds, this feature re-reads the text of the one field EchoNode just typed into, only while that app is in front and that field is selected. It reads nothing else, never in password fields, and not in apps or sites where dictation is turned off. If you replace a word EchoNode typed with a name or an uncommon term, that word is added below, marked ✨. The text is only looked at in memory; the only thing this feature saves is the word you added, and nothing leaves your Mac. Learned words help when vocabulary boosting is on."
+            "value": "For about a minute after dictation, EchoNode can re-read the field it typed into while the app and field still have focus. It skips fields identified as secure or protected through Accessibility and apps or sites where dictation is off. If you replace dictated text with an eligible name or uncommon word, EchoNode can add that word below, marked ✨. EchoNode holds the field text in memory and saves only the learned word. Learned words help when vocabulary boosting is on."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na elk dictaat leest deze functie ongeveer een minuut lang, om de paar seconden, de tekst van het ene veld waarin EchoNode net heeft getypt, en alleen zolang die app vooraan staat en dat veld is geselecteerd. Er wordt niets anders gelezen, niet in wachtwoordvelden en niet in apps of sites waar dicteren is uitgezet. Vervang je een woord dat EchoNode typte door een naam of een ongewone term, dan komt dat woord hieronder te staan, gemarkeerd met ✨. De tekst wordt alleen in het geheugen bekeken; het enige dat deze functie bewaart is het woord dat je hebt toegevoegd, en er verlaat niets je Mac. Geleerde woorden helpen als de vocabulaire-boost aan staat."
+            "value": "Tot ongeveer een minuut na het dicteren kan EchoNode het tekstveld opnieuw lezen, zolang de app op de voorgrond staat en het veld actief is. EchoNode slaat velden over die via Toegankelijkheid als beveiligd of beschermd zijn aangemerkt, en apps of sites waar dicteren uitstaat. Vervang je tekst door een naam of ongebruikelijk woord dat in aanmerking komt, dan kan EchoNode dat woord hieronder toevoegen met een ✨. De tekst uit het veld blijft in het geheugen. EchoNode bewaart alleen het geleerde woord. Dat helpt als de vocabulaire-boost aanstaat."
           }
         }
       }
@@ -2369,18 +2369,18 @@
         }
       }
     },
-    "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device.": {
+    "EchoNode processes recordings and transcripts on this Mac and doesn't upload them.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode runs entirely on this Mac. Audio, transcripts, and settings never leave your device."
+            "value": "EchoNode processes recordings and transcripts on this Mac and doesn't upload them."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "EchoNode werkt volledig op deze Mac. Audio, transcripties en instellingen verlaten nooit je apparaat."
+            "value": "EchoNode verwerkt opnames en transcripties op deze Mac en uploadt ze niet."
           }
         }
       }
@@ -4193,18 +4193,18 @@
         }
       }
     },
-    "Only transcribe my voice": {
+    "Check my voice before inserting": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only transcribe my voice"
+            "value": "Check my voice before inserting"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alleen mijn stem transcriberen"
+            "value": "Controleer mijn stem vóór het invoegen"
           }
         }
       }
@@ -6865,18 +6865,18 @@
         }
       }
     },
-    "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any Speech Engine's size) happens the first time you enroll.": {
+    "EchoNode checks your voice after transcription. A mismatch pauses insertion so you can choose Insert Anyway or Discard. If you discard or the prompt times out, EchoNode still saves the transcript to History. Enroll your voice below. Enrollment may download a small model.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When a dictation doesn't sound like your enrolled voice — a TV, a colleague, someone else in the room — insertion pauses so you can choose Insert Anyway or Discard before anything is typed. Needs a one-time voice enrollment below; does nothing until you've enrolled. A small one-time model download (well under any Speech Engine's size) happens the first time you enroll."
+            "value": "EchoNode checks your voice after transcription. A mismatch pauses insertion so you can choose Insert Anyway or Discard. If you discard or the prompt times out, EchoNode still saves the transcript to History. Enroll your voice below. Enrollment may download a small model."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Als een dictaat niet klinkt als je geregistreerde stem — een tv, een collega, iemand anders in de kamer — wordt het invoegen gepauzeerd zodat je kunt kiezen voor Toch invoegen of Negeren voordat er iets wordt getypt. Vereist eenmalige stemregistratie hieronder; doet niets totdat je dit hebt geregistreerd. De eerste keer dat je je stem registreert, wordt eenmalig een klein model gedownload (ruim kleiner dan elke spraakengine)."
+            "value": "EchoNode controleert je stem na het transcriberen. Bij een afwijkende stem pauzeert het invoegen. Je kunt dan kiezen voor ‘Toch invoegen’ of ‘Weggooien’. Ook als je het dictaat weggooit of de melding vanzelf verdwijnt, slaat EchoNode de tekst op in je geschiedenis. Registreer hieronder je stem. Daarvoor moet EchoNode mogelijk een klein model downloaden."
           }
         }
       }
