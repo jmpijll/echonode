@@ -7,11 +7,13 @@
 # version, and that the DMG and the app's signature verify, before it
 # publishes anything.
 #
-# Signing is env-gated (docs/SIGNING.md): if the six Developer ID and notary
-# secrets are present, the build is signed with the Developer ID certificate,
-# hardened, notarized and stapled. If they are absent, the workflow still
-# produces an ad-hoc-signed DMG with a Gatekeeper note in the release body, so
-# a missing certificate never blocks a release.
+# Signing is env-gated (docs/SIGNING.md), with three outcomes:
+# - all six Developer ID and notary secrets present: the build is signed with
+#   the Developer ID certificate, hardened, notarized and stapled;
+# - none present (e.g. a fork): an ad-hoc-signed DMG with a Gatekeeper note in
+#   the release body;
+# - only some present: the workflow fails early and names the missing secrets,
+#   so a half-configured repo never ships an unexpectedly unsigned build.
 #
 # scripts/release-local.sh (`make release-local`) does the same on a Mac and
 # is the manual alternative. Use one or the other for a tag, never both: they
