@@ -4,6 +4,11 @@ import SwiftUI
 /// App identity at the bottom of Settings → General: icon, version, the
 /// privacy statement and the project links.
 struct AboutSection: View {
+    @State private var showsAcknowledgements = false
+
+    private static let notices = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+
     var body: some View {
         Section("About") {
             HStack(spacing: 12) {
@@ -29,6 +34,15 @@ struct AboutSection: View {
             )
             .font(.callout)
             .foregroundStyle(.secondary)
+            if let notices = Self.notices {
+                Button("Acknowledgements") {
+                    showsAcknowledgements = true
+                }
+                .settingsAnchor(.general, "Acknowledgements")
+                .sheet(isPresented: $showsAcknowledgements) {
+                    acknowledgementSheet(notices)
+                }
+            }
             HStack(spacing: 16) {
                 Link("GitHub", destination: AppInfo.repositoryURL)
                     .settingsAnchor(.general, "GitHub")
@@ -37,5 +51,25 @@ struct AboutSection: View {
             }
         }
         .settingsAnchor(.general, "About")
+    }
+
+    private func acknowledgementSheet(_ notices: String) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Acknowledgements")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            ScrollView {
+                Text(verbatim: notices)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+            }
+            Button("Done") {
+                showsAcknowledgements = false
+            }
+            .keyboardShortcut(.cancelAction)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(20)
+        .frame(width: 620, height: 480)
     }
 }
