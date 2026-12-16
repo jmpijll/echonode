@@ -1,4 +1,8 @@
-.PHONY: generate build test lint check-pins check-notices format release-local validate coverage
+# Pinned SwiftLint and SwiftFormat from scripts/lint-tools.sh win over any
+# other copy on PATH.
+export PATH := $(CURDIR)/.tools/bin:$(PATH)
+
+.PHONY: generate build test lint check-lint-tools check-pins check-notices format release-local validate coverage
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 VALIDATION_SWIFT_FLAGS ?=
@@ -39,12 +43,16 @@ check-pins:
 	python3 -I scripts/check_dependency_pins.py
 	python3 -I scripts/check_dependency_pins.py --self-test
 
+# `make lint` is only comparable between machines when the lint tools match.
+check-lint-tools:
+	scripts/lint-tools.sh check
+
 check-notices: generate
 	xcodebuild -resolvePackageDependencies $(XCODEBUILD_FLAGS)
 	python3 -I scripts/check_dependency_pins.py --notices
 	python3 -I scripts/check_dependency_pins.py --notices-self-test
 
-lint: check-pins check-notices
+lint: check-lint-tools check-pins check-notices
 	swiftlint --strict
 	swiftformat --lint .
 
@@ -67,8 +75,9 @@ validate:
 # DMG on this Mac: the manual alternative to the tag-triggered
 # .github/workflows/release.yml. Use one or the other for a tag, never both —
 # they both create the GitHub Release. Requires the vX.Y.Z tag to already
-# exist and be pushed, which starts the workflow, so disable it first
-# (`gh workflow disable Release`, see docs/SIGNING.md).
+# exist and be pushed. Pushing it starts the workflow, so run
+# `gh workflow disable Release` BEFORE pushing the tag, and re-enable it
+# afterwards, also if this fails (docs/SIGNING.md).
 #   make release-local VERSION=1.9.0
 #   NOTARY_PROFILE=<profile> make release-local VERSION=1.9.0   # notarized
 release-local:

@@ -29,6 +29,8 @@ make test
 make lint      # swiftlint --strict + swiftformat --lint
 ```
 
+`make lint` needs exactly SwiftLint 0.65.0 and SwiftFormat 0.62.1, because other versions flag different things. `./scripts/bootstrap.sh` (or `scripts/lint-tools.sh install`) installs them into `.tools/bin`, and `make lint` stops with a clear message if yours differ.
+
 CI (`.github/workflows/ci.yml`) runs the same four steps on every pull request. Please run them locally first and say in the pull request which ones you ran.
 
 ## Conventions
