@@ -6,7 +6,7 @@ For anything bigger than a fix, open an issue first. The scope is on-device dict
 
 ## Setting up
 
-You need an Apple silicon Mac, macOS 26+, Xcode 26.6+ and Homebrew.
+You need an Apple silicon Mac with Xcode 27+ and Homebrew. The app itself runs on macOS 26+.
 
 ```bash
 git clone https://github.com/jmpijll/echonode.git

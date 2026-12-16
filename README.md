@@ -127,7 +127,7 @@ Speech recognition, translation and AI polish run on your Mac. EchoNode does not
 
 ## Build from source
 
-You need an Apple silicon Mac, macOS 26 or newer, Xcode 26.6 or newer and Homebrew.
+You need an Apple silicon Mac with Xcode 27 or newer and Homebrew. The app itself runs on macOS 26 or newer.
 
 ```bash
 git clone https://github.com/jmpijll/echonode.git
