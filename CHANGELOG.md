@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Settings → General → About now offers **Acknowledgements**, with bundled third-party licenses and speech model credits available offline.
+- Settings → General → About now offers **Acknowledgements**, with offline licenses and credits for third-party software, speech models and the Whisper tokenizer.
 
 ### Changed
 

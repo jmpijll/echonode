@@ -720,12 +720,14 @@ Conversion: https://huggingface.co/FluidInference/parakeet-ultra-coreml
 License: https://creativecommons.org/licenses/by/4.0/
 
 Parakeet TDT-CTC 110M
-NVIDIA trained the original model and Fluid Inference converted it to Core ML.
-EchoNode uses the CTC encoder for vocabulary boosting. The model is licensed
-under Creative Commons Attribution 4.0 International.
+NVIDIA NeMo and Suno.ai co-developed the original model under Creative Commons
+Attribution 4.0 International. Fluid Inference converted it to Core ML. EchoNode
+uses the CTC encoder for vocabulary boosting. The conversion card lists
+CC-BY-4.0 in its metadata and Apache-2.0 in its License section.
 Original: https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
 Conversion: https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml
-License: https://creativecommons.org/licenses/by/4.0/
+Original model license: https://creativecommons.org/licenses/by/4.0/
+Apache-2.0 license text: see FluidAudio's LICENSE above.
 
 Whisper large-v3-turbo
 OpenAI trained the original model and Argmax converted it to Core ML (MIT).
@@ -756,6 +758,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+Whisper large-v3 tokenizer and configuration
+EchoNode downloads OpenAI's tokenizer.json, tokenizer_config.json and config.json
+from the Whisper large-v3 repository, whose model card declares Apache-2.0.
+Source: https://huggingface.co/openai/whisper-large-v3
+Apache-2.0 license text: see FluidAudio's LICENSE above.
 
 Silero VAD
 The Silero Team trained the original model and Fluid Inference converted it to
