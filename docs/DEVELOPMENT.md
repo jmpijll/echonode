@@ -93,6 +93,10 @@ make lint       # swiftlint --strict and swiftformat --lint must be clean
 
 CI (`.github/workflows/ci.yml`) runs the same steps on GitHub's `xcode-27` runner image (macOS 27 with Xcode 27) for every pull request and every push to `main`, using `build-for-testing` + `test-without-building` so the app and tests share one build. It runs `make lint` (including the dependency-pin check) before it builds. `scripts/ci-select-xcode.sh` picks the newest stable Xcode on the runner image and fails if none is 27.0 or newer. The release workflow uses the same image, so a tag build gets the same SDK as a local Xcode 27 release, including the macOS 27 code paths. CI builds unsigned, downloads no models and needs no secrets. Run the commands above locally first; CI is the backstop, not the first check.
 
+## Trying the updater
+
+A Debug build never starts the updater, so developing the app schedules no check and shows no consent prompt. To exercise it, launch the built Debug app with `-EchoNodeStartUpdater`. That is the real startup path, against the real feed, so use it only when you mean to. The consent prompt appears on the second launch, **More › Check for Updates…** checks at once, and these three commands reset Sparkle's state, one key each because `defaults delete` takes a single key (this build shares the real app's defaults domain): `defaults delete com.jmpijll.EchoNode SUHasLaunchedBefore`, `defaults delete com.jmpijll.EchoNode SUEnableAutomaticChecks`, `defaults delete com.jmpijll.EchoNode SULastCheckTime`. While `SPARKLE_PUBLIC_ED_KEY` in `project.yml` is the placeholder, Sparkle reports a configuration error instead of checking. Tests never start it: `UpdateDeferralTests` covers when it may interrupt, and `UpdaterConfigurationTests` the keys in the built Info.plist.
+
 ## Running the app
 
 `make build` products land in Xcode's default DerivedData. Easiest during development: open the project in Xcode and run the `EchoNode` scheme. The app is menu-bar-only (`LSUIElement`) — look for the waveform icon in the menu bar, not the Dock.

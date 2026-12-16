@@ -67,6 +67,10 @@ NOTARY_PROFILE=echonode-notary make release-local VERSION=1.10.0
 
 Without `NOTARY_PROFILE` set, `scripts/release-local.sh` still produces a real Developer-ID-signed DMG (not ad-hoc: local builds are Developer-ID-signed by default per ADR 0008, a better starting point than the workflow's ad-hoc fallback), just not notarized. Gatekeeper will show an "unidentified developer" warning on first launch, and the script adds the same caveat to the release notes that `release.yml`'s ad-hoc path adds.
 
+## Sparkle's nested code (ADR 0009)
+
+Xcode signs `Sparkle.framework` but not the helpers inside it, so `Autoupdate`, `Updater.app` and the XPC services keep Sparkle's ad-hoc signature, and notarization rejects that. After `xcodebuild archive`, and before notarizing, run `scripts/sign-sparkle.sh <EchoNode.app> "<Developer ID Application identity>"`. It removes the XPC services (EchoNode is not sandboxed, so it does not use them), signs the rest with hardened runtime and a secure timestamp, signs the app again with its entitlements and designated requirement kept, and verifies that every Sparkle binary has the app's team. Run it with `verify-only` as a third argument to check an app without changing it. The release tooling does not call it yet. Both release paths already run `scripts/check-sparkle-key.sh` before they build, which refuses to release while `SPARKLE_PUBLIC_ED_KEY` in `project.yml` is not a real EdDSA public key.
+
 ## Release builds: Developer ID + notarization (env-gated)
 
 `.github/workflows/release.yml` (M9) builds on every `vX.Y.Z` tag push. It signs, hardens, notarizes, and staples automatically when all six secrets below exist on the repo. They are set on `jmpijll/echonode`, so a tag produces a Developer-ID-signed, notarized build. If all six are absent (a fork, or secrets removed on purpose), the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body. If only some are set, it fails before building and lists the missing secret names, so a typo or a forgotten secret never silently ships an ad-hoc build.
