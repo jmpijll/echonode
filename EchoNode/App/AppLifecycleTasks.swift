@@ -150,7 +150,7 @@ extension AppDependencies {
         // claimed spool is loaded lazily off the main actor in Phase 2.
         let claimBatch = audioCapture.recovery.claimPendingSpoolReferences()
         for error in claimBatch.promotionErrors {
-            Log.audio.error("Launch recovery could not promote an orphaned spool: \(error, privacy: .public)")
+            Log.audio.error("Launch recovery could not claim a spool: \(error, privacy: .public)")
         }
 
         let recovery = audioCapture.recovery

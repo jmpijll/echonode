@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Synchronization
 
@@ -108,7 +109,8 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
     private let makeSink: SinkFactory
     private let maxPendingBytes: Int
     let maxRecoveryBytes: Int
-    let removeClaimedFile: @Sendable (URL) throws -> Void
+    // Tests can simulate a failed acknowledgement after History has saved.
+    let removeClaimedFile: (@Sendable (URL) throws -> Void)?
 
     /// `baseDirectory` defaults to the real app-support directory; tests
     /// inject a temporary one so the spool → claim → acknowledge contract gets
@@ -119,7 +121,7 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         maxPendingBytes: Int = 4 << 20,
         maxRecoveryBytes: Int = RecordingRecovery.defaultMaxRecoveryBytes,
         makeSink: @escaping SinkFactory = { FileRecoverySink(url: $0) },
-        removeClaimedFile: @escaping @Sendable (URL) throws -> Void = { try FileManager.default.removeItem(at: $0) }
+        removeClaimedFile: (@Sendable (URL) throws -> Void)? = nil
     ) {
         self.baseDirectory = baseDirectory
         self.maxPendingBytes = maxPendingBytes
@@ -265,5 +267,98 @@ final nonisolated class RecordingRecovery: @unchecked Sendable {
         let drained = DispatchWorkItem {}
         queue.async(execute: drained)
         return drained.wait(timeout: .now() + timeout) == .success
+    }
+}
+
+/// Directory-relative access shared by launch claiming and quarantine.
+nonisolated extension RecordingRecovery {
+    func claimedSpoolName(at url: URL) -> String? {
+        let target = url.standardizedFileURL
+        guard target.deletingLastPathComponent().standardizedFileURL == baseDirectory.standardizedFileURL,
+              Self.isClaimedFileName(target.lastPathComponent)
+        else { return nil }
+        return target.lastPathComponent
+    }
+
+    func openRecoveryDirectory() throws -> Int32 {
+        let descriptor = Darwin.open(baseDirectory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard descriptor >= 0 else { throw Self.fileSystemError() }
+        return descriptor
+    }
+
+    /// The directory stream owns a duplicate, leaving the caller's descriptor
+    /// available for relative stat, rename and unlink operations.
+    func forEachDirectoryEntry(in directory: Int32, _ visit: (String) -> Void) throws {
+        let scan = Darwin.dup(directory)
+        guard scan >= 0 else { throw Self.fileSystemError() }
+        guard let entries = Darwin.fdopendir(scan) else {
+            let error = Self.fileSystemError()
+            Darwin.close(scan)
+            throw error
+        }
+        defer { Darwin.closedir(entries) }
+        while true {
+            errno = 0
+            guard let entry = Darwin.readdir(entries) else {
+                if errno != 0 {
+                    throw Self.fileSystemError()
+                }
+                return
+            }
+            let name = withUnsafeBytes(of: &entry.pointee.d_name) { bytes in
+                bytes.bindMemory(to: CChar.self).baseAddress.flatMap { String(validatingCString: $0) }
+            }
+            if let name {
+                visit(name)
+            }
+        }
+    }
+
+    func removeClaimedSpool(at url: URL, named name: String, in base: Int32) -> Bool {
+        do {
+            var info = stat()
+            guard Darwin.fstatat(base, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw Self.fileSystemError() }
+            guard info.st_mode & S_IFMT == S_IFREG else {
+                Log.audio.error("Refusing to remove a non-regular recovery spool \(name, privacy: .public)")
+                return false
+            }
+            guard let removeClaimedFile else { return unlinkRecoveryEntry(name, in: base) }
+            try removeClaimedFile(url)
+            return true
+        } catch {
+            if Self.isMissingFileError(error) {
+                return true
+            }
+            Log.audio
+                .error("Failed to remove claimed recovery spool \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            return false
+        }
+    }
+
+    /// No flags: unlink a link itself, and refuse directories even if the
+    /// entry changed after inspection.
+    @discardableResult
+    func unlinkRecoveryEntry(_ name: String, in directory: Int32) -> Bool {
+        if Darwin.unlinkat(directory, name, 0) == 0 {
+            return true
+        }
+        let code = errno
+        guard code != ENOENT else { return true }
+        let detail = String(cString: strerror(code))
+        Log.audio.error("Could not remove recovery file \(name, privacy: .public): \(detail, privacy: .public)")
+        return false
+    }
+
+    static func fileSystemError() -> NSError {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+    }
+
+    static func isMissingFileError(_ error: any Error) -> Bool {
+        if let cocoaError = error as? CocoaError, cocoaError.code == .fileNoSuchFile {
+            return true
+        }
+        let nsError = error as NSError
+        return (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileNoSuchFileError)
+            || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOENT))
     }
 }
