@@ -29,15 +29,16 @@ make test
 make lint      # swiftlint --strict + swiftformat --lint
 ```
 
-- **Push only at the end of a work phase**, not per commit — private-repo macOS CI minutes bill at 10x, and every push triggers CI.
-- After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits — once the workflows are re-enabled (below).
-- **CI/Release GitHub Actions are currently paused** (`gh workflow disable`, both workflows — since 2026-07-17, low Actions minutes; see `docs/HANDOFF.md`'s "GitHub Actions paused" note for exactly when/how to re-enable). While paused: `make generate build test lint` is the *only* verification a push gets — run it locally every time, since nothing will catch a regression afterward. Releases use `make release-local VERSION=X.Y.Z` (`scripts/release-local.sh`) instead of a tag-triggered workflow — same steps, run on this machine. Tagging/pushing tags still works exactly as before; only the automatic CI/DMG-build/publish steps are what's paused.
+- **Push at the end of a work phase** rather than after every commit. Each push to a pull request or to `main` runs CI (`.github/workflows/ci.yml`), which repeats the four commands above.
+- After pushing, watch the run (`gh run watch`) and fix failures with focused follow-up commits. A red CI run is a bug to fix before moving on.
+- Releases run through the tag-triggered `Release` workflow, or through `make release-local VERSION=X.Y.Z` (`scripts/release-local.sh`) as the manual alternative. Use one of them per tag, never both: they both create the GitHub Release for the tag and will collide. See `docs/SIGNING.md`.
 
 ## Hard rules
 
 - **Never commit model files** (anything under `Models/`, `*.mlmodelc`, `*.mlpackage`) or secrets (certificates, API keys, `.env`). Models are downloaded at runtime.
-- **The repo must stay private** (`gh repo view jmpijll/echonode --json isPrivate` → `true`).
-- CI must never download ASR models or depend on network resources beyond Homebrew/SPM.
+- **The repo is public: assume everything committed is world-readable, forever.** Never commit secrets, signing material, personal data, or machine-specific paths (home directories, usernames, hostnames). Check `git diff --staged` before committing logs, reports, screenshots and benchmark artifacts.
+- **CI must stay green** on `main`. Don't merge on red, and don't disable a workflow to get past a failure.
+- CI must never download ASR models or depend on network resources beyond Homebrew/SPM and GitHub itself.
 - Tests must not require TCC permission grants (Microphone/Accessibility) — CI runners build unsigned (`CODE_SIGNING_ALLOWED=NO`) and have no grants. (Local builds sign with the Developer ID certificate since ADR 0008, so grants persist locally — but that never licenses a test to depend on them.)
 - Do not grant TCC permissions programmatically or click through permission prompts in automation.
 
