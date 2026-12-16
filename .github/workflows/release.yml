@@ -77,6 +77,9 @@ jobs:
             exit 1
           fi
 
+      - name: Check that the app carries the Sparkle public key
+        run: scripts/check-sparkle-key.sh
+
       - name: Determine signing mode
         id: signing
         env:
