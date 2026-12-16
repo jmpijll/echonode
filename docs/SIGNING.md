@@ -14,9 +14,18 @@
 
 Local builds were ad-hoc signed from the project's start through `v1.1.0` (ADR 0005) because no Apple Developer membership existed yet. The consequence — TCC grants dropped on every rebuild — shaped several docs and workflows (onboarding's re-run support, the re-grant FAQ). Those remain useful for anyone building from source without the certificate, since that path is still ad-hoc.
 
-## Local release builds (while GitHub Actions is paused)
+## Two ways to release: the workflow or the local script
 
-`.github/workflows/release.yml` is currently disabled (`gh workflow disable`, since 2026-07-17 — low Actions minutes; see `docs/HANDOFF.md`). `scripts/release-local.sh` (`make release-local VERSION=X.Y.Z`) runs the same archive/sign/package/publish steps on this machine instead. Signing works automatically — it reuses the same Developer ID certificate local `make build` already uses (ADR 0008, above). **Notarization is a separate, optional step** that needs its own one-time local setup, distinct from the GitHub Secrets walkthrough below — that guide uploads credentials *to GitHub* for the CI runner to use; it does not configure anything on this machine.
+A release is a `vX.Y.Z` tag with a GitHub Release built from it. There are two ways to produce one, and **a given tag uses exactly one of them**. Both create the GitHub Release for the tag, so the second one fails.
+
+1. **The `Release` workflow** (`.github/workflows/release.yml`) runs when a `vX.Y.Z` tag is pushed. See "Release builds" below.
+2. **`scripts/release-local.sh`** (`make release-local VERSION=X.Y.Z`) runs the same archive, sign, package and publish steps on a Mac, as the manual alternative. The script wants the tag pushed first, and pushing the tag starts the workflow. So before a local release, run `gh workflow disable Release`, and afterwards `gh workflow enable Release`. (If both do run for one tag, the workflow notices an existing release and stops before it builds, but don't rely on the race.)
+
+Before either: bump `MARKETING_VERSION` in `project.yml`, add the version's section to `CHANGELOG.md`, merge to `main` and wait for a green CI run.
+
+### Local release builds
+
+`scripts/release-local.sh` signs with the same Developer ID certificate local `make build` already uses (ADR 0008, above). **Notarization is a separate, optional step** that needs its own one-time local setup, distinct from the GitHub Secrets walkthrough below — that guide uploads credentials *to GitHub* for the CI runner to use; it does not configure anything on this machine.
 
 ### Setting up a local notarytool credential profile
 
@@ -49,13 +58,13 @@ Once set, pass the profile name to the local release script:
 NOTARY_PROFILE=echonode-notary make release-local VERSION=1.10.0
 ```
 
-Without `NOTARY_PROFILE` set, `scripts/release-local.sh` still produces a real Developer-ID-signed DMG (not ad-hoc/unsigned — local builds are Developer-ID-signed by default per ADR 0008, a strictly better starting point than CI's own ad-hoc fallback), just not notarized — Gatekeeper will show an "unidentified developer" warning on first launch, and the script adds the same caveat to the release notes `release.yml`'s own ad-hoc path already used.
+Without `NOTARY_PROFILE` set, `scripts/release-local.sh` still produces a real Developer-ID-signed DMG (not ad-hoc: local builds are Developer-ID-signed by default per ADR 0008, a better starting point than the workflow's ad-hoc fallback), just not notarized. Gatekeeper will show an "unidentified developer" warning on first launch, and the script adds the same caveat to the release notes that `release.yml`'s ad-hoc path adds.
 
 ## Release builds: Developer ID + notarization (env-gated)
 
-**Currently paused** (`gh workflow disable`, since 2026-07-17 — see the section above and `docs/HANDOFF.md`): a tag push does *not* trigger this right now; `scripts/release-local.sh` replaces it until Actions is re-enabled. The rest of this section describes the workflow as it runs when active — still accurate for when it comes back, and the secrets themselves remain configured on the repo in the meantime.
+`.github/workflows/release.yml` (M9) builds on every `vX.Y.Z` tag push. It signs, hardens, notarizes, and staples automatically whenever the six secrets below exist on the repo — no workflow changes needed to turn this on or off, just the presence of the secrets. They are set on `jmpijll/echonode`, so a tag produces a Developer-ID-signed, notarized build. If the secrets are ever removed, the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body rather than failing.
 
-`.github/workflows/release.yml` (M9) builds on every `v*` tag push, when enabled. It signs, hardens, notarizes, and staples automatically whenever the six secrets below exist on the repo — no workflow changes needed to turn this on or off, just the presence of the secrets. They're already set on `jmpijll/echonode` as of 2026-07-11 (see `docs/HANDOFF.md`), so tags **do** produce a real Developer-ID-signed, notarized build starting with `v0.9`, whenever the workflow itself is active. If the secrets are ever removed, the workflow falls back to an ad-hoc DMG with a Gatekeeper note in the release body rather than failing.
+Before it builds, the workflow checks that the tag is `vX.Y.Z`, that no GitHub Release for the tag exists yet, and that `MARKETING_VERSION` in `project.yml` equals the tag's version. After it builds, it runs `hdiutil verify` on the DMG, `codesign --verify --deep --strict` on the app, and compares the app's bundle version with the tag, and only then publishes. A notarized build is also checked with `stapler validate`. The workflow's runs are on a GitHub-hosted `macos-26` runner; `scripts/ci-select-xcode.sh` picks the newest stable Xcode on it and fails if none is 26.6 or newer.
 
 The steps below are the concrete walkthrough for setting these secrets up from scratch, kept for reference (e.g. if the certificate needs renewing). **Do this entirely on your own machine, in your own terminal** — an agent should never see or handle your certificate password, private key, or notarization credentials (see "What to hand an agent" below).
 
@@ -113,17 +122,17 @@ Delete `certificate.p12` and the `.p8` key file from disk once they're in GitHub
 
 ### 7. What `.github/workflows/release.yml` does with these
 
-On a `v*` tag push, once it detects `MACOS_CERTIFICATE` and `APPLE_TEAM_ID` are both set:
+On a `vX.Y.Z` tag push, once it detects `MACOS_CERTIFICATE` and `APPLE_TEAM_ID` are both set:
 
 - imports the certificate into a temporary CI keychain from `MACOS_CERTIFICATE` + `MACOS_CERTIFICATE_PASSWORD`, then reads the imported identity's exact name back out via `security find-identity` (rather than hardcoding "Developer ID Application: Jamie van der Pijll (…)" in the workflow, which would break if the certificate's registered name ever changes),
 - runs `xcodebuild archive` with `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" DEVELOPMENT_TEAM="$APPLE_TEAM_ID"` — hardened runtime and the audio-input entitlement come from `project.yml`'s existing Release config, no override needed,
 - zips the exported `.app`, `xcrun notarytool submit … --key notary_key.p8 --key-id … --issuer … --wait`, then `xcrun stapler staple` the `.app` itself (so the staple travels with it even outside the original DMG),
 - packages the (possibly stapled) `.app` into a DMG via `create-dmg`, and publishes a GitHub Release with notes pulled from the matching `CHANGELOG.md` section.
 
-If the secrets are absent, it builds and packages an ad-hoc DMG instead (`project.yml`'s default `CODE_SIGN_IDENTITY: "-"`, no signing overrides needed) and adds a Gatekeeper caveat to the release notes — so a missing certificate degrades gracefully rather than failing the release.
+If the secrets are absent, it builds and packages an ad-hoc DMG instead and adds a Gatekeeper caveat to the release notes, so a missing certificate degrades gracefully rather than failing the release. `project.yml` defaults to Developer ID signing (ADR 0008), which a runner without the certificate cannot do, so the ad-hoc step passes `CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=` explicitly.
 
 ### What to hand an agent
 
 An agent (Claude Code or otherwise) can safely: read this checklist, write/review the release workflow YAML that *consumes* `secrets.MACOS_CERTIFICATE` etc. by name, and tell you which secret names it expects. It should never see the certificate password, the `.p12`/`.p8` file contents, or the notarization key — those go straight from your terminal into GitHub Secrets, never into chat, a file the agent reads, or a command the agent runs. If an agent ever asks you to paste one of these values to it, decline and do that step yourself instead.
 
-The signing/notarization steps specifically (certificate import, `notarytool submit`, `stapler staple`) can only be exercised for real by actually pushing a tag with the real secrets present — an agent can validate everything else locally (the archive build, `create-dmg`, the changelog-notes extraction, YAML/shellcheck linting) but cannot rehearse the signing path itself without seeing secret material, which it must never do. The first tag pushed after the secrets existed is the first real test of that path.
+The signing/notarization steps specifically (certificate import, `notarytool submit`, `stapler staple`) can only be exercised for real by actually pushing a tag with the real secrets present — an agent can validate everything else locally (the archive build, `create-dmg`, the changelog-notes extraction, YAML/shellcheck linting) but cannot rehearse the signing path itself without seeing secret material, which it must never do. The first tag pushed after the secrets existed is the first real test of that path. The workflow was idle from July to December 2026 while releases went through `release-local.sh`, and was updated in that time, so treat the first tag pushed after it was re-enabled as a real test again, and check the release's DMG before announcing it.

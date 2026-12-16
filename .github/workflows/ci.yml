@@ -1,11 +1,16 @@
-# Lean CI: private-repo macOS minutes bill at 10x, so this stays fast —
-# one build shared between app and tests, SPM caching, no model downloads, ever.
+# CI runs the same four checks as the local gate in AGENTS.md: generate,
+# build, test, lint. The app and the tests share one build. It downloads no
+# speech models and needs no secrets, so it also runs on pull requests from
+# forks. It uses `pull_request`, never `pull_request_target`.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -18,15 +23,20 @@ env:
 jobs:
   build-and-test:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode
+        run: scripts/ci-select-xcode.sh
 
       # Package.resolved lives inside the generated (gitignored) .xcodeproj,
       # so the cache is keyed on project.yml, where dependencies are declared.
       - name: Cache SPM packages
-        uses: actions/cache@v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: DerivedData/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
@@ -34,10 +44,18 @@ jobs:
             spm-${{ runner.os }}-
 
       - name: Install tools
-        run: brew install xcodegen swiftlint # swiftformat is preinstalled on the runner image
+        run: brew install xcodegen swiftlint swiftformat
 
+      # Same as `make generate`; also checks the dependency pins in the
+      # generated project.
       - name: Generate Xcode project
-        run: scripts/generate-project.sh
+        run: make generate
+
+      # `make lint` = dependency-pin check (with its self-test), SwiftLint
+      # --strict and SwiftFormat --lint. It runs before the build so style
+      # failures show up in seconds.
+      - name: Lint
+        run: make lint
 
       - name: Build (app + tests)
         run: >
@@ -57,14 +75,3 @@ jobs:
           -destination 'platform=macOS,arch=arm64'
           -derivedDataPath DerivedData
           CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=NO
-
-      - name: SwiftLint
-        run: swiftlint --strict
-
-      - name: Check third-party notices
-        run: |
-          python3 -I scripts/check_dependency_pins.py --notices
-          python3 -I scripts/check_dependency_pins.py --notices-self-test
-
-      - name: SwiftFormat (lint)
-        run: swiftformat --lint .

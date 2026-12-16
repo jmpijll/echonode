@@ -64,8 +64,11 @@ validate:
 	cd Tools/ValidationHarness && swift run $(VALIDATION_SWIFT_FLAGS) -c release ValidationHarness regression
 
 # Builds, signs, (optionally) notarizes, packages, and publishes a release
-# DMG locally — for use while .github/workflows/release.yml is paused (see
-# docs/HANDOFF.md). Requires the vX.Y.Z tag to already exist and be pushed.
+# DMG on this Mac: the manual alternative to the tag-triggered
+# .github/workflows/release.yml. Use one or the other for a tag, never both —
+# they both create the GitHub Release. Requires the vX.Y.Z tag to already
+# exist and be pushed, which starts the workflow, so disable it first
+# (`gh workflow disable Release`, see docs/SIGNING.md).
 #   make release-local VERSION=1.9.0
 #   NOTARY_PROFILE=<profile> make release-local VERSION=1.9.0   # notarized
 release-local:
