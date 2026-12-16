@@ -27,9 +27,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Packages both sides must declare, and packages only the app declares.
+# Packages both sides must declare, and packages only the app declares. The
+# validation harness measures speech engines; it has no UI or updater, so
+# KeyboardShortcuts and Sparkle (in-app updates) are app-only on purpose. They
+# must still be declared and exactly pinned in project.yml, and a harness
+# dependency that is not in the app is still an error.
 SHARED = ("fluidaudio", "argmax-oss-swift")
-APP_ONLY = ("keyboardshortcuts",)
+APP_ONLY = ("keyboardshortcuts", "sparkle")
 DEFAULT_TRAITS = ["default"]
 ROOT = Path(os.environ.get("PINS_ROOT") or Path(__file__).resolve().parent.parent)
 HARNESS = Path("Tools/ValidationHarness")
@@ -49,6 +53,7 @@ NOTICE_DIGESTS = {
     ("argmax-oss-swift", "1.1.1"): "4c170cdfa36257060510b2953a40e688fedef4029f8d8a45d837aec1ec59eb95",
     ("fluidaudio", "0.18.7"): "7032280c35efde52f62f04c946784956d97a683884800703eeac1f34a9e47530",
     ("keyboardshortcuts", "3.1.0"): "098c5c10a2452d08f1bd2acfe291778ee60c600470e65459fd42d60e7f56635c",
+    ("sparkle", "2.11.0"): "40fa85d580b749e90318d2d88e11d057632dcb912d17d0e593a3b40ee65c97b3",
 }
 
 
@@ -263,6 +268,10 @@ def notices_self_test():
     rejects("transitive-probe: missing package notice", app, {**resolved, "transitive-probe": "1.0.0"}, document)
     relabeled = document.replace("Package: KeyboardShortcuts 3.1.0 (MIT)", "Package: KeyboardShortcuts 3.1.0 (GPL-3.0)", 1)
     rejects("keyboardshortcuts 3.1.0: license and NOTICE text", app, resolved, relabeled)
+    sparkle_relabeled = document.replace("Package: Sparkle 2.11.0 (MIT)", "Package: Sparkle 2.11.0 (GPL-3.0)", 1)
+    rejects("sparkle 2.11.0: license and NOTICE text", app, resolved, sparkle_relabeled)
+    sparkle_without_externals = document.replace("bspatch.c and bsdiff.c", "bspatch.c removed", 1)
+    rejects("sparkle 2.11.0: license and NOTICE text", app, resolved, sparkle_without_externals)
     forked = document.replace("https://github.com/sindresorhus/KeyboardShortcuts", "https://github.com/example/KeyboardShortcuts", 1)
     rejects("keyboardshortcuts 3.1.0: license and NOTICE text", app, resolved, forked)
     models = next(s for s in document.split(NOTICE_SEPARATOR) if s.startswith(MODEL_ATTRIBUTIONS_HEADING))
@@ -305,6 +314,8 @@ def check_pins():
     print("dependency pins agree (name version traits):")
     for name in sorted(harness):
         print(f"  {name} {harness[name]['requirement'][1]} {harness[name]['traits']}")
+    print("app only (not in the validation harness): " + ", ".join(
+        f"{name} {app[name]['requirement'][1]}" for name in APP_ONLY))
 
 
 def check_generated():
@@ -372,6 +383,10 @@ def self_test():
                           dict(project=replace("exactVersion: 0.18.7", "from: 0.18.7"))),
         "project-keyboard-range": ("keyboardshortcuts is not pinned with exactVersion",
                                    dict(project=replace("exactVersion: 3.1.0", "from: 3.1.0"))),
+        "project-sparkle-range": ("sparkle is not pinned with exactVersion",
+                                  dict(project=replace("exactVersion: 2.11.0", "from: 2.11.0"))),
+        "project-missing-sparkle": ("project.yml does not declare sparkle", dict(
+            project=lambda s: re.sub(r"  Sparkle:\n(    .*\n)+", "", s, count=1))),
         "project-version-differs": ("project.yml pins 0.17.6",
                                     dict(project=replace("exactVersion: 0.18.7", "exactVersion: 0.17.6"))),
         "project-traits-dropped": ("project.yml enables traits", dict(project=replace("    traits: [Diarizer]\n", ""))),
