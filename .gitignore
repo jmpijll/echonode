@@ -41,6 +41,9 @@ Models/
 *.p8
 *.cer
 *.pem
+*.key
+*.pfx
+*.crt
 *.certSigningRequest
 *.mobileprovision
 .env
@@ -48,6 +51,8 @@ Models/
 
 # Tooling caches
 .swiftlint.cache
+__pycache__/
+*.pyc
 
 # M44 validation harness output (Tools/ValidationHarness) — regenerate via
 # `swift run`, never commit a stale snapshot
@@ -95,3 +100,10 @@ Tools/ValidationHarness/.corpus
 Tools/PolishBench/results/
 Tools/PolishBench/__pycache__/
 Tools/StopLatency/__pycache__/
+
+# LLMPolishBench per-run results, and any benchmark log or
+# Xcode result bundle written under Tools/ or the repo root
+Tools/LLMPolishBench/results/
+Tools/**/*.log
+*.xcresult
+*.profraw
