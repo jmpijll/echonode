@@ -5,8 +5,12 @@
 # release archive on GitHub, which is downloaded, checked against the SHA-256
 # below and unpacked into the gitignored .tools/sparkle (like lint-tools.sh).
 #
-#   scripts/sparkle-tools.sh install [dir]    download, verify and unpack (default: .tools/sparkle)
-#   scripts/sparkle-tools.sh path [dir]       print the bin directory, failing if the tools are not installed
+#   scripts/sparkle-tools.sh install [dir]    verify the archive and unpack the tools (default: .tools/sparkle)
+#
+# The archive is kept in the directory. Every run checks its SHA-256 (a missing
+# or mismatched archive is downloaded again) and extracts the tools from it
+# afresh, so an executable edited under .tools/ is never reused. The tools end up
+# in <dir>/bin.
 #
 # SPARKLE_VERSION must equal the Sparkle exactVersion in project.yml, so a
 # framework bump cannot leave the tools behind; scripts/check_dependency_pins.py
@@ -21,49 +25,35 @@ SPARKLE_SHA256=34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e
 SPARKLE_URL="https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
 TOOLS=(generate_appcast sign_update generate_keys)
 
-stamp="$SPARKLE_VERSION $SPARKLE_SHA256"
-
-installed() { # dir
-  [ "$(cat "$1/.pin" 2> /dev/null || true)" = "$stamp" ] || return 1
-  local tool
-  for tool in "${TOOLS[@]}"; do
-    [ -x "$1/bin/$tool" ] || return 1
-  done
+archive_ok() { # file
+  [ -f "$1" ] && [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$SPARKLE_SHA256" ]
 }
 
 install() {
-  local dir=${1:-.tools/sparkle} work
-  if installed "$dir"; then
-    echo "Sparkle $SPARKLE_VERSION tools already installed in $dir"
-    return 0
-  fi
+  local dir=${1:-.tools/sparkle} archive work tool
+  archive="$dir/Sparkle-$SPARKLE_VERSION.tar.xz"
+  mkdir -p "$dir"
   work=$(mktemp -d)
   # shellcheck disable=SC2064 # expand $work now, it is out of scope when the trap fires
   trap "rm -rf '$work'" EXIT
-  curl -fsSL --retry 3 -o "$work/sparkle.tar.xz" "$SPARKLE_URL"
-  echo "$SPARKLE_SHA256  $work/sparkle.tar.xz" | shasum -a 256 -c - > /dev/null \
-    || { echo "error: the Sparkle $SPARKLE_VERSION archive does not match its pinned SHA-256." >&2; exit 1; }
+  if ! archive_ok "$archive"; then
+    curl -fsSL --retry 3 -o "$work/sparkle.tar.xz" "$SPARKLE_URL"
+    archive_ok "$work/sparkle.tar.xz" \
+      || { echo "error: the Sparkle $SPARKLE_VERSION archive does not match its pinned SHA-256." >&2; exit 1; }
+    mv "$work/sparkle.tar.xz" "$archive"
+  fi
   mkdir "$work/unpacked"
-  tar -xJf "$work/sparkle.tar.xz" -C "$work/unpacked" "${TOOLS[@]/#/./bin/}"
-  rm -rf "$dir"
+  tar -xJf "$archive" -C "$work/unpacked" "${TOOLS[@]/#/./bin/}"
+  rm -rf "${dir:?}/bin"
   mkdir -p "$dir/bin"
-  local tool
   for tool in "${TOOLS[@]}"; do
     cp "$work/unpacked/bin/$tool" "$dir/bin/$tool"
     chmod +x "$dir/bin/$tool"
   done
-  echo "$stamp" > "$dir/.pin"
   echo "Installed Sparkle $SPARKLE_VERSION tools into $dir/bin"
-}
-
-path() {
-  local dir=${1:-.tools/sparkle}
-  installed "$dir" || { echo "error: Sparkle $SPARKLE_VERSION tools are not installed in $dir. Run scripts/sparkle-tools.sh install." >&2; exit 1; }
-  echo "$(cd "$dir/bin" && pwd)"
 }
 
 case "${1:-}" in
   install) install "${2:-}" ;;
-  path) path "${2:-}" ;;
-  *) echo "usage: scripts/sparkle-tools.sh install | path [dir]" >&2; exit 2 ;;
+  *) echo "usage: scripts/sparkle-tools.sh install [dir]" >&2; exit 2 ;;
 esac
