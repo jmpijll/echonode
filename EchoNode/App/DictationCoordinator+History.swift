@@ -172,7 +172,7 @@ extension DictationCoordinator {
             Log.audio.info("Launch recovery was cancelled; keeping claimed recording for next launch")
             return
         }
-        finishClaimedRecovery(claimed, reference: reference, outcome: outcome)
+        await finishClaimedRecovery(claimed, reference: reference, outcome: outcome)
     }
 
     private func shouldTranscribeClaimedSpool(_ reference: RecordingRecovery.ClaimedSpoolReference) -> Bool {
@@ -203,7 +203,7 @@ extension DictationCoordinator {
 
     private func finishClaimedRecovery(
         _ claimed: RecordingRecovery.ClaimedRecording, reference: RecordingRecovery.ClaimedSpoolReference, outcome: CaptureOutcome
-    ) {
+    ) async {
         switch outcome {
         case let .transcribed(capture) where !capture.transcript.isEmpty:
             recordOnly(capture, targeting: nil, recoveryID: claimed.id)
@@ -227,27 +227,12 @@ extension DictationCoordinator {
             claimed.acknowledge()
             pendingVolatileRecoveries.removeAll { $0 == reference }
         case let .failed(message):
-            recordRecoveryFailure(reference: reference, reason: message)
+            if await audio.recovery.recordFailedTranscription(for: reference, reason: message) {
+                pendingVolatileRecoveries.removeAll { $0 == reference }
+                setOutcome(.recoveryFailed)
+            }
         case .recovered, .recoveryFailed, .disabled, .modelPreparing, .captureReserved:
             Log.audio.warning("Launch recovery did not finish durably; keeping claimed recording for retry")
-        }
-    }
-
-    private func recordRecoveryFailure(reference: RecordingRecovery.ClaimedSpoolReference, reason: String) {
-        let attempts = audio.recovery.recordFailure(for: reference)
-        let id = reference.id
-        let maxAttempts = RecordingRecovery.maxRetryAttempts
-        if attempts >= maxAttempts {
-            audio.recovery.quarantineClaimedRecording(at: reference.url, reason: reason)
-            pendingVolatileRecoveries.removeAll { $0 == reference }
-            Log.audio.error(
-                "Quarantined \(id, privacy: .public) after \(attempts, privacy: .public) recovery failures: \(reason, privacy: .public)"
-            )
-            setOutcome(.recoveryFailed)
-        } else {
-            Log.audio.warning(
-                "Recovery attempt \(attempts, privacy: .public)/\(maxAttempts, privacy: .public) failed: \(reason, privacy: .public)"
-            )
         }
     }
 

@@ -119,8 +119,10 @@ nonisolated extension RecordingRecovery {
             _ = removeFile(at: reference.url)
             removeMetadata(for: reference.url)
         case let .unreadable(reason):
-            if Self.isPermanentUnreadableReason(reason) || recordFailure(for: reference) >= Self.maxRetryAttempts {
-                _ = quarantineClaimedRecording(at: reference.url, reason: reason)
+            if Self.isPermanentUnreadableReason(reason) {
+                quarantineClaimedRecording(at: reference.url, reason: reason)
+            } else {
+                recordFailure(for: reference, reason: reason)
             }
         case .claimed, .none:
             break
