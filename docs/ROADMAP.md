@@ -4,7 +4,7 @@ What is open, what is parked, and what is deliberately out of scope. The current
 
 ## Next
 
-- [ ] **In-app updates with Sparkle (issue #16).** The repository is public. What remains is Sparkle with an EdDSA-signed appcast on GitHub, and restoring the menu's "Check for Updates…" item (`AppInfo.offersUpdateCheck`, now `false`). This replaces the earlier automatic-update-check idea (ADR 0007 describes the old design). It is the owner's call to start.
+- [ ] **In-app updates with Sparkle (issue #16).** The app side is built ([ADR 0009](decisions/0009-sparkle-in-app-updates.md): the updater, the menu item, the Settings control, deferral while busy). What remains is the release side: generating and signing the appcast, publishing it with the release, signing Sparkle's nested helpers with `scripts/sign-sparkle.sh`, and the owner's public key in `project.yml`. Then a two-version install test.
 
 ## Open — trigger-based, not scheduled
 
