@@ -153,11 +153,11 @@ extension AppDependencies {
             Log.audio.error("Launch recovery could not promote an orphaned spool: \(error, privacy: .public)")
         }
 
-        if !isUsingVolatileStorage {
-            let history = history
-            lifecycleTasks.startReconciliation {
-                await history.reconcileRecordings()
-            }
+        let recovery = audioCapture.recovery
+        let persistentHistory = isUsingVolatileStorage ? nil : history
+        lifecycleTasks.startReconciliation {
+            await recovery.purgeExpiredQuarantinedRecordings()
+            await persistentHistory?.reconcileRecordings()
         }
 
         modelManager.startMonitoring()
