@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - EchoNode builds now target Apple silicon exclusively, reducing the size of the distributed app.
 
+### Fixed
+
+- Failed recovery audio is deleted once it is more than seven days old and has left the retry queue. EchoNode checks at launch and every six hours while it is open.
+
 ## [4.4.0] - 2026-12-14
 
 ### Added

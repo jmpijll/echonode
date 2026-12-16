@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Per-spool retry bookkeeping, volatile-announcement tracking, and quarantine
@@ -59,12 +60,16 @@ nonisolated extension RecordingRecovery {
         }
         removeMetadata(for: target)
 
-        let fileManager = FileManager.default
         let name = target.lastPathComponent
         do {
-            try fileManager.createDirectory(at: quarantineDirectory, withIntermediateDirectories: true)
-            let destination = uniqueQuarantineURL(forFileName: name)
-            try fileManager.moveItem(at: target, to: destination)
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            if Darwin.mkdirat(base, Self.quarantineDirectoryName, 0o700) != 0, errno != EEXIST {
+                throw Self.fileSystemError()
+            }
+            let quarantine = try openQuarantineDirectory(in: base)
+            defer { Darwin.close(quarantine) }
+            try moveToQuarantine(name, from: base, to: quarantine)
             let dir = Self.quarantineDirectoryName
             Log.audio.error(
                 "Quarantined recovery spool \(name, privacy: .public) to \(dir, privacy: .public): \(reason, privacy: .public)"
@@ -80,6 +85,78 @@ nonisolated extension RecordingRecovery {
             )
             return removeFile(at: target)
         }
+    }
+
+    /// The last audio write starts the seven days, so a quarantine rename does
+    /// not extend retention. Still-retryable spools live outside this directory.
+    @concurrent
+    func purgeExpiredQuarantinedRecordings(now: Date = .now) async {
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            let quarantine = try openQuarantineDirectory(in: base)
+            guard let entries = Darwin.fdopendir(quarantine) else {
+                let error = Self.fileSystemError()
+                Darwin.close(quarantine)
+                throw error
+            }
+            defer { Darwin.closedir(entries) }
+            try purgeQuarantine(entries, in: quarantine, olderThan: now.addingTimeInterval(-RecordingFiles.retention))
+        } catch {
+            if !Self.isMissingFileError(error) {
+                Log.audio.error("Could not sweep quarantined recovery audio: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func purgeQuarantine(_ entries: UnsafeMutablePointer<DIR>, in directory: Int32, olderThan cutoff: Date) throws {
+        while true {
+            errno = 0
+            guard let entry = Darwin.readdir(entries) else {
+                if errno != 0 {
+                    throw Self.fileSystemError()
+                }
+                return
+            }
+            let name = withUnsafeBytes(of: &entry.pointee.d_name) { bytes in
+                bytes.bindMemory(to: CChar.self).baseAddress.flatMap { String(validatingCString: $0) }
+            }
+            guard let name, Self.isQuarantinedSpoolName(name) else { continue }
+            purgeQuarantinedSpool(name, in: directory, olderThan: cutoff)
+        }
+    }
+
+    private func purgeQuarantinedSpool(_ name: String, in directory: Int32, olderThan cutoff: Date) {
+        // Inspect the entry itself. unlinkat with no flags never follows a link
+        // or recursively removes a directory, even if the entry is replaced.
+        var info = stat()
+        guard Darwin.fstatat(directory, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else {
+            logQuarantinePurgeFailure(name, code: errno)
+            return
+        }
+        let modified = Date(
+            timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9
+        )
+        guard info.st_mode & S_IFMT != S_IFDIR, modified < cutoff else { return }
+        if Darwin.unlinkat(directory, name, 0) != 0 {
+            logQuarantinePurgeFailure(name, code: errno)
+        }
+    }
+
+    private func logQuarantinePurgeFailure(_ name: String, code: Int32) {
+        guard code != ENOENT else { return }
+        let detail = String(cString: strerror(code))
+        Log.audio.error("Could not purge quarantined spool \(name, privacy: .public): \(detail, privacy: .public)")
+    }
+
+    private static func isQuarantinedSpoolName(_ name: String) -> Bool {
+        if isClaimedFileName(name) {
+            return true
+        }
+        // Older versions also prepend a UUID when a quarantined name collides.
+        let prefix = name.prefix(37)
+        return prefix.last == "-" && UUID(uuidString: String(prefix.dropLast())) != nil
+            && isClaimedFileName(String(name.dropFirst(37)))
     }
 
     func removeMetadata(for spoolURL: URL) {
@@ -168,11 +245,33 @@ nonisolated extension RecordingRecovery {
         }
     }
 
-    private func uniqueQuarantineURL(forFileName name: String) -> URL {
-        let initial = quarantineDirectory.appending(path: name, directoryHint: .notDirectory)
-        guard FileManager.default.fileExists(atPath: initial.path) else {
-            return initial
+    private func openRecoveryDirectory() throws -> Int32 {
+        let descriptor = Darwin.open(baseDirectory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard descriptor >= 0 else { throw Self.fileSystemError() }
+        return descriptor
+    }
+
+    private func openQuarantineDirectory(in base: Int32) throws -> Int32 {
+        let descriptor = Darwin.openat(base, Self.quarantineDirectoryName, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+        guard descriptor >= 0 else { throw Self.fileSystemError() }
+        return descriptor
+    }
+
+    private func moveToQuarantine(_ name: String, from base: Int32, to quarantine: Int32) throws {
+        var destination = name
+        if Darwin.renameatx_np(base, name, quarantine, destination, UInt32(RENAME_EXCL)) != 0 {
+            guard errno == EEXIST else { throw Self.fileSystemError() }
+            destination = "\(UUID().uuidString)-\(name)"
+            guard Darwin.renameatx_np(base, name, quarantine, destination, UInt32(RENAME_EXCL)) == 0 else {
+                throw Self.fileSystemError()
+            }
         }
-        return quarantineDirectory.appending(path: "\(UUID().uuidString)-\(name)", directoryHint: .notDirectory)
+        // An older spool may just have exhausted its retries. Expire it now,
+        // rather than waiting for the next sweep.
+        purgeQuarantinedSpool(destination, in: quarantine, olderThan: Date.now.addingTimeInterval(-RecordingFiles.retention))
+    }
+
+    private static func fileSystemError() -> NSError {
+        NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
     }
 }
