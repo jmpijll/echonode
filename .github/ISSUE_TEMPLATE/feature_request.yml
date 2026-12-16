@@ -28,4 +28,4 @@ body:
     attributes:
       label: EchoNode version
       description: Menu bar icon → Settings → General → About.
-      placeholder: "e.g. 4.2.0"
+      placeholder: "e.g. 4.4.1"
