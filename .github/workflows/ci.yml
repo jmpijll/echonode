@@ -43,17 +43,25 @@ jobs:
           restore-keys: |
             spm-${{ runner.os }}-
 
+      # SwiftLint and SwiftFormat come from their official release binaries at
+      # the exact versions in scripts/lint-tools.sh (SHA-256 verified), not
+      # from Homebrew, which can only install the latest and would make CI
+      # disagree with local `make lint` whenever either tool releases.
       - name: Install tools
-        run: brew install xcodegen swiftlint swiftformat
+        run: |
+          brew install xcodegen
+          scripts/lint-tools.sh install "$RUNNER_TEMP/lint-tools"
+          echo "$RUNNER_TEMP/lint-tools" >> "$GITHUB_PATH"
 
       # Same as `make generate`; also checks the dependency pins in the
       # generated project.
       - name: Generate Xcode project
         run: make generate
 
-      # `make lint` = dependency-pin check (with its self-test), SwiftLint
-      # --strict and SwiftFormat --lint. It runs before the build so style
-      # failures show up in seconds.
+      # `make lint` = lint-tool version check, dependency-pin check (with its
+      # self-test), third-party notices check, SwiftLint --strict and
+      # SwiftFormat --lint. It runs before the build so style failures show
+      # up quickly.
       - name: Lint
         run: make lint
 

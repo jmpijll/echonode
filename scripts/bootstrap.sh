@@ -8,7 +8,7 @@ if ! command -v brew >/dev/null 2>&1; then
   exit 1
 fi
 
-deps=(xcodegen swiftlint swiftformat create-dmg)
+deps=(xcodegen create-dmg)
 for dep in "${deps[@]}"; do
   if command -v "$dep" >/dev/null 2>&1; then
     echo "✓ $dep already installed"
@@ -17,6 +17,15 @@ for dep in "${deps[@]}"; do
     brew install "$dep"
   fi
 done
+
+# SwiftLint and SwiftFormat must match the versions `make lint` expects, and
+# Homebrew can't pin versions, so they come from the official release binaries.
+if scripts/lint-tools.sh check 2>/dev/null; then
+  echo "✓ swiftlint and swiftformat are the required versions"
+else
+  echo "→ installing the pinned swiftlint and swiftformat into .tools/bin"
+  scripts/lint-tools.sh install
+fi
 
 # project.yml uses package traits, which XcodeGen only writes from 2.46.0.
 xcodegen_version() { xcodegen --version | sed -nE 's/^Version: *([0-9][0-9.]*).*/\1/p'; }

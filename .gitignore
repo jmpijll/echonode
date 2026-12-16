@@ -49,6 +49,9 @@ Models/
 .env
 .env.*
 
+# Pinned lint tools installed by scripts/lint-tools.sh
+.tools/
+
 # Tooling caches
 .swiftlint.cache
 __pycache__/
