@@ -136,7 +136,7 @@ scripts/check-sparkle-key.sh
 
 echo "==> Installing the pinned Sparkle tools"
 scripts/sparkle-tools.sh install
-SPARKLE_BIN="$(scripts/sparkle-tools.sh path)"
+SPARKLE_BIN="$PWD/.tools/sparkle/bin"
 
 # `generate_keys -p` only prints the public half of the Keychain item. Never run
 # `generate_keys` without -p here: it would create a key when none exists.

@@ -42,7 +42,8 @@ mkdir -p "$(dirname "$OUT")"
 OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
 
 cd "$(dirname "$0")/.."
-TOOLS="$(scripts/sparkle-tools.sh path)"
+scripts/sparkle-tools.sh install > /dev/null
+TOOLS="$PWD/.tools/sparkle/bin"
 VERIFIER="$PWD/scripts/verify-appcast.swift"
 
 WORK="$(mktemp -d)"
