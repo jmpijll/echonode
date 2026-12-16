@@ -7,20 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.4.1] - 2026-12-16
+
 ### Added
 
-- Settings → General → About now offers **Acknowledgements**, with offline licenses and credits for third-party software, speech models and the Whisper tokenizer.
+- **Acknowledgements, in Settings → General → About.** It lists the licenses and credits for the third-party software, speech models and Whisper tokenizer that EchoNode uses, and works offline.
 
 ### Changed
 
-- EchoNode builds now target Apple silicon exclusively, reducing the size of the distributed app.
-- The privacy guide, FAQ and setup explain when temporary audio can remain and what EchoNode reads, stores, copies and exports. Onboarding and Settings explain that macOS may download Apple Speech language packs.
-- About explains what EchoNode processes locally. The voice check setting now says it runs before insertion and explains that dismissed transcripts still go to History. Vocabulary help describes how Accessibility identifies protected fields.
+- EchoNode is now built for Apple silicon only, which makes the download smaller. Intel Macs were never supported.
+- The voice lock setting is now called **Check my voice before inserting**. Its note explains that a dismissed transcript is still saved to History.
+- About, onboarding, the privacy guide and the FAQ now describe what EchoNode processes on your Mac, when temporary audio can stay on disk, and that macOS may download Apple Speech language packs. Vocabulary help explains how Accessibility identifies protected fields.
 
 ### Fixed
 
-- Failed recovery audio is deleted once it is more than seven days old and has left the retry queue. EchoNode checks at launch and every six hours while open, and also expires quarantined files dated more than an hour ahead. Launch recovery skips a symlinked recovery folder, and claimed spool cleanup never removes directories.
-- Stopping or cancelling a recording only removes regular backup files. Onboarding and the privacy guide explain how a backup can remain if cleanup is interrupted or fails.
+- Recovery audio that EchoNode set aside after failed attempts is now deleted once it is seven days old. EchoNode checks at launch and every six hours while it runs.
+- Cleaning up a recording backup only ever removes EchoNode's own backup files, and launch recovery skips a recovery folder that is a symbolic link.
 
 ## [4.4.0] - 2026-12-14
 
@@ -793,7 +795,8 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.4.0...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.4.1...HEAD
+[4.4.1]: https://github.com/jmpijll/echonode/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/jmpijll/echonode/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/jmpijll/echonode/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/jmpijll/echonode/compare/v4.2.0...v4.3.0
