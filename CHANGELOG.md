@@ -19,49 +19,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Spoken languages in Settings → Dictation.** You can now edit the list of languages you speak directly next to "Suggest switching language" without reopening onboarding, or reset back to all supported languages.
+- **Languages you speak, in Settings → Dictation.** You can now edit the list of languages you speak, next to "Suggest switching language", without going back through setup. You can also reset it to all supported languages.
 
 ### Changed
 
-- **The text catalog and Settings search are now enforced by tests, and the tooling fails instead of guessing.** Every `String(localized:)` key must exist in the catalog with a non-empty English and Dutch value and matching format specifiers (including positional arguments and length modifiers), every Settings search entry must have a matching scroll anchor, and every anchor must be reachable from search (the intentional fallback destinations are listed). The ValidationHarness audio loader now rejects empty, negative or oversized audio files with a clear message instead of allocating without bound, PolishBench reports a malformed input line by its line number and field instead of crashing, and `make release-local` verifies the DMG and the packaged app's signature and version before publishing.
-- **History stays responsive in a large library.** Clearing History now deletes the kept recordings in the background instead of holding up the window while it sweeps the folder. Rows with uncertain-word highlighting no longer re-read their word timings on every redraw, and a transcript with thousands of words is highlighted without rescanning the whole text for each word that is missing from it.
-- **Meeting Notes excluded from dictation Insights and Coach.** Multi-speaker Meeting Notes exports no longer inflate "Words dictated", "Dictation time", "Time saved vs. typing", or Dictation Coach pace and filler-word rates.
+- **History stays responsive in a large library.** Clearing History now deletes kept recordings in the background instead of holding up the window. Rows that highlight uncertain words redraw faster, and a transcript with thousands of words is highlighted without rescanning the whole text for every word.
+- **Meeting Notes no longer count as dictation.** Meeting Notes exports no longer inflate "Words dictated", "Dictation time", "Time saved vs. typing", or the Dictation Coach's pace and filler-word rates.
+- **Site rules in Settings → Apps are easier to use.** Pasted addresses such as `https://mail.google.com/inbox` become plain host names. A site rule takes any setting it leaves unset from a matching parent-domain rule before it falls back to the app's own setting. Each site has an Inherit / Enabled / Disabled choice for dictation, and experimental speech engines stay hidden there unless the experimental switch is on or the row already uses one.
+- Menu bar Transforms and Casing actions now work whenever EchoNode is idle, including without Microphone permission, and stay disabled during a Command Mode recording.
+- Behind the scenes, stricter automated checks keep the translations and Settings search complete, and the local release build verifies its disk image before publishing.
 
 ### Fixed
 
-- The floating HUD now respects macOS Reduce Motion for its recording waveform and cancel-button animations, the "Languages you speak" Edit button carries a localized VoiceOver label, and model download progress never jumps backwards on out-of-order updates.
-- Launch crash recovery now claims per-session orphaned spools (`recovery-<UUID>.raw`) synchronously before hotkeys start and loads each spool lazily off the main thread one at a time, validates file bounds and alignment safely (`O_NOFOLLOW | O_NONBLOCK`), deduplicates entries across restarts, quarantines permanently unreadable spools or spools that fail transcription three times into `QuarantinedRecovery/` with a clear notice, avoids re-transcribing the same orphan on repeat in-memory launches while offering **Discard Recovered Recording** in the menu bar, and logs spool cleanup errors.
-- History deletion now commits the SwiftData change (with rollback on failure) before removing kept audio files, surfaces failed audio deletions so periodic reconciliation can retry them, fails closed if reading linked recordings fails, shows a localized alert in Settings → Library when deleting an entry or clearing all history fails, shows a non-blocking HUD notice when saving a dictation or Command Mode result to History fails while keeping inserted text intact, and reports when a Meeting Notes entry could not be saved.
-- Command Mode and Transforms now distinguish every failure accurately instead of blaming Apple Intelligence for everything: a selection too long for the model's context window, a cancelled request, an empty answer, and a localized generation failure (with raw framework details logged only for diagnostics) each get their own message, and every failure leaves the selected text unchanged.
-- Model unloading guards against duplicate unload registrations with a logged early return instead of trapping in Release builds, and Meeting Notes prunes finished publication tasks as they complete.
-- Meeting Notes no longer says the speaker transcript was saved when the Markdown file could not be written (or is still being written), and it always offers **Save Markdown…** (or **Retry Save**) once there is a transcript, even when no speakers were found. A save clicked while the automatic export is still writing never creates a second file. The file is written off the main thread, results and progress from a cancelled or restarted meeting are ignored instead of landing in the new one, a speech model that cancels itself ends the meeting as cancelled rather than failed, a failed stage is recorded for diagnostics, and speaker rename fields and progress indicators are labelled for VoiceOver.
-- App icon loading across Settings → Apps and the app picker now shares one bounded, coalesced cache with single-flight application scanning, preventing duplicate `/Applications` scans, lost browsed-app registrations, pruned-entry repopulation, or stale-icon flashes in reused list rows.
-- Cross-language translation preparation in Settings → Dictation now binds downloads to the exact source/target pair, ignores stale completions when switching languages mid-prepare, and reports download failures instead of failing silently while keeping cancellations quiet.
-- Recording playback buttons in Settings → Library now show localized "Play recording" / "Stop playback" tooltips and VoiceOver labels in both English and Dutch.
-- Deleting a downloaded speech model can no longer race a model that is being unloaded or an abandoned preparation that is still running inside the speech engine, and a preparation that was waiting on an unload re-checks your cancellation and any removal before it loads. If a deletion fails partway through, Settings now shows what is actually left on disk, including a leftover Whisper tokenizer, so the offered action and message match reality.
-- Audio-file transcription now refuses files longer than two hours instead of consuming memory for the whole file, and a file that ends before its stated length is reported as incomplete instead of being transcribed as if it were whole.
-- Recording-preview audio keeps a bounded backlog, so a busy preview consumer can no longer accumulate unlimited copies of the recording in memory; the final transcription still uses the complete captured audio.
-- Stopping a recording can no longer overlap the audio converter; a tap callback that already started finishes before the resampler is flushed, so the final samples are kept.
-- Experimental Unified dictation reports a clear error if it cannot reserve memory for audio, instead of crashing.
-- The floating HUD pill now hides cleanly after running a Transform or Casing action while an undo or language-suggestion pill is visible, and never lingers as an empty transparent panel.
-- The HUD pill now preserves your saved drag offset across temporary edge clamping and display/system window moves, and positions itself before appearing so it never flashes at the corner or on a stale display.
-- The HUD waveform resets to a clean baseline at the start of each new recording instead of showing the tail of the previous recording.
-- Spoken lists keep numbers and web addresses intact: a clause break is now taken only at a comma or period followed by a space or the end of the text, so "3.50" and "mail.google.com" survive, commas inside an item stay where they were, and a title abbreviation such as "Dr." or "e.g." no longer starts a new item. An ordinal with nothing after it no longer adds a blank row.
-- Final cleanup no longer eats meaningful opening punctuation. Spanish "¿Cómo estás?" and "¡Hola!", quotes, parentheses, dot-prefixed terms such as ".NET" and "./script", and snippet expansions such as "@jamie" and "#tag" are left alone, while stray leading punctuation from a noisy start is still removed. Capitalization and the final period now look inside paired delimiters, so "¿cómo estás?" becomes "¿Cómo estás?" and "“hello!”" no longer gains a period.
-- Personal dictionary entries can replace terms that begin or end with a symbol, including "c++", "c#", ".net" and "@work". They still never match inside a longer word.
-- A correction learned in Command Mode no longer keeps the trailing space that double-clicking a word selects. That space used to swallow the following space in later dictations ("I saw Jamietoday"). Existing learned entries saved with the space are trimmed when they are used.
-- Names written with a decomposed accent, such as "René" and "José", are now learned from corrections exactly like their composed spelling. The 3–32 letter limit now counts visible characters, so combining marks cannot pass a one-letter word off as a name.
-- Recording-time polish no longer passes target-field context to the later recovery groups of a long dictation.
-- Language checking for learned words now matches the exact language code or its `_`/`-` locale variant instead of a bare prefix, so a short code can no longer select an unrelated language.
-- Site rules in Settings → Apps now normalize pasted URLs (such as `https://mail.google.com/inbox` or trailing dots) to clean hostnames, inherit unset properties across matching parent-domain rules before falling back to the app override, offer a three-way Inherit / Enabled / Disabled dictation picker per site, and hide experimental Speech Engines when the experimental switch is off unless assigned to that row.
-- Menu bar Transforms and Casing actions are now gated on EchoNode being idle rather than Command Mode availability, so they work without Microphone permission and stay disabled during an active Command Mode recording.
-- Onboarding filters unsupported macOS system languages out of the language picker chips and scrolls the Speech Engine list cleanly when experimental engines are enabled.
-- Cross-language translation preparation now shows the Prepare button only when a language pack is supported and not yet downloaded, and the Scratchpad centers on first launch with its placeholder hidden from VoiceOver.
-- Meeting Notes now sorts speaker labels naturally (`Speaker 1`, `Speaker 2`, `Speaker 10`), scrolls speaker rename rows so large meetings do not crush the transcript, hides Save Names when no speakers are present, writes updated Markdown even if the Library entry was deleted, and shows a localized "Meeting Notes" badge in Library history.
-- Added missing English and Dutch localizations for the audio-file Shortcuts intent, aligned "Speech Engine" / Dutch catalog phrasing, removed orphaned catalog entries, and added VoiceOver labels to icon-only Settings remove buttons and the Standing Instruction editor.
-- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare mouse-button listener. On return, the Fn key checks whether it is still held, while a spare mouse button always ends its hold because extra buttons cannot be queried. Recovery never starts a recording by itself, and ending a monitor or changing the watched mouse button ends an active hold cleanly.
-- If the live speech engine rejects audio or reports cancellation mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
-- Settings → Library now shows a notice when EchoNode falls back to in-memory storage instead of persisting History to disk, and Library stats distinguish database fetch errors from an empty history instead of reporting zero words.
+**Crash recovery and History**
+
+- After a crash or force-quit, EchoNode now picks up unfinished recordings at launch, before your shortcuts start working, and loads each one without freezing the app. A recording that cannot be read, or that fails transcription three times, is set aside with a notice instead of being retried forever, and the same recording is never transcribed twice. The menu bar offers **Discard Recovered Recording**.
+- Deleting a History entry, or clearing History, now updates the database first and removes the recordings afterwards. A failure can no longer leave an entry pointing at a missing recording, a recording that could not be deleted is retried later, and if EchoNode cannot tell which recordings are linked it deletes none.
+- Settings → Library shows an alert when deleting an entry or clearing History fails, and a notice when History is only being kept in memory because it cannot be saved to disk. Its statistics now tell a read error apart from an empty History instead of showing zero words.
+- A short on-screen notice appears when a dictation or Command Mode result cannot be saved to History. The text is still inserted.
+- The play and stop buttons for kept recordings in Settings → Library have tooltips and VoiceOver labels in English and Dutch.
+
+**Command Mode and Transforms**
+
+- Failures are described accurately instead of blaming Apple Intelligence for everything. A selection too long for the model, a cancelled request, an empty answer and a generation failure each get their own message, and your selected text is always left unchanged.
+- A correction learned in Command Mode no longer keeps the trailing space that a double-click selects. That space used to swallow the next space in later dictations ("I saw Jamietoday"). Entries learned earlier with the space are trimmed when used.
+
+**Meeting Notes**
+
+- Meeting Notes no longer says the speaker transcript was saved when the Markdown file could not be written or is still being written. **Save Markdown…** (or **Retry Save**) is always offered once there is a transcript, even when no speakers were found. Clicking save while the automatic export is still writing never creates a second file, and EchoNode tells you when an entry could not be saved.
+- Progress and results from a cancelled or restarted meeting no longer land in the new one, and a speech model that cancels itself ends the meeting as cancelled, not failed. The file is written without freezing the app.
+- Speaker labels sort naturally (Speaker 1, Speaker 2, Speaker 10). Large meetings no longer crush the transcript with rename rows. Save Names is hidden when there are no speakers, updated Markdown is written even if the Library entry was deleted, and Library History shows a "Meeting Notes" badge. Rename fields and progress indicators have VoiceOver labels.
+
+**Dictation, recording and the floating pill**
+
+- A dictation no longer stays stuck, or ignores the next press, when macOS briefly turns off the Fn-key or spare-mouse-button listener. The Fn key checks whether it is still held when the listener returns, and a spare mouse button always ends its hold, because extra buttons cannot be queried. Recovery never starts a recording by itself.
+- If the live speech engine rejects audio or cancels mid-recording, the dictation now reports a failure instead of inserting a partial transcript as if it were complete.
+- Stopping a recording no longer risks dropping its final samples: audio that is already being processed finishes before the recording is wrapped up.
+- Memory use stays bounded while recording: the live preview can no longer build up copies of a long recording, and the final transcription still uses all of the audio.
+- The experimental Unified engine reports a clear error if it cannot reserve memory for audio, instead of crashing.
+- Transcribing an audio file now refuses files longer than two hours instead of using memory for the whole file, and a file that ends earlier than it says is reported as incomplete.
+- The floating pill respects macOS Reduce Motion for its waveform and cancel-button animations, and it remembers where you dragged it through temporary edge clamping and display changes. It appears in its place, not briefly in the corner or on the wrong display. It hides cleanly after a Transform or Casing action while an undo or language-suggestion pill is showing, and the waveform starts from a clean baseline in every recording.
+
+**Text cleanup and words**
+
+- Spoken lists keep numbers and web addresses intact: "3.50" and "mail.google.com" survive, commas inside an item stay where they were, "Dr." or "e.g." no longer starts a new item, and an ordinal with nothing after it adds no blank row.
+- Cleanup no longer removes meaningful opening punctuation: Spanish "¿Cómo estás?" and "¡Hola!", quotes, parentheses, ".NET" and "./script", and snippet expansions such as "@jamie" and "#tag". Stray leading punctuation from a noisy start is still removed. Capitalization and the final period now look inside quotes and brackets, so "¿cómo estás?" becomes "¿Cómo estás?" and "“hello!”" no longer gains a period.
+- Personal dictionary entries can replace terms that start or end with a symbol, such as "c++", "c#", ".net" and "@work". They still never match inside a longer word.
+- Names written with a decomposed accent, such as "René" and "José", are learned from corrections just like their usual spelling. The 3–32 letter limit counts visible characters, so a combining mark cannot make a one-letter word pass as a name.
+- Learned words are matched to the right language by exact language code or its regional variant, so a short code can no longer pick an unrelated language.
+- Polish while you are still recording no longer passes the text field's context to the later parts of a long dictation.
+
+**Speech models**
+
+- Deleting a downloaded speech model can no longer collide with the model being unloaded or still being prepared, and a preparation that was waiting re-checks your cancellation and any removal before it loads. If a deletion fails partway, Settings shows what is actually left on disk, including a leftover Whisper tokenizer, so the offered action and message match.
+- A duplicate request to unload a model no longer crashes the app, and download progress never jumps backwards.
+- Preparing cross-language translation in Settings → Dictation now ties each download to the exact language pair, ignores stale results when you switch languages mid-download, and reports download failures instead of failing silently. The Prepare button only appears when a language pack is supported and not yet downloaded.
+
+**Settings, setup and accessibility**
+
+- App icons in Settings → Apps and the app picker load through one shared cache, which prevents repeated scans of `/Applications`, lost browsed-app entries and stale icons flashing in reused rows.
+- Setup leaves unsupported macOS languages out of the language choices and scrolls the speech engine list cleanly when experimental engines are on. The Scratchpad opens centered, with its placeholder hidden from VoiceOver.
+- VoiceOver labels were added to the "Languages you speak" Edit button, the icon-only remove buttons in Settings, and the Standing Instruction editor.
+- The Shortcuts action for transcribing an audio file is now available in English and Dutch, "Speech Engine" is worded the same everywhere, and unused strings were removed.
 
 ## [4.3.1] - 2026-12-14
 
@@ -198,7 +217,7 @@ A cleanup release. First run now ends with a working dictation, Settings shrinks
 
 ## [3.1.0] - 2026-07-30
 
-The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit (`docs/archive/AUDIT-2026-07-30.md`), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.
+The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full codebase audit ([`docs/archive/AUDIT-2026-07-30.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/AUDIT-2026-07-30.md)), fixed the same day. No correctness bugs in the audit itself, but two real bugs turned up while fixing its findings (both below). M59 (the FluidAudio/WhisperKit upstream watch) stays open — trigger-based, not scheduled, since neither upstream has shipped a release yet.
 
 ### Fixed
 
@@ -208,13 +227,13 @@ The M58–M61 audit-seeded backlog: everything found by the 2026-07-30 full code
 
 ### Changed
 
-- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, `docs/archive/AUDIT-2026-07-30.md`) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in the roadmap history now kept in `docs/archive/HISTORY.md`. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
+- Documentation: a full post-`v3.0.0` codebase audit (2026-07-30, [`docs/archive/AUDIT-2026-07-30.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/AUDIT-2026-07-30.md)) — every app source file read, dependencies checked against upstream, build/test/lint verified green (419 tests). No correctness bugs found; quality/efficiency/staleness findings scheduled as M58–M61 in the roadmap history now kept in `docs/archive/HISTORY.md`. Doc staleness the audit itself found was fixed in the same pass: `docs/ARCHITECTURE.md` still described five engines (wrong since M47's Apple Speech merge), and the README/`docs/HANDOFF.md`/`docs/ROADMAP.md` still described `v3.0.0` as pending after it had been tagged and released.
 - M58 (audit small-fixes batch, 2026-07-30): the two review gates' (`LowConfidenceReviewGate`/`VoiceLockGate`) duplicated continuation/timeout machinery is now one shared `ReviewDecisionAwaiter`, which also cancels its timeout task on early resolution instead of leaving it running for up to 20s; `AppleSpeechStreamingTranscriptionEngine`'s live Float→Int16 conversion is now a bulk `vDSP` pass instead of a per-sample loop (same class of fix M25 made in `writeCAFFile`); a small duplicated `recoverPendingRecording` snippet now calls `recordOnly` instead; `RecordingRecovery` takes an injectable base directory so its spool/claim contract has real test coverage; local release DMGs now land in gitignored `dist/` instead of the repo root (the 17 pre-existing root DMGs, all already on GitHub Releases, were deleted on the owner's go-ahead). `TransformStore` gained a test file (the only SwiftData store missing one). Re-confirmed live: the M13 Dutch shortcut-recorder placeholder truncation is still present on `KeyboardShortcuts` 3.0.1 (standing flag unchanged).
 - Settings → Insights no longer re-runs its full stats pass over your dictation history on every render of the tab — only when history actually changes (M61, 2026-07-30).
 
 ## [3.0.0] - 2026-07-29
 
-M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/archive/reports/M46-BENCH-REPORT.md`, `docs/archive/reports/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See the "Post-v2.8.1 roadmap" section of `docs/archive/HISTORY.md` and `docs/archive/REVIEW-2026-07-29.md` for full detail.
+M45–M57, the road to `v3.0.0` — ten milestones since `v2.8.1`: engine consolidation (M47, informed by the M46/M47 benchmark sweeps: `docs/archive/reports/M46-BENCH-REPORT.md`, `docs/archive/reports/M47-MODEL-LANDSCAPE.md`), German/French/Spanish cleanup-pipeline validation (M48), insertion-time confidence review (M49), voice lock (M51), cross-language dictation (M54), and the Dictation Coach (M55). Three real research efforts found genuine signal but didn't clear the bar to ship: M50's second-opinion ensemble spike, M52's ambient-vocabulary work (which did surface and fix a severe, pre-existing Whisper vocabulary bug along the way, see Fixed below), and M53's live-insertion research (Chrome/Safari's web content turned out unreachable via Accessibility by default). M56's wake-word research was deferred on cost/UX grounds — every real candidate needed money, a from-scratch engineering effort, or a platform-level cost (a permanent privacy indicator, no idle sleep while listening) that applies regardless of which model wins. M57 closed the arc with a full code review across everything above — two more real bugs found and fixed, see Fixed below — and confirmed the Harness 2.0 regression gate green as a hard release gate for the first time. See the "Post-v2.8.1 roadmap" section of `docs/archive/HISTORY.md` and [`docs/archive/REVIEW-2026-07-29.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-29.md) for full detail.
 
 ### Added
 
@@ -398,7 +417,7 @@ M26, "Live (Beta) fix & finish" — patch release: a fix, not a new feature. A r
 
 ## [2.0.0] - 2026-07-17
 
-M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [`docs/archive/REVIEW-2026-07-17.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
+M25, "v2.0 readiness" — mirrors M14's role ahead of `v1.0.0`: a review-and-polish milestone closing out the M15–M24 arc, not a new feature. EchoNode has been feature-complete with a steadily growing feature set since `v1.0.0`; this release folds in a full code review across every file shipped through M15–M24 (five confirmed bugs found and fixed), a fresh Wispr Flow / category parity check, a documentation pass fixing real staleness in `docs/ARCHITECTURE.md` and elsewhere, and refreshed README screenshots. See [[`docs/archive/REVIEW-2026-07-17.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md)](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-17.md) for the full review, [`docs/archive/RESEARCH.md`](docs/archive/RESEARCH.md) for the parity findings, and the [README](README.md) for the current full feature set.
 
 ### Fixed
 
@@ -547,7 +566,7 @@ The first post-1.0 release: all four items from `docs/archive/HISTORY.md`'s "nea
 
 ## [1.0.0] - 2026-07-15
 
-The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md) for what's planned next.
+The first stable release. EchoNode has been feature-complete since `v0.9.0`; this release folds in M14 ("v1.0 readiness," the fourth milestone from the [2026-07-15 full review](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md)) plus a final pre-1.0 review pass ([`docs/archive/REVIEW-2026-07-15-FINAL.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15-FINAL.md)) that re-verified the app end to end, checked feature parity against Wispr Flow, and fixed two small remaining gaps. See the [README](README.md) for the full feature set and [`docs/archive/HISTORY.md`](docs/archive/HISTORY.md) for what's planned next.
 
 ### Added
 
@@ -556,7 +575,7 @@ The first stable release. EchoNode has been feature-complete since `v0.9.0`; thi
 
 ### Fixed
 
-Small gaps found in the 2026-07-15 final pre-1.0 review pass (`docs/archive/REVIEW-2026-07-15-FINAL.md`):
+Small gaps found in the 2026-07-15 final pre-1.0 review pass ([`docs/archive/REVIEW-2026-07-15-FINAL.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15-FINAL.md)):
 
 - The app picker now also finds apps that live one folder deep — Terminal, Disk Utility, and the rest of `/System/Applications/Utilities`, plus apps grouped in vendor folders inside `/Applications` — instead of only apps at the top level of the standard application directories.
 - Searching dictation history now also matches the original, pre-cleanup text — previously a word you actually said (but cleanup or AI polish rewrote) couldn't be found, even though that original text is stored and shown.
@@ -571,7 +590,7 @@ Same-day follow-up to `v0.13.0`'s app picker, based on direct owner feedback tha
 
 ## [0.13.0] - 2026-07-15
 
-M13, "native polish" — the third milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`, §4): closing the gap between "works" and "feels finished."
+M13, "native polish" — the third milestone from the 2026-07-15 full review ([`docs/archive/REVIEW-2026-07-15.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md), §4): closing the gap between "works" and "feels finished."
 
 ### Added
 
@@ -594,7 +613,7 @@ M13, "native polish" — the third milestone from the 2026-07-15 full review (`d
 
 ## [0.12.0] - 2026-07-15
 
-M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`, §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.
+M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-15 full review ([`docs/archive/REVIEW-2026-07-15.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md), §3). The deterministic cleanup pipeline (filler words, self-correction, the "press enter" command, spoken-list formatting) only ever recognized English cue words, even though the app is localized in Dutch and the default engine was chosen partly for Dutch support. Real Dutch dictation history showed every one of these gaps.
 
 ### Added
 
@@ -608,7 +627,7 @@ M12, "Dutch-first dictation quality" — the second milestone from the 2026-07-1
 
 ## [0.11.0] - 2026-07-15
 
-M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review (`docs/archive/REVIEW-2026-07-15.md`): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.
+M11, "nothing fails silently" — the first milestone from the 2026-07-15 full review ([`docs/archive/REVIEW-2026-07-15.md`](https://github.com/jmpijll/echonode/blob/v4.2.0/docs/archive/REVIEW-2026-07-15.md)): every way the app could decline or fail without saying anything now gets a visible, friendly, localized explanation.
 
 ### Fixed
 
@@ -767,7 +786,8 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.3.1...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.4.0...HEAD
+[4.4.0]: https://github.com/jmpijll/echonode/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/jmpijll/echonode/compare/v4.3.0...v4.3.1
 [4.3.0]: https://github.com/jmpijll/echonode/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/jmpijll/echonode/compare/v4.1.0...v4.2.0
