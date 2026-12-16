@@ -122,6 +122,9 @@ fi
 echo "==> Generating Xcode project"
 scripts/generate-project.sh
 
+echo "==> Checking the Sparkle public key"
+scripts/check-sparkle-key.sh
+
 echo "==> Building archive (Release configuration, Developer ID signing)"
 rm -rf build
 xcodebuild archive \
