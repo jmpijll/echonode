@@ -87,10 +87,15 @@ nonisolated extension RecordingRecovery {
             && name.count > activeSpoolPrefix.count + spoolSuffix.count
     }
 
-    /// Active (unclaimed) spool files currently in `baseDirectory`, oldest-first.
-    var activeSpoolURLs: [URL] {
-        matchingURLsOldestFirst(matching: Self.isActiveSpoolFileName)
-    }
+    #if DEBUG
+        /// Active (unclaimed) spool files currently in `baseDirectory`, oldest-first.
+        var activeSpoolURLs: [URL] {
+            guard let base = try? openRecoveryDirectory() else { return [] }
+            defer { Darwin.close(base) }
+            return ((try? spoolFiles(in: base)) ?? []).filter { Self.isActiveSpoolFileName($0.name) }
+                .map { baseDirectory.appending(path: $0.name, directoryHint: .notDirectory) }
+        }
+    #endif
 
     /// Phase 1 (synchronous at launch, before hotkeys start): drains queued
     /// writer work, atomically promotes active orphaned spools (`recovery.raw`
@@ -100,11 +105,16 @@ nonisolated extension RecordingRecovery {
     func claimPendingSpoolReferences() -> PendingClaimBatch {
         // Anything already queued must land before any file is moved or listed.
         queue.sync {}
-        let promotionErrors = promoteActiveSpools()
-        let references = matchingURLsOldestFirst(matching: Self.isClaimedFileName).map {
-            ClaimedSpoolReference(id: $0.lastPathComponent, url: $0)
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            return try claimSpools(in: base)
+        } catch {
+            guard !Self.isMissingFileError(error) else { return PendingClaimBatch(references: [], promotionErrors: []) }
+            let detail = error.localizedDescription
+            Log.audio.error("Skipping launch recovery: could not safely list the recovery directory: \(detail, privacy: .public)")
+            return PendingClaimBatch(references: [], promotionErrors: [detail])
         }
-        return PendingClaimBatch(references: references, promotionErrors: promotionErrors)
     }
 
     /// Phase 2 (called lazily off the main actor, one spool at a time):
@@ -113,14 +123,28 @@ nonisolated extension RecordingRecovery {
     /// invalid spools (symlinks or non-regular files) are quarantined right away,
     /// while transient read errors count toward the 3-attempt retry budget.
     func readClaimedSpool(_ reference: ClaimedSpoolReference) -> ClaimResult {
-        let result = readClaimedFile(at: reference.url)
+        guard let name = claimedSpoolName(at: reference.url) else { return .none }
+        let base: Int32
+        do {
+            base = try openRecoveryDirectory()
+        } catch {
+            if Self.isMissingFileError(error) {
+                return .none
+            }
+            let detail = error.localizedDescription
+            Log.audio.error("Could not safely open the recovery directory to read a spool: \(detail, privacy: .public)")
+            return .unreadable(detail)
+        }
+        defer { Darwin.close(base) }
+        let result = readClaimedFile(at: reference.url, named: name, in: base)
         switch result {
         case .tooShort, .truncated, .oversized:
-            _ = removeFile(at: reference.url)
-            removeMetadata(for: reference.url)
+            if removeClaimedSpool(at: reference.url, named: name, in: base) {
+                removeMetadata(forName: name, in: base)
+            }
         case let .unreadable(reason):
             if Self.isPermanentUnreadableReason(reason) {
-                quarantineClaimedRecording(at: reference.url, reason: reason)
+                _ = quarantineClaimedSpool(name, in: base, reason: reason)
             } else {
                 recordFailure(for: reference, reason: reason)
             }
@@ -170,58 +194,74 @@ nonisolated extension RecordingRecovery {
     /// recovery completes durably or is explicitly discarded.
     @discardableResult
     func acknowledgeClaimedRecording(at url: URL) -> Bool {
-        let target = url.standardizedFileURL
-        let parent = target.deletingLastPathComponent().standardizedFileURL
-        guard parent == baseDirectory.standardizedFileURL, Self.isClaimedFileName(target.lastPathComponent) else {
+        guard let name = claimedSpoolName(at: url) else { return false }
+        do {
+            let base = try openRecoveryDirectory()
+            defer { Darwin.close(base) }
+            guard removeClaimedSpool(at: url, named: name, in: base) else { return false }
+            removeMetadata(forName: name, in: base)
+            return true
+        } catch {
+            if Self.isMissingFileError(error) {
+                return true
+            }
+            let detail = error.localizedDescription
+            Log.audio.error("Could not safely open the recovery directory to acknowledge a spool: \(detail, privacy: .public)")
             return false
         }
-        let removed = removeFile(at: target)
-        if removed {
-            removeMetadata(for: target)
-        }
-        return removed
     }
 
-    private func promoteActiveSpools() -> [String] {
-        let fileManager = FileManager.default
+    private struct SpoolFile {
+        var name: String
+        let modified: Date
+    }
+
+    private func claimSpools(in base: Int32) throws -> PendingClaimBatch {
+        var claimed: [SpoolFile] = []
         var failures: [String] = []
-        for source in activeSpoolURLs {
+        for var spool in try spoolFiles(in: base) {
+            if Self.isClaimedFileName(spool.name) {
+                claimed.append(spool)
+                continue
+            }
             let uniqueName = "\(Self.claimedPrefix)\(UUID().uuidString)\(Self.spoolSuffix)"
-            let destination = baseDirectory.appending(path: uniqueName, directoryHint: .notDirectory)
-            do {
-                try fileManager.moveItem(at: source, to: destination)
-            } catch {
-                if Self.isMissingFileError(error) {
-                    continue
-                }
-                Log.audio.error("Could not claim orphaned recording spool: \(error.localizedDescription, privacy: .public)")
-                failures.append(error.localizedDescription)
+            if Darwin.renameatx_np(base, spool.name, base, uniqueName, UInt32(RENAME_EXCL)) == 0 {
+                spool.name = uniqueName
+                claimed.append(spool)
+            } else if errno != ENOENT {
+                let detail = Self.fileSystemError().localizedDescription
+                Log.audio.error("Could not claim orphaned recording spool: \(detail, privacy: .public)")
+                failures.append(detail)
             }
         }
-        return failures
+        let references = claimed.sorted(by: Self.oldestFirst).map { spool in
+            ClaimedSpoolReference(id: spool.name, url: baseDirectory.appending(path: spool.name, directoryHint: .notDirectory))
+        }
+        return PendingClaimBatch(references: references, promotionErrors: failures)
     }
 
-    private func matchingURLsOldestFirst(matching predicate: (String) -> Bool) -> [URL] {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: baseDirectory.path)) ?? [])
-            .filter(predicate)
-        let dated: [(url: URL, modified: Date)] = names.map { name in
-            let url = baseDirectory.appending(path: name, directoryHint: .notDirectory)
-            let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date ?? .distantPast
-            return (url, modified)
+    private func spoolFiles(in base: Int32) throws -> [SpoolFile] {
+        var files: [SpoolFile] = []
+        try forEachDirectoryEntry(in: base) { name in
+            guard Self.isActiveSpoolFileName(name) || Self.isClaimedFileName(name) else { return }
+            var info = stat()
+            let modified = Darwin.fstatat(base, name, &info, AT_SYMLINK_NOFOLLOW) == 0
+                ? Date(timeIntervalSince1970: Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9)
+                : .distantPast
+            files.append(SpoolFile(name: name, modified: modified))
         }
-        return dated.sorted { lhs, rhs in
-            if lhs.modified != rhs.modified {
-                return lhs.modified < rhs.modified
-            }
-            return lhs.url.lastPathComponent < rhs.url.lastPathComponent
-        }.map(\.url)
+        return files.sorted(by: Self.oldestFirst)
+    }
+
+    private static func oldestFirst(_ lhs: SpoolFile, _ rhs: SpoolFile) -> Bool {
+        lhs.modified == rhs.modified ? lhs.name < rhs.name : lhs.modified < rhs.modified
     }
 
     /// Opens the claimed file once with `O_RDONLY | O_NOFOLLOW`, validates type
     /// and size via `fstat` on that descriptor, and reads at most
     /// `maxRecoveryBytes + 1` bytes from the same descriptor (no TOCTOU race).
-    private func readClaimedFile(at url: URL) -> ClaimResult {
-        switch openValidatedDescriptor(at: url) {
+    private func readClaimedFile(at url: URL, named name: String, in base: Int32) -> ClaimResult {
+        switch openValidatedDescriptor(named: name, in: base) {
         case let .failure(result):
             return result
         case let .success(fd, size):
@@ -253,10 +293,10 @@ nonisolated extension RecordingRecovery {
         case failure(ClaimResult)
     }
 
-    private func openValidatedDescriptor(at url: URL) -> DescriptorResult {
+    private func openValidatedDescriptor(named name: String, in base: Int32) -> DescriptorResult {
         // `O_NONBLOCK` ensures a FIFO at the claimed path cannot hang launch
         // before `fstat` rejects non-regular files.
-        let fd = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        let fd = Darwin.openat(base, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
         if fd < 0 {
             return .failure(openErrorResult(code: errno))
         }
@@ -348,29 +388,5 @@ nonisolated extension RecordingRecovery {
             return .tooShort(sampleCount: sampleCount)
         }
         return nil
-    }
-
-    func removeFile(at url: URL) -> Bool {
-        do {
-            try removeClaimedFile(url)
-            return true
-        } catch {
-            if Self.isMissingFileError(error) {
-                return true
-            }
-            let name = url.lastPathComponent
-            Log.audio
-                .error("Failed to remove claimed recovery spool \(name, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            return false
-        }
-    }
-
-    static func isMissingFileError(_ error: any Error) -> Bool {
-        if let cocoaError = error as? CocoaError, cocoaError.code == .fileNoSuchFile {
-            return true
-        }
-        let nsError = error as NSError
-        return (nsError.domain == NSCocoaErrorDomain && nsError.code == NSFileNoSuchFileError)
-            || (nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(ENOENT))
     }
 }

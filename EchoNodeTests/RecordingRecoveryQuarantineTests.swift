@@ -114,6 +114,41 @@ struct RecordingRecoveryQuarantineTests {
         #expect(try Set(files.contentsOfDirectory(atPath: outside.path)) == [name, outsideSidecar.lastPathComponent])
     }
 
+    @Test func launchRecoveryLeavesInvalidSpoolsBehindASymlinkedBaseUntouched() throws {
+        let directory = try makeTempDirectory()
+        let outside = try makeTempDirectory()
+        let files = FileManager.default
+        defer {
+            try? files.removeItem(at: directory)
+            try? files.removeItem(at: outside)
+        }
+        let base = directory.appending(path: "recovery", directoryHint: .isDirectory)
+        try files.createSymbolicLink(at: base, withDestinationURL: outside)
+        let recovery = RecordingRecovery(baseDirectory: base)
+        let active = RecordingRecovery.legacySpoolFileName
+        let claimed = RecordingRecovery.legacyClaimedFileName
+        let contents = [active: Data([1, 2, 3, 4]), claimed: Data([5]), claimed + ".meta.json": Data("{}".utf8)]
+        for (name, data) in contents {
+            try data.write(to: outside.appending(path: name))
+        }
+
+        let batch = recovery.claimPendingSpoolReferences()
+        #expect(batch.references.isEmpty)
+        #expect(!batch.promotionErrors.isEmpty)
+        // A reference obtained before the base changed must also be refused.
+        let url = base.appending(path: claimed)
+        let reference = RecordingRecovery.ClaimedSpoolReference(id: claimed, url: url)
+        guard case .unreadable = recovery.readClaimedSpool(reference) else {
+            Issue.record("Expected read to fail before inspecting the truncated spool")
+            return
+        }
+        #expect(!recovery.acknowledgeClaimedRecording(at: url))
+        #expect(try Set(files.contentsOfDirectory(atPath: outside.path)) == Set(contents.keys))
+        for (name, data) in contents {
+            #expect(try Data(contentsOf: outside.appending(path: name)) == data)
+        }
+    }
+
     @Test func quarantineRefusesToMoveOrRemoveANonEmptySpoolDirectory() throws {
         let directory = try makeTempDirectory()
         let files = FileManager.default
@@ -123,6 +158,7 @@ struct RecordingRecoveryQuarantineTests {
         try files.createDirectory(at: spool, withIntermediateDirectories: false)
         let contents = spool.appending(path: "contents")
         try Data([42]).write(to: contents)
+        #expect(!recovery.acknowledgeClaimedRecording(at: spool))
         #expect(!recovery.quarantineClaimedRecording(at: spool, reason: "Test"))
         #expect(!files.fileExists(atPath: recovery.quarantineDirectory.path))
 
