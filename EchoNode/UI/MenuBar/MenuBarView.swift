@@ -30,7 +30,11 @@ struct MenuBarView: View {
             Text(ModelPreparingStatus.message(progress: progress))
         }
 
-        if let status = latestStatus {
+        if dependencies.appState.phase == .installingUpdate {
+            // The first line already reads "Restarting to update…"; the latest
+            // status would be cut off before this advice, so it replaces it.
+            Text("If it doesn’t restart, quit and reopen EchoNode.")
+        } else if let status = latestStatus {
             if let text = status.copyableDictation(historyText: history.first?.text, isIdle: dependencies.appState.phase == .idle) {
                 let preview = StatusMessageFormatting.menuLine(text, maxLength: 42)
                 Button(String(localized: "“\(preview)” — Copy")) {
@@ -100,7 +104,7 @@ struct MenuBarView: View {
 
     /// The rarely used actions, kept out of the top level so the menu stays
     /// short: Command Mode, Transforms, Casing, the scratchpad, setup, updates
-    /// (hidden until there is an updater) and About.
+    /// and About.
     private var moreMenu: some View {
         Menu("More") {
             commandModeButton
@@ -120,16 +124,23 @@ struct MenuBarView: View {
                 WindowActivation.activateNewestWindow()
             }
 
-            if AppInfo.offersUpdateCheck {
-                Button("Check for Updates…") {
-                    NSWorkspace.shared.open(AppInfo.releasesURL)
-                }
-            }
+            updatesButton
 
             Button("About EchoNode") {
                 showAboutPanel()
             }
         }
+    }
+
+    /// One item for both cases: a scheduled update that was held back so it
+    /// would not interrupt is offered here, and the same action brings it up.
+    private var updatesButton: some View {
+        Button(
+            dependencies.updates.hasPendingUpdate ? String(localized: "Update Available…") : String(localized: "Check for Updates…")
+        ) {
+            dependencies.updates.checkForUpdates()
+        }
+        .disabled(!dependencies.updates.canCheckForUpdates)
     }
 
     @ViewBuilder

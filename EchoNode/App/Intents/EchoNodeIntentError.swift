@@ -11,6 +11,7 @@ nonisolated enum EchoNodeIntentError: Error, LocalizedError {
     /// even resolve this intent until the app has run at least once.
     case appNotReady
     case busy
+    case restartingToUpdate
     case modelPreparing
     case transcriptionFailed(String)
 
@@ -20,6 +21,8 @@ nonisolated enum EchoNodeIntentError: Error, LocalizedError {
             String(localized: "EchoNode isn't ready yet — try again in a moment.")
         case .busy:
             String(localized: "EchoNode is busy with something else right now — try again in a moment.")
+        case .restartingToUpdate:
+            String(localized: "EchoNode is restarting to install an update. If it doesn\u{2019}t restart, quit and reopen EchoNode.")
         case .modelPreparing:
             String(localized: "EchoNode's Speech Engine is still downloading — try again once it's ready.")
         case let .transcriptionFailed(message):

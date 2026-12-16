@@ -19,7 +19,7 @@ nonisolated enum MenuBarIconState: Equatable {
         case .recording, .enrollingVoice: self = .recording
         case .idle: self = permissionsGranted ? .idle : .needsAttention
         case .transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating, .transcribingFile,
-             .recoveringRecording:
+             .recoveringRecording, .installingUpdate:
             self = .processing
         }
     }

@@ -113,6 +113,28 @@ import Observation
         phaseObservers.append(observer)
     }
 
+    /// Meeting Notes publishes its result (History entry, Markdown file) after
+    /// its run has released the phase. While any publication is in flight the
+    /// app is not idle for things that restart it.
+    private(set) var publicationsInFlight = 0
+    @ObservationIgnored private var publicationObservers: [() -> Void] = []
+
+    /// Registers `observer` to be told when the last in-flight publication ends.
+    func observePublicationsEnding(_ observer: @escaping () -> Void) {
+        publicationObservers.append(observer)
+    }
+
+    func beginPublication() {
+        publicationsInFlight += 1
+    }
+
+    func endPublication() {
+        publicationsInFlight = max(0, publicationsInFlight - 1)
+        if publicationsInFlight == 0 {
+            publicationObservers.forEach { $0() }
+        }
+    }
+
     /// Attempts a phase transition. Returns `false` (leaving the phase
     /// unchanged) if the state machine forbids it.
     @discardableResult

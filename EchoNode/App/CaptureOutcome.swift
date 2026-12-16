@@ -58,8 +58,8 @@ nonisolated enum CaptureOutcome {
     /// speak and then wait through a long silent download on release.
     case modelPreparing(progress: Double)
     case failed(String)
-    /// A start was refused because voice enrollment or launch recovery held
-    /// the microphone/engine — surfaced so the hotkey doesn't look broken.
+    /// A start was refused because voice enrollment, launch recovery or an
+    /// update install held the microphone/engine — surfaced so the hotkey doesn't look broken.
     case captureReserved(CaptureReservation)
 
     /// The outcome for a start refused in `phase`, or `nil` when the phase
@@ -105,6 +105,13 @@ nonisolated enum CaptureOutcome {
                 String(localized: "Dictation did not start — voice enrollment was in progress.")
             case .recordingRecovery:
                 String(localized: "Dictation did not start — a recovered recording was still being transcribed.")
+            case .updateInstall:
+                String(
+                    localized: """
+                    Dictation did not start — EchoNode is restarting to install an update. \
+                    If it doesn\u{2019}t restart, quit and reopen EchoNode.
+                    """
+                )
             }
         case let .failed(message):
             // `message` is a system/engine error description — not translated.

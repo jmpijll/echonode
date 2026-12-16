@@ -35,6 +35,8 @@ private struct Stores {
     let shortcutConflicts: ShortcutConflictMonitor
     let permissions: PermissionsService
     let launchAtLogin = LaunchAtLoginService()
+    /// The app's one Sparkle updater; created here, started only by `startServices()`.
+    let updates: UpdateService
     let audioCapture: AudioCaptureService
     let hotkeys: HotkeyService
     let modelManager: ModelManager
@@ -155,6 +157,7 @@ private struct Stores {
         self.permissions = permissions
         self.voiceEnrollment = voiceEnrollment
         self.lifecycleTasks = lifecycleTasks
+        updates = UpdateService(appState: appState, settings: settings)
         audioCapture = AudioCaptureService(settings: settings, recovery: recordingRecovery)
         hotkeys = HotkeyService(settings: settings)
         let speech = Self.makeSpeechStack(settings: settings, appState: appState, vocabularyBoosting: vocabularyBoosting)

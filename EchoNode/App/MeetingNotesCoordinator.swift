@@ -89,6 +89,22 @@ nonisolated enum MeetingNotesStage: Equatable {
         task != nil
     }
 
+    /// The window publishes a run's History entry and Markdown file after the
+    /// run ends; these keep the app from restarting for an update until it is done.
+    func beginPublication() {
+        appState.beginPublication()
+    }
+
+    func endPublication() {
+        appState.endPublication()
+    }
+
+    /// Whether a refused `start` was because the app is restarting to install
+    /// an update, so the window can say so instead of calling it busy.
+    var isRestartingToUpdate: Bool {
+        appState.phase == .installingUpdate
+    }
+
     func reset() {
         guard task == nil else { return }
         activeRunID = nil

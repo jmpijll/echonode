@@ -22,6 +22,7 @@ nonisolated enum SettingsSearchIndex {
         SearchableSetting(tab: .general, label: "Add microphone"),
         SearchableSetting(tab: .general, label: "Show other devices"),
         SearchableSetting(tab: .general, label: "About"),
+        SearchableSetting(tab: .general, label: "Automatically check for updates"),
         SearchableSetting(tab: .general, label: "Acknowledgements"),
         SearchableSetting(tab: .general, label: "GitHub"),
         SearchableSetting(tab: .general, label: "Report an Issue"),

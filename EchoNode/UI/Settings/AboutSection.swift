@@ -4,6 +4,7 @@ import SwiftUI
 /// App identity at the bottom of Settings → General: icon, version, the
 /// privacy statement and the project links.
 struct AboutSection: View {
+    @Environment(AppDependencies.self) private var dependencies
     @State private var showsAcknowledgements = false
 
     private static let notices = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt")
@@ -22,6 +23,12 @@ struct AboutSection: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Toggle("Automatically check for updates", isOn: Binding(
+                get: { dependencies.updates.automaticallyChecksForUpdates },
+                set: { dependencies.updates.setAutomaticallyChecks($0) }
+            ))
+            .disabled(!dependencies.updates.isRunning)
+            .settingsAnchor(.general, "Automatically check for updates")
             Text(AppInfo.privacyStatement)
                 .font(.callout)
                 .foregroundStyle(.secondary)

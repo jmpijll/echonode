@@ -35,6 +35,8 @@ struct TranscribeAudioFileIntent: AppIntent {
             return .result(value: text)
         case .busy:
             throw EchoNodeIntentError.busy
+        case .restartingToUpdate:
+            throw EchoNodeIntentError.restartingToUpdate
         case .modelPreparing:
             throw EchoNodeIntentError.modelPreparing
         case .cancelled:

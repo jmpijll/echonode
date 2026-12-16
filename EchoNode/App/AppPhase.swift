@@ -47,6 +47,12 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// hotkeys are already live. Reserved so live dictation cannot overlap
     /// the same engine; the result goes to History, never into an app.
     case recoveringRecording
+    /// The app has committed to relaunching itself to install an update
+    /// (Sparkle, ADR 0009). Reserved so nothing new can start in the moment
+    /// between that commitment and the process ending. Reachable only from
+    /// `.idle`; it returns to `.idle` only when Sparkle reports that the install
+    /// will not happen (the installer failed, or the update cycle ended).
+    case installingUpdate
 
     /// Set for the phases that hold the microphone or an engine outside any
     /// dictation cycle — a start refused during one needs a status line of
@@ -55,6 +61,7 @@ nonisolated enum AppPhase: String, CaseIterable {
         switch self {
         case .enrollingVoice: .voiceEnrollment
         case .recoveringRecording: .recordingRecovery
+        case .installingUpdate: .updateInstall
         default: nil
         }
     }
@@ -72,6 +79,7 @@ nonisolated enum AppPhase: String, CaseIterable {
         case .transcribingFile: String(localized: "Transcribing file…")
         case .enrollingVoice: String(localized: "Enrolling voice…")
         case .recoveringRecording: String(localized: "Recovering recording…")
+        case .installingUpdate: String(localized: "Restarting to update…")
         }
     }
 
@@ -85,9 +93,10 @@ nonisolated enum AppPhase: String, CaseIterable {
     /// file transcription takes the simplest path of all: idle →
     /// transcribingFile → idle — no insertion step, since the result goes
     /// to a sibling text file and the clipboard, never into any app.
-    /// Voice enrollment and launch recovery take the same minimal shape —
-    /// idle → phase → idle — and are reachable only from `.idle`, so nothing
-    /// that is already capturing or transcribing can be interrupted.
+    /// Voice enrollment, launch recovery and the update install take the same
+    /// minimal shape — idle → phase → idle — and are reachable only from
+    /// `.idle`, so nothing that is already capturing or transcribing can be
+    /// interrupted.
     /// `reviewingLowConfidence` is an optional detour between
     /// transcribing and inserting: `.transcribing` → `.reviewingLowConfidence`
     /// → `.inserting` (confirmed) or → `.idle` (discarded) — never reachable
@@ -116,7 +125,9 @@ nonisolated enum AppPhase: String, CaseIterable {
              (.idle, .enrollingVoice),
              (.enrollingVoice, .idle),
              (.idle, .recoveringRecording),
-             (.recoveringRecording, .idle):
+             (.recoveringRecording, .idle),
+             (.idle, .installingUpdate),
+             (.installingUpdate, .idle):
             true
         default:
             false
@@ -129,4 +140,5 @@ nonisolated enum AppPhase: String, CaseIterable {
 nonisolated enum CaptureReservation {
     case voiceEnrollment
     case recordingRecovery
+    case updateInstall
 }

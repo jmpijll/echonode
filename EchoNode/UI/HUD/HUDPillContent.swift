@@ -42,7 +42,8 @@ nonisolated enum HUDPillContent: Equatable {
         case .reviewingLowConfidence: .reviewLowConfidence
         case .reviewingVoiceMismatch: .reviewVoiceMismatch
         case .inserting where inputs.flaggedLowConfidence: .uncertainWords
-        case .transcribing, .inserting, .generating, .transcribingFile, .enrollingVoice, .recoveringRecording:
+        case .transcribing, .inserting, .generating, .transcribingFile, .enrollingVoice, .recoveringRecording,
+             .installingUpdate:
             .progress(inputs.phase)
         }
     }

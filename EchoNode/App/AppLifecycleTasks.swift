@@ -116,6 +116,7 @@ final class AppLifecycleTasks {
 extension AppDependencies {
     func startServices() {
         activateAndKickOffLaunchTasks()
+        updates.start()
         if settings.hasCompletedOnboarding, settings.onboardingPointerPending {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
                 self?.onboardingPointerRetry.attempt()

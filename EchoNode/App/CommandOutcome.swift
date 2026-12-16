@@ -85,6 +85,13 @@ nonisolated enum CommandOutcome {
                 String(localized: "Command Mode did not start — voice enrollment was in progress.")
             case .recordingRecovery:
                 String(localized: "Command Mode did not start — a recovered recording was still being transcribed.")
+            case .updateInstall:
+                String(
+                    localized: """
+                    Command Mode did not start — EchoNode is restarting to install an update. \
+                    If it doesn\u{2019}t restart, quit and reopen EchoNode.
+                    """
+                )
             }
         case .generationFailed:
             // Raw framework details are logged through `Log.ai` so users see a

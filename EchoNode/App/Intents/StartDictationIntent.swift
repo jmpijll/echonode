@@ -26,6 +26,9 @@ struct StartDictationIntent: AppIntent {
         guard let dependencies = AppDependencies.shared else {
             throw EchoNodeIntentError.appNotReady
         }
+        if dependencies.appState.phase == .installingUpdate {
+            throw EchoNodeIntentError.restartingToUpdate
+        }
         dependencies.dictation.startDictation()
         return .result()
     }

@@ -113,7 +113,7 @@ struct AppPhaseTests {
 
     @Test(arguments: [
         AppPhase.transcribing, .reviewingLowConfidence, .reviewingVoiceMismatch, .inserting, .generating,
-        .transcribingFile, .enrollingVoice, .recoveringRecording,
+        .transcribingFile, .enrollingVoice, .recoveringRecording, .installingUpdate,
     ])
     func nothingPastRecordingEntersTheRecordingPhaseToBeCancelled(phase: AppPhase) {
         #expect(!phase.canTransition(to: .recording))
