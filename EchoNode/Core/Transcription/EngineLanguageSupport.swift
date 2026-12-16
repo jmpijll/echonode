@@ -12,17 +12,25 @@ nonisolated enum EngineLanguageSupport {
     ]
 
     static func codes(for engine: TranscriptionEngineKind) async -> Set<String> {
-        let pickable = Set(DictationLanguage.selectable.compactMap(\.isoCode))
         switch engine {
         case .parakeet, .parakeetUltra:
-            return pickable.intersection(parakeetLanguages)
+            pickable.intersection(parakeetLanguages)
         case .nemotronStreaming:
-            return pickable.intersection(NemotronUnifiedLanguage.allCases.map(\.rawValue))
+            pickable.intersection(NemotronUnifiedLanguage.allCases.map(\.rawValue))
         case .whisper:
-            return pickable
+            pickable
         case .appleSpeech:
-            let locales = await DictationTranscriber.supportedLocales
-            return pickable.intersection(locales.compactMap { $0.language.languageCode?.identifier })
+            await appleSpeechCodes(from: DictationTranscriber.supportedLocales)
         }
+    }
+
+    /// The picker languages among Apple Speech's locales. Which locales macOS
+    /// reports depends on the Mac, so tests pass their own.
+    static func appleSpeechCodes(from locales: [Locale]) -> Set<String> {
+        pickable.intersection(locales.compactMap { $0.language.languageCode?.identifier })
+    }
+
+    private static var pickable: Set<String> {
+        Set(DictationLanguage.selectable.compactMap(\.isoCode))
     }
 }
