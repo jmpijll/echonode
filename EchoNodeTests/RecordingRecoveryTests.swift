@@ -146,6 +146,25 @@ struct RecordingRecoveryTests {
         #expect(recovery.claimOrphanedRecordings().isEmpty)
     }
 
+    @Test func stoppingLeavesADirectoryThatReplacedTheActiveSpoolUntouched() throws {
+        let directory = try makeTempDirectory()
+        let files = FileManager.default
+        defer { try? files.removeItem(at: directory) }
+        let recovery = RecordingRecovery(baseDirectory: directory)
+        let spool = recovery.beginSpool()
+        try #require(recovery.waitUntilIdle(timeout: 5))
+
+        try files.removeItem(at: spool.url)
+        try files.createDirectory(at: spool.url, withIntermediateDirectories: false)
+        let contents = spool.url.appending(path: "contents")
+        try Data([42]).write(to: contents)
+
+        recovery.endSpool()
+        #expect(recovery.waitUntilIdle(timeout: 5))
+
+        #expect(try Data(contentsOf: contents) == Data([42]))
+    }
+
     @Test func recordingsShorterThanTheTranscribableFloorAreDiscarded() throws {
         let directory = try makeTempDirectory()
         let recovery = RecordingRecovery(baseDirectory: directory)

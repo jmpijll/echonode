@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Failed recovery audio is deleted once it is more than seven days old and has left the retry queue. EchoNode checks at launch and every six hours while open, and also expires quarantined files dated more than an hour ahead. Launch recovery skips a symlinked recovery folder, and claimed spool cleanup never removes directories.
+- Stopping or cancelling a recording only removes regular backup files. Onboarding and the privacy guide explain how a backup can remain if cleanup is interrupted or fails.
 
 ## [4.4.0] - 2026-12-14
 
