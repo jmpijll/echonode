@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - EchoNode builds now target Apple silicon exclusively, reducing the size of the distributed app.
-- The privacy guide, FAQ and microphone setup explain when temporary audio can remain and what EchoNode reads, stores, copies and exports.
+- The privacy guide, FAQ and setup explain when temporary audio can remain and what EchoNode reads, stores, copies and exports. Onboarding and Settings explain that macOS may download Apple Speech language packs.
 
 ### Fixed
 

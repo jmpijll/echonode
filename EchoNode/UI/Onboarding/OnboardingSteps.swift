@@ -130,7 +130,7 @@ struct MicrophoneStepView: View {
                 """
                 EchoNode processes recordings on this Mac and never uploads them. After a normal stop, it removes the temporary backup. \
                 If recording is interrupted, the backup can remain for recovery. \
-                To keep playable dictations for 7 days, go to Settings → Library.
+                To keep playable copies of dictations, go to Settings → Library.
                 """
             )
             .multilineTextAlignment(.center)

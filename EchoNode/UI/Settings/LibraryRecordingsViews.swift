@@ -18,8 +18,8 @@ struct KeepRecordingsSection: View {
                 .settingsAnchor(.library, "Keep recordings for 7 days")
             Text(
                 """
-                The audio of each dictation stays on this Mac for 7 days, so you can replay it or transcribe it again \
-                with another Speech Engine. It never leaves your device.
+                Replay saved dictations or transcribe them again. EchoNode removes recordings older than 7 days \
+                when History can save to disk.
                 """
             )
             .font(.caption)
@@ -35,7 +35,7 @@ struct KeepRecordingsSection: View {
             Button("Delete Recordings", role: .destructive) { turnOffAndDelete() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Turning this off deletes every kept recording from this Mac. The text in your History stays.")
+            Text("Turning this off removes kept audio when History can save to disk. Your History text stays.")
         }
     }
 
