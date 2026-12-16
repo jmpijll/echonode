@@ -457,7 +457,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 
 ========================================================================
-Package: ArgmaxOSS 1.1.1 (argmax-oss-swift, MIT)
+Package: argmax-oss-swift 1.1.1 (MIT)
 https://github.com/argmaxinc/argmax-oss-swift
 
 LICENSE
