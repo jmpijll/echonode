@@ -8,7 +8,7 @@ cd echonode
 ./scripts/bootstrap.sh
 ```
 
-The bootstrap script installs `xcodegen` and `create-dmg` via Homebrew, installs SwiftLint and SwiftFormat at the pinned versions (below), and generates `EchoNode.xcodeproj`. Requirements: Apple Silicon Mac, macOS 26+, Xcode 26.6+.
+The bootstrap script installs `xcodegen` via Homebrew, installs SwiftLint and SwiftFormat at the pinned versions (below), and generates `EchoNode.xcodeproj`. Requirements: Apple Silicon Mac, macOS 26+, Xcode 26.6+.
 
 **Lint tool versions.** `make lint` needs exactly **SwiftLint 0.65.0** and **SwiftFormat 0.62.1**. Newer releases flag different things, and Homebrew can only install the latest. The versions, download URLs and SHA-256 hashes are in `scripts/lint-tools.sh`. `scripts/lint-tools.sh install` downloads the official release binaries into `.tools/bin` (gitignored; `make` puts it first on `PATH`), and `make lint` fails with a clear message if the tools it finds are a different version. CI installs the same versions the same way. To bump one, change the version and hash in that script and fix any new findings in the same PR.
 
