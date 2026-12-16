@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Settings → General → About now offers **Acknowledgements**, with bundled third-party licenses and speech model credits available offline.
 
+### Changed
+
+- EchoNode builds now target Apple silicon exclusively, reducing the size of the distributed app.
+
 ## [4.4.0] - 2026-12-14
 
 ### Added
