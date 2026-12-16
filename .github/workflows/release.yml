@@ -1,19 +1,30 @@
-# Builds a DMG and publishes a GitHub Release on every version tag.
+# Builds a DMG and publishes a GitHub Release when a version tag is pushed.
 #
-# Signing is env-gated (docs/SIGNING.md): if the six Developer ID + notary
-# secrets are present, the build is signed, hardened-runtime-enabled, and
-# notarized/stapled. If they're absent, the workflow still produces a
-# working ad-hoc-signed DMG (project.yml's default) with a Gatekeeper note
-# in the release body — a missing certificate never blocks a release.
+# Tag a commit whose CI run is green, after bumping MARKETING_VERSION in
+# project.yml and adding the version's section to CHANGELOG.md:
+#   git tag -a vX.Y.Z -m '...' && git push origin vX.Y.Z
+# The workflow checks that the tag, project.yml and the built app agree on the
+# version, and that the DMG and the app's signature verify, before it
+# publishes anything.
+#
+# Signing is env-gated (docs/SIGNING.md): if the six Developer ID and notary
+# secrets are present, the build is signed with the Developer ID certificate,
+# hardened, notarized and stapled. If they are absent, the workflow still
+# produces an ad-hoc-signed DMG with a Gatekeeper note in the release body, so
+# a missing certificate never blocks a release.
+#
+# scripts/release-local.sh (`make release-local`) does the same on a Mac and
+# is the manual alternative. Use one or the other for a tag, never both: they
+# both create the GitHub Release, and the second one fails.
 name: Release
 
 on:
   push:
     tags:
-      - "v*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -22,16 +33,47 @@ env:
 jobs:
   release:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 60
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tag and that no release exists yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME is not vX.Y.Z." >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::A release for $GITHUB_REF_NAME already exists (published with release-local?). Not building another." >&2
+            exit 1
+          fi
+
+      - name: Select Xcode
+        run: scripts/ci-select-xcode.sh
 
       - name: Install tools
         run: brew install xcodegen create-dmg
 
       - name: Generate Xcode project
         run: scripts/generate-project.sh
+
+      - name: Check that project.yml has the tagged version
+        run: |
+          PROJECT_VERSION=$(xcodebuild -project EchoNode.xcodeproj -scheme EchoNode -configuration Release \
+            -showBuildSettings 2>/dev/null | sed -nE 's/^ *MARKETING_VERSION = (.*)$/\1/p' | sort -u)
+          if [ "$PROJECT_VERSION" != "$VERSION" ]; then
+            echo "::error::project.yml MARKETING_VERSION ('$PROJECT_VERSION') does not match the tag ($VERSION)." >&2
+            exit 1
+          fi
 
       - name: Determine signing mode
         id: signing
@@ -52,16 +94,16 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           KEYCHAIN_PASSWORD=$(uuidgen)
-          echo "KEYCHAIN_PASSWORD=$KEYCHAIN_PASSWORD" >> "$GITHUB_ENV"
+          CERT_FILE="$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security set-keychain-settings -t 3600 -u build.keychain
-          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
-          security import certificate.p12 -k build.keychain -P "$MACOS_CERTIFICATE_PASSWORD" \
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$CERT_FILE"
+          security import "$CERT_FILE" -k build.keychain -P "$MACOS_CERTIFICATE_PASSWORD" \
             -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
-          rm certificate.p12
+          rm -f "$CERT_FILE"
           IDENTITY=$(security find-identity -v -p codesigning build.keychain \
             | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/')
           if [ -z "$IDENTITY" ]; then
@@ -82,6 +124,9 @@ jobs:
           CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$IDENTITY" DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
           -quiet
 
+      # project.yml signs with Developer ID by default (ADR 0008), which a
+      # runner without the certificate cannot do, so ad-hoc signing is
+      # requested explicitly here.
       - name: Build archive (ad-hoc)
         if: steps.signing.outputs.enabled != 'true'
         run: >
@@ -89,6 +134,7 @@ jobs:
           -project EchoNode.xcodeproj -scheme EchoNode -configuration Release
           -archivePath build/EchoNode.xcarchive
           -destination 'platform=macOS,arch=arm64'
+          CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
           -quiet
 
       - name: Export app from archive
@@ -103,29 +149,44 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
         run: |
-          echo "$NOTARY_KEY" | base64 --decode > notary_key.p8
+          KEY_FILE="$RUNNER_TEMP/notary_key.p8"
+          echo "$NOTARY_KEY" | base64 --decode > "$KEY_FILE"
           ditto -c -k --keepParent build/export/EchoNode.app build/export/EchoNode.zip
           xcrun notarytool submit build/export/EchoNode.zip \
-            --key notary_key.p8 --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+            --key "$KEY_FILE" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+          rm -f "$KEY_FILE"
           xcrun stapler staple build/export/EchoNode.app
-          rm notary_key.p8 build/export/EchoNode.zip
+          xcrun stapler validate build/export/EchoNode.app
+          rm build/export/EchoNode.zip
 
       - name: Create DMG
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          mkdir -p dist
           create-dmg \
             --volname "EchoNode $VERSION" \
             --window-size 500 320 \
             --icon-size 100 \
             --icon "EchoNode.app" 140 150 \
             --app-drop-link 360 150 \
-            "EchoNode-$VERSION.dmg" \
+            "dist/EchoNode-$VERSION.dmg" \
             "build/export" || true
           # create-dmg can exit non-zero on a benign Finder AppleScript race
           # under CI even after writing the DMG successfully; the file's
           # existence is the real check.
-          test -f "EchoNode-$VERSION.dmg"
+          test -f "dist/EchoNode-$VERSION.dmg"
+
+      # Never publish an artifact that was not verified: the DMG image itself,
+      # the app bundle it was built from, and the version that bundle reports.
+      - name: Verify the DMG and the packaged app
+        run: |
+          APP="build/export/EchoNode.app"
+          hdiutil verify "dist/EchoNode-$VERSION.dmg" > /dev/null
+          codesign --verify --deep --strict "$APP"
+          BUNDLE_VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
+          if [ "$BUNDLE_VERSION" != "$VERSION" ]; then
+            echo "::error::The packaged app is version '$BUNDLE_VERSION', expected $VERSION." >&2
+            exit 1
+          fi
 
       - name: Write release notes
         run: |
@@ -134,6 +195,7 @@ jobs:
             found { print }
           ' CHANGELOG.md)
           if [ -z "$NOTES" ]; then
+            echo "::warning::CHANGELOG.md has no section for $VERSION; the release notes only link to it." >&2
             NOTES="See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details."
           fi
           if [ "${{ steps.signing.outputs.enabled }}" != "true" ]; then
@@ -149,6 +211,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "EchoNode-$VERSION.dmg" \
+          gh release create "$GITHUB_REF_NAME" "dist/EchoNode-$VERSION.dmg" \
             --title "EchoNode $VERSION" \
             --notes-file release_notes.md
+
+      - name: Remove the temporary keychain and keys
+        if: always()
+        run: |
+          security delete-keychain build.keychain 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/notary_key.p8"

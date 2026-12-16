@@ -30,7 +30,7 @@ The Xcode project is **generated, not committed**. `project.yml` is the single s
 | `make check-pins` | Offline pin check (`scripts/check_dependency_pins.py`, fails closed): `project.yml` and `Tools/ValidationHarness/Package.swift` (read through `swift package dump-package`, so multi-line declarations count) must both declare FluidAudio and argmax-oss-swift with the same exact version and traits, `project.yml` must pin KeyboardShortcuts exactly, and the harness `Package.resolved` must record them. It also runs the checker's own negative probes against mutated copies. |
 | `make format` | Apply SwiftFormat to the whole repo |
 | `make validate` | M46's pre-tag regression gate: the synthetic clean corpus through every recognition path (seven gate entries / 35 cells: Parakeet, Parakeet Ultra, Whisper, Apple Speech batch and streaming, and Nemotron explicit and `Nemotron (Auto)`), mean WER per engine × language diffed against `Tools/ValidationHarness/baseline.json`. Fails closed (exit 2) on a missing baseline, a cell absent from the run, skipped input, an engine/recognition error, or any cell regressing beyond tolerance. Needs this machine's downloaded models — local only, never CI. Run before tagging. |
-| `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). Used while `.github/workflows/release.yml` is paused (see `docs/HANDOFF.md`). |
+| `make release-local VERSION=X.Y.Z` | Archive, sign, optionally notarize (`NOTARY_PROFILE=...`), package a DMG, and publish a GitHub Release — see [SIGNING.md](SIGNING.md). The manual alternative to the tag-triggered `.github/workflows/release.yml`; use one or the other for a tag, never both (see [SIGNING.md](SIGNING.md)). |
 
 `make coverage` reports line coverage from `xcrun xccov view --report --json` without changing `make test`. The reporter script's parsing and gate logic have offline checks: `python3 -I scripts/check_coverage.py --self-test`.
 
@@ -77,7 +77,7 @@ The HUD is shot over a fake document with the real `HUDPanelController`; onboard
 - **[Conventional Commits](https://www.conventionalcommits.org/)**: `feat:`, `fix:`, `docs:`, `ci:`, `build:`, `refactor:`, `test:`, `chore:`.
 - **One logical change per commit.** Write a body when the rationale isn't obvious from the diff.
 - Update `CHANGELOG.md` (and `docs/MILESTONES.md` and the ROADMAP status when a milestone completes) in the same commit as the user-facing change.
-- **Push in batches** at the end of a work phase, not per-commit — every push burns 10x-billed macOS CI minutes.
+- **Push at the end of a work phase** rather than after every commit; every push runs CI.
 - Before pushing, everything in the next section must pass locally.
 
 ## Verifying locally
@@ -89,7 +89,7 @@ make test       # unit tests must pass
 make lint       # swiftlint --strict and swiftformat --lint must be clean
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner, using `build-for-testing` + `test-without-building` so the app and tests share one build — **currently paused** (private-repo macOS minutes; see `docs/HANDOFF.md`'s "GitHub Actions paused" note), so the commands above are the only verification a push gets until it's re-enabled.
+CI (`.github/workflows/ci.yml`) runs the same steps on a `macos-26` runner for every pull request and every push to `main`, using `build-for-testing` + `test-without-building` so the app and tests share one build. It runs `make lint` (including the dependency-pin check) before it builds. `scripts/ci-select-xcode.sh` picks the newest stable Xcode on the runner image and fails if none is 26.6 or newer. CI builds unsigned, downloads no models and needs no secrets. Run the commands above locally first; CI is the backstop, not the first check.
 
 ## Running the app
 

@@ -1,8 +1,10 @@
 #!/bin/bash
 # Build, sign, (optionally) notarize, package, and publish a release DMG
-# locally — the same steps .github/workflows/release.yml runs on a tag
-# push, for use while that workflow is paused (docs/HANDOFF.md tracks why
-# and how to re-enable it; `gh workflow enable Release` flips it back).
+# on this Mac — the same steps .github/workflows/release.yml runs on a tag
+# push. Use this script or the workflow for a given tag, never both: they
+# both create the GitHub Release, and the second one fails. Pushing the tag
+# starts the workflow, so run `gh workflow disable Release` before a local
+# release and `gh workflow enable Release` after it.
 #
 # Usage: scripts/release-local.sh <version>   e.g. scripts/release-local.sh 1.9.0
 #
@@ -16,7 +18,7 @@
 # store-credentials` keychain-profile name to notarize+staple. Without it,
 # the DMG is still Developer-ID-signed (ADR 0008's project.yml default) but
 # not notarized, and the release notes get the same Gatekeeper caveat
-# release.yml's own ad-hoc fallback path already used. See docs/SIGNING.md
+# release.yml's own ad-hoc fallback path uses. See docs/SIGNING.md
 # ("Local release notarization") for how to create a profile — that's a
 # one-time step you run yourself, never something to hand an agent.
 set -euo pipefail
