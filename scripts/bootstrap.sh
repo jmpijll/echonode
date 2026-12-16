@@ -8,7 +8,7 @@ if ! command -v brew >/dev/null 2>&1; then
   exit 1
 fi
 
-deps=(xcodegen create-dmg)
+deps=(xcodegen)
 for dep in "${deps[@]}"; do
   if command -v "$dep" >/dev/null 2>&1; then
     echo "✓ $dep already installed"

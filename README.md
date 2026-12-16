@@ -132,7 +132,7 @@ You need an Apple silicon Mac with Xcode 27 or newer and Homebrew. The app itsel
 ```bash
 git clone https://github.com/jmpijll/echonode.git
 cd echonode
-./scripts/bootstrap.sh   # installs xcodegen, swiftlint, swiftformat and create-dmg, then generates the project
+./scripts/bootstrap.sh   # installs xcodegen, swiftlint and swiftformat, then generates the project
 make build
 ```
 

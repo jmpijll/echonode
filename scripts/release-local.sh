@@ -149,19 +149,7 @@ fi
 echo "==> Creating DMG"
 mkdir -p dist
 DMG="dist/EchoNode-$VERSION.dmg"
-rm -f "$DMG"
-create-dmg \
-  --volname "EchoNode $VERSION" \
-  --window-size 500 320 \
-  --icon-size 100 \
-  --icon "EchoNode.app" 140 150 \
-  --app-drop-link 360 150 \
-  "$DMG" \
-  "build/export" || true
-# create-dmg can exit non-zero on a benign Finder AppleScript race even
-# after writing the DMG successfully — the file's existence is the real
-# check (same note as release.yml).
-test -f "$DMG"
+scripts/make-dmg.sh build/export/EchoNode.app "$VERSION" "$DMG"
 
 # Never publish an artifact that was not verified: the DMG image itself, the
 # app bundle it was built from, and the version that bundle reports.
