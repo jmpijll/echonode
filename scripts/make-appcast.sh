@@ -21,7 +21,6 @@ set -euo pipefail
 # Take the key out of the environment at once, so no other command inherits it.
 ED_KEY="${SPARKLE_ED_PRIVATE_KEY:-}"
 unset SPARKLE_ED_PRIVATE_KEY
-cd "$(dirname "$0")/.."
 
 VERSION="${1:?usage: make-appcast.sh <X.Y.Z> <EchoNode.app> <EchoNode-X.Y.Z.dmg> <release-notes.md> <appcast.xml>}"
 APP="${2:?missing the app}"
@@ -34,14 +33,16 @@ OUT="${5:?missing the output path}"
 [ -f "$DMG" ] || { echo "error: DMG not found: $DMG" >&2; exit 1; }
 [ -s "$NOTES" ] || { echo "error: release notes missing or empty: $NOTES" >&2; exit 1; }
 [ "$(basename "$DMG")" = "EchoNode-$VERSION.dmg" ] || { echo "error: the DMG must be named EchoNode-$VERSION.dmg." >&2; exit 1; }
-TOOLS="$(scripts/sparkle-tools.sh path)"
 
-# Resolved before changing directory.
+# Absolute paths, resolved from the caller's directory before moving to the repo root.
 DMG="$(cd "$(dirname "$DMG")" && pwd)/$(basename "$DMG")"
 NOTES="$(cd "$(dirname "$NOTES")" && pwd)/$(basename "$NOTES")"
 APP="$(cd "$APP" && pwd)"
 mkdir -p "$(dirname "$OUT")"
 OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"
+
+cd "$(dirname "$0")/.."
+TOOLS="$(scripts/sparkle-tools.sh path)"
 VERIFIER="$PWD/scripts/verify-appcast.swift"
 
 WORK="$(mktemp -d)"
