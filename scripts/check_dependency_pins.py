@@ -3,7 +3,8 @@
 
 Fails closed: anything it cannot parse is an error, never a skipped entry.
 
-  check_dependency_pins.py                 compare project.yml with the harness
+  check_dependency_pins.py                 compare project.yml with the harness and
+                                           the Sparkle tools script
   check_dependency_pins.py --generated     compare project.yml's traits with the
                                            generated EchoNode.xcodeproj
   check_dependency_pins.py --self-test     run the negative probes against copies
@@ -37,6 +38,7 @@ APP_ONLY = ("keyboardshortcuts", "sparkle")
 DEFAULT_TRAITS = ["default"]
 ROOT = Path(os.environ.get("PINS_ROOT") or Path(__file__).resolve().parent.parent)
 HARNESS = Path("Tools/ValidationHarness")
+SPARKLE_TOOLS = Path("scripts/sparkle-tools.sh")
 APP_RESOLVED = Path("EchoNode.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
 NOTICES = Path("EchoNode/Resources/ThirdPartyNotices.txt")
 NOTICE_SEPARATOR = "\n\n" + "=" * 72 + "\n"
@@ -283,6 +285,18 @@ def notices_self_test():
           "license label, source URL, model attributions)")
 
 
+def parse_sparkle_tools(path):
+    """Returns (version, sha256) of the Sparkle command-line tools scripts/sparkle-tools.sh installs."""
+    text = path.read_text()
+    found = {}
+    for name, pattern in (("SPARKLE_VERSION", r"[0-9]+\.[0-9]+\.[0-9]+"), ("SPARKLE_SHA256", r"[0-9a-f]{64}")):
+        matches = re.findall(rf"^{name}=({pattern})$", text, re.MULTILINE)
+        if len(matches) != 1:
+            raise PinError(f"{path}: expected exactly one `{name}=<value>` line, found {len(matches)}")
+        found[name] = matches[0]
+    return found["SPARKLE_VERSION"], found["SPARKLE_SHA256"]
+
+
 def check_pins():
     errors = []
     app = parse_project_packages(ROOT / "project.yml")
@@ -309,6 +323,13 @@ def check_pins():
             errors.append(f"{name}: project.yml enables traits {app[name]['traits']} but the harness enables {entry['traits']}")
         if locked.get(name) != entry["requirement"][1]:
             errors.append(f"{name}: Package.resolved records {locked.get(name)} but the harness pins {entry['requirement'][1]}")
+    tools_version, _ = parse_sparkle_tools(ROOT / SPARKLE_TOOLS)
+    sparkle = app.get("sparkle")
+    if sparkle and sparkle["requirement"] != ("exact", tools_version):
+        errors.append(
+            f"{SPARKLE_TOOLS} installs the Sparkle {tools_version} tools but project.yml pins Sparkle "
+            f"{sparkle['requirement'][1]}; bump SPARKLE_VERSION and SPARKLE_SHA256 together with the framework"
+        )
     if errors:
         raise PinError("\n".join(errors))
     print("dependency pins agree (name version traits):")
@@ -316,6 +337,7 @@ def check_pins():
         print(f"  {name} {harness[name]['requirement'][1]} {harness[name]['traits']}")
     print("app only (not in the validation harness): " + ", ".join(
         f"{name} {app[name]['requirement'][1]}" for name in APP_ONLY))
+    print(f"sparkle command-line tools {tools_version} (scripts/sparkle-tools.sh)")
 
 
 def check_generated():
@@ -354,11 +376,12 @@ def self_test():
     real = ROOT
     failures = []
 
-    def sandbox(name, project=None, package=None, resolved=None):
+    def sandbox(name, project=None, package=None, resolved=None, tools=None):
         directory = Path(tempfile.mkdtemp(prefix=f"pins-{name}-"))
         (directory / HARNESS).mkdir(parents=True)
+        (directory / SPARKLE_TOOLS).parent.mkdir(parents=True)
         for relative, change in (("project.yml", project), (HARNESS / "Package.swift", package),
-                                 (HARNESS / "Package.resolved", resolved)):
+                                 (HARNESS / "Package.resolved", resolved), (SPARKLE_TOOLS, tools)):
             original = (real / relative).read_text()
             changed = change(original) if change else original
             if change and changed == original:
@@ -406,6 +429,17 @@ def self_test():
         "harness-unparseable": ("dump-package", dict(package=lambda s: s + "\nthis is not swift (")),
         "resolved-stale": ("Package.resolved records 0.15.5",
                            dict(resolved=replace('"version" : "0.18.7"', '"version" : "0.15.5"'))),
+        "tools-behind-framework": ("installs the Sparkle 2.10.0 tools but project.yml pins Sparkle 2.11.0",
+                                   dict(tools=replace("SPARKLE_VERSION=2.11.0", "SPARKLE_VERSION=2.10.0"))),
+        "framework-ahead-of-tools": ("installs the Sparkle 2.11.0 tools but project.yml pins Sparkle 2.12.0",
+                                     dict(project=replace("exactVersion: 2.11.0", "exactVersion: 2.12.0"))),
+        "tools-version-missing": ("exactly one `SPARKLE_VERSION=<value>` line, found 0",
+                                  dict(tools=replace("SPARKLE_VERSION=2.11.0", "SPARKLE_VERSION=latest"))),
+        "tools-checksum-malformed": ("exactly one `SPARKLE_SHA256=<value>` line, found 0",
+                                     dict(tools=lambda s: re.sub(r"^SPARKLE_SHA256=[0-9a-f]+$", "SPARKLE_SHA256=abc", s,
+                                                                 count=1, flags=re.MULTILINE))),
+        "tools-version-twice": ("exactly one `SPARKLE_VERSION=<value>` line, found 2",
+                                dict(tools=lambda s: s + "\nSPARKLE_VERSION=2.11.0\n")),
     }
     for name, (expected, mutations) in cases.items():
         ROOT = sandbox(name, **mutations)
