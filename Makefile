@@ -1,4 +1,4 @@
-.PHONY: generate build test lint check-pins format release-local validate coverage
+.PHONY: generate build test lint check-pins check-notices format release-local validate coverage
 
 XCODEBUILD_FLAGS = -project EchoNode.xcodeproj -scheme EchoNode -destination 'platform=macOS,arch=arm64'
 VALIDATION_SWIFT_FLAGS ?=
@@ -39,7 +39,12 @@ check-pins:
 	python3 -I scripts/check_dependency_pins.py
 	python3 -I scripts/check_dependency_pins.py --self-test
 
-lint: check-pins
+check-notices: generate
+	xcodebuild -resolvePackageDependencies $(XCODEBUILD_FLAGS)
+	python3 -I scripts/check_dependency_pins.py --notices
+	python3 -I scripts/check_dependency_pins.py --notices-self-test
+
+lint: check-pins check-notices
 	swiftlint --strict
 	swiftformat --lint .
 

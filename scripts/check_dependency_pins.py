@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that the app and the validation harness use the same pinned SDKs.
+"""Checks the app's dependency pins and bundled license notices.
 
 Fails closed: anything it cannot parse is an error, never a skipped entry.
 
@@ -7,6 +7,8 @@ Fails closed: anything it cannot parse is an error, never a skipped entry.
   check_dependency_pins.py --generated     compare project.yml's traits with the
                                            generated EchoNode.xcodeproj
   check_dependency_pins.py --self-test     run the negative probes against copies
+  check_dependency_pins.py --notices       check notices against the resolved app pins
+  check_dependency_pins.py --notices-self-test  run the notice regression probes
 
 The harness manifest is read through `swift package dump-package` (so multi-line
 and reformatted declarations are seen as SwiftPM sees them); project.yml is read
@@ -14,6 +16,7 @@ by a deliberately strict reader for the `packages:` section. Set PINS_ROOT to
 check another checkout; the self-test uses it on mutated copies.
 """
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -30,6 +33,22 @@ APP_ONLY = ("keyboardshortcuts",)
 DEFAULT_TRAITS = ["default"]
 ROOT = Path(os.environ.get("PINS_ROOT") or Path(__file__).resolve().parent.parent)
 HARNESS = Path("Tools/ValidationHarness")
+APP_RESOLVED = Path("EchoNode.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved")
+NOTICES = Path("EchoNode/Resources/ThirdPartyNotices.txt")
+NOTICE_SEPARATOR = "\n\n" + "=" * 72 + "\n"
+
+# SwiftPM resolves ArgumentParser for ArgmaxCLI. EchoNode links WhisperKit and
+# ArgmaxCore, whose targets do not depend on it. Direct app pins always need a notice.
+UNLINKED_APP_PACKAGES = {"swift-argument-parser"}
+
+# SHA-256 of each pin's verified license and NOTICE block, including file labels.
+# For each new pin, compare the block to the pinned checkout before recording
+# the digest of the bytes following the package header and its blank line.
+NOTICE_DIGESTS = {
+    ("argmax-oss-swift", "1.1.1"): "0444e94bba93c240fabe59d6241f1f05e6454ee0de02601cc9b33c8e0245d1f4",
+    ("fluidaudio", "0.18.7"): "37072a9b8fbf263f4c2918f28b8159f66e95097e2fb6610ea695b4a6a3387d73",
+    ("keyboardshortcuts", "3.1.0"): "7bbfff7667b1eb76f3903ee5cfbf45633100002c30046b4737585953c0bb0c94",
+}
 
 
 class PinError(Exception):
@@ -135,6 +154,101 @@ def locked_versions(path):
     except (OSError, ValueError, KeyError) as error:
         raise PinError(f"{path}: cannot read the resolved pins ({error})")
     return {pin["identity"].lower(): pin["state"].get("version") for pin in pins}
+
+
+def validate_notices(app, resolved, document):
+    for name, entry in app.items():
+        kind, version = entry["requirement"]
+        if kind != "exact" or resolved.get(name) != version:
+            raise PinError(f"{name}: the app lockfile must match the exact project pin ({version})")
+
+    sections = {}
+    for section in document.split(NOTICE_SEPARATOR):
+        if not section.startswith("Package: "):
+            continue
+        header, _, body = section.partition("\n\n")
+        heading = header.splitlines()[0]
+        match = re.fullmatch(r"Package: ([\w.-]+) (\S+) \([^\n]+\)", heading)
+        if not match:
+            raise PinError(f"invalid package notice header: {heading}")
+        name, version = match.groups()
+        name = name.lower()
+        if name in sections:
+            raise PinError(f"{name}: duplicate package notice")
+        sections[name] = (version, body)
+
+    expected = (resolved.keys() - UNLINKED_APP_PACKAGES) | app.keys()
+    for name in sorted(expected):
+        version = resolved[name]
+        if not version:
+            raise PinError(f"{name}: the app lockfile has no resolved version")
+        if name not in sections:
+            raise PinError(f"{name}: missing package notice for {version}")
+        notice_version, body = sections[name]
+        if notice_version != version:
+            raise PinError(f"{name}: notice version {notice_version} differs from resolved version {version}")
+        digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        if digest != NOTICE_DIGESTS.get((name, version)):
+            raise PinError(f"{name} {version}: license and NOTICE text does not match the verified block (SHA-256 {digest})")
+    if extra := sorted(sections.keys() - expected):
+        raise PinError(f"package notices have no corresponding app dependency: {', '.join(extra)}")
+
+
+def notice_inputs():
+    return (
+        parse_project_packages(ROOT / "project.yml"),
+        locked_versions(ROOT / APP_RESOLVED),
+        (ROOT / NOTICES).read_bytes().decode("utf-8"),
+    )
+
+
+def check_notices():
+    validate_notices(*notice_inputs())
+    print("package notices match the app's resolved dependency versions and verified license texts")
+
+
+def notices_self_test():
+    app, resolved, document = notice_inputs()
+    validate_notices(app, resolved, document)
+
+    def rejects(expected, project, pins, notices):
+        try:
+            validate_notices(project, pins, notices)
+        except PinError as error:
+            if expected in str(error):
+                return
+            raise PinError(f"notice probe expected {expected!r}, got {error}") from error
+        raise PinError(f"notice probe was accepted, expected {expected!r}")
+
+    project_source = (ROOT / "project.yml").read_text()
+    version = resolved["keyboardshortcuts"]
+    with tempfile.TemporaryDirectory(prefix="notice-probes-") as directory:
+        project = Path(directory) / "project.yml"
+        project.write_text(project_source.replace("\ntargets:", (
+            "\n# A top-level comment between two package declarations.\n"
+            "  NoticesProbe:\n"
+            "    url: https://example.com/notices-probe\n"
+            "    exactVersion: 1.0.0\n"
+            "\ntargets:"
+        ), 1))
+        with_new_package = parse_project_packages(project)
+        rejects("notices-probe: the app lockfile must match", with_new_package, resolved, document)
+        rejects("notices-probe: missing package notice", with_new_package,
+                {**resolved, "notices-probe": "1.0.0"}, document)
+        project.write_text(project_source.replace(f"exactVersion: {version}", "exactVersion: 999.0.0", 1))
+        upgraded_app = parse_project_packages(project)
+        upgraded_pins = {**resolved, "keyboardshortcuts": "999.0.0"}
+        rejects("keyboardshortcuts: notice version", upgraded_app, upgraded_pins, document)
+        updated_header = document.replace(f"Package: KeyboardShortcuts {version} ", "Package: KeyboardShortcuts 999.0.0 ", 1)
+        rejects("keyboardshortcuts 999.0.0: license and NOTICE text", upgraded_app, upgraded_pins, updated_header)
+
+    headers_only = NOTICE_SEPARATOR.join(
+        section.partition("\n\n")[0] if section.startswith("Package: ") else section
+        for section in document.split(NOTICE_SEPARATOR)
+    )
+    rejects("license and NOTICE text does not match", app, resolved, headers_only)
+    rejects("transitive-probe: missing package notice", app, {**resolved, "transitive-probe": "1.0.0"}, document)
+    print("notice checker self-test passed (new direct and transitive pins, changed version, missing license bodies)")
 
 
 def check_pins():
@@ -300,8 +414,9 @@ def self_test():
 
 if __name__ == "__main__":
     try:
-        {"--generated": check_generated, "--self-test": self_test}.get(
+        {"--generated": check_generated, "--self-test": self_test,
+         "--notices": check_notices, "--notices-self-test": notices_self_test}.get(
             sys.argv[1] if len(sys.argv) > 1 else "", check_pins)()
-    except (PinError, subprocess.SubprocessError, KeyError, ValueError) as error:
+    except (PinError, subprocess.SubprocessError, OSError, KeyError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         sys.exit(1)
