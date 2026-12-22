@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The app's build number now follows its version number (for example `4.4.1` instead of `1`), which is what lets updates be ordered.
+- Speech engines updated to FluidAudio 0.18.8 and argmax-oss-swift 1.2.0. Nemotron Unified no longer drops the last word when a recording stops partway through a frame, Parakeet keeps its final punctuation when a recording ends in silence, and Whisper now transcribes clips of a second or shorter and invents fewer words during silence.
 
 ## [4.4.1] - 2026-12-16
 

@@ -43,7 +43,7 @@ packages:
   # Silero VAD (M2) and the default Parakeet TDT v3 transcription engine (ADR 0002).
   FluidAudio:
     url: https://github.com/FluidInference/FluidAudio
-    exactVersion: 0.18.7
+    exactVersion: 0.18.8
     traits: [Diarizer]
   # User-configurable dictation shortcut (recorder UI + global listener).
   KeyboardShortcuts:
@@ -54,7 +54,7 @@ packages:
   # WhisperKit product from it.
   ArgmaxOSS:
     url: https://github.com/argmaxinc/argmax-oss-swift
-    exactVersion: 1.1.1
+    exactVersion: 1.2.0
   # In-app updates: signed appcast, consent prompt, relaunch-to-install (ADR 0009).
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle

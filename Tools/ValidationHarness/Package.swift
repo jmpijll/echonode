@@ -28,8 +28,8 @@ let package = Package(
     name: "ValidationHarness",
     platforms: [.macOS(.v26)],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.7", traits: ["Diarizer"]),
-        .package(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.1.1")
+        .package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.8", traits: ["Diarizer"]),
+        .package(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.2.0")
     ],
     targets: [
         .target(name: "HarnessGate"),
