@@ -25,6 +25,9 @@ actor FakeEngine: TranscriptionEngine {
     private let deleteFilesOnFailedRemoval: Bool
     private var removalWaiter: CheckedContinuation<Void, Never>?
     private var unloadWaiter: CheckedContinuation<Void, Never>?
+    /// Set when `finishUnload()` runs before `unload()` has parked: the "unload"
+    /// event is recorded before the sleep, so a test can release it that early.
+    private var unloadReleasedEarly = false
     private var prepareWaiter: CheckedContinuation<Void, Never>?
     private(set) var prepareIsSuspended = false
 
@@ -86,7 +89,11 @@ actor FakeEngine: TranscriptionEngine {
         events.append("unload")
         try? await Task.sleep(for: unloadDelay)
         if blockUnload {
-            await withCheckedContinuation { unloadWaiter = $0 }
+            if unloadReleasedEarly {
+                unloadReleasedEarly = false
+            } else {
+                await withCheckedContinuation { unloadWaiter = $0 }
+            }
         }
         unloadCallCount += 1
         ready = false
@@ -119,8 +126,12 @@ actor FakeEngine: TranscriptionEngine {
     }
 
     func finishUnload() {
-        unloadWaiter?.resume()
-        unloadWaiter = nil
+        guard let unloadWaiter else {
+            unloadReleasedEarly = true
+            return
+        }
+        unloadWaiter.resume()
+        self.unloadWaiter = nil
     }
 
     func finishPrepare() {
