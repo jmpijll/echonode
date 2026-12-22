@@ -52,8 +52,8 @@ UNLINKED_APP_PACKAGES = {"swift-argument-parser"}
 # labels. For each new pin, compare the section to the pinned checkout before
 # recording its digest.
 NOTICE_DIGESTS = {
-    ("argmax-oss-swift", "1.1.1"): "4c170cdfa36257060510b2953a40e688fedef4029f8d8a45d837aec1ec59eb95",
-    ("fluidaudio", "0.18.7"): "7032280c35efde52f62f04c946784956d97a683884800703eeac1f34a9e47530",
+    ("argmax-oss-swift", "1.2.0"): "c5de14b3e1af048132e2e872ecbd81a911e3f46d502886784949a3d7e4c8406e",
+    ("fluidaudio", "0.18.8"): "05c0751f31d6ae53751595ea63636c096088390000f4610c3bdfa1937261b5f6",
     ("keyboardshortcuts", "3.1.0"): "098c5c10a2452d08f1bd2acfe291778ee60c600470e65459fd42d60e7f56635c",
     ("sparkle", "2.11.0"): "40fa85d580b749e90318d2d88e11d057632dcb912d17d0e593a3b40ee65c97b3",
 }
@@ -398,12 +398,12 @@ def self_test():
 
     multiline_from = (
         '.package(\n            url: "https://github.com/FluidInference/FluidAudio",\n'
-        '            from: "0.18.7",\n            traits: ["Diarizer"]\n        )'
+        '            from: "0.18.8",\n            traits: ["Diarizer"]\n        )'
     )
-    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.7", traits: ["Diarizer"])'
+    fluidaudio_declaration = '.package(url: "https://github.com/FluidInference/FluidAudio", exact: "0.18.8", traits: ["Diarizer"])'
     cases = {
         "project-range": ("fluidaudio is not pinned with exactVersion",
-                          dict(project=replace("exactVersion: 0.18.7", "from: 0.18.7"))),
+                          dict(project=replace("exactVersion: 0.18.8", "from: 0.18.8"))),
         "project-keyboard-range": ("keyboardshortcuts is not pinned with exactVersion",
                                    dict(project=replace("exactVersion: 3.1.0", "from: 3.1.0"))),
         "project-sparkle-range": ("sparkle is not pinned with exactVersion",
@@ -411,24 +411,24 @@ def self_test():
         "project-missing-sparkle": ("project.yml does not declare sparkle", dict(
             project=lambda s: re.sub(r"  Sparkle:\n(    .*\n)+", "", s, count=1))),
         "project-version-differs": ("project.yml pins 0.17.6",
-                                    dict(project=replace("exactVersion: 0.18.7", "exactVersion: 0.17.6"))),
+                                    dict(project=replace("exactVersion: 0.18.8", "exactVersion: 0.17.6"))),
         "project-traits-dropped": ("project.yml enables traits", dict(project=replace("    traits: [Diarizer]\n", ""))),
         "project-missing-fluidaudio": ("project.yml does not declare fluidaudio", dict(
             project=lambda s: re.sub(r"  FluidAudio:\n(    .*\n)+", "", s, count=1))),
         "project-unparseable": ("cannot parse",
-                                dict(project=replace("    exactVersion: 0.18.7", "   exactVersion: 0.18.7"))),
+                                dict(project=replace("    exactVersion: 0.18.8", "   exactVersion: 0.18.8"))),
         "harness-multiline-from": ("fluidaudio is not pinned with exact:",
                                    dict(package=replace(fluidaudio_declaration, multiline_from))),
         "harness-range-helper": ("argmax-oss-swift is not pinned with exact:",
-                                 dict(package=replace('exact: "1.1.1"', '.upToNextMajor(from: "1.1.1")'))),
-        "harness-version-differs": ("harness pins 1.1.0", dict(package=replace('exact: "1.1.1"', 'exact: "1.1.0"'))),
+                                 dict(package=replace('exact: "1.2.0"', '.upToNextMajor(from: "1.2.0")'))),
+        "harness-version-differs": ("harness pins 1.1.0", dict(package=replace('exact: "1.2.0"', 'exact: "1.1.0"'))),
         "harness-missing-dependency": ("does not declare argmax-oss-swift", dict(package=lambda s: re.sub(
-            r',\n\s*\.package\(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.1.1"\)', "", s, count=1
+            r',\n\s*\.package\(url: "https://github.com/argmaxinc/argmax-oss-swift", exact: "1.2.0"\)', "", s, count=1
         ).replace('.product(name: "WhisperKit", package: "argmax-oss-swift")', '"HarnessGate"'))),
         "harness-traits-differ": ("harness enables", dict(package=replace(', traits: ["Diarizer"]', ""))),
         "harness-unparseable": ("dump-package", dict(package=lambda s: s + "\nthis is not swift (")),
         "resolved-stale": ("Package.resolved records 0.15.5",
-                           dict(resolved=replace('"version" : "0.18.7"', '"version" : "0.15.5"'))),
+                           dict(resolved=replace('"version" : "0.18.8"', '"version" : "0.15.5"'))),
         "tools-behind-framework": ("installs the Sparkle 2.10.0 tools but project.yml pins Sparkle 2.11.0",
                                    dict(tools=replace("SPARKLE_VERSION=2.11.0", "SPARKLE_VERSION=2.10.0"))),
         "framework-ahead-of-tools": ("installs the Sparkle 2.11.0 tools but project.yml pins Sparkle 2.12.0",

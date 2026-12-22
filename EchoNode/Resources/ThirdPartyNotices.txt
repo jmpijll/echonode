@@ -2,18 +2,18 @@ Third-party notices for EchoNode
 
 Swift packages and incorporated code
 
-  FluidAudio 0.18.7 (Apache-2.0)
+  FluidAudio 0.18.8 (Apache-2.0)
     fastcluster (BSD-2-Clause) and VBx (Apache-2.0)
   KeyboardShortcuts 3.1.0 (MIT)
   Sparkle 2.11.0 (MIT): in-app updates
     bsdiff (BSD-2-Clause), sais-lite (MIT), ed25519 (zlib) and SUSignatureVerifier (BSD-2-Clause)
-  argmax-oss-swift 1.1.1 (MIT): WhisperKit and ArgmaxCore
+  argmax-oss-swift 1.2.0 (MIT): WhisperKit and ArgmaxCore
     Code derived from swift-transformers (Apache-2.0)
 
 Model attributions follow the software license texts.
 
 ========================================================================
-Package: FluidAudio 0.18.7 (Apache-2.0)
+Package: FluidAudio 0.18.8 (Apache-2.0)
 https://github.com/FluidInference/FluidAudio
 
 LICENSE
@@ -601,7 +601,7 @@ POSSIBILITY OF SUCH DAMAGE.
 
 
 ========================================================================
-Package: argmax-oss-swift 1.1.1 (MIT)
+Package: argmax-oss-swift 1.2.0 (MIT)
 https://github.com/argmaxinc/argmax-oss-swift
 
 LICENSE
