@@ -25,7 +25,7 @@
 # Sparkle (ADR 0009): the app's nested Sparkle helpers are signed with the same
 # identity before notarizing, and the release carries a signed appcast.xml next
 # to the DMG. The appcast is signed with the EdDSA key in the login Keychain
-# (created once with the pinned `generate_keys`, docs/SIGNING.md), which the
+# (account `echonode`, created once with `generate_keys`, docs/SIGNING.md), which the
 # script looks for before it builds anything. It is verified against the public
 # key inside the built app before the release is published.
 set -euo pipefail
@@ -145,9 +145,9 @@ SPARKLE_BIN="$PWD/.tools/sparkle/bin"
 # `generate_keys -p` only prints the public half of the Keychain item. Never run
 # `generate_keys` without -p here: it would create a key when none exists.
 echo "==> Checking the Sparkle signing key in the login Keychain"
-if ! KEYCHAIN_PUBLIC_KEY="$("$SPARKLE_BIN/generate_keys" -p 2>&1)"; then
-  echo "error: no Sparkle signing key in the login Keychain ($KEYCHAIN_PUBLIC_KEY)." >&2
-  echo "       Create one once, yourself, with: $SPARKLE_BIN/generate_keys (docs/SIGNING.md)." >&2
+if ! KEYCHAIN_PUBLIC_KEY="$("$SPARKLE_BIN/generate_keys" --account echonode -p 2>&1)"; then
+  echo "error: no Sparkle signing key for the account 'echonode' in the login Keychain ($KEYCHAIN_PUBLIC_KEY)." >&2
+  echo "       Restore it from the backup in the password manager (docs/SIGNING.md)." >&2
   exit 1
 fi
 PROJECT_PUBLIC_KEY="$(xcodebuild -project EchoNode.xcodeproj -scheme EchoNode -configuration Release -showBuildSettings 2>/dev/null |

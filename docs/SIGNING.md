@@ -75,32 +75,32 @@ A release ships an app whose Sparkle helpers are Developer-ID signed and notariz
 
 Xcode signs `Sparkle.framework` but not the helpers inside it, so `Autoupdate` and `Updater.app` keep Sparkle's ad-hoc signature, and notarization rejects that. Both release paths run `scripts/sign-sparkle.sh build/export/EchoNode.app "<identity>"` right after the app is copied out of the archive and before notarizing: the Developer ID identity the app was signed with in a signed build, `-` in the ad-hoc fork build. It removes the XPC services (EchoNode is not sandboxed, so it does not use them), signs the rest with hardened runtime and a secure timestamp, signs the app again with its entitlements and designated requirement kept, and verifies that every Sparkle binary has the app's team. Run it with `verify-only` as a third argument to check an app without changing it.
 
-### The update signing key (one-time, yours)
+### The update signing key
 
-Update archives and the feed are signed with an EdDSA (Ed25519) key. The private half lives in your login Keychain and in the `SPARKLE_ED_PRIVATE_KEY` Actions secret; the public half is `SPARKLE_PUBLIC_ED_KEY` in `project.yml`, which becomes `SUPublicEDKey` in the app. **Do this in your own terminal. An agent never creates, reads, prints or moves this key.**
+Update archives and the feed are signed with an EdDSA (Ed25519) key. The private half lives in the login Keychain (account `echonode`), in the `SPARKLE_ED_PRIVATE_KEY` Actions secret and in the owner's password manager as the backup; the public half is `SPARKLE_PUBLIC_ED_KEY` in `project.yml`, which becomes `SUPublicEDKey` in the app. The key was created on 2026-12-23, at the owner's request, and belongs to EchoNode only: always pass `--account echonode`, because Sparkle's default account can hold another app's key. **Never print the private key, and never create a new one or replace the secret without the owner's explicit ask.** The steps below are how it was set up.
 
 ```bash
 scripts/sparkle-tools.sh install        # the pinned generate_keys, into .tools/sparkle/bin
-.tools/sparkle/bin/generate_keys        # creates the Keychain item and prints SUPublicEDKey
+.tools/sparkle/bin/generate_keys --account echonode   # creates the Keychain item and prints SUPublicEDKey
 ```
 
-1. Put the printed public key in `project.yml` as `SPARKLE_PUBLIC_ED_KEY` (replacing the placeholder, which both release paths refuse to build with) and merge it. `generate_keys -p` prints it again later.
+1. Put the printed public key in `project.yml` as `SPARKLE_PUBLIC_ED_KEY` and merge it (both release paths refuse to build without a valid key). `generate_keys --account echonode -p` prints it again later.
 2. Export the private key to the Actions secret through stdin, so it is never typed or pasted. `generate_keys -x` refuses to overwrite a file, so give it a name inside a fresh private directory:
 
    ```bash
    dir="$(mktemp -d)"                                    # mode 0700
-   .tools/sparkle/bin/generate_keys -x "$dir/key"
+   .tools/sparkle/bin/generate_keys --account echonode -x "$dir/key"
    gh secret set SPARKLE_ED_PRIVATE_KEY --repo jmpijll/echonode < "$dir/key"
    ```
 
-3. Keep `"$dir/key"` as the backup before deleting it: store its contents in your password manager (it is one base64 line), then `rm -P "$dir/key"; rmdir "$dir"`. The Keychain item is not a backup: it dies with the Mac.
+3. Keep `"$dir/key"` as the backup before deleting it: store its contents in your password manager (it is one base64 line), then `rm -P "$dir/key"; rmdir "$dir"`. The Keychain item is not a backup: it dies with the Mac. To restore it, save the backup to a private file and run `generate_keys --account echonode -f <file>`.
 
 **If the private key is lost** nothing new can be signed with it, and installed copies trust only the public key they carry, so they will not accept a feed or DMG signed with a replacement. Sparkle has a rotation fallback: after the feed's signature has failed for 20 days (`SUSignedFeedFailureExpirationInterval`), an app accepts an update whose DMG has a valid Developer ID signature from the same team as the app, and checks the replacement key from then on. EchoNode's DMGs are not code signed today (`scripts/make-dmg.sh` only packages them), so do not count on it: the recovery that works is a manual install of a build carrying a new `SUPublicEDKey`. If the key leaks, treat it the same way and replace the secret.
 
 ### What a release does with it
 
 - **`release.yml`** reads `SPARKLE_ED_PRIVATE_KEY` only in the "Generate the signed appcast" step and pipes it to `generate_appcast --ed-key-file -`: never a file, never a command line, never echoed. A signed build (all six signing secrets present) without it fails before building and names it. An ad-hoc build (no signing secrets, e.g. a fork) publishes no appcast, because a fork's build cannot be the owner's update, and its release body says so.
-- **`release-local.sh`** uses the Keychain item (`generate_appcast`'s default). Before it builds, it runs `generate_keys -p`, which only prints the public half, and fails if there is no key or it is not the key in `project.yml`. Never run `generate_keys` without `-p` from a script: it creates a key when none exists.
+- **`release-local.sh`** uses the Keychain item (account `echonode`). Before it builds, it runs `generate_keys --account echonode -p`, which only prints the public half, and fails if there is no key or it is not the key in `project.yml`. Never run `generate_keys` without `-p` from a script: it creates a key when none exists.
 - **Both** run `scripts/make-appcast.sh`: the pinned `generate_appcast` on a fresh folder holding only the new DMG and its release notes (the `CHANGELOG.md` section, embedded in the feed), so the feed has one item. `scripts/verify-appcast.swift` then checks the feed before anything is published, against the public key read from the built app (not one derived from the private key, because `generate_appcast` leaves the DMG unsigned and still exits 0 when its key is not the app's): one item whose `sparkle:version` and `sparkle:shortVersionString` are the version, the tag's DMG URL and the DMG's size, `sparkle:bundleIdentifier` `com.jmpijll.EchoNode` under `<channel>`, and valid signatures on the feed and on the DMG. `make lint` runs its `--self-test` (throwaway key, tampered and wrong-key cases).
 - **Both** publish through `scripts/publish-release.sh`: the DMG and `appcast.xml` go to a draft release, are downloaded back and compared by SHA-256, the release is published as latest, and `releases/latest/download/appcast.xml` is fetched without credentials and must equal the uploaded feed. If that last check fails the release stays published and the script exits non-zero saying so; if anything before publishing fails, the draft is removed.
 - **The Sparkle tools** come from `scripts/sparkle-tools.sh install` (the 2.11.0 release archive, SHA-256 pinned, into the gitignored `.tools/sparkle`). `make lint` fails when its version differs from the Sparkle pin in `project.yml`.

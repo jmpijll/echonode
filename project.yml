@@ -37,7 +37,7 @@ settings:
     CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
     # The EdDSA public key Sparkle verifies updates against (ADR 0009).
     # Placeholder until the owner's key is pasted in.
-    SPARKLE_PUBLIC_ED_KEY: OWNER_PUBLIC_ED_KEY_PENDING
+    SPARKLE_PUBLIC_ED_KEY: 0XZBmUmogvq+gXGidQpC+XW6jeaZQbN8UPIVZLggO48=
 
 packages:
   # Silero VAD (M2) and the default Parakeet TDT v3 transcription engine (ADR 0002).
