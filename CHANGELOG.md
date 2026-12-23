@@ -7,20 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-23
+
 ### Added
 
 - **In-app updates.** EchoNode can now find and install new versions itself, through [Sparkle](https://sparkle-project.org). **More › Check for Updates…** in the menu bar checks right away, and the first time around EchoNode asks whether it may check automatically. You can change that later in Settings → General → About → **Automatically check for updates**. Updates are signed and verified before they are unpacked, and nothing installs unless you choose Install.
 - An update does not interrupt your work. While you dictate, run Command Mode or a Transform, transcribe a file or take Meeting Notes (including while a result is still being saved), or while setup isn't finished, EchoNode holds back scheduled checks, the question about automatic checks and the restart after **Install and Relaunch**, and carries them out once it is idle. A scheduled update that turns up meanwhile waits in the menu, where the item reads **Update Available…**. Once the restart is under way, new dictation, Command Mode, file transcription and Meeting Notes are declined with a short notice (the Start Dictation and file transcription shortcut actions report an error), and so is saving a Meeting Notes result. That lasts until EchoNode restarts, or until the install fails, which returns EchoNode to normal. If it never restarts, quit and reopen EchoNode; the menu says so too. Quitting yourself is never blocked.
 - Update checks contact GitHub, which sees your IP address and ordinary web request details. They send no dictation content and no usage data, and system profiling is off. [Privacy in detail](docs/PRIVACY.md#updates) has the full picture.
 
-### Notes
-
-- EchoNode 4.4.1 and earlier have no updater, so the first version that includes one has to be installed by hand from [Releases](https://github.com/jmpijll/echonode/releases). From then on it can update itself.
-
 ### Changed
 
-- The app's build number now follows its version number (for example `4.4.1` instead of `1`), which is what lets updates be ordered.
+- The app's build number now follows its version number (for example `4.5.0` instead of `1`), which is what lets updates be ordered.
 - Speech engines updated to FluidAudio 0.18.8 and argmax-oss-swift 1.2.0. Nemotron Unified no longer drops the last word when a recording stops partway through a frame, Parakeet keeps its final punctuation when a recording ends in silence, and Whisper now transcribes clips of a second or shorter and invents fewer words during silence.
+
+### Notes
+
+- EchoNode 4.4.1 and earlier have no updater, so install 4.5.0 by hand once from [Releases](https://github.com/jmpijll/echonode/releases). From then on it can update itself.
 
 ## [4.4.1] - 2026-12-16
 
@@ -810,7 +812,8 @@ This completes the core dictation loop: hold Fn (or a shortcut) → speak → re
 - Unified `os.Logger` categories: app, audio, asr, insertion, ai.
 - Repository bootstrap: XcodeGen project definition, SwiftLint/SwiftFormat configuration, lean macOS CI workflow, documentation set (architecture, roadmap, development, signing, research log) and ADRs 0001–0005.
 
-[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.4.1...HEAD
+[Unreleased]: https://github.com/jmpijll/echonode/compare/v4.5.0...HEAD
+[4.5.0]: https://github.com/jmpijll/echonode/compare/v4.4.1...v4.5.0
 [4.4.1]: https://github.com/jmpijll/echonode/compare/v4.4.0...v4.4.1
 [4.4.0]: https://github.com/jmpijll/echonode/compare/v4.3.1...v4.4.0
 [4.3.1]: https://github.com/jmpijll/echonode/compare/v4.3.0...v4.3.1
