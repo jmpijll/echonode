@@ -30,7 +30,7 @@ Download the latest `.dmg` from [Releases](https://github.com/jmpijll/echonode/r
 | --- | --- |
 | Platform | macOS 26 (Tahoe) or newer, Apple silicon (M1 or later). No Intel support. |
 | Download | Signed and Apple-notarized `.dmg` |
-| Updates | In the app, through Sparkle: EchoNode asks once whether it may check for updates, and **More › Check for Updates…** checks on demand. Versions up to 4.4.1 have no updater, so install the first version that has one by hand. |
+| Updates | In the app, through Sparkle: EchoNode asks once whether it may check for updates, and **More › Check for Updates…** checks on demand. Versions up to 4.4.1 have no updater, so install 4.5.0 or later by hand once. |
 
 Open the `.dmg`, drag EchoNode to Applications and open it. The setup window asks for two permissions and explains why:
 
