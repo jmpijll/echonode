@@ -16,7 +16,8 @@
 #  - CI: the SPARKLE_ED_PRIVATE_KEY environment variable (the Actions secret). It is
 #    piped to generate_appcast's stdin (`--ed-key-file -`), never written to a file or
 #    put in a command line, and unset before any other command runs;
-#  - on a Mac: the login Keychain item `generate_keys` created, generate_appcast's default.
+#  - on a Mac: the login Keychain item under the account `echonode`. Sparkle's default
+#    account is not used, because it can hold another app's key.
 set -euo pipefail
 # Take the key out of the environment at once, so no other command inherits it.
 ED_KEY="${SPARKLE_ED_PRIVATE_KEY:-}"
@@ -63,7 +64,7 @@ cd "$WORK"
 if [ -n "$ED_KEY" ]; then
   printf '%s\n' "$ED_KEY" | "${generate[@]}" --ed-key-file - archives
 else
-  "${generate[@]}" archives
+  "${generate[@]}" --account echonode archives
 fi
 
 echo "==> Verifying the appcast against the app's public key"
